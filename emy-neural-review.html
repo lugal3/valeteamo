@@ -10,7 +10,7 @@
   main { max-width:1120px; margin:auto; padding:clamp(1rem,4vw,2.5rem) }
   h1 { margin:0 0 1rem; font-size:clamp(1.55rem,4vw,2.3rem) }
   .views { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.85rem }
-  button { font:inherit; color:inherit; background:#242a39; border:1px solid #525d73; border-radius:.5rem; padding:.55rem .8rem; cursor:pointer }
+  button, select { font:inherit; color:inherit; background:#242a39; border:1px solid #525d73; border-radius:.5rem; padding:.55rem .8rem; cursor:pointer }
   button[aria-pressed="true"] { background:#414f64; border-color:#a1b0c4 }
   canvas { display:block; width:100%; height:clamp(300px,67vh,675px); border-radius:.75rem; background:#343b48; touch-action:none }
   [role="status"] { color:#cad1e0; min-height:1.3em }
@@ -23,6 +23,15 @@
    <button type="button" data-view="face" aria-pressed="true">Rostro</button>
    <button type="button" data-view="three" aria-pressed="false">Tres cuartos</button>
    <button type="button" data-view="side" aria-pressed="false">Perfil</button>
+   <label>Acción
+    <select id="action">
+     <option value="idle">Reposo</option><option value="walk">Caminar</option>
+     <option value="sit">Sentarse</option><option value="groom">Acicalarse</option>
+     <option value="stretch">Estirarse</option><option value="sleep">Dormir</option>
+     <option value="purr">Ronronear</option><option value="alert">Alerta</option>
+     <option value="crouch">Agacharse</option><option value="jump">Salto</option>
+    </select>
+   </label>
   </div>
   <canvas aria-label="Modelo texturizado de Emy. Arrastra para girar." tabindex="0"></canvas>
   <p role="status">Cargando malla y pelaje…</p>

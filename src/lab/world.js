@@ -16,7 +16,7 @@ export const MATERIAL = {
   ,wall_bedroom:[0.90,0.82,0.78],wall_study:[0.73,0.78,0.69],wall_stairs:[0.68,0.68,0.72]
   ,stain:[0.26,0.22,0.30],cobweb:[0.76,0.74,0.79],earth:[.47,.32,.24]
 };
-export function createHouse(spawn='ground'){return buildHouse(spawn);}
+export function createHouse(spawn='ground',options){return buildHouse(spawn,options);}
 
 export function stairHeight(x,z) {
   if(x>=STAIR.xMin&&x<=STAIR.xMax&&z>=STAIR.zTop&&z<=STAIR.zBottom)return HEIGHT*(STAIR.zBottom-z)/(STAIR.zBottom-STAIR.zTop);

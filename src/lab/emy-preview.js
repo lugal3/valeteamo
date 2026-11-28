@@ -2,7 +2,7 @@ export function mountEmyPreview(canvas,onPhase,onPet,appearance='original'){
  let stopped=false,raf=0,dispose=()=>{};
  void Promise.all([import('./renderer.js'),import('./world.js'),import('./emy-cat.js')]).then(async([{HouseRenderer,pickupGeometry},{createHouse,blocked},{updateUpstairsEmy,petEmy}])=>{
   if(stopped)return;
-  const world=createHouse(),cat=world.emy;
+  const world=createHouse('ground',{neuralEmy:false}),cat=world.emy;
   if(appearance!=='original'){
    const {applyReviewAppearance}=await import('./review/face-review-model.js');
    if(stopped)return;applyReviewAppearance(cat,appearance);

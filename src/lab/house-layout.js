@@ -37,7 +37,7 @@ export function roomAt(x,z,y=0){
  if(x<0||x>HOUSE.width||z<0||z>HOUSE.depth)return 'Jardín y vecindario';
  return ROOMS.find(r=>r.floor===(y>HEIGHT*.52?1:0)&&x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1)?.label||(y>HEIGHT*.52?'Distribuidor y descansillo':'Recibidor y pasillo');
 }
-export function buildHouse(spawn='ground'){
+export function buildHouse(spawn='ground',{neuralEmy=true}={}){
  const boxes=[],objects=[];
  const add=(id,x,y,z,w,h,d,mat,solid=true,extra={})=>{const box={id,x,y,z,w,h,d,mat,solid,...extra};boxes.push(box);return box;};
  const obj=(id,kind,label,x,y,z,extra={})=>{const object={id,kind,label,x,y,z,...extra};objects.push(object);return object;};
@@ -418,8 +418,8 @@ export function buildHouse(spawn='ground'){
  }
  for(let i=0;i<8;i++){const x=i%2?8.2:3.6,z=13.5+Math.floor(i/2)*1.4;plant('garden-plant-'+i,x,0,z);}
  const car=installArrivalCar(add);
- const greyCat=installGreyCat(add);
- const emy=installUpstairsEmy(add,HEIGHT);
+ const greyCat=installGreyCat(add,{neural:neuralEmy});
+ const emy=installUpstairsEmy(add,HEIGHT,{neural:neuralEmy});
  const emyInteraction=obj('emy-upstairs','emy-cat','Acariciar a Emy',emy.x,emy.y+.38,emy.z,{interactable:true});
  for(const x of [-9.7,25.7])add('garden-boundary-x'+x,x,.65,12,.15,1.3,40,'wood');for(const z of [-7.7,31.7])add('garden-boundary-z'+z,8,.65,z,36,1.3,.15,'wood');
  add('moon',-2,15,-6,1.4,1.4,1.4,'paper',false,{shape:'round',glow:true});

@@ -2,8 +2,8 @@ import {installEmyModel,poseEmy} from './emy-cat.js';
 const APPROACH_SECONDS=1.3;
 const smooth=t=>t*t*(3-2*t);
 
-export function installGreyCat(add){
- const parts=installEmyModel(add,{prefix:'grey-cat',hidden:true});
+export function installGreyCat(add,{neural=true}={}){
+ const parts=installEmyModel(add,{prefix:'grey-cat',hidden:true,neural});
  return {parts,age:0,active:false,x:4.64,y:0,z:13.72,yaw:Math.PI/2,exitAt:null,called:false};
 }
 

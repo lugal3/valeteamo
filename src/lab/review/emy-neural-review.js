@@ -1,44 +1,30 @@
 import {HouseRenderer} from '../renderer.js';
-import {loadEmyNeural} from './emy-neural-glb.js';
+import {installEmyModel,poseEmy} from '../emy-cat.js';
 
 const canvas = document.querySelector('canvas');
 const status = document.querySelector('[role=status]');
+const action = document.querySelector('#action');
 const views = {
- face:{angle:1.062, height:.10, distance:.47, center:[.040,.443,.342]},
+ face:{angle:.32, height:.10, distance:.48, center:[.014,.449,.354]},
  three:{angle:.91, height:.15, distance:.99, center:[0,.29,0]},
  side:{angle:Math.PI/2, height:.07, distance:1.02, center:[0,.29,0]},
 };
 
-function useCoat(renderer, bitmap) {
- const gl = renderer.gl;
- renderer.emyCoatTexture.destroy();
- const texture = gl.createTexture();
- renderer.emyCoatTexture = {texture, enable() {}, destroy:() => gl.deleteTexture(texture)};
- gl.activeTexture(gl.TEXTURE7);
- gl.bindTexture(gl.TEXTURE_2D, texture);
- gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
- gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
- bitmap.close();
- gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
- gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
- gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
- gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
- gl.generateMipmap(gl.TEXTURE_2D);
- gl.activeTexture(gl.TEXTURE0);
-}
-
-async function start() {
- const {vertices, indices, bitmap, count} = await loadEmyNeural();
+function start() {
+ const add=(id,x,y,z,w,h,d,mat,solid,extra)=>({id,x,y,z,w,h,d,mat,solid,...extra});
+ const cat={parts:installEmyModel(add,{neural:true}),x:0,y:0,z:0,yaw:0,age:0};
+ poseEmy(cat,{reduced:true});
  const renderer = new HouseRenderer(canvas);
- useCoat(renderer, bitmap);
  renderer.rebuild([
   {id:'floor-preview',x:0,y:-.057,z:0,w:12,h:.10,d:12,mat:'plaster',solid:true,color:[.33,.37,.44]},
-  {id:'emy-neural',x:0,y:0,z:0,w:.32,h:.59,d:.95,mat:'plaster',solid:false,dynamic:true,chibi:true,
-   emySpec:{},emyPose:{pos:[0,0,0],rot:[0,0,0],scale:[1,1,1]},emyMesh:{vertices,indices}},
+  ...cat.parts.map(part=>part.box),
  ]);
- let camera = {...views.face};
+ let activeView='face',camera={...views.face};
  function draw() {
-  const [x,y,z] = camera.center;
+  const head=cat.landmarks.head;
+  const height=cat.visualMode==='sleep'?.16:['crouch','stretch'].includes(cat.visualMode)?.23:
+   ['sit','groom','purr'].includes(cat.visualMode)?.33:camera.center[1];
+  const [x,y,z]=activeView==='face'?[head[0],head[1]+.022,head[2]+.015]:[camera.center[0],height,camera.center[2]];
   const horizontal = camera.distance * Math.cos(camera.height);
   renderer.render({
    x:x+Math.sin(camera.angle)*horizontal,
@@ -53,7 +39,8 @@ async function start() {
  for (const button of buttons) {
   button.addEventListener('click', () => {
    for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-   camera = {...views[button.dataset.view]};
+   activeView=button.dataset.view;
+   camera={...views[activeView]};
    draw();
   });
  }
@@ -79,18 +66,44 @@ async function start() {
   e.preventDefault();
   turn(...step);
  });
+ let raf,last=0,started=performance.now();
+ const animate=now=>{
+  raf=requestAnimationFrame(animate);
+  if(renderer.emyCoatTexture.failed){
+   status.textContent='No se pudo cargar el pelaje de Emy.';
+   cancelAnimationFrame(raf);
+   return;
+  }
+  if(!renderer.emyCoatTexture.ready||document.hidden||now-last<33)return;
+  last=now;
+  const mode=action.value,phase=(now-started)/1000;
+  cat.age=phase;
+  cat.alarm=mode==='alert'?.9:0;
+  cat.earFlatten=cat.alarm*.85;
+  cat.earTurn=cat.alarm*.32;
+  cat.darkEyes=mode==='alert';
+  cat.walkTravel=phase*.48;
+  cat.lastFootRoot=cat.footContacts=null;
+  poseEmy(cat,{mode,phase,walking:mode==='walk',reduced:mode==='idle'&&matchMedia('(prefers-reduced-motion: reduce)').matches});
+  draw();
+  if(status.textContent!=='Malla articulada · WebGL1')status.textContent='Malla articulada · WebGL1';
+ };
+ action.addEventListener('change',()=>{started=performance.now();});
  const observer = new ResizeObserver(draw);
  observer.observe(canvas);
  window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   observer.disconnect();
+  cancelAnimationFrame(raf);
   renderer.destroy();
  });
  draw();
- status.textContent = `${new Intl.NumberFormat('es-CL').format(indices.length/3)} triángulos · ${new Intl.NumberFormat('es-CL').format(count)} vértices · WebGL1`;
+ raf=requestAnimationFrame(animate);
 }
 
-start().catch(error => {
+try {
+ start();
+} catch (error) {
  status.textContent = error.message;
  console.error(error);
-});
+}

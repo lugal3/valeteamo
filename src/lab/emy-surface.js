@@ -105,7 +105,7 @@ export function rotateEmy(v,rx=0,ry=0,rz=0){
  const x=v[0]*cr-v[1]*sr,y=v[0]*sr+v[1]*cr,z=v[2];const yy=y*cp-z*sp,zz=y*sp+z*cp;
  return [x*cy+zz*sy,yy,-x*sy+zz*cy];
 }
-function tailPoint(t,mode,phase){
+export function tailPoint(t,mode,phase){
  if(mode==='sleep'){
   const a=-Math.PI*.4+t*Math.PI*1.55;
   return [.01+Math.sin(a)*.255,.09+Math.sin(t*Math.PI)*.012,-.10-Math.cos(a)*.32];
@@ -158,6 +158,7 @@ export function writeEmySurface(out,start,box){
    return [...bc,...cross(c,a),...cross(a,b)].map(v=>v/det);
   });
  }
+ const eyeScale=(box.emyOpen??1)-1;
  const s=p.scale||[1,1,1],a=rotateEmy([1,0,0],...p.rot),b=rotateEmy([0,1,0],...p.rot),c=rotateEmy([0,0,1],...p.rot);
  for(let i=0;i<v.length;i+=16){
   let px=v[i],py=v[i+1],pz=v[i+2],nnx=v[i+6],nny=v[i+7],nnz=v[i+8];
@@ -167,6 +168,15 @@ export function writeEmySurface(out,start,box){
    const row=Math.floor(((i/16-mesh.baseCount)%7)/2);
    const lift=.062*box.bristle*(row/3)**2;
    px+=nnx*lift;py+=(.45+Math.max(0,nny))*lift;pz+=nnz*lift;
+  }
+  if(mesh.eye&&eyeScale){
+   const eyeStretch=eyeScale*mesh.eye[i/8];
+   py+=eyeStretch*(py-mesh.eye[i/8+1]);
+   nny/=1+eyeStretch;
+  }
+  if(box.bristle&&box.emySpec.neural&&py>.14&&py<.40){
+   const lift=.025*box.bristle*Math.sin(Math.PI*(py-.14)/.26);
+   px+=nnx*lift;py+=nny*lift;pz+=nnz*lift;
   }
   if((box.earTurn||box.earFlatten)&&py>.09){
    const weight=Math.min(1,(py-.09)/.06),angle=(box.earTurn||0)*weight;
@@ -196,7 +206,7 @@ export function writeEmySurface(out,start,box){
   const at=start+i,x=px*s[0],y=py*s[1],z=pz*s[2];
   // Copy only unchanged material attributes; normal and tangent slots
   // are fully written by the exact original transforms below.
-  out[at+3]=v[i+3];out[at+4]=v[i+4];out[at+5]=v[i+5];
+  out[at+3]=v[i+3];out[at+4]=box.emySpec.neural?(box.emyClosed??0):v[i+4];out[at+5]=box.emySpec.neural?(box.emyGlow??0):v[i+5];
   out[at+9]=v[i+9];out[at+10]=v[i+10];out[at+11]=v[i+11];out[at+12]=v[i+12];
   if(box.emissive)out[at+12]=96;
   out[at]=p.pos[0]+a[0]*x+b[0]*y+c[0]*z;out[at+1]=p.pos[1]+a[1]*x+b[1]*y+c[1]*z;out[at+2]=p.pos[2]+a[2]*x+b[2]*y+c[2]*z;

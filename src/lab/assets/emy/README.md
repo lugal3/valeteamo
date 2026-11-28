@@ -18,7 +18,7 @@ blender --background --threads 6 --python scripts/emy/render-review.py
 
 La revisión de Blender usa exactamente los vértices e índices exportados del juego, con iluminación de estudio y un material que aproxima la transmisión del pelo fino. No es una captura dentro de la casa ni una imagen conceptual generada.
 
-## Malla neuronal de Emy para revisión
+## Malla neuronal articulada de Emy
 
 `emy-neural-20k.glb` es la reconstrucción de TripoSR a partir de las referencias
 de arte. Conserva la geometría del cuerpo y ajusta el rostro y las orejas a
@@ -27,7 +27,15 @@ dirección del pelo en las zonas visibles, con una mezcla en las zonas ocultas.
 El GLB contiene 20.324 triángulos, incluidos los bigotes, índices de 16 bits
 y un atlas integrado de 1024 × 1024.
 
-Abre `/emy-neural-review.html` con `npm run dev` para verla de cerca y girarla
-con el ratón, el toque o las flechas. La página usa el renderizador WebGL1 de la
-casa. La malla estática se prueba en esta página de desarrollo. Para sustituir
-a Emy en la partida habrá que adaptar su malla al rig de caminata y gestos.
+La casa 3D y la gata del final comparten esta geometría. El adaptador
+`emy-neural-rig.js` vincula cada vértice a un máximo de cuatro articulaciones.
+Usa las 17 articulaciones del tronco y las patas, la pose de cabeza, la
+curva de la cola y los controles de orejas de `poseEmy`. El punto de la
+boca conserva el anclaje de la llave. `neural-coat.png` lleva el color del
+GLB y una máscara en alfa para el parpadeo y los ojos en la oscuridad.
+
+Abre `/emy-neural-review.html` con `npm run dev` para probar las poses y
+girar la malla con el ratón, el toque o las flechas. El GLB es el archivo
+fuente. `node scripts/emy/export-neural-bind.mjs` regenera los atributos
+de la malla en el formato del motor. La calibración de articulaciones y
+la máscara de ojos corresponden a la forma y UV de este GLB.

@@ -1,10 +1,8 @@
-// This adapter reads the single indexed, uncompressed mesh exported for Emy.
-const asset = new URL('../assets/emy/emy-neural-20k.glb', import.meta.url);
+import {readFileSync,writeFileSync} from 'node:fs';
 
-export async function loadEmyNeural() {
- const response = await fetch(asset);
- if (!response.ok) throw new Error('No se pudo cargar el GLB de Emy.');
- const buffer = await response.arrayBuffer();
+const folder=new URL('../../src/lab/assets/emy/',import.meta.url);
+const file=readFileSync(new URL('emy-neural-20k.glb',folder));
+const buffer=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
  const header = new DataView(buffer);
  if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2 ||
      header.getUint32(8, true) !== buffer.byteLength || header.getUint32(16, true) !== 0x4e4f534a) {
@@ -45,23 +43,17 @@ export async function loadEmyNeural() {
      indices.length % 3 !== 0 || indices.some(index => index >= count)) {
   throw new Error('La malla excede los límites del renderizador WebGL1.');
  }
- const vertices = new Float32Array(count * 16);
- for (let i = 0; i < count; i++) {
-  const p = i * 3;
-  // Convert glTF coordinates to the house renderer’s left-handed basis.
-  vertices.set([
-   pos[p], pos[p+1], -pos[p+2], 1, 1, 1,
-   normal[p], normal[p+1], -normal[p+2], uv[i*2], uv[i*2+1], 20.25, 64, 1, 0, 0,
-  ], i * 16);
- }
- const texture = doc.materials[prim.material].pbrMetallicRoughness.baseColorTexture.index;
- const image = doc.images[doc.textures[texture].source];
- const length = doc.bufferViews[image.bufferView].byteLength;
- const bytes = new Uint8Array(buffer, view(image.bufferView, length), length);
- const bitmap = await createImageBitmap(new Blob([bytes], {type:image.mimeType}));
- if (bitmap.width !== 1024 || bitmap.height !== 1024) {
-  bitmap.close();
-  throw new Error('El pelaje de Emy debe usar un atlas de 1024 × 1024.');
- }
- return {vertices, indices, bitmap, count};
+const attributes=new Float32Array(count*8);
+for(let i=0;i<count;i++){
+ const at=i*3;
+ // Reflect depth to the house basis and use the same bottom-origin UVs
+ // as the rest of the house's texture uploader.
+ attributes.set([pos[at],pos[at+1],-pos[at+2],normal[at],normal[at+1],-normal[at+2],uv[i*2],1-uv[i*2+1]],i*8);
 }
+const encode=array=>Buffer.from(array.buffer,array.byteOffset,array.byteLength).toString('base64');
+writeFileSync(new URL('neural-bind.js',folder),`// Generated from emy-neural-20k.glb: position, normal, UV and unsigned 16-bit triangles.
+export const EMY_NEURAL={
+ attributes:'${encode(attributes)}',
+ indices:'${encode(indices)}'
+};
+`);

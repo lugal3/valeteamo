@@ -423,7 +423,7 @@ export class HouseRenderer {
   const gl=this.gl,staticBoxes=boxes.filter(b=>!b.dynamic).sort((a,b)=>order(a)-order(b)),mesh=geometry(staticBoxes);
   const {vertices,indices}=mesh;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);
   this.dynamicBoxes=boxes.filter(b=>b.dynamic);
-  if(this.dynamicBoxes.some(box=>box.emySpec))this.emyCoatTexture.enable();
+  if(this.dynamicBoxes.some(box=>box.emySpec))this.emyCoatTexture.enable(this.dynamicBoxes.some(box=>box.emySpec?.neural));
   // Avoid fetching the face atlas in unrelated 3D scenes and editor previews.
   // The only retained atlas is Photo-A; no source swapping or duplicate GPU texture.
   if(this.dynamicBoxes.some(box=>box.shape==='lois-face'&&box.faceTexture!==false))this.loisFaceTexture.enable();

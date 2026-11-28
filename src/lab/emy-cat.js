@@ -1,9 +1,10 @@
-import {emySkinFrames} from './emy-sculpt.js';
-import {rotateEmy,emyTailSurface} from './emy-surface.js';
+import {EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
+import {rotateEmy,emyTailSurface,tailPoint} from './emy-surface.js';
+import {EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
 // Anatomical proportions from Emy's photos; silver long coat, tabby M,
 // almond green eyes, pink nose, tall tufted ears and a continuous plume tail.
 export const EMY_COLORS=Object.freeze({fur:[.45,.46,.47],dark:[.25,.26,.27],silver:[.60,.61,.60],ruff:[.64,.65,.62],ear:[.62,.43,.42],eye:[.61,.68,.35],nose:[.68,.42,.35]});
-export function installEmyModel(add,{prefix='emy',hidden=false}={}){
+export function installEmyModel(add,{prefix='emy',hidden=false,neural=false}={}){
  const parts=[],p=EMY_COLORS;
  const part=(id,pos,size,color,joint,extra={})=>{
   if(hidden&&!extra.asset)extra={...extra,segments:Math.max(4,Math.floor((extra.segments||14)*.5)),rings:Math.max(3,Math.floor((extra.rings||9)*.5))};
@@ -11,6 +12,24 @@ export function installEmyModel(add,{prefix='emy',hidden=false}={}){
   const box=add(prefix+'-'+id,...pos,...size,'plaster',false,{shape:'emy-surface',color,dynamic:true,hiddenGeometry:hidden,castShadow:true,chibi:true,emySpec:spec,emyPose:{pos,rot:[0,0,0],scale:[1,1,1]}});
   parts.push({id,box,x:pos[0],y:pos[1],z:pos[2],joint,base:pos});
  };
+ if(neural){
+  part('coat',[0,0,0],[.39,.63,1],p.fur,'skin',{neural:true});
+  parts[0].box.emyMesh=emyNeuralSurface(rotateEmy);
+  part('tongue',[-.004,-.027,.121],[.018,.025,.006],[.70,.34,.39],'tongue');
+  // The existing key-carrying action reads this mouth attachment.
+  part('philtrum',EMY_NEURAL_BIND.mouth,[.001,.001,.001],p.dark,'head');
+  const attachment={vertices:new Float32Array(0),indices:[]};
+  parts.at(-1).box.emyMesh=attachment;
+  parts.at(-1).box.castShadow=false;
+  // Keep the original eye controls in the actor while the textured surface
+  // supplies the visible pupils and lids.
+  for(const side of [-1,1]){
+   part('iris'+side,[side*.040,.038,.094],[.001,.001,.001],p.eye,'eye');
+   parts.at(-1).box.emyMesh=attachment;
+   parts.at(-1).box.castShadow=false;
+  }
+  return parts;
+ }
  // A fused sculpt replaces the separate torso, joints, cheek and muzzle balls.
  part('coat',[0,0,0],[.40,.63,.85],p.fur,'skin',{asset:hidden?'coatLow':'coat',fibres:hidden?150:1650});
  part('head',[0,0,0],[.38,.43,.25],p.fur,'head',{asset:hidden?'headLow':'head',fibres:hidden?80:750});
@@ -72,6 +91,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
 export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0}={}){
+ const neural=!!cat.parts[0]?.box.emySpec.neural;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
@@ -123,10 +143,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   for(const [key,leg] of Object.entries(l.legs)){
    const cycle=stridePhase(cat.walkTravel,key.startsWith('front'),key.endsWith('-1')?-1:1);
    if(cycle>=stance){delete anchors[key];continue;}
-   const [x,y,z]=leg.paw;
+   const rest=EMY_SKIN_REST.legs[key].paw,bind=neural?EMY_NEURAL_BIND.legs[key].paw:rest;
+   const [x,y,z]=emyRetarget(leg.paw,rest,bind);
    const anchor=anchors[key]??={x:cat.x+x*cs+z*sn,y:cat.y+y,z:cat.z-x*sn+z*cs};
    const dx=anchor.x-cat.x,dz=anchor.z-cat.z;
-   const foot=[dx*cs-dz*sn,anchor.y-cat.y,dx*sn+dz*cs];
+   const foot=emyRetarget([dx*cs-dz*sn,anchor.y-cat.y,dx*sn+dz*cs],bind,rest);
    for(let i=0;i<3;i++)leg.knee[i]+=(foot[i]-leg.paw[i])*.5;
    leg.paw=foot;
   }
@@ -141,6 +162,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  if(fear>.01&&!l.sleep){for(const leg of Object.values(l.legs)){leg.hip[1]+=.035*fear;leg.knee[1]+=.018*fear;}}
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]+headYaw,l.headRot[2]];
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+v[0],cat.y+v[1],cat.z+v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -149,15 +171,22 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   if(joint==='eye'&&box.emissive!==!!cat.darkEyes){box.emissive=!!cat.darkEyes;box.emyRevision=(box.emyRevision||0)+1;}
   if(joint==='skin'){
    if(box.bristle!==alarm){box.bristle=alarm;box.emyRevision=(box.emyRevision||0)+1;}
-   scale=[1+.32*alarm,1+.22*alarm,1+.035*alarm];
+   if(!neural)scale=[1+.32*alarm,1+.22*alarm,1+.035*alarm];
+   else{
+    const closed=blink?1:mode==='purr'?.34:0,glow=Number(!!cat.darkEyes),open=blink?1:eyes;
+    if(box.emyClosed!==closed||box.emyGlow!==glow||box.emyOpen!==open){
+     box.emyClosed=closed;box.emyGlow=glow;box.emyOpen=open;box.emyRevision=(box.emyRevision||0)+1;
+    }
+   }
    p=[0,0,0];
-   const next=emySkinFrames(l,rotateEmy),old=box.emySkinFrames;
+   const next=neural?emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,mode,phase:reduced?0:phase},rotateEmy,tailPoint):emySkinFrames(l,rotateEmy);
+   const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
     box.emySkinFrames=old&&blend<1?next.map((f,i)=>lerp(old[i],f,blend)):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }
   }else if(['head','eye','lid','tongue'].includes(joint)){
-   p=rotateEmy(base,...headRotation).map((v,i)=>v+l.head[i]);rot=[...headRotation];rot[2]+=box.emySpec.roll||0;
+   p=rotateEmy(base,...headRotation).map((v,i)=>v+headPosition[i]);rot=[...headRotation];rot[2]+=box.emySpec.roll||0;
    if(part.id.startsWith('concha')){rot[1]+=turn;rot[0]+=.35*flatten;rot[2]+=(base[0]<0?1:-1)*.18*flatten;}
    if(joint==='eye')scale=blink?[.001,.001,.001]:[1,eyes,1];
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
@@ -216,11 +245,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   // floor while the independent pose origin stays at the skeleton root.
   if(joint==='skin'){box.y=cat.y+.315;box.h=.63;}
  }
- cat.landmarks=l;cat.visualMode=mode;
+ cat.landmarks=visualLandmarks;cat.visualMode=mode;
 }
 export const EMY_UPSTAIRS_ROUTE=Object.freeze([{x:6.05,z:8.4},{x:6.65,z:6.8},{x:5.85,z:5.4},{x:6.4,z:3.9},{x:5.65,z:2.5}]);
-export function installUpstairsEmy(add,floor=3.15){
- const cat={parts:installEmyModel(add),age:0,x:6.05,y:floor,z:8.4,yaw:Math.PI,waypoint:1,direction:1,phase:'walk',phaseAge:0,cycle:0,reaction:0,hidden:false};
+export function installUpstairsEmy(add,floor=3.15,{neural=false}={}){
+ const cat={parts:installEmyModel(add,{neural}),age:0,x:6.05,y:floor,z:8.4,yaw:Math.PI,waypoint:1,direction:1,phase:'walk',phaseAge:0,cycle:0,reaction:0,hidden:false};
  poseEmy(cat);return cat;
 }
 export function petEmy(cat){if(cat.hidden)return false;cat.reaction=3.4;cat.phase='purr';cat.phaseAge=0;return true;}

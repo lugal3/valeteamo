@@ -25,11 +25,13 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
  assert(stretch.head[1]<walk.head[1]-.20&&stretch.legs.front1.paw[2]>.45,'stretch lowers chest and reaches front paws');
  assert(sleep.body[1]<walk.body[1]-.1&&sleep.head[1]<.23,'sleeping curls the entire body close to the floor');
  const review=createHouse().emy;
+ assert(review.parts[0].box.emySpec.neural,'normal house entry loads the new rig');
+ assert(createHouse().greyCat.parts[0].box.emySpec.neural,'finale uses the same rig');
  for(const part of review.parts){
   const skin=emySurface(part.box).skin;
   if(skin)for(let i=0;i<skin.length;i+=8)assert(Math.abs(skin[i+1]+skin[i+3]+skin[i+5]+skin[i+7]-1)<.00001,'skin weights preserve position at rest');
  }
- for(const part of review.parts){
+ for(const part of createHouse('ground',{neuralEmy:false}).emy.parts){
   if(part.box.emySpec.form==='fuzz')continue;
   const mesh=part.box.emyTailMesh||emySurface(part.box),v=mesh.vertices;
   for(let i=0;i<(mesh.baseIndexCount||mesh.indices.length);i+=3){
@@ -38,6 +40,19 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
    assert(dot<1e-8,part.id+' outward smooth normals agree with WebGL clockwise winding');
   }
  }
+ const coat=review.parts[0].box,{vertices:rest,indices}=emySurface(coat);
+ let area=0,opposed=0;
+ for(let i=0;i<indices.length;i+=3){
+  const [a,b,c]=Array.from(indices.slice(i,i+3),n=>n*16);
+  const ab=[rest[b]-rest[a],rest[b+1]-rest[a+1],rest[b+2]-rest[a+2]];
+  const ac=[rest[c]-rest[a],rest[c+1]-rest[a+1],rest[c+2]-rest[a+2]];
+  const cross=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];
+  const size=Math.hypot(...cross);
+  assert(size>0,'neural mesh has no zero-area triangles');
+  area+=size;
+  if(cross.reduce((dot,n,k)=>dot+n*(rest[a+6+k]+rest[b+6+k]+rest[c+6+k]),0)>0)opposed+=size;
+ }
+ assert(opposed/area<.015,'the texture-seamed neural mesh agrees with the clockwise WebGL convention');
  review.x=review.y=review.z=review.yaw=0;
  for(const mode of ['walk','sit','groom','stretch','sleep','purr']){
   review.age=.7;poseEmy(review,{mode,phase:.7,walking:mode==='walk'});
@@ -49,6 +64,44 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
    assert(Math.abs(Math.hypot(...mesh.vertices.slice(i+6,i+9))-1)<.002,mode+' unit normals after nonuniform skin scale');
   }
  }
+ // Grooming keeps the lifted paw in the same position relative to the
+ // character's own animated mouth, even with a different bind stance.
+ const legacy=createHouse('ground',{neuralEmy:false}).emy;
+ legacy.x=legacy.y=legacy.z=legacy.yaw=0;
+ for(const phase of [.25,.7,1.05]){
+  poseEmy(legacy,{mode:'groom',phase});
+  poseEmy(review,{mode:'groom',phase});
+  const offset=cat=>{
+   const mouth=cat.parts.find(part=>part.id==='philtrum').box.emyPose.pos;
+   return cat.landmarks.legs['front-1'].paw.map((v,i)=>v-mouth[i]);
+  };
+  assert(offset(review).every((v,i)=>Math.abs(v-offset(legacy)[i])<.00001),'grooming paw stays at the mouth');
+ }
+ const readCoat=()=>geometry([coat]).vertices;
+ review.age=0;poseEmy(review);
+ const neutral=readCoat();
+ const moved=(mesh,select,baseline=neutral)=>{
+  let sum=0,count=0;
+  for(let i=0;i<mesh.length;i+=16)if(select(rest[i],rest[i+1],rest[i+2])){
+   sum+=Math.hypot(mesh[i]-baseline[i],mesh[i+1]-baseline[i+1],mesh[i+2]-baseline[i+2]);count++;
+  }
+  assert(count>10);return sum/count;
+ };
+ poseEmy(review,{headYaw:.55});
+ assert(moved(readCoat(),(x,y,z)=>y>.43&&z>.24)>.035,'look target moves the new face');
+ assert(moved(readCoat(),(x,y,z)=>y<.07&&z>.20)<.001,'look target leaves the feet planted');
+ poseEmy(review,{mode:'sit',phase:1});
+ assert(moved(readCoat(),(x,y,z)=>z<-.35)>.10,'the textured plume curls with the sit pose');
+ poseEmy(review,{mode:'alert'});const alert=readCoat();
+ review.earFlatten=.85;poseEmy(review,{mode:'alert'});
+ assert(moved(readCoat(),(x,y,z)=>y>.53,alert)>.016,'ear controls reach the reconstructed ear tips');
+ review.earFlatten=0;review.age=4.51;review.darkEyes=true;poseEmy(review);
+ assert.equal(coat.emyClosed,1);
+ assert.equal(readCoat()[4],1,'blink reaches the coat material channel');
+ review.age=0;poseEmy(review);
+ assert.equal(readCoat()[4],0);
+ assert.equal(readCoat()[5],1,'power-outage eye glow reaches the coat material channel');
+ review.darkEyes=false;
  // Exercise the actual GPU writer against fresh geometry after every pose.
  const {HouseRenderer}=await import('../src/lab/renderer.js'),boxes=review.parts.map(p=>p.box),bind=geometry(boxes);
  const renderer=Object.assign(Object.create(HouseRenderer.prototype),{gl:{ARRAY_BUFFER:0,bindBuffer(){},bufferSubData(){}},dynamicBoxes:boxes,dynamicVisible:boxes.map(()=>true),dynamicRanges:bind.ranges,dynamicTemplate:bind.vertices,dynamicVertices:new Float32Array(bind.vertices),dynamicPositions:new Float32Array(boxes.length*6),dynamicOrigins:boxes.map(b=>[b.x,b.y,b.z,0,0,0]),fixtures:[],dirtyLampShadows:new Set()});

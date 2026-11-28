@@ -166,15 +166,21 @@ void main(){
   vec3 color;
   float shine=0.0;
   if(vArt<20.5){
-   vec3 coat=texture2D(uEmyCoat,vUV).rgb;
+   vec4 sampledCoat=texture2D(uEmyCoat,vUV);
+   vec3 coat=sampledCoat.rgb;
    float grey=dot(coat,vec3(.30,.59,.11));
    color=mix(vec3(grey),coat,.18)*vColor;
    // Fine fibre relief is restricted to the coat; highlights follow hair flow.
    float fibres=surfaceNoise(vUV*vec2(410.0,88.0));
    color*=.93+.13*fibres;
-   // The reconstructed coat carries its own fur and facial colors in the GLB.
-   if(vArt>20.1)color=coat*vColor;
    shine=.045*rim;
+   if(vArt>20.1){
+    float eye=1.0-smoothstep(.66,.98,sampledCoat.a);
+    float lidLine=1.0-smoothstep(.39,.60,sampledCoat.a);
+    vec3 lid=mix(vec3(.59,.51,.46),vec3(.26,.21,.18),lidLine);
+    color=mix(coat,lid,eye*vColor.g);
+    shine+=eye*vColor.b*(1.0-vColor.g)*.34;
+   }
   }else{
    vec2 eye=(vUV-.5)*2.0;
    float radius=length(eye),angle=atan(eye.y,eye.x);
