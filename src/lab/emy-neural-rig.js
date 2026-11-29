@@ -35,6 +35,17 @@ const tailBind = [
  [.009,.126,-.317],[.024,.117,-.369],[.052,.105,-.420],[.073,.089,-.470],
 ];
 const tailSegments = tailBind.length-1;
+const collarHeight=[.325,.412],collarRadius=[.153,.308];
+
+// The forward-facing bind twists the top of the shoulder out of the
+// centreline. Give that collar its volume back before it moves with the rig.
+function napeLift([x,y,z]){
+ const across=Math.abs(x-EMY_NEURAL_BIND.head[0]);
+ const width=1-smooth(.131,.206,across);
+ const front=1-smooth(.256,.345,z),back=smooth(.090,.215,z);
+ const low=smooth(.277,.347,y),high=1-smooth(.407,.562,y);
+ return .091*width*front*back*low*high;
+}
 
 // Unpack once for the upstairs and finale actors; their poses live on their boxes.
 let sharedMesh;
@@ -46,7 +57,7 @@ export function emyNeuralSurface(rotate){
  const count=source.length/8;
  const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*2);
  const {head}=EMY_NEURAL_BIND;
- const missingNormals=new Set();
+ const normalGroups=new Map(),normalRepairs=new Map();
  for(let i=0;i<count;i++){
   const j=i*8;
   const p=[source[j],source[j+1],source[j+2]],n=[source[j+3],source[j+4],source[j+5]];
@@ -54,16 +65,30 @@ export function emyNeuralSurface(rotate){
   const fromHead=p.map((v,k)=>v-head[k]);
   const radial=Math.hypot(fromHead[0],fromHead[2]);
   const vertical=smooth(.297,.404,y),neck=1-smooth(.167,.238,radial);
-  const headWeight=vertical*neck,yaw=-1.40*headWeight;
+  const headWeight=vertical*neck;
+  // Spread the bind twist through the upper ruff. Keep the original bone
+  // weights so this change affects the shape without retargeting a motion.
+  const collar=smooth(...collarHeight,y),wideNeck=1-smooth(...collarRadius,radial);
+  const bindNeck=neck+(wideNeck-neck)*collar,yaw=-1.40*vertical*bindNeck;
   const rotated=rotate(fromHead,0,yaw,0).map((v,k)=>v+head[k]);
   // This twist preserves radius and height, so it can turn the face
   // forward without folding the original shoulder or neck topology.
-  const radialSlope=1.40*vertical*slope(.167,.238,radial)/(radial||1);
-  const grad=[radialSlope*fromHead[0],-1.40*neck*slope(.297,.404,y),radialSlope*fromHead[2]];
+  const radialSlope=1.40*vertical*(slope(.167,.238,radial)*(1-collar)+slope(...collarRadius,radial)*collar)/(radial||1);
+  const heightSlope=-1.40*(bindNeck*slope(.297,.404,y)+vertical*(wideNeck-neck)*slope(...collarHeight,y));
+  const grad=[radialSlope*fromHead[0],heightSlope,radialSlope*fromHead[2]];
   const tangentDot=n[0]*fromHead[2]-n[2]*fromHead[0];
   const localNormal=n.map((v,k)=>v-grad[k]*tangentDot);
   const normal=rotate(localNormal,0,yaw,0);
-  if(Math.hypot(...normal)<1e-6)missingNormals.add(i);
+  const lift=napeLift(rotated);
+  rotated[1]+=lift;
+  if(Math.hypot(...normal)<1e-6){
+   normalRepairs.set(i,{mix:1,sum:[0,0,0]});
+  }else if(lift>0){
+   // Weld only the lighting across UV seams. Each copy keeps its own UV.
+   const key=rotated.map(v=>Math.round(v*1e6)).join(',');
+   if(!normalGroups.has(key))normalGroups.set(key,[0,0,0]);
+   normalRepairs.set(i,{mix:smooth(0,.008,lift),sum:normalGroups.get(key)});
+  }
   const tailWeight=smooth(.118,.243,-z)*(1-smooth(.246,.311,y));
   const tailAt=clamp((-.110-z)/.360)*tailSegments;
   const tailFrom=Math.floor(tailAt),tailTo=Math.min(tailSegments,tailFrom+1),tailMix=tailAt-tailFrom;
@@ -83,15 +108,24 @@ export function emyNeuralSurface(rotate){
    if(influence>eye[i*2])eye.set([influence,center[1]],i*2);
   }
  }
- // A few welded source vertices have an averaged zero normal. Recover
- // them from the adjacent triangles in bind space before any pose.
- for(let i=0;i<indices.length&&missingNormals.size;i+=3){
+ // Refresh lighting on the shaped collar and on source vertices with zero normals.
+ for(let i=0;i<indices.length;i+=3){
   const a=indices[i],b=indices[i+1],c=indices[i+2];
-  if(!missingNormals.has(a)&&!missingNormals.has(b)&&!missingNormals.has(c))continue;
+  if(!normalRepairs.has(a)&&!normalRepairs.has(b)&&!normalRepairs.has(c))continue;
   const u=[0,1,2].map(k=>vertices[b*16+k]-vertices[a*16+k]);
   const v=[0,1,2].map(k=>vertices[c*16+k]-vertices[a*16+k]);
   const outward=[u[2]*v[1]-u[1]*v[2],u[0]*v[2]-u[2]*v[0],u[1]*v[0]-u[0]*v[1]];
-  for(const index of [a,b,c])if(missingNormals.has(index))for(let k=0;k<3;k++)vertices[index*16+6+k]+=outward[k];
+  for(const index of [a,b,c]){
+   const repair=normalRepairs.get(index);
+   if(repair)for(let k=0;k<3;k++)repair.sum[k]+=outward[k];
+  }
+ }
+ for(const [index,{mix,sum}] of normalRepairs){
+  const repairedLength=Math.hypot(...sum);
+  if(!repairedLength)continue;
+  const start=index*16+6;
+  const originalLength=Math.hypot(...vertices.subarray(start,start+3))||1;
+  for(let k=0;k<3;k++)vertices[start+k]=vertices[start+k]*(1-mix)/originalLength+sum[k]*mix/repairedLength;
  }
  return sharedMesh={vertices,indices,skin,eye,baseCount:count,baseIndexCount:indices.length};
 }

@@ -53,6 +53,18 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
   if(cross.reduce((dot,n,k)=>dot+n*(rest[a+6+k]+rest[b+6+k]+rest[c+6+k]),0)>0)opposed+=size;
  }
  assert(opposed/area<.015,'the texture-seamed neural mesh agrees with the clockwise WebGL convention');
+ const dorsalHeight=z=>{
+  let height=-Infinity;
+  for(let i=0;i<rest.length;i+=16){
+   if(Math.abs(rest[i])<.075&&Math.abs(rest[i+2]-z)<.011)height=Math.max(height,rest[i+1]);
+  }
+  return height;
+ };
+ const shoulderHeight=dorsalHeight(.10);
+ assert(Number.isFinite(shoulderHeight),'dorsal profile reaches the shoulders');
+ for(const z of [.16,.18,.20,.22,.24]){
+  assert(dorsalHeight(z)>=shoulderHeight-.03,`nape keeps its volume at z=${z} in the forward-facing bind`);
+ }
  review.x=review.y=review.z=review.yaw=0;
  for(const mode of ['walk','sit','groom','stretch','sleep','purr']){
   review.age=.7;poseEmy(review,{mode,phase:.7,walking:mode==='walk'});
