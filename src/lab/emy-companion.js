@@ -101,8 +101,8 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
     if(turnTravel)mode='walk';
    }
   }
-  const maxYaw=cat.parts[0]?.box.emySpec.neural?.42:.72;
-  headYaw=Math.max(-maxYaw,Math.min(maxYaw,headYaw));
+  // Preserve the wrapped target angle until poseEmy applies its continuous response.
+  if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
  companion.turningToPlayer=turnTravel>0;
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
