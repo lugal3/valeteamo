@@ -1,0 +1,23 @@
+name: Emy — integración y regresiones
+on:
+  push:
+    branches: [correccion-emy]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        command: ['npm test', 'npm run test:perf', 'npm run build']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.command }}

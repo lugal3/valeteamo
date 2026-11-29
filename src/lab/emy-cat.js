@@ -114,6 +114,13 @@ function neuralGroomCycle(phase,reduced){
 }
 export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
+ // Cinematics also send a leap object during grounded running. Treat an
+ // inactive rescue payload as normal gait, but never plant paws in flight.
+ if(neural&&leap&&['idle','walk'].includes(mode)&&!leap.airborne&&
+    !(leap.compression>0||leap.grip>0||leap.strike>0))leap=undefined;
+ if(neural&&leap?.airborne)walking=false;
+ // Resting on a narrow tread is an upright stance, not a floor curl.
+ if(neural&&stair&&!leap&&['sit','sleep','groom','stretch'].includes(mode))mode='idle';
  // An ordinary leap has its own pose clock, never a walking contact cycle.
  const neuralLeap=neural&&leap&&(mode==='leap'||mode==='jump');
  if(neuralLeap)walking=false;
@@ -309,7 +316,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]=.025*moodMotion.sway*moodMotion.fear;
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,moodMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,moodMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -342,12 +349,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    }
   }else if(['head','eye','lid','tongue'].includes(joint)){
    p=rotateEmy(base,...headRotation).map((v,i)=>v+headPosition[i]);rot=[...headRotation];rot[2]+=box.emySpec.roll||0;
-   if(live&&walking&&part.id==='philtrum'){
-    // While the body blends into the gait, keep a carried key at the blended mouth.
-    const head=cat.parts[0].box.emySkinFrames[EMY_SKIN_BONES.length],origin=EMY_NEURAL_BIND.head;
-    const local=base.map((v,i)=>v+origin[i]);
-    p=local.map((_,i)=>head[i]*local[0]+head[i+3]*local[1]+head[i+6]*local[2]+head[i+9]);
-   }
+   // All neural face attachments are synchronized below to the actual
+   // blended skin head and rendered root, including the carried key.
    if(part.id.startsWith('concha')){rot[1]+=turn;rot[0]+=.35*flatten;rot[2]+=(base[0]<0?1:-1)*.18*flatten;}
    if(joint==='eye')scale=blink?[.001,.001,.001]:[1,eyes,1];
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
@@ -408,11 +411,27 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   // Toe offsets retain the original spacing, without affecting the foot rig.
   if(joint.endsWith('-toe')){const side=joint.includes('-1')?-1:1;p[0]=l.legs[joint.slice(0,-4)].paw[0]+base[0]-side*.10;}
   if(neural)scale=scale.map(v=>v*size);
-  const desired={pos:root(p),rot:[rot[0],rot[1]+cat.yaw,rot[2]],scale};
+  let desired={pos:root(p),rot:[rot[0],rot[1]+cat.yaw,rot[2]],scale};
+  const attached=neural&&['head','eye','lid','tongue'].includes(joint);
+  if(attached){
+   const coat=cat.parts[0].box,frame=coat.emySkinFrames[EMY_SKIN_BONES.length];
+   const origin=EMY_NEURAL_BIND.head;
+   // Express the authored point in head-local space, then transform by
+   // the actual blended skin matrix, not the new target's head transform.
+   const d=p.map((v,k)=>v-headPosition[k]);
+   const axes=[[1,0,0],[0,1,0],[0,0,1]].map(v=>rotateEmy(v,...headRotation));
+   const local=axes.map((axis,k)=>origin[k]+axis.reduce((sum,v,i)=>sum+v*d[i],0));
+   const posed=local.map((_,k)=>frame[k]*local[0]+frame[k+3]*local[1]+frame[k+6]*local[2]+frame[k+9]);
+   const skin=coat.emyPose,world=rotateEmy(posed.map((v,k)=>v*skin.scale[k]),...skin.rot);
+   const x=[frame[0],frame[1],frame[2]],y=[frame[3],frame[4],frame[5]],z=[frame[6],frame[7],frame[8]];
+   const pitch=Math.atan2(-z[1],Math.hypot(z[0],z[2]));
+   const yaw=Math.atan2(z[0],z[2]),roll=Math.atan2(x[1],y[1]);
+   desired={pos:world.map((v,k)=>v+skin.pos[k]),rot:[pitch,yaw+skin.rot[1]+(joint==='tongue'?EMY_FACE_YAW:0),roll],scale};
+  }
   const old=box.emyPose;
-  box.emyPose=blend<1?{pos:lerp(old.pos,desired.pos,blend),rot:lerp(old.rot,desired.rot,blend),scale:lerp(old.scale,desired.scale,blend)}:desired;
+  box.emyPose=!attached&&blend<1?{pos:lerp(old.pos,desired.pos,blend),rot:lerp(old.rot,desired.rot,blend),scale:lerp(old.scale,desired.scale,blend)}:desired;
   // Yaw wraps at ±pi. Blend across the seam without spinning the face or tail.
-  if(blend<1){
+  if(!attached&&blend<1){
    const turn=desired.rot[1]-old.rot[1];
    box.emyPose.rot[1]=old.rot[1]+Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
   }

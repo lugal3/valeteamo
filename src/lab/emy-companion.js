@@ -644,7 +644,12 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   cat.yaw=start.yaw+deltaAngle(start.yaw,-Math.PI/2)*smooth(t/.42);
   companion.lidAmount=smooth(t/.42)*(1-smooth((t-1.73)/.52));
   const mode=t<.40?'idle':t<1.20?'jump':'sleep';
-  poseEmy(cat,{mode,phase:cat.age,blend:1-Math.exp(-23*dt)});
+  const neural=!!cat.parts[0]?.box.emySpec.neural;
+  // The trunk arc is authored by the scene. Reuse the new joint poses
+  // without altering its route, lid, timing, or collision dimensions.
+  const flight=Math.max(0,Math.min(1,(t-.40)/.80));
+  const leap=neural&&mode==='jump'?{flight,airborne:flight>0&&flight<1,compression:0}:undefined;
+  poseEmy(cat,{mode,leap,phase:cat.age,blend:1-Math.exp(-23*dt)});
   if(t>=2.25){
    companion.stage='trunk';
    setVisibility(companion,true);

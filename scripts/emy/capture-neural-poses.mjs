@@ -64,14 +64,17 @@ try{
    }
    return reports;
   };
-  window.captureEmy=({mode,phase,angle,elevation,distance,leap,flash,shot,portrait=false})=>{
-   cat.age=phase;cat.alarm=mode==='alert'?(leap?.alarm??.9):0;
+  window.captureEmy=({mode,phase,angle,elevation,distance,leap,flash,shot,portrait=false,rescue=false})=>{
+   if(rescue){
+    mode='idle';
+   }
+   cat.age=phase;cat.alarm=rescue?(leap?.alarm??0):mode==='alert'?(leap?.alarm??.9):0;
    cat.earFlatten=cat.alarm*.85;cat.earTurn=cat.alarm*.32;
    cat.darkEyes=mode==='alert';cat.walkTravel=phase*.48;
    cat.lastFootRoot=cat.footContacts=null;
    // The leap review displays the actor's arc above the same floor.
    const u=leap?.flight??0;
-   cat.y=mode==='leap'&&leap?.airborne?4*.38*u*(1-u):0;
+   cat.y=rescue?(leap?.height??0):mode==='leap'&&leap?.airborne?4*.38*u*(1-u):0;
    poseEmy(cat,{mode,phase,activityAge:mode==='stretch'?15+phase:null,walking:mode==='walk',reduced:false,blend:1,leap:mode==='alert'?undefined:leap});
    const h=cat.y+(portrait?.49:mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33);
    const horizontal=distance*Math.cos(elevation),targetZ=portrait?.38:0;
@@ -128,6 +131,8 @@ try{
  }
  // Matched facial views with a fixed camera target and three light levels.
  // Include actual darkness, flashlight-only, and the existing review light.
+ // Capture the special rescue using its actual authored beat sampler,
+ // and the shared under-bed compressed pose using the real rig.
  const lights=[['room',0,0],['flash',.70,0],['review',.35,.75]];
  for(const [mode,phase] of [['idle',1],['idle',4.51],['purr',1],['alert',1],['groom',.58]]){
   for(const [name,flash,shot] of lights){
@@ -138,6 +143,22 @@ try{
     await writeFile(resolve(output,file),Buffer.from(data.split(',')[1],'base64'));
     manifest.captures.push({file,...options});
    }
+  }
+ }
+ const {sampleEmergencyRescue,EMY_RESCUE_BEATS}=await import('../../src/lab/emy-emergency-shot.js');
+ const point=(x,z)=>({x,y:0,z});
+ // Synthetic clear stage only for pose review; the gameplay route suite
+ // independently checks actual collision-safe rescue stages.
+ const stage={kitty:point(0,0),foe:point(0,.8),recoil:point(0,1.2),start:point(-1,0),takeoff:point(-.6,.5),hit:point(-.3,.7),land:point(-.7,0),guard:point(-.5,0),safe:point(0,-.3),side:1,angle:0,arc:2.9,compact:false};
+ for(const phase of [EMY_RESCUE_BEATS.plant,1.12,1.32,1.55,EMY_RESCUE_BEATS.impact,1.85,2.1,2.29,2.5,3.24]){
+  const p=sampleEmergencyRescue(phase,stage).cat;
+  const leap={compression:p.compression,flight:p.flight,airborne:p.airborne,grip:p.pawGrip,rake:p.rake,strike:p.strike,alarm:p.alarm,height:p.y};
+  for(const [view,angle] of views){
+   const options={mode:'idle',phase,angle,elevation:.14,distance:1.22,leap,flash:.35,shot:.75,rescue:true};
+   const file='rescue-'+phase+'-'+view+'.png';
+   const data=await page.evaluate(opts=>window.captureEmy(opts),options);
+   await writeFile(resolve(output,file),Buffer.from(data.split(',')[1],'base64'));
+   manifest.captures.push({file,...options});
   }
  }
  if(manifest.errors.length)throw Error(manifest.errors.join('\n'));

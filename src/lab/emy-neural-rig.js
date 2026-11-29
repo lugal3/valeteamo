@@ -355,11 +355,17 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
   }
   jumpPose={bodyShift,pitch,rise,land,arc};
  }
+ // Defensive pounces retain their strike/grip targets, but the same
+ // two-segment solver also protects the anatomy during grounded windup
+ // and impact. Never change the scripted trajectory or cue timing.
  // The rescue leap and legacy dodge preset must not stretch the scanned
  // limbs even when their legacy offsets are combined. Keep the paws' target
  // directions and preserve the authored bend instead of scaling segments.
- if(!jumpPose&&(mode==='jump'||leap?.airborne||leap?.grip>0)){
-  for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
+ if(!jumpPose&&!lowPose&&(mode==='jump'||leap?.airborne||leap?.grip>0||leap?.compression>0)){
+  for(const [key,leg] of Object.entries(legs)){
+   if(leap&&!leap.airborne&&leap.compression>0)fitNeuralWalkingLeg(leg,EMY_NEURAL_BIND.legs[key]);
+   else fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.04);
+  }
  }
  return {...pose,head,legs,walkPose,groomMotion,jumpPose,lowPose,moodMotion};
 }

@@ -403,7 +403,7 @@ void main(){
   float wrap=.5+.5*dot(surfaceNormal,normalize(vec3(-.45,.8,.6)));
   float form=.74+.26*wrap;
   vec3 shotLight=uShot*vec3(.94,.88,.81)*form;
-  float direct=.30+.70*max(0.0,dot(surfaceNormal,-direction));
+  float direct=.48+.52*max(0.0,dot(surfaceNormal,-direction));
   vec3 light=coatAmbient*form+shotLight
    +beam*direct*vec3(.98,.96,.91)+warmth*vec3(1.0,.86,.69);
 
