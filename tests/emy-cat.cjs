@@ -53,10 +53,25 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
   if(cross.reduce((dot,n,k)=>dot+n*(rest[a+6+k]+rest[b+6+k]+rest[c+6+k]),0)>0)opposed+=size;
  }
  assert(opposed/area<.015,'the texture-seamed neural mesh agrees with the clockwise WebGL convention');
- // The rig's neutral surface must match the textured GLB, including the nape.
+ // Corrected rest geometry intentionally differs from the original scan
+ // only around the neck and head. Preserve vertex order, UVs, topology
+ // and the unmodified lower body; bound displacement of the edited area.
  const {EMY_NEURAL}=await import('../src/lab/assets/emy/neural-bind.js');
  const source=new Float32Array(Uint8Array.from(Buffer.from(EMY_NEURAL.attributes,'base64')).buffer);
- for(let i=0;i<source.length/8;i++)for(let k=0;k<3;k++)assert.equal(rest[i*16+k],source[i*8+k]);
+ const originalIndices=new Uint16Array(Uint8Array.from(Buffer.from(EMY_NEURAL.indices,'base64')).buffer);
+ assert.equal(rest.length/16,source.length/8);
+ assert.deepEqual(indices,originalIndices,'original triangle topology');
+ let edited=0;
+ for(let i=0;i<source.length/8;i++){
+  const p=source.subarray(i*8,i*8+3),q=rest.subarray(i*16,i*16+3);
+  const delta=Math.hypot(...q.map((v,k)=>v-p[k]));
+  assert(Number.isFinite(delta)&&delta<.18,'localized rest correction remains bounded');
+  if(p[1]<=.22||p[2]<=.03)assert(delta<1e-6,'lower body and tail remain unchanged');
+  if(delta>1e-6)edited++;
+  assert.equal(rest[i*16+9],source[i*8+6],'U unchanged');
+  assert.equal(rest[i*16+10],source[i*8+7],'V unchanged');
+ }
+ assert(edited>0&&edited<source.length/16,'localized correction, not a whole-model rotation');
  assert.deepEqual(coat.emyPose.scale,[1.13,1.13,1.13],'13% uniform scale around the floor root');
  review.x=review.y=review.z=review.yaw=0;
  for(const mode of ['walk','sit','groom','stretch','sleep','purr']){
@@ -83,19 +98,27 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
  const level=muzzle()[1];
  poseEmy(review,{lookUp:.75});
  assert(muzzle()[1]>level+.032&&muzzle()[1]<level+.05,'looking up raises the muzzle within an anatomical range');
- // Grooming keeps the lifted paw in the same position relative to the
- // character's own animated mouth, even with a different bind stance.
- const legacy=createHouse('ground',{neuralEmy:false}).emy;
- legacy.x=legacy.y=legacy.z=legacy.yaw=0;
- for(const phase of [.25,.7,1.05]){
-  poseEmy(legacy,{mode:'groom',phase});
-  poseEmy(review,{mode:'groom',phase});
-  const offset=cat=>{
-   const mouth=cat.parts.find(part=>part.id==='philtrum').box.emyPose.pos;
-   return cat.landmarks.legs['front-1'].paw.map((v,i)=>v-mouth[i]);
-  };
-  assert(offset(review).every((v,i)=>Math.abs(v-1.13*offset(legacy)[i])<.00001),'grooming paw stays at the mouth');
- }
+ // A full grooming cycle now returns to support; it is deliberately
+ // different from the legacy sculpt's continuously elevated paw.
+ poseEmy(review,{mode:'groom',phase:0});
+ const restPaw=review.landmarks.legs['front-1'].paw.slice();
+ const distanceToMouth=()=>length(review.landmarks.legs['front-1'].paw,muzzle());
+ const floorDistance=distanceToMouth();
+ poseEmy(review,{mode:'groom',phase:.58});
+ assert(review.landmarks.legs['front-1'].paw[1]>restPaw[1]+.08,'groom lifts the paw');
+ assert(distanceToMouth()<floorDistance,'groom brings the paw toward the mouth');
+ poseEmy(review,{mode:'groom',phase:2.4});
+ assert(length(review.landmarks.legs['front-1'].paw,restPaw)<1e-6,'groom returns the paw to support');
+ // Verify actual blended mouth attachment against the rendered skin frame.
+ const {EMY_SKIN_BONES}=await import('../src/lab/emy-sculpt.js');
+ const {rotateEmy}=await import('../src/lab/emy-surface.js');
+ poseEmy(review,{mode:'idle'});
+ poseEmy(review,{mode:'sit',dt:1/60,blend:.25});
+ const frame=coat.emySkinFrames[EMY_SKIN_BONES.length],skin=coat.emyPose;
+ const point=EMY_NEURAL_BIND.head.map((v,k)=>v+EMY_NEURAL_BIND.mouth[k]);
+ const local=point.map((_,k)=>(frame[k]*point[0]+frame[k+3]*point[1]+frame[k+6]*point[2]+frame[k+9])*skin.scale[k]);
+ const expected=rotateEmy(local,...skin.rot).map((v,k)=>v+skin.pos[k]);
+ assert(length(muzzle(),expected)<1e-6,'mouth follows rendered head during blend');
  const readCoat=()=>geometry([coat]).vertices;
  review.age=0;poseEmy(review);
  const neutral=readCoat();

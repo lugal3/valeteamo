@@ -364,7 +364,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  if(!jumpPose&&!lowPose&&(mode==='jump'||leap?.airborne||leap?.grip>0||leap?.compression>0)){
   for(const [key,leg] of Object.entries(legs)){
    if(leap&&!leap.airborne&&leap.compression>0)fitNeuralWalkingLeg(leg,EMY_NEURAL_BIND.legs[key]);
-   else fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.04);
+   else fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1);
   }
  }
  return {...pose,head,legs,walkPose,groomMotion,jumpPose,lowPose,moodMotion};

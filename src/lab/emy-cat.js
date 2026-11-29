@@ -169,8 +169,12 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   const {compression,flight,airborne,strike=0,grip=0,rake=0}=leap;
   // A defensive pounce leads with the paws; retract the muzzle and keep
   // the neck behind the contact plane. No new meshes or bone allocation.
-  l.head[2]-=.145*grip+.065*strike;l.head[1]-=.065*grip;
-  l.headRot[0]+=.20*grip;l.body[2]-=.045*grip;
+  // The scan has a shorter neck and forelimb reach than the sculpt.
+  // Keep the existing rescue cues and root arc; avoid stacking three
+  // large offsets on the same front paws at the point of contact.
+  const reach=neural?.64:1;
+  l.head[2]-=reach*(.145*grip+.065*strike);l.head[1]-=.065*grip*reach;
+  l.headRot[0]+=.20*grip*reach;l.body[2]-=.045*grip*reach;
   l.body[1]-=.105*compression;l.head[1]-=.13*compression;
   l.headRot[0]+=.18*compression;
   for(const [name,leg] of Object.entries(l.legs)){
@@ -179,17 +183,17 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(airborne){
     const tuck=Math.sin(Math.PI*flight);
     leg.paw[1]+=(front?.13:.18)*tuck;
-    leg.paw[2]+=(front?.18:-.08)*tuck;
+    leg.paw[2]+=(front?.18*reach:-.08)*tuck;
     leg.knee[1]+=.065*tuck;
     // The near front paw leads the strike; the other supports the body.
     // Optional channel is zero for the existing companion vent jumps.
     if(front&&strike>0){const lead=name.endsWith('-1')?1:.62;
-     leg.paw[2]+=.14*strike*lead;leg.paw[1]+=.045*strike*lead;
+     leg.paw[2]+=.14*strike*lead*reach;leg.paw[1]+=.045*strike*lead*reach;
      leg.knee[2]+=.06*strike*lead;
     }
     if(front&&grip>0){
      const active=name.endsWith('-1')?rake:1-rake;
-     leg.paw[2]+=.14*grip+.035*grip*active;
+     leg.paw[2]+=reach*(.14*grip+.035*grip*active);
      leg.paw[1]+=.09*grip-.09*grip*active;
      leg.paw[0]+=(name.endsWith('-1')?-1:1)*.018*grip;
      leg.knee[2]+=.045*grip;
