@@ -42,16 +42,19 @@ function correctedRestPosition(p){
  const [hx,hy,hz]=EMY_NEURAL_BIND.head;
  const [px,y,pz]=p;
  const collarFade=1-smooth(.37,.45,y);
- const angle=REST_CORRECTION*smooth(.26,.45,y)*smooth(.03,.24+.07*collarFade,pz);
+ const angle=REST_CORRECTION*smooth(.26,.45,y)*smooth(.03,.24+.05*collarFade,pz);
  const q=rotateEmy([px-hx,y-hy,pz-hz],0,angle,0).map((v,k)=>v+EMY_NEURAL_BIND.head[k]);
- const collar=smooth(.24,.33,y)*(1-smooth(.37,.46,y))*smooth(.08,.20,pz);
- q[0]-=.12*collar*Math.max(0,q[0]-hx);
+ // Recenter the collar over a broader vertical band rather than pinching
+ // only its right edge. Symmetric width adjustment preserves fur flow;
+ // the small translation cancels the asymmetric twist displacement.
+ const collar=smooth(.22,.32,y)*(1-smooth(.39,.465,y))*smooth(.035,.15,pz);
+ q[0]-=collar*(.19*(q[0]-hx)+.012);
  q[2]-=.012*collar*smooth(.25,.44,pz);
  return q;
 }
 function correctedRest(p,n){
  const q=correctedRestPosition(p);
- if(p[1]<=.24||p[2]<=.03)return {p:q,n};
+ if(p[1]<=.22||p[2]<=.03)return {p:q,n};
  // Transform the normals by the cofactor of the local deformation
  // Jacobian (central differences), including the collar adjustment.
  const eps=.00005;
