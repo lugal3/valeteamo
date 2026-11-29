@@ -139,7 +139,33 @@ export function emyNeuralSurface(){
  return sharedMesh={vertices,indices,skin,eye,baseCount:count,baseIndexCount:indices.length};
 }
 
-export function emyNeuralLandmarks(pose,rotation,rotate){
+// Solve a two-segment limb in the existing bend plane, preserving the
+// scanned leg lengths instead of stretching the skin to an unreachable paw.
+function fitNeuralLeg(leg,bind,stretch=1.06){
+ const sub=(a,b)=>a.map((v,i)=>v-b[i]),len=v=>Math.hypot(...v);
+ const upper=len(sub(bind.knee,bind.hip)),lower=len(sub(bind.paw,bind.knee));
+ const reach=sub(leg.paw,leg.hip),raw=len(reach);
+ if(raw<1e-6)return;
+ const axis=reach.map(v=>v/raw);
+ const distance=Math.max(Math.abs(upper-lower)+.002,Math.min(raw,(upper+lower)*stretch));
+ const factor=Math.max(1,distance/(upper+lower)*1.002);
+ const a=upper*factor,b=lower*factor;
+ const along=(a*a-b*b+distance*distance)/(2*distance);
+ const height=Math.sqrt(Math.max(0,a*a-along*along));
+ let bend=sub(leg.knee,leg.hip);
+ const dot=bend.reduce((sum,v,k)=>sum+v*axis[k],0);
+ bend=bend.map((v,k)=>v-dot*axis[k]);
+ if(len(bend)<1e-6){
+  const ref=sub(bind.knee,bind.hip),d=ref.reduce((sum,v,k)=>sum+v*axis[k],0);
+  bend=ref.map((v,k)=>v-d*axis[k]);
+ }
+ if(len(bend)<1e-6){const ref=Math.abs(axis[1])<.9?[0,1,0]:[0,0,1];const d=ref.reduce((sum,v,k)=>sum+v*axis[k],0);bend=ref.map((v,k)=>v-d*axis[k]);}
+ const norm=len(bend);
+ leg.paw=leg.hip.map((v,k)=>v+axis[k]*distance);
+ leg.knee=leg.hip.map((v,k)=>v+axis[k]*along+bend[k]/norm*height);
+}
+
+export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
@@ -165,12 +191,19 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
  // Copy the authored paw-to-mouth relationship when Emy licks her paw.
  // The generic stance offset would carry the staggered front paw past it.
  if(pose.groom){
-  const oldMouth=rotate([0,-.063,.160],...rotation).map((v,k)=>v+pose.head[k]);
   const mouth=rotate(EMY_NEURAL_BIND.mouth,...rotation).map((v,k)=>v+head[k]);
   const lead=legs['front-1'];
-  const paw=emyRetarget(pose.legs['front-1'].paw,oldMouth,mouth);
-  lead.knee=lead.knee.map((v,k)=>v+(paw[k]-lead.paw[k])*.5);
-  lead.paw=paw;
+  // The paw pad approaches the mouth from below, not through the face.
+  const towardHip=lead.hip.map((v,k)=>v-mouth[k]);
+  const length=Math.hypot(...towardHip)||1;
+  lead.paw=mouth.map((v,k)=>v+.045*towardHip[k]/length);
+  fitNeuralLeg(lead,EMY_NEURAL_BIND.legs['front-1'],1.06);
+ }
+ // The vent/rescue leap and the dodge preset must not stretch the scanned
+ // limbs even when their legacy offsets are combined. Keep the paws' target
+ // directions and preserve the authored bend instead of scaling segments.
+ if(mode==='jump'||leap?.airborne||leap?.grip>0){
+  for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
  return {...pose,head,legs};
 }
