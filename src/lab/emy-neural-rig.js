@@ -201,6 +201,26 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
  // The longer reconstructed ruff needs more clearance from the shoulders
  // when the cat sits back or lifts a paw.
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
+ if(mode==='sit'&&!leap){
+  // A weight-bearing seated pose for this scan: shoulders above the
+  // forepaws, pelvis lowered, hocks folded in front of the hindquarters.
+  // Other seated actions keep their own landmarks until their polish pass.
+  const breath=pose.body[1]-.32;
+  head.splice(0,3,.014,.463+breath*.5,.354);
+  for(const [key,leg] of Object.entries(legs)){
+   const bind=EMY_NEURAL_BIND.legs[key],front=key.startsWith('front'),side=key.endsWith('-1')?-1:1;
+   if(front){
+    leg.hip=[side*.074,.313+breath*.4,side<0?.222:.174];
+    leg.paw=[side*.063,.028,side<0?.294:.247];
+    leg.knee=[side*.070,.165,leg.hip[2]-.025];
+   }else{
+    leg.hip=[side*.087,.149,bind.hip[2]-.023];
+    leg.paw=[side*.085,.028,bind.hip[2]+.074];
+    leg.knee=[side*.092,.125,leg.hip[2]+.13];
+   }
+   fitNeuralLeg(leg,bind,1.0);
+  }
+ }
  // Copy the authored paw-to-mouth relationship when Emy licks her paw.
  // The generic stance offset would carry the staggered front paw past it.
  if(pose.groom){
@@ -229,6 +249,13 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
    [.010,.201+breath*.7,.173],[.014,.202+breath*.5,.255],[.014,.165+breath*.5,.297]];
   const scales=[[1.03,.94,1],[1,.96,1],[1,.96,1],[1,1,1],[1,1,1]];
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[0,0,0],scales[i],EMY_NEURAL_BIND.centers[i],rotate);
+ }
+ if(mode==='sit'){
+  const breath=l.body[1]-.32;
+  const centers=[[.004,.242+breath*.7,.017],[-.023,.156,-.135],
+   [.010,.318+breath*.5,.175],[.014,.382+breath*.5,.267],[.014,.293+breath*.5,.284]];
+  const pitch=[-.25,0,-.08,-.05,0];
+  for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[pitch[i],0,0],unit,EMY_NEURAL_BIND.centers[i],rotate);
  }
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));
  for(const [side,hinge] of earBind.entries()){
