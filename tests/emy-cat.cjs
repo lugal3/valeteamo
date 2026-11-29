@@ -53,18 +53,11 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
   if(cross.reduce((dot,n,k)=>dot+n*(rest[a+6+k]+rest[b+6+k]+rest[c+6+k]),0)>0)opposed+=size;
  }
  assert(opposed/area<.015,'the texture-seamed neural mesh agrees with the clockwise WebGL convention');
- const dorsalHeight=z=>{
-  let height=-Infinity;
-  for(let i=0;i<rest.length;i+=16){
-   if(Math.abs(rest[i])<.075&&Math.abs(rest[i+2]-z)<.011)height=Math.max(height,rest[i+1]);
-  }
-  return height;
- };
- const shoulderHeight=dorsalHeight(.10);
- assert(Number.isFinite(shoulderHeight),'dorsal profile reaches the shoulders');
- for(const z of [.16,.18,.20,.22,.24]){
-  assert(dorsalHeight(z)>=shoulderHeight-.03,`nape keeps its volume at z=${z} in the forward-facing bind`);
- }
+ // The rig's neutral surface must match the textured GLB, including the nape.
+ const {EMY_NEURAL}=await import('../src/lab/assets/emy/neural-bind.js');
+ const source=new Float32Array(Uint8Array.from(Buffer.from(EMY_NEURAL.attributes,'base64')).buffer);
+ for(let i=0;i<source.length/8;i++)for(let k=0;k<3;k++)assert.equal(rest[i*16+k],source[i*8+k]);
+ assert.deepEqual(coat.emyPose.scale,[1.13,1.13,1.13],'13% uniform scale around the floor root');
  review.x=review.y=review.z=review.yaw=0;
  for(const mode of ['walk','sit','groom','stretch','sleep','purr']){
   review.age=.7;poseEmy(review,{mode,phase:.7,walking:mode==='walk'});
@@ -87,7 +80,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
    const mouth=cat.parts.find(part=>part.id==='philtrum').box.emyPose.pos;
    return cat.landmarks.legs['front-1'].paw.map((v,i)=>v-mouth[i]);
   };
-  assert(offset(review).every((v,i)=>Math.abs(v-offset(legacy)[i])<.00001),'grooming paw stays at the mouth');
+  assert(offset(review).every((v,i)=>Math.abs(v-1.13*offset(legacy)[i])<.00001),'grooming paw stays at the mouth');
  }
  const readCoat=()=>geometry([coat]).vertices;
  review.age=0;poseEmy(review);

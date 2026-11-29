@@ -155,7 +155,7 @@ const assert=require('node:assert/strict');
     const worldPaw=[walker.x+direction*paw[0],walker.y+paw[1],walker.z+direction*paw[2]];
     assert(Math.hypot(worldPaw[0]-anchor.x,worldPaw[1]-anchor.y,worldPaw[2]-anchor.z)<1e-6,'no sliding on the stair tread');
     const tread=Math.ceil((stairHeight(anchor.x,anchor.z)-1e-7)/step)*step+.02;
-    assert(Math.abs(anchor.y-tread-EMY_NEURAL_BIND.legs[key].paw[1])<1e-6,'paw rests on the visible carpeted tread');
+    assert(Math.abs(anchor.y-tread-1.13*EMY_NEURAL_BIND.legs[key].paw[1])<1e-6,'paw rests on the visible carpeted tread');
     if(paw[1]<0)belowRoot=true;
     contacts++;
    }

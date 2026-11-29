@@ -33,7 +33,7 @@ async function main() {
    const cat = world.emy;
    Object.assign(cat, { x: 6.25, y: 0, z: 9.6, yaw: 0, age: 1 });
    poseEmy(cat, { reduced: true });
-   const dx = .12, dz = 1.13, dy = .66;
+   const dx = 1.28, dz = .48, dy = 1.03;
    const camera = {
     x: cat.x + dx, y: cat.y + dy, z: cat.z + dz,
     yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(.37 - dy, Math.hypot(dx, dz)),
@@ -62,6 +62,8 @@ async function main() {
     if (gl.getError() !== gl.NO_ERROR) throw Error('Emy material produced a WebGL error');
     return pixels;
    }
+   // An unpowered room isolates ambient light from the flashlight.
+   renderer.fixtures = [];
    const frames = [];
    for (const quality of ['low', 'medium']) {
     renderer.quality = quality;
@@ -79,18 +81,23 @@ async function main() {
     const width = renderer.canvas.width;
     const delta = (a, b, i) => Math.max(...[0, 1, 2].map(k => Math.abs(a[i+k] - b[i+k])));
     const luminance = (rgb, i) => .299*rgb[i] + .587*rgb[i+1] + .114*rgb[i+2];
-    let count = 0, sum = 0, clipped = 0, shadowSpots = 0, golden = 0;
+    const values = [];
+    let count = 0, sum = 0, lit = 0, clipped = 0, shadowSpots = 0, golden = 0;
     for (let i = (width+1)*4; i < unshadowed.length-(width+1)*4; i += 4) {
      // Select only the inside of the visible cat, away from background edges.
      if ([0, -4, 4, -width*4, width*4].some(offset => delta(background, unshadowed, i+offset) < 8)) continue;
      count++;
      sum += luminance(ambient, i);
+     values.push(luminance(flashlight, i));
+     lit += values[values.length-1];
      if (Math.max(flashlight[i], flashlight[i+1], flashlight[i+2]) >= 248) clipped++;
      if (luminance(unshadowed, i) - luminance(flashlight, i) > 22) shadowSpots++;
      if (delta(blink, flashlight, i) > 10 && flashlight[i+1] - flashlight[i+2] > 16 &&
          Math.abs(flashlight[i] - flashlight[i+1]) < 17) golden++;
     }
-    frames.push({ quality, count, ambient: sum/count, clipped: clipped/count, shadowSpots: shadowSpots/count, golden });
+    values.sort((a,b)=>a-b);
+    const spread=values[Math.floor(count*.85)]-values[Math.floor(count*.15)];
+    frames.push({ quality, count, ambient: sum/count, lit: lit/count, spread, clipped: clipped/count, shadowSpots: shadowSpots/count, golden });
    }
    renderer.destroy();
    return frames;
@@ -99,7 +106,8 @@ async function main() {
   for (const frame of results) {
    console.log(frame);
    assert(frame.count > 800, 'The camera sees enough of Emy to measure her coat');
-   assert(frame.ambient > 85, 'Nearby coat remains readable without the flashlight');
+   assert(frame.ambient < 24 && frame.lit > frame.ambient*4, 'An unpowered room leaves the coat dark until lit');
+   assert(frame.spread > 38, 'The silver and dark regions remain distinct at game resolution');
    assert(frame.clipped < .01, 'The flashlight preserves highlights in Emy’s coat');
    assert(frame.shadowSpots < .10, 'Fine fur does not create a field of self-shadow specks');
    assert(frame.golden > 0, 'The golden iris remains visible and responds to the blink');

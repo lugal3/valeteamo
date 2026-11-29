@@ -1,3 +1,4 @@
+import {EMY_FACE_YAW} from './emy-neural-rig.js';
 import {poseEmy} from './emy-cat.js';
 import {emyStairPose} from './emy-motion.js';
 import {EMY_DISTRACT_SECONDS} from './emy-abilities.js';
@@ -77,7 +78,8 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
  let headYaw=0;
  const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
-  headYaw=deltaAngle(cat.yaw,Math.atan2(target.x-cat.x,target.z-cat.z));
+  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+  headYaw=deltaAngle(cat.yaw+faceYaw,Math.atan2(target.x-cat.x,target.z-cat.z));
   if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));

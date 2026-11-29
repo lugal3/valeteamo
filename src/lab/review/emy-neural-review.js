@@ -1,3 +1,4 @@
+import {EMY_FACE_YAW,EMY_NEURAL_SCALE} from '../emy-neural-rig.js';
 import {HouseRenderer} from '../renderer.js';
 import {installEmyModel,poseEmy} from '../emy-cat.js';
 
@@ -5,7 +6,7 @@ const canvas = document.querySelector('canvas');
 const status = document.querySelector('[role=status]');
 const action = document.querySelector('#action');
 const views = {
- face:{angle:.32, height:.10, distance:.48, center:[.014,.449,.354]},
+ face:{angle:EMY_FACE_YAW+.12, height:.10, distance:.48, center:[.014,.449,.354]},
  three:{angle:.91, height:.15, distance:.99, center:[0,.29,0]},
  side:{angle:Math.PI/2, height:.07, distance:1.02, center:[0,.29,0]},
 };
@@ -24,11 +25,12 @@ function start() {
   const head=cat.landmarks.head;
   const height=cat.visualMode==='sleep'?.16:['crouch','stretch'].includes(cat.visualMode)?.23:
    ['sit','groom','purr'].includes(cat.visualMode)?.33:camera.center[1];
-  const [x,y,z]=activeView==='face'?[head[0],head[1]+.022,head[2]+.015]:[camera.center[0],height,camera.center[2]];
-  const horizontal = camera.distance * Math.cos(camera.height);
+  const [x,y,z]=activeView==='face'?[head[0],head[1]+.022*EMY_NEURAL_SCALE,head[2]+.015*EMY_NEURAL_SCALE]:[camera.center[0],height,camera.center[2]].map(v=>v*EMY_NEURAL_SCALE);
+  const distance=camera.distance*EMY_NEURAL_SCALE;
+  const horizontal = distance * Math.cos(camera.height);
   renderer.render({
    x:x+Math.sin(camera.angle)*horizontal,
-   y:y+Math.sin(camera.height)*camera.distance,
+   y:y+Math.sin(camera.height)*distance,
    z:z+Math.cos(camera.angle)*horizontal,
    yaw:camera.angle+Math.PI,pitch:-camera.height,
   },.27,0,false,{reduced:true,shotLight:.75,
