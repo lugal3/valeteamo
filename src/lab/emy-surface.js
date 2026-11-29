@@ -176,7 +176,12 @@ export function writeEmySurface(out,start,box){
    nny/=1+eyeStretch;
   }
   if(box.bristle&&box.emySpec.neural&&py>.14&&py<.40){
-   const lift=.025*box.bristle*Math.sin(Math.PI*(py-.14)/.26);
+   // Piloerection follows the dorsal coat and plume, not the face,
+   // belly or front paws. Do not inflate the entire chest.
+   const dorsal=Math.max(0,Math.min(1,(nny+.12)/.8));
+   const back=Math.max(0,Math.min(1,(.23-pz)/.16));
+   const height=Math.sin(Math.PI*(py-.14)/.26);
+   const lift=.025*box.bristle*height*back*(.25+.75*dorsal);
    px+=nnx*lift;py+=nny*lift;pz+=nnz*lift;
   }
   if((box.earTurn||box.earFlatten)&&py>.09){

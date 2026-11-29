@@ -295,8 +295,21 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[1]=lift*(-.19+.16*wash);
   headRotation[2]=lift*(-.045-.12*wash);
  }
+ const moodMotion=neural&&!leap&&!walking&&['alert','purr'].includes(mode)?{
+  fear:Math.max(0,Math.min(1,fear)),
+  sway:reduced?0:Math.sin(phase*1.9),
+  breath:reduced?0:Math.sin(phase*2.8),
+  slowBlink:reduced?.35:.17+.70*smoothEmy((Math.cos(phase*1.65)-.15)/.75),
+ }:null;
+ if(moodMotion&&mode==='purr'){
+  headRotation[0]=-.085-.035*moodMotion.breath-(cat.lookUp||0)*.65;
+  headRotation[2]=.095+.045*moodMotion.sway;
+ }else if(moodMotion&&mode==='alert'){
+  headRotation[0]=-.065+.065*moodMotion.fear-(cat.lookUp||0)*.4;
+  headRotation[2]=.025*moodMotion.sway*moodMotion.fear;
+ }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,moodMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -307,7 +320,9 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(box.bristle!==alarm){box.bristle=alarm;box.emyRevision=(box.emyRevision||0)+1;}
    if(!neural)scale=[1+.32*alarm,1+.22*alarm,1+.035*alarm];
    else{
-    const closed=emyBlink(cat.age,mode,phase,l.sleep),glow=Number(!!cat.darkEyes),open=1+(.43*fear-(mode==='purr'?.35:0))*(1-closed);
+    const closed=moodMotion&&mode==='purr'?Math.max(emyBlink(cat.age,'idle',phase,false),moodMotion.slowBlink):emyBlink(cat.age,mode,phase,l.sleep);
+    const glow=Number(!!cat.darkEyes);
+    const open=1+(moodMotion?.28*fear-(mode==='purr'?.14:0):.43*fear-(mode==='purr'?.35:0))*(1-closed);
     const onTreads=!!stair&&live;
     if(box.emyOnTreads!==onTreads){box.emyOnTreads=onTreads;box.emyRevision=(box.emyRevision||0)+1;}
     if(box.emyClosed!==closed||box.emyGlow!==glow||box.emyOpen!==open){

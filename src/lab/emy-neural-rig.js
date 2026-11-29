@@ -186,7 +186,7 @@ function fitNeuralWalkingLeg(leg,bind){
  return delta;
 }
 
-export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null,groomMotion=null,lowMotion=null}={}){
+export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null,groomMotion=null,lowMotion=null,moodMotion=null}={}){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
@@ -237,7 +237,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  // The longer reconstructed ruff needs more clearance from the shoulders
  // when the cat sits back or lifts a paw.
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
- if((mode==='sit'||mode==='groom')&&!leap){
+ if((mode==='sit'||mode==='groom'||(mode==='purr'&&moodMotion))&&!leap){
   // A weight-bearing seated pose for this scan: shoulders above the
   // forepaws, pelvis lowered, hocks folded in front of the hindquarters.
   // Other seated actions keep their own landmarks until their polish pass.
@@ -255,6 +255,25 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
     leg.knee=[side*.092,.125,leg.hip[2]+.13];
    }
    fitNeuralLeg(leg,bind,1.0);
+  }
+ }
+ if(moodMotion&&mode==='purr'){
+  // Both front paws support the body. Purring is a relaxed head rub,
+  // not a suspended foreleg or a stretched legacy sitting posture.
+  head[0]+=.017*moodMotion.sway;
+  head[1]+=.009+.005*moodMotion.breath;
+  head[2]+=.012;
+ }
+ if(moodMotion&&mode==='alert'){
+  // Alert stance is grounded and ready to move, not a vertical chest lift.
+  const f=moodMotion.fear,breath=moodMotion.breath*.003;
+  head.splice(0,3,...EMY_NEURAL_BIND.head.map((v,k)=>v+(k===1?-.012*f+breath:k===2?-.019*f:0)));
+  for(const [key,leg] of Object.entries(legs)){
+   const bind=EMY_NEURAL_BIND.legs[key],front=key.startsWith('front'),side=key.endsWith('-1')?-1:1;
+   leg.hip=bind.hip.map((v,k)=>v+(k===1?-(front?.027:.021)*f:k===0?side*.006*f:0));
+   leg.paw=bind.paw.map((v,k)=>v+(k===0?side*.016*f:k===2?(front?.012:-.013)*f:0));
+   leg.knee=bind.knee.slice();
+   fitNeuralWalkingLeg(leg,bind);
   }
  }
  // The resting forepaw and pelvis stay on the seated support pose.
@@ -342,7 +361,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  if(!jumpPose&&(mode==='jump'||leap?.airborne||leap?.grip>0)){
   for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
- return {...pose,head,legs,walkPose,groomMotion,jumpPose,lowPose};
+ return {...pose,head,legs,walkPose,groomMotion,jumpPose,lowPose,moodMotion};
 }
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
@@ -354,7 +373,7 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   const scales=[[1.03,.94,1],[1,.96,1],[1,.96,1],[1,1,1],[1,1,1]];
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[0,0,0],scales[i],EMY_NEURAL_BIND.centers[i],rotate);
  }
- if(mode==='sit'||mode==='groom'){
+ if(mode==='sit'||mode==='groom'||(mode==='purr'&&l.moodMotion)){
   const breath=l.body[1]-.32;
   const centers=[[.004,.242+breath*.7,.017],[-.023,.156,-.135],
    [.010,.318+breath*.5,.175],[.014,.382+breath*.5,.267],[.014,.293+breath*.5,.284]];
@@ -366,7 +385,22 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
    centers[4][1]-=.015*lift;
    pitch[3]+=.10*lift;
   }
+  if(mode==='purr'&&l.moodMotion){
+   centers[0][1]+=.003*l.moodMotion.breath;
+   centers[3][0]+=.009*l.moodMotion.sway;
+   centers[3][1]+=.004*l.moodMotion.breath;
+   centers[4][1]+=.003*l.moodMotion.breath;
+  }
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[pitch[i],0,0],unit,EMY_NEURAL_BIND.centers[i],rotate);
+ }
+ if(mode==='alert'&&l.moodMotion){
+  const f=l.moodMotion.fear;
+  const drop=[.022,.021,.027,.020,.025];
+  for(let i=0;i<5;i++){
+   const rest=EMY_NEURAL_BIND.centers[i],center=rest.slice();
+   center[1]-=drop[i]*f;center[1]+=.003*l.moodMotion.breath;
+   frames[i]=emySkinMatrix(center,[0,0,0],unit,rest,rotate);
+  }
  }
  if(l.walkPose){
   const {fore,hind,pitch}=l.walkPose;
@@ -403,7 +437,10 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));
  for(const [side,hinge] of earBind.entries()){
   // First fold the ear in its own bind space, then carry it with the head.
-  const local = [flatten*.43,turn,(side===0?1:-1)*flatten*.18];
+  const mood=l.moodMotion;
+  const relaxed=mode==='purr'&&mood?(side===0?1:-1)*.055+.025*mood.sway:0;
+  const listening=mode==='alert'&&mood? .07*mood.sway*(side===0?1:-1)*mood.fear:0;
+  const local = [flatten*.43+(mode==='alert'&&mood?.fear?mood.fear*.10:0),turn+relaxed+listening,(side===0?1:-1)*flatten*.18];
   const columns=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>{
    const inFace=rotate(axis,0,-EMY_FACE_YAW,0);
    return rotate(faceVector(rotate(inFace,...local)),...rotation);
@@ -423,7 +460,21 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
  // resting poses, keeping its root attached to the posed pelvis.
  const lowPose=['sleep','sit','groom','crouch','purr'].includes(tailMode);
  let posed;
- if(lowPose){
+ if(tailMode==='alert'){
+  // Raise the plume using a length-preserving chain. Blend the scan's
+  // direction with an upright arc according to the same alarm signal.
+  posed=[posedRoot];
+  const amount=clamp(alarm),sway=.07*Math.sin(tick*2.0);
+  for(let i=1;i<=tailSegments;i++){
+   const rest=tailBind[i].map((v,k)=>v-tailBind[i-1][k]),len=Math.hypot(...rest);
+   const t=(i-.5)/tailSegments;
+   const angle=.95+1.42*t;
+   const target=[sway*t,Math.sin(angle),-Math.cos(angle)];
+   const d=rest.map((v,k)=>v/len*(1-amount)+target[k]*amount);
+   const n=Math.hypot(...d)||1;
+   posed.push(posed[i-1].map((v,k)=>v+len*d[k]/n));
+  }
+ }else if(lowPose){
   posed=[posedRoot];
   const curl=tailMode==='sleep'?3.05:tailMode==='crouch'?.35:2.05;
   const sway=['sit','groom','purr'].includes(tailMode)?.08*Math.sin(tick*1.05):0;
