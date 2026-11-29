@@ -398,15 +398,18 @@ void main(){
   // Fluffy fur Fresnel rim light (fuzzy halo around silhouette)
   vec3 viewDir=normalize(uEye-vWorld);
   float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
-  vec3 furRim=vec3(.88,.84,.76)*rim*(.30+.70*uShot);
+  // All detail terms follow incident illumination, including the
+  // shadowed flashlight contribution. No constant glow on dark fur.
+  float incident=clamp(beam+warmth+uShot,0.0,1.0);
+  vec3 furRim=vec3(.88,.84,.76)*rim*incident;
 
-  // Diffuse wrap scattering through hair volume
+  // Diffuse wrap scattering through hair volume.
   float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
-  vec3 scatter=vec3(.08,.07,.06)*pow(wrap,1.5);
+  vec3 scatter=vec3(.08,.07,.06)*pow(wrap,1.5)*incident;
 
-  // Specular eye glint & dark-adapted reflection
-  float iris=eye*(1.0-vColor.g);
-  float glint=iris*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),36.0);
+  // The eye highlight follows actual flashlight exposure and visibility.
+  float iris=eye*(1.0-clamp(vColor.g,0.0,1.0));
+  float glint=iris*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),36.0);
   float reflection=iris*vColor.b*.035*beam*max(0.0,dot(N,-direction));
 
   vec3 light=lighting+vec3(uShot*(wrap-.25)*.8)+scatter;
