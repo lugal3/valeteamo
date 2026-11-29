@@ -228,17 +228,35 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
  const pelvis=frames[1];
  const restRoot=tailBind[0];
  const posedRoot=restRoot.map((_,k)=>pelvis[k]*restRoot[0]+pelvis[k+3]*restRoot[1]+pelvis[k+6]*restRoot[2]+pelvis[k+9]);
- // The long plume needs a tighter curl in the original sleeping pose.
- const amplitude=tailMode==='sleep'?.61:.77;
- const posed=tailBind.map((point,i)=>{
-  const t=i/tailSegments;
-  const old=tailPoint(t,'idle',0),next=tailPoint(t,tailMode,tick);
-  const pos=point.map((v,k)=>posedRoot[k]+v-restRoot[k]+amplitude*((next[k]-originalRoot[k])-(old[k]-idleRoot[k])));
-  // Do not push the plume under the floor in the lying/curling clips.
-  if(l.stairLift)pos[1]+=(l.stairGrade??0)*(pos[2]-posedRoot[2])+l.stairLift*t*(l.stairGrade<0?1.5:1);
-  pos[1]=Math.max(.065,pos[1]);
-  return pos;
- });
+ // The legacy displacement curve can stretch the low-pose plume by
+ // more than its own length. Lay out a genuine fixed-length chain for
+ // resting poses, keeping its root attached to the posed pelvis.
+ const lowPose=['sleep','sit','groom','crouch','purr'].includes(tailMode);
+ let posed;
+ if(lowPose){
+  posed=[posedRoot];
+  const curl=tailMode==='sleep'?3.05:tailMode==='crouch'?.35:2.05;
+  const sway=['sit','groom','purr'].includes(tailMode)?.08*Math.sin(tick*1.05):0;
+  for(let i=1;i<=tailSegments;i++){
+   const previous=posed[i-1],t=(i-.5)/tailSegments;
+   const length=Math.hypot(...tailBind[i].map((v,k)=>v-tailBind[i-1][k]));
+   const angle=.10+(curl+sway)*t;
+   const support=(l.stairGrade??0)*(previous[2]-posedRoot[2]);
+   const target=.10+(posedRoot[1]-.10)*Math.exp(-i*.55)+support;
+   const dy=Math.max(-length*.70,Math.min(length*.70,target-previous[1]));
+   const horizontal=Math.sqrt(Math.max(0,length*length-dy*dy));
+   posed.push([previous[0]+Math.sin(angle)*horizontal,previous[1]+dy,previous[2]-Math.cos(angle)*horizontal]);
+  }
+ }else{
+  posed=tailBind.map((point,i)=>{
+   const t=i/tailSegments;
+   const old=tailPoint(t,'idle',0),next=tailPoint(t,tailMode,tick);
+   const pos=point.map((v,k)=>posedRoot[k]+v-restRoot[k]+.77*((next[k]-originalRoot[k])-(old[k]-idleRoot[k])));
+   if(l.stairLift)pos[1]+=(l.stairGrade??0)*(pos[2]-posedRoot[2])+l.stairLift*t*(l.stairGrade<0?1.5:1);
+   pos[1]=Math.max(.065,pos[1]);
+   return pos;
+  });
+ }
  for(let i=0;i<=tailSegments;i++){
   const a=i===tailSegments?i-1:i,b=a+1;
   frames.push(emySegmentMatrix(tailBind[a],tailBind[b],posed[a],posed[b],rotate));
