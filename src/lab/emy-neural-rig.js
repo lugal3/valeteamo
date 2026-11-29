@@ -185,6 +185,19 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
   }
  }
  const head=emyRetarget(pose.head,legacyHead,EMY_NEURAL_BIND.head);
+ if(pose.sleep){
+  // Rest on the sternum with folded legs, not the legacy flattened
+  // sculpt pose. All dimensions are in the neural scan's bind units.
+  const breath=pose.body[1]-.17;
+  head.splice(0,3,.024,.178+breath*.45,.348);
+  for(const [key,leg] of Object.entries(legs)){
+   const bind=EMY_NEURAL_BIND.legs[key],front=key.startsWith('front'),side=key.endsWith('-1')?-1:1;
+   leg.hip=[bind.hip[0]*.95,front?.185:.145,bind.hip[2]+(front?.015:.008)];
+   leg.paw=[side*(front?.052:.069),.028,front?.302+(side===1?-.012:0):bind.paw[2]+.045];
+   leg.knee=[leg.hip[0],front?.18:.075,leg.hip[2]+(front?-.13:.13)];
+   fitNeuralLeg(leg,bind,1.0);
+  }
+ }
  // The longer reconstructed ruff needs more clearance from the shoulders
  // when the cat sits back or lifts a paw.
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
@@ -210,6 +223,13 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
  const frames=emySkinFrames(l,rotate,EMY_NEURAL_BIND),restHead=EMY_NEURAL_BIND.head,head=l.head;
+ if(l.sleep){
+  const breath=l.body[1]-.17;
+  const centers=[[.004,.184+breath,.011],[-.023,.160,-.112],
+   [.010,.201+breath*.7,.173],[.014,.202+breath*.5,.255],[.014,.165+breath*.5,.297]];
+  const scales=[[1.03,.94,1],[1,.96,1],[1,.96,1],[1,1,1],[1,1,1]];
+  for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[0,0,0],scales[i],EMY_NEURAL_BIND.centers[i],rotate);
+ }
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));
  for(const [side,hinge] of earBind.entries()){
   // First fold the ear in its own bind space, then carry it with the head.
