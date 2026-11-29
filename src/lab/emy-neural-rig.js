@@ -34,28 +34,38 @@ export const EMY_NEURAL_BIND = {
  tongue:faceVector([-.004,-.027,.121]),
 };
 const eyesInSource = [[.112,.463,.308],[.114,.466,.387]];
-// Smooth twist through the neck/upper chest. The eyes and ears are
-// transformed rigidly; only the transition carries a varying angle.
-const smoothDerivative=(a,b,x)=>{
- const t=clamp((x-a)/(b-a));
- return 6*t*(1-t)/(b-a);
-};
-function correctedRest(p,n){
+// Second local sculpt pass: the backward collar must not travel sideways
+// with the skull. Widen the transition behind the jaw and ease the
+// protruding right cheek and the underside of the chin into the ruff.
+// The original vertex order, UVs and source-space skin weights are kept.
+function correctedRestPosition(p){
  const [hx,hy,hz]=EMY_NEURAL_BIND.head;
- const [px,y,pz]=p,x=px-hx,z=pz-hz;
- const vertical=smooth(.26,.45,y),front=smooth(.03,.24,pz);
- const angle=REST_CORRECTION*vertical*front;
- if(Math.abs(angle)<1e-9)return {p,n};
- const q=rotateEmy([x,y-hy,z],0,angle,0).map((v,k)=>v+EMY_NEURAL_BIND.head[k]);
- // Inverse-transpose of the twist Jacobian, not just a rigid normal
- // rotation; the latter produces dark bands where the neck is blended.
- const gy=REST_CORRECTION*smoothDerivative(.26,.45,y)*front;
- const gz=REST_CORRECTION*vertical*smoothDerivative(.03,.24,pz);
- const denom=1-gz*x;
- const correction=Math.abs(denom)>.05?(z*n[0]-x*n[2])/denom:0;
- const normal=rotateEmy([n[0],n[1]-gy*correction,n[2]-gz*correction],0,angle,0);
+ const [px,y,pz]=p;
+ const collarFade=1-smooth(.37,.45,y);
+ const angle=REST_CORRECTION*smooth(.26,.45,y)*smooth(.03,.24+.07*collarFade,pz);
+ const q=rotateEmy([px-hx,y-hy,pz-hz],0,angle,0).map((v,k)=>v+EMY_NEURAL_BIND.head[k]);
+ const collar=smooth(.24,.33,y)*(1-smooth(.37,.46,y))*smooth(.08,.20,pz);
+ q[0]-=.12*collar*Math.max(0,q[0]-hx);
+ q[2]-=.012*collar*smooth(.25,.44,pz);
+ return q;
+}
+function correctedRest(p,n){
+ const q=correctedRestPosition(p);
+ if(p[1]<=.24||p[2]<=.03)return {p:q,n};
+ // Transform the normals by the cofactor of the local deformation
+ // Jacobian (central differences), including the collar adjustment.
+ const eps=.00005;
+ const j=[0,1,2].map(k=>{
+  const a=p.slice(),b=p.slice();
+  a[k]+=eps;b[k]-=eps;
+  const u=correctedRestPosition(a),v=correctedRestPosition(b);
+  return u.map((x,i)=>(x-v[i])/(2*eps));
+ });
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const cof=[cross(j[1],j[2]),cross(j[2],j[0]),cross(j[0],j[1])];
+ const normal=[0,1,2].map(k=>cof[0][k]*n[0]+cof[1][k]*n[1]+cof[2][k]*n[2]);
  const len=Math.hypot(...normal);
- return {p:q,n:len>1e-9?normal.map(v=>v/len):normal};
+ return {p:q,n:len>1e-9?normal.map(v=>v/len):n};
 }
 const earBind = [[-.085,.062,.015],[.059,.065,.005]].map(offset=>
  faceVector(offset).map((v,k)=>v+EMY_NEURAL_BIND.head[k]));
