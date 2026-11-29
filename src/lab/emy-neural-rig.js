@@ -9,9 +9,12 @@ const smooth = (a,b,x) => {
 };
 const unit = [1,1,1];
 const headBone = EMY_SKIN_BONES.length, firstEar = headBone+1, firstTail = firstEar+2;
-// The sculpt looks over its shoulder. Keep its native shape and orient
-// facial attachments in that frame instead of twisting the skin at rest.
-export const EMY_FACE_YAW=1.40;
+// The original scan looks 80 degrees over its shoulder. Correct the rest
+// shape locally, without rotating the cat root, feet, tail, UVs or camera.
+// Keep the scan frame separate: weights and eye masks are authored in it.
+const SCAN_FACE_YAW=1.40;
+const REST_CORRECTION=-1.20;
+export const EMY_FACE_YAW=SCAN_FACE_YAW+REST_CORRECTION;
 export const EMY_NEURAL_SCALE=1.13;
 const faceVector=v=>rotateEmy(v,0,EMY_FACE_YAW,0);
 const legacyHead = [0,.52,.26];
@@ -31,6 +34,29 @@ export const EMY_NEURAL_BIND = {
  tongue:faceVector([-.004,-.027,.121]),
 };
 const eyesInSource = [[.112,.463,.308],[.114,.466,.387]];
+// Smooth twist through the neck/upper chest. The eyes and ears are
+// transformed rigidly; only the transition carries a varying angle.
+const smoothDerivative=(a,b,x)=>{
+ const t=clamp((x-a)/(b-a));
+ return 6*t*(1-t)/(b-a);
+};
+function correctedRest(p,n){
+ const [hx,hy,hz]=EMY_NEURAL_BIND.head;
+ const [px,y,pz]=p,x=px-hx,z=pz-hz;
+ const vertical=smooth(.26,.45,y),front=smooth(.03,.24,pz);
+ const angle=REST_CORRECTION*vertical*front;
+ if(Math.abs(angle)<1e-9)return {p,n};
+ const q=rotateEmy([x,y-hy,z],0,angle,0).map((v,k)=>v+EMY_NEURAL_BIND.head[k]);
+ // Inverse-transpose of the twist Jacobian, not just a rigid normal
+ // rotation; the latter produces dark bands where the neck is blended.
+ const gy=REST_CORRECTION*smoothDerivative(.26,.45,y)*front;
+ const gz=REST_CORRECTION*vertical*smoothDerivative(.03,.24,pz);
+ const denom=1-gz*x;
+ const correction=Math.abs(denom)>.05?(z*n[0]-x*n[2])/denom:0;
+ const normal=rotateEmy([n[0],n[1]-gy*correction,n[2]-gz*correction],0,angle,0);
+ const len=Math.hypot(...normal);
+ return {p:q,n:len>1e-9?normal.map(v=>v/len):normal};
+}
 const earBind = [[-.085,.062,.015],[.059,.065,.005]].map(offset=>
  faceVector(offset).map((v,k)=>v+EMY_NEURAL_BIND.head[k]));
 const tailBind = [
@@ -57,7 +83,7 @@ export function emyNeuralSurface(){
   const radial=Math.hypot(fromHead[0],fromHead[2]);
   const vertical=smooth(.297,.404,y),neck=1-smooth(.167,.238,radial);
   const headWeight=vertical*neck;
-  const faceSide=fromHead[0]*Math.cos(EMY_FACE_YAW)-fromHead[2]*Math.sin(EMY_FACE_YAW);
+  const faceSide=fromHead[0]*Math.cos(SCAN_FACE_YAW)-fromHead[2]*Math.sin(SCAN_FACE_YAW);
   if(Math.hypot(...n)<1e-6)missingNormals.add(i);
   const tailWeight=smooth(.118,.243,-z)*(1-smooth(.246,.311,y));
   const tailAt=clamp((-.110-z)/.360)*tailSegments;
@@ -70,7 +96,8 @@ export function emyNeuralSurface(){
    [firstEar+Number(faceSide>0),earWeight],
    [firstTail+tailFrom,tailWeight*(1-tailMix)],[firstTail+tailTo,tailWeight*tailMix]);
   // The atlas is authored in glTF coordinates and the runtime uploads with its origin at the bottom.
-  vertices.set([...p,1,0,0,...n,source[j+6],source[j+7],20.25,64,1,0,0],i*16);
+  const rest=correctedRest(p,n);
+  vertices.set([...rest.p,1,0,0,...rest.n,source[j+6],source[j+7],20.25,64,1,0,0],i*16);
   skin.set(normalizeEmyWeights(influences),i*8);
   for(const center of eyesInSource){
    const distance=Math.hypot((x-center[0])/.036,(y-center[1])/.029,(z-center[2])/.042);
