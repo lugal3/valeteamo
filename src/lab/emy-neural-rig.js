@@ -165,7 +165,28 @@ function fitNeuralLeg(leg,bind,stretch=1.06){
  leg.knee=leg.hip.map((v,k)=>v+axis[k]*along+bend[k]/norm*height);
 }
 
-export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
+// Walking has a fixed world-space contact target. Solve towards it by
+// yielding the hip slightly instead of sliding the paw or scaling the leg.
+function fitNeuralWalkingLeg(leg,bind){
+ const original=leg.hip.slice();
+ const upper=Math.hypot(...bind.knee.map((v,k)=>v-bind.hip[k]));
+ const lower=Math.hypot(...bind.paw.map((v,k)=>v-bind.knee[k]));
+ const reach=leg.paw.map((v,k)=>v-leg.hip[k]),raw=Math.hypot(...reach);
+ const maxReach=(upper+lower)*.985,minReach=Math.abs(upper-lower)+.006;
+ if(raw<1e-6)return [0,0,0];
+ const correction=raw-Math.max(minReach,Math.min(maxReach,raw));
+ // Leave extreme external contacts (teleports or abrupt repositioning)
+ // to the existing controller instead of dragging the shoulder off the body.
+ if(Math.abs(correction)>.065)return [0,0,0];
+ leg.hip=leg.hip.map((v,k)=>v+reach[k]/raw*correction);
+ const delta=leg.hip.map((v,k)=>v-original[k]);
+ // Use the scan's actual bend plane as the pole, not the old sculpt knee.
+ leg.knee=bind.knee.map((v,k)=>v+delta[k]);
+ fitNeuralLeg(leg,bind,1);
+ return delta;
+}
+
+export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null}={}){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
@@ -185,6 +206,21 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
   }
  }
  const head=emyRetarget(pose.head,legacyHead,EMY_NEURAL_BIND.head);
+ let walkPose=null;
+ if(walk){
+  const shifts={},pitch={};
+  for(const [key,leg] of Object.entries(legs)){
+   shifts[key]=fitNeuralWalkingLeg(leg,EMY_NEURAL_BIND.legs[key]);
+   const front=key.startsWith('front'),side=key.endsWith('-1')?-1:1;
+   const cycle=(walk.travel/walk.stride+(side===1?.5:0)+(front?.75:0))%1;
+   const swing=Math.max(0,(cycle-.57)/.43);
+   pitch[key]=walk.reduced?0:.13*walk.gait*Math.sin(2*Math.PI*swing)*Math.sin(Math.PI*swing);
+  }
+  const average=(a,b)=>a.map((v,k)=>(v+b[k])*.5);
+  const fore=average(shifts['front-1'],shifts.front1),hind=average(shifts['hind-1'],shifts.hind1);
+  for(let k=0;k<3;k++)head[k]+=fore[k]*.25;
+  walkPose={fore,hind,pitch};
+ }
  if(pose.sleep){
   // Rest on the sternum with folded legs, not the legacy flattened
   // sculpt pose. All dimensions are in the neural scan's bind units.
@@ -238,7 +274,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap}={}){
  if(mode==='jump'||leap?.airborne||leap?.grip>0){
   for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
- return {...pose,head,legs};
+ return {...pose,head,legs,walkPose};
 }
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
@@ -256,6 +292,18 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
    [.010,.318+breath*.5,.175],[.014,.382+breath*.5,.267],[.014,.293+breath*.5,.284]];
   const pitch=[-.25,0,-.08,-.05,0];
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[pitch[i],0,0],unit,EMY_NEURAL_BIND.centers[i],rotate);
+ }
+ if(l.walkPose){
+  const {fore,hind,pitch}=l.walkPose;
+  const follow=[.50,0,1,.60,.80];
+  for(let i=0;i<5;i++)for(let k=0;k<3;k++){
+   frames[i][9+k]+=.7*(hind[k]*(1-follow[i])+fore[k]*follow[i]);
+  }
+  // Only swing paws roll; a planted paw retains its original contact plane.
+  for(const [key,angle] of Object.entries(pitch)){
+   const i=EMY_SKIN_BONES.indexOf(key+'-paw');
+   if(i>=0&&angle!==0)frames[i]=emySkinMatrix(l.legs[key].paw,[angle,0,0],unit,EMY_NEURAL_BIND.legs[key].paw,rotate);
+  }
  }
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));
  for(const [side,hinge] of earBind.entries()){

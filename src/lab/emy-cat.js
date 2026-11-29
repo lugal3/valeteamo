@@ -56,14 +56,15 @@ export function installEmyModel(add,{prefix='emy',hidden=false,neural=false}={})
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 // Stance occupies 57% of a stride. The four offsets give a lateral-sequence
 // walk: hind paw, forepaw on the same side, then the other pair.
-const strideLength=.48, stance=.57;
-function stridePhase(travel,front,side){
- return (travel/strideLength+(side===1?.5:0)+(front?.75:0))%1;
+const strideLength=.48, neuralStrideLength=.36, stance=.57;
+function stridePhase(travel,front,side,length=strideLength){
+ return (travel/length+(side===1?.5:0)+(front?.75:0))%1;
 }
 export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,travel=phase*.55,visual=null){
  const sit=['sit','groom','purr'].includes(mode),sleep=mode==='sleep',stretch=mode==='stretch',groom=mode==='groom',jump=mode==='jump',crouch=mode==='crouch',alert=mode==='alert';
  const motion=reduced?0:Math.sin(phase*8);
- const stepWave=Math.sin(travel/strideLength*Math.PI);
+ const stepLength=visual?.stride??strideLength;
+ const stepWave=Math.sin(travel/stepLength*Math.PI);
  const bob=!walking||reduced?0:visual?.neural ? .006*stepWave*stepWave*visual.gait:Math.abs(motion)*.006;
  const breath=reduced?0:visual?.neural ? .004*Math.sin(phase*2.25):Math.round(Math.sin(Math.floor(phase*12)/12*2.25)*4)/1000;
  const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[0,.31+bob+breath,-.12];
@@ -75,11 +76,12 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
   const key=(front?'front':'hind')+side;
   let hip=[side*.10,front?.36:.31,front?.11:-.30],paw=[side*.105,.030,front?.20:-.34];
   if(walking){
-   const cycle=stridePhase(travel,front,side);
+   const cycle=stridePhase(travel,front,side,stepLength);
    const swing=Math.max(0,(cycle-stance)/(1-stance));
-   const reach=strideLength*stance;
-   paw[2]+=cycle<stance?reach/2-cycle*strideLength:reach*(swing*swing*(3-2*swing)-.5);
-   paw[1]+=(reduced?.028:.065)*(visual?.gait??1)*Math.sin(Math.PI*swing)**2;
+   const reach=stepLength*stance;
+   paw[2]+=cycle<stance?reach/2-cycle*stepLength:reach*(swing*swing*(3-2*swing)-.5);
+   const lift=stepLength===neuralStrideLength?(reduced?.023:.047):(reduced?.028:.065);
+   paw[1]+=lift*(visual?.gait??1)*Math.sin(Math.PI*swing)**2;
   }
   if(sit){hip=[side*(front?.095:.115),front?.40:.17,front?.07:-.24];paw=[side*(front?.09:.14),.030,front?.20:-.20];}
   if(stretch){hip=[side*.10,front?.20:.37,front?.21:-.34];paw=[side*.12,.030,front?.48:-.43];}
@@ -109,7 +111,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   const target=walking?Math.min(1,.53+moved/Math.max(dt,.001)*1.25):0;
   gait=cat.gaitStrength=(cat.gaitStrength??0)+(target-(cat.gaitStrength??0))*(1-Math.exp(-14*dt));
  }
- const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel,{neural,gait});
+ // Keep the contact clock and procedural paw targets on the same stride.
+ // Stairs retain the same clock, while their tread solver remains intact.
+ const neuralWalk=neural&&walking&&!leap&&(mode==='walk'||mode==='idle');
+ const stride=neuralWalk?neuralStrideLength:strideLength;
+ const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel,{neural,gait,stride});
  if(live&&stair){
   const {lean,grade}=stair,lift=stair.lift/size;
   l.bodyPitch=-Math.atan(grade)*.85;
@@ -167,7 +173,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   const takeoffs=live?(cat.footTakeoffs??={}):null;
   const sn=Math.sin(cat.yaw),cs=Math.cos(cat.yaw);
   for(const [key,leg] of Object.entries(l.legs)){
-   const cycle=stridePhase(cat.walkTravel,key.startsWith('front'),key.endsWith('-1')?-1:1);
+   const cycle=stridePhase(cat.walkTravel,key.startsWith('front'),key.endsWith('-1')?-1:1,stride);
    const rest=EMY_SKIN_REST.legs[key].paw,bind=neural?EMY_NEURAL_BIND.legs[key].paw:rest;
    const [x,y,z]=emyRetarget(leg.paw,rest,bind);
    const wx=cat.x+size*(x*cs+z*sn),wz=cat.z+size*(-x*sn+z*cs);
@@ -244,7 +250,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]=.055;
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap}):l,headPosition=visualLandmarks.head;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];

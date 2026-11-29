@@ -35,6 +35,35 @@ try{
    await new Promise(r=>setTimeout(r,25));
   }
   if(!renderer.emyCoatTexture.ready)throw Error('Coat texture never became ready');
+  window.auditEmyWalk=async()=>{
+   const {EMY_NEURAL_BIND,EMY_NEURAL_SCALE}=await import('/src/lab/emy-neural-rig.js');
+   const reports=[];
+   for(const hz of [30,60,120]){
+    const walker={parts:installEmyModel(add,{neural:true}),x:0,y:0,z:0,yaw:0,age:0};
+    poseEmy(walker,{reduced:true});
+    let maxContactError=0,maxSegmentRatio=0,minSegmentRatio=Infinity,contacts=0;
+    const length=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
+    for(let i=1;i<=hz*2;i++){
+     walker.z+=.38/hz;walker.age=i/hz;
+     poseEmy(walker,{mode:'walk',walking:true,phase:walker.age,dt:1/hz,blend:1});
+     for(const [key,leg] of Object.entries(walker.landmarks.legs)){
+      const bind=EMY_NEURAL_BIND.legs[key];
+      for(const [a,b] of [['hip','knee'],['knee','paw']]){
+       const ratio=length(leg[a],leg[b])/(EMY_NEURAL_SCALE*length(bind[a],bind[b]));
+       if(!Number.isFinite(ratio))throw Error('Non-finite walking segment');
+       maxSegmentRatio=Math.max(maxSegmentRatio,ratio);minSegmentRatio=Math.min(minSegmentRatio,ratio);
+      }
+      const anchor=walker.footContacts?.[key];
+      if(anchor){
+       maxContactError=Math.max(maxContactError,length([leg.paw[0],leg.paw[1],walker.z+leg.paw[2]],[anchor.x,anchor.y,anchor.z]));
+       contacts++;
+      }
+     }
+    }
+    reports.push({hz,maxContactError,maxSegmentRatio,minSegmentRatio,contacts});
+   }
+   return reports;
+  };
   window.captureEmy=({mode,phase,angle,elevation,distance,leap,flash,shot})=>{
    cat.age=phase;cat.alarm=mode==='alert'?.9:0;
    cat.earFlatten=cat.alarm*.85;cat.earTurn=cat.alarm*.32;
@@ -58,8 +87,10 @@ try{
    return png;
   };
  });
+ manifest.walkDiagnostics=await page.evaluate(()=>window.auditEmyWalk());
+ console.log('Walk landmark diagnostics:',JSON.stringify(manifest.walkDiagnostics));
  const views=[['front',0],['three-right',Math.PI/4],['right',Math.PI/2],['rear',Math.PI],['left',-Math.PI/2],['three-left',-Math.PI/4]];
- const poses=[['idle',1],['walk',.3],['walk',.9],['sit',1],['groom',.4],['groom',1.2],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],['idle',4.51]];
+ const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',.4],['groom',1.2],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],['idle',4.51]];
  for(const [mode,phase,leap] of poses){
   const frames=[];
   for(const [name,angle] of views){
