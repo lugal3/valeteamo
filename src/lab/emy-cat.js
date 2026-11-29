@@ -236,6 +236,13 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[0]-=cat.lookUp*Math.cos(EMY_FACE_YAW);
   headRotation[2]+=cat.lookUp*Math.sin(EMY_FACE_YAW);
  }
+ // A sleeping neural cat rests her muzzle over the forepaws, without
+ // tracking the player or twisting the ruff sideways.
+ if(neural&&l.sleep){
+  headRotation[0]=.34;
+  headRotation[1]=-.18;
+  headRotation[2]=.055;
+ }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
