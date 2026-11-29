@@ -79,12 +79,16 @@ vec3 captureEye(vec2 uv,vec3 irisTint,vec3 normal,vec3 viewDir,vec3 key,float ex
 float shadowTap(vec2 pixel,vec2 corner,float reach,float depth){
  return 1.0-smoothstep(0.0,.035,depth-depthAt(pixel,corner,reach));
 }
+bool neuralEmy(){return vArt>20.1&&vArt<20.5;}
 float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  if(uHasShadows<.5)return 1.0;
  vec2 corner=vec2(mod(tile,${SHADOW_GRID.toFixed(1)}),floor(tile/${SHADOW_GRID.toFixed(1)}))*${SHADOW_TILE.toFixed(1)};
  vec2 pixel=uv*${SHADOW_TILE.toFixed(1)};
  // Compare each tap before averaging. Interpolating depth leaks light across silhouettes.
  float z=depth-(.016+.045*(1.0-slope)+.002*depth);
+ // Fine overlapping tufts fall inside the same coarse shadow texels.
+ // A small receiver bias keeps the room's shadows without stippling her coat.
+ if(neuralEmy())z-=.075;
  float soft=uOcclude>.5?1.35:.85;
  return .25*(shadowTap(pixel+vec2(-soft,-soft),corner,reach,z)+shadowTap(pixel+vec2(soft,-soft),corner,reach,z)
   +shadowTap(pixel+vec2(-soft,soft),corner,reach,z)+shadowTap(pixel+vec2(soft,soft),corner,reach,z));
@@ -163,6 +167,23 @@ void main(){
   vec3 key=normalize(vec3(-.45,.8,.6));
   float wrap=dot(surfaceNormal,key)*.5+.5;
   float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
+  if(neuralEmy()){
+   vec4 coat=texture2D(uEmyCoat,vUV);
+   float eye=1.0-smoothstep(.66,.98,coat.a);
+   float lidLine=1.0-smoothstep(.39,.60,coat.a);
+   vec3 lid=mix(vec3(.59,.51,.46),vec3(.26,.21,.18),lidLine);
+   vec3 albedo=mix(coat.rgb,lid,eye*vColor.g);
+   // Preserve the painted strands, irises and pupils through the whole light range.
+   // A soft local fill lets the face read up close without lighting up the room.
+   float fill=mix(.37,.83,1.0-smoothstep(1.25,4.5,vDistance));
+   float daylight=smoothstep(.08,.7,max(max(-vWorld.x,vWorld.x-14.0),max(-vWorld.z,vWorld.z-12.0)))*uDawn;
+   float exposure=fill+.23*beam/(.55+beam)+.18*warmth/(.55+warmth)+.22*uShot+.24*daylight;
+   float form=.78+.12*max(0.0,surfaceNormal.y)+.10*max(0.0,dot(surfaceNormal,viewDir));
+   float diffuse=form*min(exposure,1.10);
+   float iris=eye*(1.0-vColor.g);
+   float glint=iris*vColor.b*.19;
+   gl_FragColor=vec4(clamp(albedo*(diffuse+iris*.12)+vec3(.80,.87,.86)*(rim*.017+glint)*diffuse,0.0,1.0),1.0);return;
+  }
   vec3 color;
   float shine=0.0;
   if(vArt<20.5){
@@ -174,13 +195,6 @@ void main(){
    float fibres=surfaceNoise(vUV*vec2(410.0,88.0));
    color*=.93+.13*fibres;
    shine=.045*rim;
-   if(vArt>20.1){
-    float eye=1.0-smoothstep(.66,.98,sampledCoat.a);
-    float lidLine=1.0-smoothstep(.39,.60,sampledCoat.a);
-    vec3 lid=mix(vec3(.59,.51,.46),vec3(.26,.21,.18),lidLine);
-    color=mix(coat,lid,eye*vColor.g);
-    shine+=eye*vColor.b*(1.0-vColor.g)*.34;
-   }
   }else{
    vec2 eye=(vUV-.5)*2.0;
    float radius=length(eye),angle=atan(eye.y,eye.x);

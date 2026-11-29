@@ -97,6 +97,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const live=neural&&dt!==null&&!leap;
  if(!live)cat.footTakeoffs=null;
+ cat.walkAge=live&&walking?(cat.walkAge||0)+dt:0;
+ const walkBlend=live?smoothEmy(cat.walkAge/.22):1;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
@@ -218,7 +220,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  l.body[1]+=.075*fear;
  if(fear>.01&&!l.sleep){for(const leg of Object.values(l.legs)){leg.hip[1]+=.035*fear;leg.knee[1]+=.018*fear;}}
  const curl=neural&&l.sleep?.86:1;
- const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+headYaw,l.headRot[2]*curl];
+ // Ease the gaze back toward neutral when the target passes behind Emy.
+ // Clamping the wrapped angle made the head flip from one side to the other.
+ const oldGaze=cat.lookYaw||0;
+ cat.lookYaw=live?oldGaze+(.60*Math.sin(headYaw)-oldGaze)*(1-Math.exp(-9*dt)):headYaw;
+ const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+cat.lookYaw,l.headRot[2]*curl];
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+v[0],cat.y+v[1],cat.z+v[2]];};
@@ -243,7 +249,10 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
     const amount=live?skinBlend:blend;
-    box.emySkinFrames=old&&amount<1?next.map((f,i)=>walking&&i>=5&&i<EMY_SKIN_BONES.length?f:lerp(old[i],f,amount)):next;
+    box.emySkinFrames=old&&amount<1?next.map((f,i)=>{
+     const leg=walking&&i>=5&&i<EMY_SKIN_BONES.length;
+     return lerp(old[i],f,leg?Math.max(amount,walkBlend):amount);
+    }):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }
   }else if(['head','eye','lid','tongue'].includes(joint)){
@@ -347,6 +356,8 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
   cat.waypoint=Math.max(0,Math.min(EMY_UPSTAIRS_ROUTE.length-1,cat.waypoint+cat.direction));cat.phase='walk';cat.phaseAge=0;
  }
  let headYaw=near?Math.atan2(player.x-cat.x,player.z-cat.z)-cat.yaw:0;
- headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));headYaw=Math.max(-.65,Math.min(.65,headYaw));
+ if(!cat.parts[0]?.box.emySpec.neural){
+  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));headYaw=Math.max(-.65,Math.min(.65,headYaw));
+ }
  poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,dt,blend:1-Math.exp(-dt*10)});
 }
