@@ -108,6 +108,21 @@ const assert=require('node:assert/strict');
  assert(checkedFit,'Trunk approach: '+JSON.stringify({x:companion.cat.x,y:companion.cat.y,z:companion.cat.z,stage:companion.stage,route:companion.route.slice(0,8),target:companion.routeTarget,stuck:companion.stuck,studyDoor:world.objects.find(o=>o.id==='estudio').state}));
  assert.equal(companion.stage,'trunk','Emy uses the stairs and enters the study trunk');
  assert(world.emy.parts.every(part=>part.box.hiddenGeometry));
+ // A companion at rest should turn to see Kitty without distorting the neck
+ // or translating a stay command, including from directly behind the face.
+ const turningWorld=createHouse(),turningCat=turningWorld.emy;
+ const turning=createEmyCompanion(turningCat,{waiting:false});turning.stage='stay';
+ Object.assign(turningCat,{x:6.25,y:0,z:9.6,yaw:0});
+ const target={x:5.15,y:0,z:9.5,eye:1.63};
+ let steps=0;
+ for(let i=0;i<150;i++){
+  updateEmyCompanion(turning,1/60,{world:turningWorld,player:target});
+  if(turning.turningToPlayer)steps++;
+ }
+ const {EMY_FACE_YAW}=await import('../src/lab/emy-neural-rig.js');
+ const angle=Math.atan2(target.x-turningCat.x,target.z-turningCat.z)-turningCat.yaw-EMY_FACE_YAW;
+ assert(steps>40&&Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<.25,'turns with stepping paws until Kitty is in view');
+ assert.equal(turningCat.x,6.25);assert.equal(turningCat.z,9.6);
  // A planted foot should stay put even when the body turns over it.
  const {poseEmy}=await import('../src/lab/emy-cat.js');
  const rig=createHouse().emy;

@@ -93,7 +93,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
@@ -102,7 +102,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  const walkBlend=live?smoothEmy(cat.walkAge/.22):1;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
- cat.walkTravel=(cat.walkTravel||0)+(walking?moved/size:0);
+ cat.walkTravel=(cat.walkTravel||0)+(walking?(moved+turnTravel)/size:0);
  cat.lastFootRoot={x:cat.x,z:cat.z};
  let gait=1;
  if(live){

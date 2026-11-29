@@ -64,6 +64,17 @@ export function rejoinEmyInPerson(companion,world,player){
  Object.assign(companion,{stage:'following',distraction:null,idleAge:0,refuge:null});clearNavigation(companion);
  return true;
 }
+// Wait for Kitty to settle. Walking a circle around Emy should not make her pivot.
+function turnTowardStationaryPlayer(companion,player,angle,dt){
+ let spot=companion.lookSpot;
+ if(!spot||distance(spot,player)>.09||companion.age-spot.last>dt+.001){
+  spot=companion.lookSpot={x:player.x,z:player.z,since:companion.age};
+ }
+ spot.last=companion.age;
+ const threshold=companion.turningToPlayer ? .23 : .86;
+ if(companion.age-spot.since<=.55||Math.abs(angle)<=threshold)return 0;
+ return Math.sign(angle)*Math.min(1.55*dt,Math.abs(angle)-.18);
+}
 // Uses the existing rig; no extra meshes or animation systems.
 function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair=null}={}){
  const cat=companion.cat;
@@ -75,17 +86,27 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
  let mode=quiet?'crouch':alarm>.28?'alert':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
- let headYaw=0,lookUp=0;
+ let headYaw=0,lookUp=0,turnTravel=0;
  const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
   const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
-  if(target===lookAt&&faceYaw)lookUp=emyLookElevation(cat,target);
   headYaw=deltaAngle(cat.yaw+faceYaw,Math.atan2(target.x-cat.x,target.z-cat.z));
+  if(target===lookAt&&faceYaw){
+   lookUp=emyLookElevation(cat,target);
+   // A nearby player can approach from behind. Step around in place once
+   // the gaze exceeds a comfortable angle, using the existing paw contacts.
+   if(!stair&&alarm<.28&&['idle','sit'].includes(mode)&&distance(cat,target)<2.5){
+    const step=turnTowardStationaryPlayer(companion,target,headYaw,dt);
+    cat.yaw+=step;headYaw-=step;turnTravel=Math.abs(step)*.25;
+    if(turnTravel)mode='walk';
+   }
+  }
   if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
+ companion.turningToPlayer=turnTravel>0;
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,lookUp,dt,stair,blend:1-Math.exp(-dt*6)});
+ poseEmy(cat,{mode,walking:turnTravel>0,turnTravel,phase:cat.age,activityAge:t,reduced,headYaw,lookUp,dt,stair,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
@@ -291,7 +312,8 @@ export function trialEmyPose(world,player){
    const a=player.yaw+angle,x=player.x+Math.sin(a)*radius,z=player.z+Math.cos(a)*radius;
    const y=groundHeight(x,z,player.y,world.hatch?.amount>.92);
    if(!Number.isFinite(y)||Math.abs(y-player.y)>.12||blocked(world.boxes,x,y,z,.24,.72))continue;
-   const pose={x,y,z,yaw:Math.atan2(player.x-x,player.z-z)};
+   const faceYaw=world.emy?.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+   const pose={x,y,z,yaw:Math.atan2(player.x-x,player.z-z)-faceYaw};
    if(!clearPassage(world,pose,player)){if(roomAt(x,z,y)===room)nearby??=pose;continue;}
    if(roomAt(x,z,y)===room)return pose;
    alternative??=pose;
