@@ -381,8 +381,8 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  }
  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
  let headYaw=near?Math.atan2(player.x-cat.x,player.z-cat.z)-cat.yaw-faceYaw:0;
- if(!cat.parts[0]?.box.emySpec.neural){
-  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));headYaw=Math.max(-.65,Math.min(.65,headYaw));
- }
+ headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));
+ const maxYaw=cat.parts[0]?.box.emySpec.neural?.42:.65;
+ headYaw=Math.max(-maxYaw,Math.min(maxYaw,headYaw));
  poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }

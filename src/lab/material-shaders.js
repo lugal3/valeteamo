@@ -88,7 +88,7 @@ float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  float z=depth-(.016+.045*(1.0-slope)+.002*depth);
  // Fine overlapping tufts fall inside the same coarse shadow texels.
  // A small receiver bias keeps the room's shadows without stippling her coat.
- if(neuralEmy())z-=.075;
+ if(neuralEmy())z-=.22;
  float soft=uOcclude>.5?1.35:.85;
  return .25*(shadowTap(pixel+vec2(-soft,-soft),corner,reach,z)+shadowTap(pixel+vec2(soft,-soft),corner,reach,z)
   +shadowTap(pixel+vec2(-soft,soft),corner,reach,z)+shadowTap(pixel+vec2(soft,soft),corner,reach,z));
@@ -388,17 +388,44 @@ void main(){
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
  if(neuralEmy()){
   vec4 coat=texture2D(uEmyCoat,vUV,-.5);
-  float eye=1.0-smoothstep(.66,.98,coat.a);
-  float lidLine=1.0-smoothstep(.39,.60,coat.a);
-  vec3 lid=mix(vec3(.46,.46,.47),vec3(.20,.20,.22),lidLine);
-  vec3 albedo=mix(coat.rgb,lid,eye*vColor.g);
-  // Use the same night ambient, switches, flashlight and exposure curve as the room.
-  // The dark-adapted eye can return incident flashlight light through its open iris.
-  float iris=eye*(1.0-vColor.g);
-  float reflection=iris*vColor.b*.035*beam*max(0.0,dot(N,-direction));
+  float eye=1.0-smoothstep(.80,.98,coat.a);
+  float eyeT=clamp((coat.a-.34)/.51,0.0,1.0);
+  float pupil=1.0-smoothstep(.16,.28,eyeT);
+  vec3 amberIris=mix(vec3(.94,.78,.22),vec3(.72,.56,.14),smoothstep(.25,.75,eyeT));
+  vec3 catEye=mix(amberIris,vec3(.02,.015,.015),pupil);
+  catEye=mix(catEye,vec3(.18,.14,.12),smoothstep(.72,.95,eyeT));
+  vec3 lid=mix(vec3(.48,.42,.36),vec3(.26,.21,.18),smoothstep(.35,.70,eyeT));
+  vec3 eyeColor=mix(catEye,lid,vColor.g);
+
+  // Fur color grading based on Tripo reference:
+  // Transform dull grey coat into rich cream/silver tabby with ivory chest and warm taupe markings
+  float luma=dot(coat.rgb,vec3(.299,.587,.114));
+  float furLuma=smoothstep(.08,.92,luma);
+  vec3 darkFur=vec3(.28,.22,.17);
+  vec3 midFur=vec3(.80,.74,.66);
+  vec3 lightFur=vec3(.97,.95,.92);
+  vec3 catTone=furLuma<.42?mix(darkFur,midFur,furLuma/.42):mix(midFur,lightFur,(furLuma-.42)/.58);
+  vec3 furAlbedo=mix(catTone,coat.rgb*vec3(1.26,1.18,1.04),.26);
+
+  vec3 albedo=mix(furAlbedo,eyeColor,eye);
+
+  // Fluffy fur Fresnel rim light (fuzzy halo around silhouette)
+  vec3 viewDir=normalize(uEye-vWorld);
+  float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
+  vec3 furRim=vec3(.88,.84,.76)*rim*(.30+.70*uShot);
+
+  // Diffuse wrap scattering through hair volume
   float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
-  vec3 light=lighting+vec3(uShot*(wrap-.25)*.8);
-  gl_FragColor=vec4(albedo*light/(1.0+.24*light)+vec3(.85,.92,.67)*reflection,1.0);return;
+  vec3 scatter=vec3(.08,.07,.06)*pow(wrap,1.5);
+
+  // Specular eye glint & dark-adapted reflection
+  float iris=eye*(1.0-vColor.g);
+  float glint=iris*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),36.0);
+  float reflection=iris*vColor.b*.035*beam*max(0.0,dot(N,-direction));
+
+  vec3 light=lighting+vec3(uShot*(wrap-.25)*.8)+scatter;
+  vec3 finalCol=albedo*light/(1.0+.24*light)+furRim*(1.0-eye)*.22+(vec3(.96,.97,.92)*glint*.70+vec3(.85,.92,.67)*reflection);
+  gl_FragColor=vec4(clamp(finalCol,0.0,1.0),1.0);return;
  }
  // Retro character artwork carries a subtle baked fill light. Without it the
  // skin nearly disappears in shadow while the separate eyes remain bright.

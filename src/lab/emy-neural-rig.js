@@ -9,10 +9,9 @@ const smooth = (a,b,x) => {
 };
 const unit = [1,1,1];
 const headBone = EMY_SKIN_BONES.length, firstEar = headBone+1, firstTail = firstEar+2;
-// The game GLB has a forward-facing rest mesh. Weighting still uses the
-// original scan coordinates, which keep the articulated regions identical.
-export const EMY_FACE_YAW=0;
-const scanFaceYaw=1.40;
+// The sculpt looks over its shoulder. Keep its native shape and orient
+// facial attachments in that frame instead of twisting the skin at rest.
+export const EMY_FACE_YAW=1.40;
 export const EMY_NEURAL_SCALE=1.13;
 const faceVector=v=>rotateEmy(v,0,EMY_FACE_YAW,0);
 const legacyHead = [0,.52,.26];
@@ -45,7 +44,6 @@ export function emyNeuralSurface(){
  if(sharedMesh)return sharedMesh;
  const decoded = data => Uint8Array.from(atob(data),ch=>ch.charCodeAt(0)).buffer;
  const source=new Float32Array(decoded(EMY_NEURAL.attributes));
- const reference=new Float32Array(decoded(EMY_NEURAL.skinReference));
  const indices=new Uint16Array(decoded(EMY_NEURAL.indices));
  const count=source.length/8;
  const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*2);
@@ -54,19 +52,18 @@ export function emyNeuralSurface(){
  for(let i=0;i<count;i++){
   const j=i*8;
   const p=[source[j],source[j+1],source[j+2]],n=[source[j+3],source[j+4],source[j+5]];
-  const bind=reference.subarray(i*3,i*3+3);
-  const [x,y,z]=bind;
-  const fromHead=[x-head[0],y-head[1],z-head[2]];
+  const [x,y,z]=p;
+  const fromHead=p.map((v,k)=>v-head[k]);
   const radial=Math.hypot(fromHead[0],fromHead[2]);
   const vertical=smooth(.297,.404,y),neck=1-smooth(.167,.238,radial);
   const headWeight=vertical*neck;
-  const faceSide=fromHead[0]*Math.cos(scanFaceYaw)-fromHead[2]*Math.sin(scanFaceYaw);
+  const faceSide=fromHead[0]*Math.cos(EMY_FACE_YAW)-fromHead[2]*Math.sin(EMY_FACE_YAW);
   if(Math.hypot(...n)<1e-6)missingNormals.add(i);
   const tailWeight=smooth(.118,.243,-z)*(1-smooth(.246,.311,y));
   const tailAt=clamp((-.110-z)/.360)*tailSegments;
   const tailFrom=Math.floor(tailAt),tailTo=Math.min(tailSegments,tailFrom+1),tailMix=tailAt-tailFrom;
   const earWeight=headWeight*smooth(.485,.556,y)*smooth(.036,.066,Math.abs(faceSide));
-  const weights=emySkinWeights([x,y,z],EMY_NEURAL_BIND);
+  const weights=emySkinWeights(p,EMY_NEURAL_BIND);
   const influences=[];
   for(let k=0;k<8;k+=2)influences.push([weights[k],weights[k+1]*(1-headWeight)*(1-tailWeight)]);
   influences.push([headBone,headWeight-earWeight],
