@@ -387,27 +387,13 @@ void main(){
  }
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
  if(neuralEmy()){
-  vec4 coat=texture2D(uEmyCoat,vUV,-.5);
+  // RGB is the authored albedo (including iris, pupil, nose and markings).
+  // Alpha is a mask for lid animation and highlights, NOT an iris palette.
+  vec4 coat=texture2D(uEmyCoat,vUV);
   float eye=1.0-smoothstep(.80,.98,coat.a);
   float eyeT=clamp((coat.a-.34)/.51,0.0,1.0);
-  float pupil=1.0-smoothstep(.16,.28,eyeT);
-  vec3 amberIris=mix(vec3(.94,.78,.22),vec3(.72,.56,.14),smoothstep(.25,.75,eyeT));
-  vec3 catEye=mix(amberIris,vec3(.02,.015,.015),pupil);
-  catEye=mix(catEye,vec3(.18,.14,.12),smoothstep(.72,.95,eyeT));
   vec3 lid=mix(vec3(.48,.42,.36),vec3(.26,.21,.18),smoothstep(.35,.70,eyeT));
-  vec3 eyeColor=mix(catEye,lid,vColor.g);
-
-  // Fur color grading based on Tripo reference:
-  // Transform dull grey coat into rich cream/silver tabby with ivory chest and warm taupe markings
-  float luma=dot(coat.rgb,vec3(.299,.587,.114));
-  float furLuma=smoothstep(.08,.92,luma);
-  vec3 darkFur=vec3(.28,.22,.17);
-  vec3 midFur=vec3(.80,.74,.66);
-  vec3 lightFur=vec3(.97,.95,.92);
-  vec3 catTone=furLuma<.42?mix(darkFur,midFur,furLuma/.42):mix(midFur,lightFur,(furLuma-.42)/.58);
-  vec3 furAlbedo=mix(catTone,coat.rgb*vec3(1.26,1.18,1.04),.26);
-
-  vec3 albedo=mix(furAlbedo,eyeColor,eye);
+  vec3 albedo=mix(coat.rgb,lid,eye*clamp(vColor.g,0.0,1.0));
 
   // Fluffy fur Fresnel rim light (fuzzy halo around silhouette)
   vec3 viewDir=normalize(uEye-vWorld);
