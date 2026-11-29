@@ -69,6 +69,20 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
    assert(Math.abs(Math.hypot(...mesh.vertices.slice(i+6,i+9))-1)<.002,mode+' unit normals after nonuniform skin scale');
   }
  }
+ const {EMY_NEURAL_BIND}=await import('../src/lab/emy-neural-rig.js');
+ const length=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(const mode of ['sit','groom','sleep']){
+  poseEmy(review,{mode,phase:.7});
+  for(const key of ['hind-1','hind1']){
+   const leg=review.landmarks.legs[key],bind=EMY_NEURAL_BIND.legs[key];
+   assert(Math.abs(length(leg.knee,leg.paw)-1.13*length(bind.knee,bind.paw))<1e-5,'folded hocks retain the original segment length');
+  }
+ }
+ poseEmy(review);
+ const muzzle=()=>review.parts.find(part=>part.id==='philtrum').box.emyPose.pos;
+ const level=muzzle()[1];
+ poseEmy(review,{lookUp:.75});
+ assert(muzzle()[1]>level+.032&&muzzle()[1]<level+.05,'looking up raises the muzzle within an anatomical range');
  // Grooming keeps the lifted paw in the same position relative to the
  // character's own animated mouth, even with a different bind stance.
  const legacy=createHouse('ground',{neuralEmy:false}).emy;

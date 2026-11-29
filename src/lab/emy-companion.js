@@ -1,5 +1,5 @@
 import {EMY_FACE_YAW} from './emy-neural-rig.js';
-import {poseEmy} from './emy-cat.js';
+import {emyLookElevation,poseEmy} from './emy-cat.js';
 import {emyStairPose} from './emy-motion.js';
 import {EMY_DISTRACT_SECONDS} from './emy-abilities.js';
 import {animateFurniture} from './furniture-motion.js';
@@ -75,16 +75,17 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
  let mode=quiet?'crouch':alarm>.28?'alert':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
- let headYaw=0;
+ let headYaw=0,lookUp=0;
  const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
   const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+  if(target===lookAt&&faceYaw)lookUp=emyLookElevation(cat,target);
   headYaw=deltaAngle(cat.yaw+faceYaw,Math.atan2(target.x-cat.x,target.z-cat.z));
   if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,dt,stair,blend:1-Math.exp(-dt*6)});
+ poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,lookUp,dt,stair,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
@@ -713,9 +714,9 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  }
  if(companion.altarWait&&following&&!walking){cat.yaw+=deltaAngle(cat.yaw,Math.atan2(12.27-cat.x,.44-cat.z))*(1-Math.exp(-4*dt));}
  if(cat.reaction>0&&player){
-  const facing=Math.atan2(player.x-cat.x,player.z-cat.z);
+  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+  const facing=Math.atan2(player.x-cat.x,player.z-cat.z)-faceYaw;
   cat.yaw+=deltaAngle(cat.yaw,facing)*(1-Math.exp(-6*dt));
-
  }
  companion.restTime=walking?0:(companion.restTime||0)+dt;
  if(walking){companion.fatigue=Math.min(1,(companion.fatigue||0)+dt*.008);companion.mood=cat.alarm>.28?'scared':'calm';}
@@ -727,7 +728,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   companionIdle(companion,dt,{reduced,lookAt:player,stair});
  }else{
   companion.idleAge=0;
-  cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,dt,stair,blend:1-Math.exp(-dt*10)});
+  cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,dt,stair,lookUp:mode==='purr'&&player?emyLookElevation(cat,player):0,blend:1-Math.exp(-dt*10)});
  }
  return null;
 }

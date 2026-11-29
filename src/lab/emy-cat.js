@@ -93,7 +93,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
@@ -226,6 +226,15 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  const oldGaze=cat.lookYaw||0;
  cat.lookYaw=live?oldGaze+(.60*Math.sin(headYaw)-oldGaze)*(1-Math.exp(-9*dt)):headYaw;
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+cat.lookYaw,l.headRot[2]*curl];
+ if(neural){
+  // Tilt about the face's own lateral axis. It looks over one shoulder
+  // in the bind pose, so pitching about body X alone would roll its ears.
+  const target=Math.min(.32,Math.max(0,lookUp));
+  const old=cat.lookUp||0;
+  cat.lookUp=live?old+(target-old)*(1-Math.exp(-7*dt)):target;
+  headRotation[0]-=cat.lookUp*Math.cos(EMY_FACE_YAW);
+  headRotation[2]+=cat.lookUp*Math.sin(EMY_FACE_YAW);
+ }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
@@ -337,6 +346,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  }
  cat.landmarks=visualLandmarks;cat.visualMode=mode;
 }
+export function emyLookElevation(cat,player){
+ const range=Math.hypot(player.x-cat.x,player.z-cat.z);
+ const rise=(player.y??cat.y)+(player.eye??1.63)-cat.y-EMY_NEURAL_BIND.head[1]*EMY_NEURAL_SCALE;
+ return .40*Math.atan2(rise,Math.max(.25,range));
+}
 export const EMY_UPSTAIRS_ROUTE=Object.freeze([{x:6.05,z:8.4},{x:6.65,z:6.8},{x:5.85,z:5.4},{x:6.4,z:3.9},{x:5.65,z:2.5}]);
 export function installUpstairsEmy(add,floor=3.15,{neural=false}={}){
  const cat={parts:installEmyModel(add,{neural}),age:0,x:6.05,y:floor,z:8.4,yaw:Math.PI,waypoint:1,direction:1,phase:'walk',phaseAge:0,cycle:0,reaction:0,hidden:false};
@@ -370,5 +384,5 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  if(!cat.parts[0]?.box.emySpec.neural){
   headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));headYaw=Math.max(-.65,Math.min(.65,headYaw));
  }
- poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,dt,blend:1-Math.exp(-dt*10)});
+ poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }

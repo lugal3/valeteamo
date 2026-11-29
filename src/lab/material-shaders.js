@@ -199,7 +199,7 @@ void main(){
   vec3 light=vec3(.71+.30*wrap)*exposure;
   gl_FragColor=vec4(clamp(color*light+vec3(.80,.87,.86)*shine*exposure,0.0,1.0),1.0);return;
  }
- if(vArt>4.5&&vArt<19.5){
+ if(vArt>4.5&&!neuralEmy()){
   // Layered pore, fibre and vascular detail in the model's own UV space.
   // Broad shadowing comes from the sculpted forms. Wet highlights are narrow.
   vec3 viewDir=normalize(uEye-vWorld);

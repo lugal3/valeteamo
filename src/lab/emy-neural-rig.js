@@ -95,11 +95,20 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
-  legs[key]={
+  const posed=legs[key]={
    hip:emyRetarget(leg.hip,rest.hip,bind.hip),
    knee:emyRetarget(leg.knee,rest.knee,bind.knee),
    paw:emyRetarget(leg.paw,rest.paw,bind.paw),
   };
+  if(key.startsWith('hind')&&(pose.sit||pose.sleep)){
+   // The sculpt already has staggered hind feet. Fold each paw beneath
+   // its own hip and keep the hock-to-pad length of the source animal.
+   const {hip,knee,paw}=posed;
+   paw[2]=hip[2]+.36*(bind.paw[2]-bind.hip[2])+.014;
+   const lower=Math.hypot(...bind.paw.map((v,i)=>v-bind.knee[i]));
+   const dy=knee[1]-paw[1],dx=knee[0]-paw[0];
+   knee[2]=paw[2]-Math.sqrt(Math.max(0,lower*lower-dx*dx-dy*dy));
+  }
  }
  const head=emyRetarget(pose.head,legacyHead,EMY_NEURAL_BIND.head);
  // The longer reconstructed ruff needs more clearance from the shoulders
