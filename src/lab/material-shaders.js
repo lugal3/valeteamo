@@ -390,12 +390,8 @@ void main(){
   vec4 coat=texture2D(uEmyCoat,vUV,-.5);
   float eye=1.0-smoothstep(.66,.98,coat.a);
   float lidLine=1.0-smoothstep(.39,.60,coat.a);
-  vec3 lid=mix(vec3(.59,.51,.46),vec3(.26,.21,.18),lidLine);
-  // Keep the larger differences between silver tufts and tabby roots as
-  // the atlas minifies. Preserve the authored iris, pupil and blink colors.
-  float luma=dot(coat.rgb,vec3(.299,.587,.114));
-  vec3 fur=clamp(coat.rgb+(luma-.62)*.62,0.0,1.0);
-  vec3 albedo=mix(fur,mix(coat.rgb,lid,vColor.g),eye);
+  vec3 lid=mix(vec3(.46,.46,.47),vec3(.20,.20,.22),lidLine);
+  vec3 albedo=mix(coat.rgb,lid,eye*vColor.g);
   // Use the same night ambient, switches, flashlight and exposure curve as the room.
   // The dark-adapted eye can return incident flashlight light through its open iris.
   float iris=eye*(1.0-vColor.g);
