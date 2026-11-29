@@ -50,6 +50,14 @@ function correctedRestPosition(p){
  const collar=smooth(.22,.32,y)*(1-smooth(.39,.465,y))*smooth(.035,.15,pz);
  q[0]-=collar*(.19*(q[0]-hx)+.012);
  q[2]-=.012*collar*smooth(.25,.44,pz);
+ // Fourth pass: small feathered cheek/collar corrections in the corrected
+ // rest frame. Do not narrow the whole head or change the eyes/ear pivots.
+ const [cx,cy,cz]=q;
+ const leftTuft=smooth(.365,.400,cy)*(1-smooth(.418,.443,cy))*
+  smooth(.26,.33,cz)*(1-smooth(.40,.44,cz))*smooth(.075,.104,-cx);
+ const rightTuft=smooth(.31,.35,cy)*(1-smooth(.423,.445,cy))*
+  smooth(.14,.215,cz)*(1-smooth(.32,.38,cz))*smooth(.095,.135,cx);
+ q[0]+=.003*leftTuft-.003*rightTuft;
  return q;
 }
 function correctedRest(p,n){
