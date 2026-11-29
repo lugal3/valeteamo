@@ -69,8 +69,11 @@ try{
    cat.earFlatten=cat.alarm*.85;cat.earTurn=cat.alarm*.32;
    cat.darkEyes=mode==='alert';cat.walkTravel=phase*.48;
    cat.lastFootRoot=cat.footContacts=null;
+   // The leap review displays the actor's arc above the same floor.
+   const u=leap?.flight??0;
+   cat.y=mode==='leap'&&leap?.airborne?4*.38*u*(1-u):0;
    poseEmy(cat,{mode,phase,walking:mode==='walk',reduced:false,blend:1,leap});
-   const h=mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33;
+   const h=cat.y+(mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33);
    const horizontal=distance*Math.cos(elevation);
    const camera={x:Math.sin(angle)*horizontal,y:h+Math.sin(elevation)*distance,z:Math.cos(angle)*horizontal,yaw:angle+Math.PI,pitch:-elevation};
    const gl=renderer.gl;
@@ -90,7 +93,17 @@ try{
  manifest.walkDiagnostics=await page.evaluate(()=>window.auditEmyWalk());
  console.log('Walk landmark diagnostics:',JSON.stringify(manifest.walkDiagnostics));
  const views=[['front',0],['three-right',Math.PI/4],['right',Math.PI/2],['rear',Math.PI],['left',-Math.PI/2],['three-left',-Math.PI/4]];
- const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',0],['groom',.2],['groom',.4],['groom',.58],['groom',.94],['groom',1.2],['groom',1.5],['groom',1.75],['groom',2.1],['groom',2.35],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],['idle',4.51]];
+ const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',0],['groom',.2],['groom',.4],['groom',.58],['groom',.94],['groom',1.2],['groom',1.5],['groom',1.75],['groom',2.1],['groom',2.35],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],
+ ['leap',0,{compression:0,flight:0,airborne:false}],
+ ['leap',.15,{compression:.85,flight:0,airborne:false}],
+ ['leap',.2,{compression:1,flight:0,airborne:false}],
+ ['leap',.3,{compression:.2,flight:.15,airborne:true}],
+ ['leap',.45,{compression:0,flight:.4,airborne:true}],
+ ['leap',.65,{compression:0,flight:.72,airborne:true}],
+ ['leap',.82,{compression:0,flight:.97,airborne:true}],
+ ['leap',.84,{compression:0,flight:1,airborne:false}],
+ ['leap',.99,{compression:1,flight:1,airborne:false}],
+ ['leap',1.14,{compression:0,flight:1,airborne:false}],['idle',4.51]];
  for(const [mode,phase,leap] of poses){
   const frames=[];
   for(const [name,angle] of views){

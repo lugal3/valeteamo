@@ -273,13 +273,47 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
   lead.knee=[lead.hip[0]-.022*lift, .165+.025*lift, lead.hip[2]-.035];
   fitNeuralLeg(lead,EMY_NEURAL_BIND.legs['front-1'],1);
  }
- // The vent/rescue leap and the dodge preset must not stretch the scanned
+ // Ordinary jumps use the scanned limbs directly. The root trajectory
+ // belongs to the controller; these are only body-relative joint offsets.
+ let jumpPose=null;
+ if(leap&&(mode==='jump'||mode==='leap')){
+  const u=clamp(leap.flight??0),c=clamp(leap.compression??0);
+  const air=!!leap.airborne,arc=air?Math.sin(Math.PI*u):0;
+  const rise=arc*(1-smooth(.30,.76,u)),land=arc*smooth(.42,.88,u);
+  const prep=c*(1-smooth(.02,.2,u)),absorb=c*smooth(.78,.99,u);
+  const bodyShift=[0,-.075*prep-.060*absorb+.018*arc,.012*rise-.014*prep+.018*absorb];
+  const pitch=-.20*rise+.22*land+.09*absorb;
+  head.splice(0,3,...EMY_NEURAL_BIND.head.map((v,k)=>v+bodyShift[k]));
+  head[1]+=.012*rise-.010*land;
+  head[2]+=.025*rise+.018*land-.010*prep;
+  for(const [key,leg] of Object.entries(legs)){
+   const bind=EMY_NEURAL_BIND.legs[key],front=key.startsWith('front');
+   const side=key.endsWith('-1')?-1:1;
+   leg.hip=bind.hip.map((v,k)=>v+bodyShift[k]);
+   leg.hip[1]+=(front?.020:-.017)*rise+(front?-.016:.012)*land;
+   leg.paw=bind.paw.slice();
+   if(air){
+    leg.paw[0]+=side*.009*arc;
+    leg.paw[1]+=(front?.074:.112)*arc*(1-.55*smooth(.65,1,u));
+    leg.paw[2]+=front?(.082*rise+.105*land):(-.045*rise+.035*land);
+   }
+   leg.knee=bind.knee.map((v,k)=>v+bodyShift[k]*.55);
+   leg.knee[2]+=(front?-.035:.040)*arc;
+   leg.knee[1]+=.030*arc;
+   // Preserve the contact target whenever grounded; yield the hip if
+   // necessary, just as in the walking solver.
+   if(air)fitNeuralLeg(leg,bind,1);
+   else fitNeuralWalkingLeg(leg,bind);
+  }
+  jumpPose={bodyShift,pitch,rise,land,arc};
+ }
+ // The rescue leap and legacy dodge preset must not stretch the scanned
  // limbs even when their legacy offsets are combined. Keep the paws' target
  // directions and preserve the authored bend instead of scaling segments.
- if(mode==='jump'||leap?.airborne||leap?.grip>0){
+ if(!jumpPose&&(mode==='jump'||leap?.airborne||leap?.grip>0)){
   for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
- return {...pose,head,legs,walkPose,groomMotion};
+ return {...pose,head,legs,walkPose,groomMotion,jumpPose};
 }
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
@@ -315,6 +349,16 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   for(const [key,angle] of Object.entries(pitch)){
    const i=EMY_SKIN_BONES.indexOf(key+'-paw');
    if(i>=0&&angle!==0)frames[i]=emySkinMatrix(l.legs[key].paw,[angle,0,0],unit,EMY_NEURAL_BIND.legs[key].paw,rotate);
+  }
+ }
+ if(l.jumpPose){
+  const {bodyShift,pitch,rise,land}=l.jumpPose;
+  const follow=[.65,.40,1,.72,.82];
+  for(let i=0;i<5;i++){
+   const rest=EMY_NEURAL_BIND.centers[i];
+   const p=rest.map((v,k)=>v+bodyShift[k]);
+   p[1]+=(follow[i]-.65)*(.035*rise-.035*land);
+   frames[i]=emySkinMatrix(p,[pitch*follow[i],0,0],unit,rest,rotate);
   }
  }
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));

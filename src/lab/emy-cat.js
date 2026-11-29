@@ -106,6 +106,9 @@ function neuralGroomCycle(phase,reduced){
 }
 export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
+ // An ordinary leap has its own pose clock, never a walking contact cycle.
+ const neuralLeap=neural&&leap&&(mode==='leap'||mode==='jump');
+ if(neuralLeap)walking=false;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
  if(!live)cat.footTakeoffs=null;
@@ -144,7 +147,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   for(const key of ['body','head','headRot'])l[key]=lerp(neutral[key],l[key],amount);
   for(const key of Object.keys(l.legs))for(const part of ['hip','knee','paw'])l.legs[key][part]=lerp(neutral.legs[key][part],l.legs[key][part],amount);
  }
- if(leap){
+ if(leap&&!neuralLeap){
   const {compression,flight,airborne,strike=0,grip=0,rake=0}=leap;
   // A defensive pounce leads with the paws; retract the muzzle and keep
   // the neck behind the contact plane. No new meshes or bone allocation.
@@ -257,6 +260,14 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[0]=.34;
   headRotation[1]=-.18;
   headRotation[2]=.055;
+ }
+ if(neuralLeap){
+  const u=Math.max(0,Math.min(1,leap.flight??0));
+  const c=Math.max(0,Math.min(1,leap.compression??0));
+  const arc=leap.airborne?Math.sin(Math.PI*u):0;
+  headRotation[0]=c*.13+arc*(-.16+.37*u);
+  headRotation[1]=0;
+  headRotation[2]=0;
  }
  const groomMotion=neural&&l.groom?neuralGroomCycle(phase,reduced):null;
  if(groomMotion){

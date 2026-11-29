@@ -509,7 +509,9 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   cat.z=dodge.from.z+(dodge.to.z-dodge.from.z)*u;
   cat.y=dodge.from.y+(dodge.to.y-dodge.from.y)*u+(reduced?0:.12*Math.sin(Math.PI*u));
   cat.yaw=dodge.from.yaw+deltaAngle(dodge.from.yaw,dodge.to.yaw)*u;
-  poseEmy(cat,{mode:'jump',walking:t<1,phase:cat.age,reduced,blend:1-Math.exp(-18*dt)});
+  const neural=!!cat.parts[0]?.box.emySpec.neural;
+  const leap=neural?{flight:u,airborne:t>0&&t<1,compression:0}:undefined;
+  poseEmy(cat,{mode:'jump',walking:!neural&&t<1,leap,phase:cat.age,reduced,blend:1-Math.exp(-18*dt)});
   if(t===1){cat.y=dodge.to.y;cat.dodge=null;companion.route=[];companion.chasing=undefined;}
   return null;
  }
