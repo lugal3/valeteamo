@@ -159,6 +159,7 @@ export function writeEmySurface(out,start,box){
   });
  }
  const eyeScale=(box.emyOpen??1)-1;
+ const floor=box.emyOnTreads?-.38:.0005;
  const s=p.scale||[1,1,1],a=rotateEmy([1,0,0],...p.rot),b=rotateEmy([0,1,0],...p.rot),c=rotateEmy([0,0,1],...p.rot);
  for(let i=0;i<v.length;i+=16){
   let px=v[i],py=v[i+1],pz=v[i+2],nnx=v[i+6],nny=v[i+7],nnz=v[i+8];
@@ -201,7 +202,7 @@ export function writeEmySurface(out,start,box){
    px=x;py=y;pz=z;nnx=nx;nny=ny;nnz=nz;
    // Soft contact compression for the long belly coat when crouching/curling.
    // Pads keep their skeletal supports; only the flexible skin is compressed.
-   if(py<.018){const t=(py-.0005)/.003,derivative=1/(1+Math.exp(-t));py=.0005+.003*Math.log1p(Math.exp(t));nny/=Math.max(.025,derivative);}
+   if(py<floor+.0175){const t=(py-floor)/.003,derivative=1/(1+Math.exp(-t));py=floor+.003*Math.log1p(Math.exp(t));nny/=Math.max(.025,derivative);}
   }
   const at=start+i,x=px*s[0],y=py*s[1],z=pz*s[2];
   // Copy only unchanged material attributes; normal and tangent slots

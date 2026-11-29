@@ -1,10 +1,11 @@
 import {poseEmy} from './emy-cat.js';
+import {emyStairPose} from './emy-motion.js';
 import {EMY_DISTRACT_SECONDS} from './emy-abilities.js';
 import {animateFurniture} from './furniture-motion.js';
 import {Pursuer} from './pursuer.js';
 import {ALTAR_THRESHOLD} from './emy-rescue.js';
 import {inHatch} from './basement.js';
-import {roomAt,blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
+import {HEIGHT,roomAt,blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 
 export const EMY_ENTRANCE_SECONDS=3.5;
 const WINDOW_START={x:2.2,y:1.17,z:12.48};
@@ -63,7 +64,7 @@ export function rejoinEmyInPerson(companion,world,player){
  return true;
 }
 // Uses the existing rig; no extra meshes or animation systems.
-function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false}={}){
+function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair=null}={}){
  const cat=companion.cat;
  companion.idleAge=(companion.idleAge||0)+dt;
  const t=companion.idleAge%33;
@@ -80,7 +81,7 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false}={}){
  }
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,blend:1-Math.exp(-dt*6)});
+ poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,dt,stair,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
@@ -212,7 +213,7 @@ function fetchKey(companion,world,player,dt,reduced){
    }
   }
  }
- poseEmy(cat,{mode,walking,leap,phase:cat.age,reduced,blend:1-Math.exp(-15*dt)});
+ poseEmy(cat,{mode,walking,leap,phase:cat.age,reduced,dt,stair:!leap&&mode==='walk'?emyStairPose(cat,world.stair,HEIGHT):null,blend:1-Math.exp(-15*dt)});
  if(job.carrying){
   const mouth=cat.parts.find(p=>p.id==='philtrum').box;
   // The ring sits between her teeth, with the shaft hanging down as she turns.
@@ -418,7 +419,7 @@ function updateIndependentCover(companion,world,dt,reduced){
  companion.refugeAge=(companion.refugeAge||0)+dt;
  if(goal&&companion.refugeAge<3&&distance(cat,goal)>.12&&clearPassage(world,cat,goal)){
   const walking=moveToward(companion,world,goal,dt,1.45);
-  if(walking){cat.phase='walk';poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced,blend:1});return;}
+  if(walking){cat.phase='walk';poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced,dt,blend:1-Math.exp(-12*dt)});return;}
  }
  companion.refuge=null;companionIdle(companion,dt,{reduced,quiet:true});
 }
@@ -452,7 +453,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   const t=smooth((step.time+=dt)/.76);
   cat.x=step.x+(step.inside.x-step.x)*t;cat.z=step.z+(step.inside.z-step.z)*t;
   cat.yaw=Math.atan2(step.inside.x-step.x,step.inside.z-step.z);
-  poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced});
+  poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced,dt,blend:1-Math.exp(-18*dt)});
   if(t===1){
    setVisibility(companion,true);cat.x=step.x;cat.z=step.z;
    companion.stage='hiding';companion.hiddenAt='wardrobe';return 'hid';
@@ -505,7 +506,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    if(job.stuck>.65&&companion.age>job.nextPlan){
     planRoute(companion,world,goal,true);job.nextPlan=companion.age+1.4;
    }
-   poseEmy(cat,{mode:walking?'walk':'idle',walking,phase:cat.age,reduced,blend:1-Math.exp(-12*dt)});
+   poseEmy(cat,{mode:walking?'walk':'idle',walking,phase:cat.age,reduced,dt,stair:emyStairPose(cat,world.stair,HEIGHT),blend:1-Math.exp(-12*dt)});
    // Horizontal proximity alone can be on the other side of a wall/floor.
    // Never start the noise countdown until Emy really has a clear final leg.
    if(distance(cat,goal)<.60&&Math.abs(cat.y-goal.y)<.18&&clearPassage(world,cat,goal)){
@@ -527,7 +528,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    if(!walking)job.escape=null;
   }else job.escape=null;
   if(!walking)cat.yaw+=deltaAngle(cat.yaw,nearEnemy?Math.atan2(threat.x-cat.x,threat.z-cat.z):Math.PI*.5)*(1-Math.exp(-dt*4));
-  poseEmy(cat,{mode:walking?'walk':nearEnemy?'alert':'idle',walking,phase:cat.age,reduced,blend:1-Math.exp(-9*dt)});
+  poseEmy(cat,{mode:walking?'walk':nearEnemy?'alert':'idle',walking,phase:cat.age,reduced,dt,stair:emyStairPose(cat,world.stair,HEIGHT),blend:1-Math.exp(-9*dt)});
   if(job.remaining<=0){
    // The noise finishes at the commanded room even when Kitty is hidden on
    // another floor. Do NOT automatically path back toward a live hiding spot:
@@ -677,10 +678,16 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  let walking=false;const beforeMove={x:cat.x,z:cat.z};
  if((companion.stage==='trunk-run'||hide||following)&&companion.route.length)openRouteDoor(companion,world,player,reduced);
  if(far&&cat.reaction<=0&&dt>0){
-  const pace=following?Math.min(4.2,.70+2.35*Math.max(0,gap-stop)):1.4;
+  let pace=following?Math.min(4.2,.70+2.35*Math.max(0,gap-stop)):1.4;
   const directStop=goal===heading&&Math.abs(cat.y-heading.y)<.25&&(!following||companion.direct);
+  if(following&&!hide&&!companion.altarWait&&cat.alarm<.28){
+   companion.followCadence=Math.min(1,(companion.followCadence??0)+dt/.18);
+   pace*=.48+.52*smooth(companion.followCadence);
+   if(directStop)pace*=.54+.46*smooth((gap-stop)/.26);
+  }else companion.followCadence=0;
   walking=moveToward(companion,world,goal,dt,directStop?Math.min(pace,Math.max(0,gap-stop)/dt):pace);
  }
+ if(!walking)companion.followCadence=0;
  if(distance(beforeMove,cat)<dt*.12&&far&&cat.reaction<=0){
   companion.stuck+=dt;
   if(companion.stuck>1.2&&companion.age>=(companion.nextPlanAt||0)){companion.trail.length=0;planRoute(companion,world,heading,true);companion.direct=false;companion.nextSight=companion.age+.35;companion.stuck=0;}
@@ -712,11 +719,12 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(cat.alarm>.28)companion.mood='scared';
  const mode=cat.reaction>0?'purr':walking?'walk':cat.alarm>.28?'alert':companion.restTime<.65?'idle':'sit';
  if(cat.reaction>0)cat.reaction=Math.max(0,cat.reaction-dt);
+ const stair=emyStairPose(cat,world.stair,HEIGHT);
  if(!walking&&cat.reaction<=0&&companion.restTime>=.65){
-  companionIdle(companion,dt,{reduced,lookAt:player});
+  companionIdle(companion,dt,{reduced,lookAt:player,stair});
  }else{
   companion.idleAge=0;
-  cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,blend:1-Math.exp(-dt*10)});
+  cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,dt,stair,blend:1-Math.exp(-dt*10)});
  }
  return null;
 }

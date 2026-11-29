@@ -25,5 +25,5 @@ export function moveGreyCat(cat,delta,leaving,reduced){
  cat.z=13.72+1.68*smooth(escape);
  cat.yaw=Math.PI/2+Math.PI/2*turning-Math.PI*smooth(Math.min(1,escape*4));
  const walking=approach<1||escape>0&&escape<1;
- poseEmy(cat,{walking,reduced,mode:walking?'walk':'idle',phase:cat.age});
+ poseEmy(cat,{walking,reduced,mode:walking?'walk':'idle',phase:cat.age,dt:delta,blend:delta>0?1-Math.exp(-13*delta):1});
 }

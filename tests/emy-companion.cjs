@@ -131,6 +131,40 @@ const assert=require('node:assert/strict');
   }
  }
  assert(comparisons>180);
+ // Real tread heights and stable planted contacts in both directions,
+ // including reduced visual motion and different update rates.
+ const {HEIGHT,stairHeight}=await import('../src/lab/world.js');
+ const {EMY_NEURAL_BIND}=await import('../src/lab/emy-neural-rig.js');
+ const {emyStairPose,emyBlink}=await import('../src/lab/emy-motion.js');
+ const step=HEIGHT/16;
+ for(const hz of [30,60,120])for(const direction of [-1,1]){
+  const walker=createHouse().emy;
+  walker.x=world.stair.centerX;walker.z=direction<0?9.2:6.0;
+  walker.y=stairHeight(walker.x,walker.z);walker.yaw=direction<0?Math.PI:0;
+  poseEmy(walker);
+  let contacts=0,belowRoot=false;
+  for(let i=0;i<hz*1.25;i++){
+   walker.age=i/hz;walker.z+=direction*.8/hz;
+   walker.y=stairHeight(walker.x,walker.z);
+   const stair=emyStairPose(walker,world.stair,HEIGHT);
+   poseEmy(walker,{mode:'walk',walking:true,phase:walker.age,dt:1/hz,stair,reduced:hz===120,blend:.22});
+   assert.equal(Math.sign(walker.landmarks.bodyPitch),direction);
+   assert.equal(walker.parts[0].box.emyPose.pos[1],walker.y,'render root and contact frame agree');
+   for(const [key,anchor] of Object.entries(walker.footContacts)){
+    const paw=walker.landmarks.legs[key].paw;
+    const worldPaw=[walker.x+direction*paw[0],walker.y+paw[1],walker.z+direction*paw[2]];
+    assert(Math.hypot(worldPaw[0]-anchor.x,worldPaw[1]-anchor.y,worldPaw[2]-anchor.z)<1e-6,'no sliding on the stair tread');
+    const tread=Math.ceil((stairHeight(anchor.x,anchor.z)-1e-7)/step)*step+.02;
+    assert(Math.abs(anchor.y-tread-EMY_NEURAL_BIND.legs[key].paw[1])<1e-6,'paw rests on the visible carpeted tread');
+    if(paw[1]<0)belowRoot=true;
+    contacts++;
+   }
+  }
+  assert(contacts>30&&belowRoot,'paws reach both sides of the root plane on the stairs');
+ }
+ assert.equal(emyStairPose({x:12,y:0,z:6.8,yaw:0},world.stair,HEIGHT),null,'ground under stairs stays flat');
+ assert(emyBlink(4.44,'idle',0,false)>0&&emyBlink(4.44,'idle',0,false)<1,'blink has intermediate frames');
+
  const saved=snapshotEmyCompanion(companion),loaded=createEmyCompanion(createHouse().emy);
  restoreEmyCompanion(loaded,saved,'hunt');
  assert.equal(loaded.stage,'trunk');assert(loaded.cat.parts.every(part=>part.box.hiddenGeometry));

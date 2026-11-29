@@ -1,5 +1,6 @@
-import {EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
+import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
 import {rotateEmy,emyTailSurface,tailPoint} from './emy-surface.js';
+import {emyBlink,smoothEmy} from './emy-motion.js';
 import {EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
 // Anatomical proportions from Emy's photos; silver long coat, tabby M,
 // almond green eyes, pink nose, tall tufted ears and a continuous plume tail.
@@ -59,10 +60,12 @@ const strideLength=.48, stance=.57;
 function stridePhase(travel,front,side){
  return (travel/strideLength+(side===1?.5:0)+(front?.75:0))%1;
 }
-export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,travel=phase*.55){
+export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,travel=phase*.55,visual=null){
  const sit=['sit','groom','purr'].includes(mode),sleep=mode==='sleep',stretch=mode==='stretch',groom=mode==='groom',jump=mode==='jump',crouch=mode==='crouch',alert=mode==='alert';
- const motion=reduced?0:Math.sin(phase*8),bob=walking?Math.abs(motion)*.006:0;
- const breath=reduced?0:Math.round(Math.sin(Math.floor(phase*12)/12*2.25)*4)/1000;
+ const motion=reduced?0:Math.sin(phase*8);
+ const stepWave=Math.sin(travel/strideLength*Math.PI);
+ const bob=!walking||reduced?0:visual?.neural ? .006*stepWave*stepWave*visual.gait:Math.abs(motion)*.006;
+ const breath=reduced?0:visual?.neural ? .004*Math.sin(phase*2.25):Math.round(Math.sin(Math.floor(phase*12)/12*2.25)*4)/1000;
  const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[0,.31+bob+breath,-.12];
  const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[0,.52+bob,.26];
  const lick=reduced?0:.5+.5*Math.sin(phase*6.4),wash=reduced?0:.5+.5*Math.sin(phase*2.1);
@@ -76,7 +79,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
    const swing=Math.max(0,(cycle-stance)/(1-stance));
    const reach=strideLength*stance;
    paw[2]+=cycle<stance?reach/2-cycle*strideLength:reach*(swing*swing*(3-2*swing)-.5);
-   paw[1]+=(reduced?.028:.065)*Math.sin(Math.PI*swing)**2;
+   paw[1]+=(reduced?.028:.065)*(visual?.gait??1)*Math.sin(Math.PI*swing)**2;
   }
   if(sit){hip=[side*(front?.095:.115),front?.40:.17,front?.07:-.24];paw=[side*(front?.09:.14),.030,front?.20:-.20];}
   if(stretch){hip=[side*.10,front?.20:.37,front?.21:-.34];paw=[side*.12,.030,front?.48:-.43];}
@@ -90,18 +93,36 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
+ const live=neural&&dt!==null&&!leap;
+ if(!live)cat.footTakeoffs=null;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
  cat.lastFootRoot={x:cat.x,z:cat.z};
- const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel);
+ let gait=1;
+ if(live){
+  const target=walking?Math.min(1,.53+moved/Math.max(dt,.001)*1.25):0;
+  gait=cat.gaitStrength=(cat.gaitStrength??0)+(target-(cat.gaitStrength??0))*(1-Math.exp(-14*dt));
+ }
+ const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel,{neural,gait});
+ if(live&&stair){
+  const {lean,grade,lift}=stair;
+  l.bodyPitch=-Math.atan(grade)*.85;
+  l.stairGrade=grade;l.stairLift=lift;
+  l.head[1]+=lift+grade*.31;
+  l.headRot[0]-=lean*.16;
+  for(const [key,leg] of Object.entries(l.legs)){
+   const liftHip=lift+grade*EMY_NEURAL_BIND.legs[key].hip[2];
+   leg.hip[1]+=liftHip;leg.knee[1]+=liftHip*.5;
+  }
+ }
  // Stretch begins and ends with a planted neutral stance, rather than a
  // sudden slide of all four paws. Other tasks keep their authored poses.
  if(mode==='stretch'&&activityAge!==null){
   const t=activityAge-15,amount=Math.min(1,Math.max(0,t/.72),Math.max(0,(3-t)/.65));
-  const neutral=emyLandmarks('idle',phase,false,reduced,cat.walkTravel);
+  const neutral=emyLandmarks('idle',phase,false,reduced,cat.walkTravel,{neural,gait});
   for(const key of ['body','head','headRot'])l[key]=lerp(neutral[key],l[key],amount);
   for(const key of Object.keys(l.legs))for(const part of ['hip','knee','paw'])l.legs[key][part]=lerp(neutral.legs[key][part],l.legs[key][part],amount);
  }
@@ -137,22 +158,58 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    }
   }
  }
+ const skinBlend=blend;
  if(walking){
   const anchors=cat.footContacts??={};
+  const takeoffs=live?(cat.footTakeoffs??={}):null;
   const sn=Math.sin(cat.yaw),cs=Math.cos(cat.yaw);
   for(const [key,leg] of Object.entries(l.legs)){
    const cycle=stridePhase(cat.walkTravel,key.startsWith('front'),key.endsWith('-1')?-1:1);
-   if(cycle>=stance){delete anchors[key];continue;}
    const rest=EMY_SKIN_REST.legs[key].paw,bind=neural?EMY_NEURAL_BIND.legs[key].paw:rest;
    const [x,y,z]=emyRetarget(leg.paw,rest,bind);
-   const anchor=anchors[key]??={x:cat.x+x*cs+z*sn,y:cat.y+y,z:cat.z-x*sn+z*cs};
-   const dx=anchor.x-cat.x,dz=anchor.z-cat.z;
-   const foot=emyRetarget([dx*cs-dz*sn,anchor.y-cat.y,dx*sn+dz*cs],bind,rest);
+   const wx=cat.x+x*cs+z*sn,wz=cat.z-x*sn+z*cs;
+   const ground=live&&stair?stair.support(wx,wz):cat.y;
+   let foot;
+   if(cycle<stance){
+    if(takeoffs)delete takeoffs[key];
+    const anchor=anchors[key]??={x:wx,y:ground+y,z:wz};
+    const dx=anchor.x-cat.x,dz=anchor.z-cat.z;
+    foot=[dx*cs-dz*sn,anchor.y-cat.y,dx*sn+dz*cs];
+   }else{
+    if(takeoffs&&anchors[key])takeoffs[key]=anchors[key];
+    delete anchors[key];
+    if(!live)continue;
+    const swing=(cycle-stance)/(1-stance),lift=y-bind[1];
+    const start=takeoffs[key];
+    if(start){
+     const ease=smoothEmy(swing/.77),dx=start.x-cat.x,dz=start.z-cat.z;
+     const swingHeight=lift+(stair?(reduced?.020:.043)*Math.sin(Math.PI*swing)**2:0);
+     foot=lerp([dx*cs-dz*sn,start.y-cat.y,dx*sn+dz*cs],[x,ground+bind[1]-cat.y,z],ease);
+     foot[1]+=swingHeight;
+    }else foot=[x,ground+y-cat.y,z];
+    if(stair){
+     const [sx,,sz]=foot;
+     const tread=stair.support(cat.x+sx*cs+sz*sn,cat.z-sx*sn+sz*cs);
+     foot[1]=Math.max(foot[1],tread-cat.y+bind[1]);
+    }
+   }
+   foot=emyRetarget(foot,bind,rest);
    for(let i=0;i<3;i++)leg.knee[i]+=(foot[i]-leg.paw[i])*.5;
    leg.paw=foot;
   }
   blend=1;
- }else cat.footContacts=null;
+ }else{
+  cat.footContacts=null;
+  cat.footTakeoffs=null;
+  if(live&&stair){
+   const sn=Math.sin(cat.yaw),cs=Math.cos(cat.yaw);
+   for(const [key,leg] of Object.entries(l.legs)){
+    const [x,,z]=emyRetarget(leg.paw,EMY_SKIN_REST.legs[key].paw,EMY_NEURAL_BIND.legs[key].paw);
+    const rise=stair.support(cat.x+x*cs+z*sn,cat.z-x*sn+z*cs)-cat.y;
+    leg.paw[1]+=rise;leg.knee[1]+=rise*.5;
+   }
+  }
+ }
  // A continuous relief gesture without switching meshes or sit presets.
  const relief=Math.min(1,Math.max(0,reunion));
  if(relief){l.head[1]+=.045*relief;l.headRot[0]-=.12*relief;l.headRot[2]+=.09*relief;}
@@ -160,7 +217,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  l.head[1]+=.035*fear;l.head[2]-=.060*fear;
  l.body[1]+=.075*fear;
  if(fear>.01&&!l.sleep){for(const leg of Object.values(l.legs)){leg.hip[1]+=.035*fear;leg.knee[1]+=.018*fear;}}
- const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]+headYaw,l.headRot[2]];
+ const curl=neural&&l.sleep?.86:1;
+ const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+headYaw,l.headRot[2]*curl];
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+v[0],cat.y+v[1],cat.z+v[2]];};
@@ -173,7 +231,9 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(box.bristle!==alarm){box.bristle=alarm;box.emyRevision=(box.emyRevision||0)+1;}
    if(!neural)scale=[1+.32*alarm,1+.22*alarm,1+.035*alarm];
    else{
-    const closed=blink?1:mode==='purr'?.34:0,glow=Number(!!cat.darkEyes),open=blink?1:eyes;
+    const closed=emyBlink(cat.age,mode,phase,l.sleep),glow=Number(!!cat.darkEyes),open=1+(.43*fear-(mode==='purr'?.35:0))*(1-closed);
+    const onTreads=!!stair&&live;
+    if(box.emyOnTreads!==onTreads){box.emyOnTreads=onTreads;box.emyRevision=(box.emyRevision||0)+1;}
     if(box.emyClosed!==closed||box.emyGlow!==glow||box.emyOpen!==open){
      box.emyClosed=closed;box.emyGlow=glow;box.emyOpen=open;box.emyRevision=(box.emyRevision||0)+1;
     }
@@ -182,15 +242,26 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    const next=neural?emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,mode,phase:reduced?0:phase},rotateEmy,tailPoint):emySkinFrames(l,rotateEmy);
    const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
-    box.emySkinFrames=old&&blend<1?next.map((f,i)=>lerp(old[i],f,blend)):next;
+    const amount=live?skinBlend:blend;
+    box.emySkinFrames=old&&amount<1?next.map((f,i)=>walking&&i>=5&&i<EMY_SKIN_BONES.length?f:lerp(old[i],f,amount)):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }
   }else if(['head','eye','lid','tongue'].includes(joint)){
    p=rotateEmy(base,...headRotation).map((v,i)=>v+headPosition[i]);rot=[...headRotation];rot[2]+=box.emySpec.roll||0;
+   if(live&&walking&&part.id==='philtrum'){
+    // While the body blends into the gait, keep a carried key at the blended mouth.
+    const head=cat.parts[0].box.emySkinFrames[EMY_SKIN_BONES.length],origin=EMY_NEURAL_BIND.head;
+    const local=base.map((v,i)=>v+origin[i]);
+    p=local.map((_,i)=>head[i]*local[0]+head[i+3]*local[1]+head[i+6]*local[2]+head[i+9]);
+   }
    if(part.id.startsWith('concha')){rot[1]+=turn;rot[0]+=.35*flatten;rot[2]+=(base[0]<0?1:-1)*.18*flatten;}
    if(joint==='eye')scale=blink?[.001,.001,.001]:[1,eyes,1];
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
-   if(joint==='tongue')scale=l.groom&&Math.sin(phase*6.4)>.10?[1,.65+.35*Math.sin(phase*6.4),1]:[.01,.01,.01];
+   if(joint==='tongue'){
+    const lick=Math.sin(phase*6.4);
+    const show=l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
+    scale=show>.01?[show,show*(.65+.35*lick),show]:[.01,.01,.01];
+   }
   }else if(joint==='body-fur'){
    const local=base.map((v,i)=>v-[0,.31,-.12][i]);const pitch=l.sleep?.12:l.stretch?.25:l.sit?-.65:0;
    p=rotateEmy(local,pitch,0,0).map((v,i)=>v+l.body[i]);rot[0]=pitch;
@@ -277,5 +348,5 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  }
  let headYaw=near?Math.atan2(player.x-cat.x,player.z-cat.z)-cat.yaw:0;
  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));headYaw=Math.max(-.65,Math.min(.65,headYaw));
- poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,blend:1-Math.exp(-dt*10)});
+ poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,dt,blend:1-Math.exp(-dt*10)});
 }

@@ -131,7 +131,7 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   frames.push([...columns.flat(),...pivot.map((v,k)=>v-columns[0][k]*hinge[0]-columns[1][k]*hinge[1]-columns[2][k]*hinge[2])]);
  }
  const tailMode=alarm>.28?'alert':mode;
- const tick=['sleep','crouch'].includes(tailMode)?0:Math.floor(phase*12)/12;
+ const tick=['sleep','crouch'].includes(tailMode)?0:phase;
  const originalRoot=tailPoint(0,tailMode,tick);
  const idleRoot=tailPoint(0,'idle',0);
  const pelvis=frames[1];
@@ -144,6 +144,7 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   const old=tailPoint(t,'idle',0),next=tailPoint(t,tailMode,tick);
   const pos=point.map((v,k)=>posedRoot[k]+v-restRoot[k]+amplitude*((next[k]-originalRoot[k])-(old[k]-idleRoot[k])));
   // Do not push the plume under the floor in the lying/curling clips.
+  if(l.stairLift)pos[1]+=(l.stairGrade??0)*(pos[2]-posedRoot[2])+l.stairLift*t*(l.stairGrade<0?1.5:1);
   pos[1]=Math.max(.065,pos[1]);
   return pos;
  });
