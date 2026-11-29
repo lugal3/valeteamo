@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 
 const folder=new URL('../../src/lab/assets/emy/',import.meta.url);
 const file=readFileSync(new URL('emy-neural-20k.glb',folder));
@@ -45,10 +46,15 @@ const buffer=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
  }
 // Both coordinates are authored in the GLB. Exporting again must not
 // rotate the corrected mesh or reassign weights against the new silhouette.
-if (prim.attributes._SKIN_REFERENCE == null) {
+// Only the audited, unmodified scan can serve as its own weight reference.
+const restoredScan='25fcc63d6e4f0611cf769a13381c92f52949669b';
+const blobHash=createHash('sha1').update(`blob ${file.length}\0`).update(file).digest('hex');
+if (prim.attributes._SKIN_REFERENCE == null && blobHash !== restoredScan) {
  throw new Error('Falta _SKIN_REFERENCE en el GLB de Emy.');
 }
-const original = attribute(prim.attributes._SKIN_REFERENCE, Float32Array, 3, 5126);
+const original = prim.attributes._SKIN_REFERENCE == null
+ ? pos
+ : attribute(prim.attributes._SKIN_REFERENCE, Float32Array, 3, 5126);
 if (original.length !== pos.length) throw new Error('La referencia de pesos no coincide con la malla.');
 const skinReference=original.slice();
 const attributes=new Float32Array(count*8);
