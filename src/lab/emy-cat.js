@@ -224,7 +224,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  // Ease the gaze back toward neutral when the target passes behind Emy.
  // Clamping the wrapped angle made the head flip from one side to the other.
  const oldGaze=cat.lookYaw||0;
- cat.lookYaw=live?oldGaze+(.60*Math.sin(headYaw)-oldGaze)*(1-Math.exp(-9*dt)):headYaw;
+ const gazeTarget=neural?.42*Math.sin(headYaw):live?.60*Math.sin(headYaw):headYaw;
+ cat.lookYaw=live?oldGaze+(gazeTarget-oldGaze)*(1-Math.exp(-9*dt)):gazeTarget;
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+cat.lookYaw,l.headRot[2]*curl];
  if(neural){
   // Tilt about the face's own lateral axis. It looks over one shoulder
@@ -382,7 +383,7 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
  let headYaw=near?Math.atan2(player.x-cat.x,player.z-cat.z)-cat.yaw-faceYaw:0;
  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));
- const maxYaw=cat.parts[0]?.box.emySpec.neural?.42:.65;
- headYaw=Math.max(-maxYaw,Math.min(maxYaw,headYaw));
+ // The neural gaze uses a periodic response; do not clamp the wrapped angle.
+ if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.65,Math.min(.65,headYaw));
  poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }
