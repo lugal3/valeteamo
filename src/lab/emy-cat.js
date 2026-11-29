@@ -95,6 +95,15 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
+// One coordinated grooming loop: lift, lick, cheek wipe, lower.
+function neuralGroomCycle(phase,reduced){
+ const t=((phase%2.4)+2.4)%2.4;
+ const lift=smoothEmy(t/.42)*(1-smoothEmy((t-1.88)/.52));
+ const wash=smoothEmy((t-1.26)/.22)*(1-smoothEmy((t-1.66)/.22));
+ const lickWindow=smoothEmy((t-.42)/.13)*(1-smoothEmy((t-1.16)/.10));
+ const lick=reduced?0:lickWindow*smoothEmy((Math.sin((t-.42)*Math.PI*2/.36)-.04)/.75);
+ return reduced?{lift:.82,wash:0,lick:0}:{lift,wash,lick};
+}
 export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
@@ -249,8 +258,17 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[1]=-.18;
   headRotation[2]=.055;
  }
+ const groomMotion=neural&&l.groom?neuralGroomCycle(phase,reduced):null;
+ if(groomMotion){
+  const {lift,wash,lick}=groomMotion;
+  // Lower toward the lifted paw, then turn slightly away during the wipe.
+  // Ignore gaze tracking for this action; the head and paw share the clock.
+  headRotation[0]=lift*(.44+.045*lick-.12*wash);
+  headRotation[1]=lift*(-.19+.16*wash);
+  headRotation[2]=lift*(-.045-.12*wash);
+ }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -292,9 +310,20 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
    if(joint==='tongue'){
     if(neural)rot[1]+=EMY_FACE_YAW;
-    const lick=Math.sin(phase*6.4);
-    const show=l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
-    scale=show>.01?[show,show*(.65+.35*lick),show]:[.01,.01,.01];
+    if(neural&&groomMotion){
+     const mouth=rotateEmy(EMY_NEURAL_BIND.mouth,...headRotation).map((v,k)=>v+headPosition[k]);
+     const delta=visualLandmarks.legs['front-1'].paw.map((v,k)=>v-mouth[k]);
+     const distance=Math.hypot(...delta);
+     const contact=1-smoothEmy((distance-.042)/.035);
+     const show=Math.max(.01,groomMotion.lick*contact);
+     // Extend only while the paw is within reach, never during the wipe.
+     if(distance>1e-6)p=mouth.map((v,k)=>v+delta[k]/distance*.009*show);
+     scale=[show,show*.82,show];
+    }else{
+     const lick=Math.sin(phase*6.4);
+     const show=l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
+     scale=show>.01?[show,show*(.65+.35*lick),show]:[.01,.01,.01];
+    }
    }
   }else if(joint==='body-fur'){
    const local=base.map((v,i)=>v-[0,.31,-.12][i]);const pitch=l.sleep?.12:l.stretch?.25:l.sit?-.65:0;

@@ -90,7 +90,7 @@ try{
  manifest.walkDiagnostics=await page.evaluate(()=>window.auditEmyWalk());
  console.log('Walk landmark diagnostics:',JSON.stringify(manifest.walkDiagnostics));
  const views=[['front',0],['three-right',Math.PI/4],['right',Math.PI/2],['rear',Math.PI],['left',-Math.PI/2],['three-left',-Math.PI/4]];
- const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',.4],['groom',1.2],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],['idle',4.51]];
+ const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',0],['groom',.2],['groom',.4],['groom',.58],['groom',.94],['groom',1.2],['groom',1.5],['groom',1.75],['groom',2.1],['groom',2.35],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],['idle',4.51]];
  for(const [mode,phase,leap] of poses){
   const frames=[];
   for(const [name,angle] of views){

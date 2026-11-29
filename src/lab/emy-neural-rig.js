@@ -186,7 +186,7 @@ function fitNeuralWalkingLeg(leg,bind){
  return delta;
 }
 
-export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null}={}){
+export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null,groomMotion=null}={}){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
@@ -237,7 +237,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  // The longer reconstructed ruff needs more clearance from the shoulders
  // when the cat sits back or lifts a paw.
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
- if(mode==='sit'&&!leap){
+ if((mode==='sit'||mode==='groom')&&!leap){
   // A weight-bearing seated pose for this scan: shoulders above the
   // forepaws, pelvis lowered, hocks folded in front of the hindquarters.
   // Other seated actions keep their own landmarks until their polish pass.
@@ -257,16 +257,21 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
    fitNeuralLeg(leg,bind,1.0);
   }
  }
- // Copy the authored paw-to-mouth relationship when Emy licks her paw.
- // The generic stance offset would carry the staggered front paw past it.
- if(pose.groom){
+ // The resting forepaw and pelvis stay on the seated support pose.
+ // The raised paw follows a target in head space, with a cheek-side path
+ // rather than crossing the eyes. Blend from its actual floor position.
+ if(mode==='groom'&&!leap){
+  const {lift,wash}=groomMotion??{lift:1,wash:0};
+  head[0]-=.018*lift;head[1]-=.065*lift;head[2]-=.015*lift;
+  const lead=legs['front-1'],restPaw=lead.paw.slice();
   const mouth=rotate(EMY_NEURAL_BIND.mouth,...rotation).map((v,k)=>v+head[k]);
-  const lead=legs['front-1'];
-  // The paw pad approaches the mouth from below, not through the face.
-  const towardHip=lead.hip.map((v,k)=>v-mouth[k]);
-  const length=Math.hypot(...towardHip)||1;
-  lead.paw=mouth.map((v,k)=>v+.045*towardHip[k]/length);
-  fitNeuralLeg(lead,EMY_NEURAL_BIND.legs['front-1'],1.06);
+  const lickOffset=rotate(faceVector([-.010,-.034,-.006]),...rotation);
+  const cheekOffset=rotate(faceVector([-.063,.018,-.042]),...rotation);
+  const target=mouth.map((v,k)=>v+lickOffset[k]*(1-wash)+cheekOffset[k]*wash);
+  lead.hip[1]-=.012*lift;lead.hip[2]+=.014*lift;
+  lead.paw=restPaw.map((v,k)=>v+(target[k]-v)*lift);
+  lead.knee=[lead.hip[0]-.022*lift, .165+.025*lift, lead.hip[2]-.035];
+  fitNeuralLeg(lead,EMY_NEURAL_BIND.legs['front-1'],1);
  }
  // The vent/rescue leap and the dodge preset must not stretch the scanned
  // limbs even when their legacy offsets are combined. Keep the paws' target
@@ -274,7 +279,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  if(mode==='jump'||leap?.airborne||leap?.grip>0){
   for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
- return {...pose,head,legs,walkPose};
+ return {...pose,head,legs,walkPose,groomMotion};
 }
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
@@ -286,11 +291,18 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   const scales=[[1.03,.94,1],[1,.96,1],[1,.96,1],[1,1,1],[1,1,1]];
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[0,0,0],scales[i],EMY_NEURAL_BIND.centers[i],rotate);
  }
- if(mode==='sit'){
+ if(mode==='sit'||mode==='groom'){
   const breath=l.body[1]-.32;
   const centers=[[.004,.242+breath*.7,.017],[-.023,.156,-.135],
    [.010,.318+breath*.5,.175],[.014,.382+breath*.5,.267],[.014,.293+breath*.5,.284]];
   const pitch=[-.25,0,-.08,-.05,0];
+  if(mode==='groom'){
+   const lift=l.groomMotion?.lift??1;
+   centers[2][1]-=.009*lift;centers[2][2]+=.007*lift;
+   centers[3][1]-=.035*lift;centers[3][2]-=.008*lift;
+   centers[4][1]-=.015*lift;
+   pitch[3]+=.10*lift;
+  }
   for(let i=0;i<5;i++)frames[i]=emySkinMatrix(centers[i],[pitch[i],0,0],unit,EMY_NEURAL_BIND.centers[i],rotate);
  }
  if(l.walkPose){
