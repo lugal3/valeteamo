@@ -387,33 +387,37 @@ void main(){
  }
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
  if(neuralEmy()){
-  // RGB is the authored albedo (including iris, pupil, nose and markings).
-  // Alpha is a mask for lid animation and highlights, NOT an iris palette.
+  // Preserve authored RGB including iris, pupil, nose and tabby markings.
+  // Alpha remains an eye mask, not a substitute for painted iris colour.
   vec4 coat=texture2D(uEmyCoat,vUV);
   float eye=1.0-smoothstep(.80,.98,coat.a);
-  float eyeT=clamp((coat.a-.34)/.51,0.0,1.0);
-  vec3 lid=mix(vec3(.48,.42,.36),vec3(.26,.21,.18),smoothstep(.35,.70,eyeT));
-  vec3 albedo=mix(coat.rgb,lid,eye*clamp(vColor.g,0.0,1.0));
+  float closed=clamp(vColor.g,0.0,1.0);
+  // A matte lid pigment; avoid reconstructing bands from alpha.
+  vec3 lid=vec3(.37,.32,.29);
+  vec3 albedo=mix(coat.rgb,lid,eye*closed);
 
-  // Fluffy fur Fresnel rim light (fuzzy halo around silhouette)
+  // Balance the cool room cast locally, without adding a light or a
+  // visibility floor. Preserve the original atlas's colour differences.
+  float ambientLum=dot(ambient,vec3(.299,.587,.114));
+  vec3 coatAmbient=mix(ambient,ambientLum*vec3(1.04,1.0,.94),.68);
+  float wrap=.5+.5*dot(surfaceNormal,normalize(vec3(-.45,.8,.6)));
+  float form=.74+.26*wrap;
+  vec3 shotLight=uShot*vec3(.94,.88,.81)*form;
+  float direct=.30+.70*max(0.0,dot(surfaceNormal,-direction));
+  vec3 light=coatAmbient*form+shotLight
+   +beam*direct*vec3(.98,.96,.91)+warmth*vec3(1.0,.86,.69);
+
+  // Subtle albedo-coloured fibre scattering, not an additive white rim.
   vec3 viewDir=normalize(uEye-vWorld);
-  float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
-  // All detail terms follow incident illumination, including the
-  // shadowed flashlight contribution. No constant glow on dark fur.
+  float rim=pow(1.0-clamp(dot(surfaceNormal,viewDir),0.0,1.0),3.0);
   float incident=clamp(beam+warmth+uShot,0.0,1.0);
-  vec3 furRim=vec3(.88,.84,.76)*rim*incident;
-
-  // Diffuse wrap scattering through hair volume.
-  float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
-  vec3 scatter=vec3(.08,.07,.06)*pow(wrap,1.5)*incident;
-
-  // The eye highlight follows actual flashlight exposure and visibility.
-  float iris=eye*(1.0-clamp(vColor.g,0.0,1.0));
-  float glint=iris*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),36.0);
-  float reflection=iris*vColor.b*.035*beam*max(0.0,dot(N,-direction));
-
-  vec3 light=lighting+vec3(uShot*(wrap-.25)*.8)+scatter;
-  vec3 finalCol=albedo*light/(1.0+.24*light)+furRim*(1.0-eye)*.22+(vec3(.96,.97,.92)*glint*.70+vec3(.85,.92,.67)*reflection);
+  vec3 diffuse=albedo*light/(1.0+.28*light);
+  diffuse+=albedo*rim*incident*.055*(1.0-eye);
+  // Confine the only specular lobe to the exposed eyes and actual beam.
+  float iris=eye*(1.0-closed);
+  float glint=iris*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir+vec3(.0001)))),48.0);
+  float reflection=iris*vColor.b*.018*beam*max(0.0,dot(surfaceNormal,-direction));
+  vec3 finalCol=diffuse+vec3(.96,.97,.92)*glint*.36+vec3(.85,.92,.67)*reflection;
   gl_FragColor=vec4(clamp(finalCol,0.0,1.0),1.0);return;
  }
  // Retro character artwork carries a subtle baked fill light. Without it the

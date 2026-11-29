@@ -64,7 +64,7 @@ try{
    }
    return reports;
   };
-  window.captureEmy=({mode,phase,angle,elevation,distance,leap,flash,shot})=>{
+  window.captureEmy=({mode,phase,angle,elevation,distance,leap,flash,shot,portrait=false})=>{
    cat.age=phase;cat.alarm=mode==='alert'?(leap?.alarm??.9):0;
    cat.earFlatten=cat.alarm*.85;cat.earTurn=cat.alarm*.32;
    cat.darkEyes=mode==='alert';cat.walkTravel=phase*.48;
@@ -73,9 +73,9 @@ try{
    const u=leap?.flight??0;
    cat.y=mode==='leap'&&leap?.airborne?4*.38*u*(1-u):0;
    poseEmy(cat,{mode,phase,activityAge:mode==='stretch'?15+phase:null,walking:mode==='walk',reduced:false,blend:1,leap:mode==='alert'?undefined:leap});
-   const h=cat.y+(mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33);
-   const horizontal=distance*Math.cos(elevation);
-   const camera={x:Math.sin(angle)*horizontal,y:h+Math.sin(elevation)*distance,z:Math.cos(angle)*horizontal,yaw:angle+Math.PI,pitch:-elevation};
+   const h=cat.y+(portrait?.49:mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33);
+   const horizontal=distance*Math.cos(elevation),targetZ=portrait?.38:0;
+   const camera={x:Math.sin(angle)*horizontal,y:h+Math.sin(elevation)*distance,z:targetZ+Math.cos(angle)*horizontal,yaw:angle+Math.PI,pitch:-elevation};
    const gl=renderer.gl;
    let png;
    renderer.render(camera,flash,0,false,{reduced:true,shotLight:shot,captureProjection:1.05,weather:{sky:[.16,.19,.24]},onWorldFrame:()=>{
@@ -125,6 +125,20 @@ try{
    }return c.toDataURL('image/png');
   },{frames,views,mode,phase});
   await writeFile(resolve(output,mode+'-'+phase+'-sheet.png'),Buffer.from(sheet.split(',')[1],'base64'));
+ }
+ // Matched facial views with a fixed camera target and three light levels.
+ // Include actual darkness, flashlight-only, and the existing review light.
+ const lights=[['room',0,0],['flash',.70,0],['review',.35,.75]];
+ for(const [mode,phase] of [['idle',1],['idle',4.51],['purr',1],['alert',1],['groom',.58]]){
+  for(const [name,flash,shot] of lights){
+   for(const [view,angle] of [['front',0],['three-right',Math.PI/4],['three-left',-Math.PI/4]]){
+    const options={mode,phase,angle,elevation:.08,distance:.60,portrait:true,flash,shot};
+    const file='face-'+mode+'-'+phase+'-'+name+'-'+view+'.png';
+    const data=await page.evaluate(opts=>window.captureEmy(opts),options);
+    await writeFile(resolve(output,file),Buffer.from(data.split(',')[1],'base64'));
+    manifest.captures.push({file,...options});
+   }
+  }
  }
  if(manifest.errors.length)throw Error(manifest.errors.join('\n'));
 }finally{
