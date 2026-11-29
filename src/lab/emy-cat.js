@@ -87,7 +87,15 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
   if(stretch){hip=[side*.10,front?.20:.37,front?.21:-.34];paw=[side*.12,.030,front?.48:-.43];}
   if(jump){hip=[side*.10,front?.37:.30,front?.12:-.30];paw=[side*.12,front?.18:.16,front?.42:-.22];}
   if(sleep){hip=[side*.08,.14,front?.07:-.28];paw=[side*.09,.030,front?.25:-.08];}
-  if(crouch){hip=[side*.10,front?.24:.22,front?.11:-.28];paw=[side*.12,.030,front?.25:-.32];}
+  if(crouch){
+   hip=[side*.10,front?.24:.22,front?.11:-.28];paw=[side*.12,.030,front?.25:-.32];
+   if(walking&&visual?.neural){
+    const cycle=stridePhase(travel,front,side,stepLength);
+    const swing=Math.max(0,(cycle-stance)/(1-stance)),reach=stepLength*stance;
+    paw[2]+=cycle<stance?reach/2-cycle*stepLength:reach*(swing*swing*(3-2*swing)-.5);
+    paw[1]+=(reduced?.012:.023)*Math.sin(Math.PI*swing)**2;
+   }
+  }
   if(groom&&front&&side===-1)paw=[-.065-.045*wash,.40+.14*wash,.24+.07*lick];
   if(mode==='purr'&&front&&side===1)paw=[.125,.13+Math.max(0,motion)*.015,.28];
   const knee=lerp(hip,paw,.5);knee[2]+=(front?-.035:.07);if(sit&&!front){knee[1]=.105;knee[2]=-.33;}
@@ -109,6 +117,9 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  // An ordinary leap has its own pose clock, never a walking contact cycle.
  const neuralLeap=neural&&leap&&(mode==='leap'||mode==='jump');
  if(neuralLeap)walking=false;
+ const neuralLow=neural&&(mode==='stretch'||mode==='crouch');
+ const lowAmount=mode==='stretch'&&activityAge!==null
+  ?smoothEmy((activityAge-15)/.72)*smoothEmy((18-activityAge)/.65):1;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
  if(!live)cat.footTakeoffs=null;
@@ -126,7 +137,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  // Keep the contact clock and procedural paw targets on the same stride.
  // Stairs retain the same clock, while their tread solver remains intact.
  const neuralWalk=neural&&walking&&!leap&&(mode==='walk'||mode==='idle');
- const stride=neuralWalk?neuralStrideLength:strideLength;
+ const stride=neuralWalk||(neuralLow&&mode==='crouch'&&walking)?neuralStrideLength:strideLength;
  const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel,{neural,gait,stride});
  if(live&&stair){
   const {lean,grade}=stair,lift=stair.lift/size;
@@ -141,13 +152,13 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  }
  // Stretch begins and ends with a planted neutral stance, rather than a
  // sudden slide of all four paws. Other tasks keep their authored poses.
- if(mode==='stretch'&&activityAge!==null){
+ if(mode==='stretch'&&activityAge!==null&&!neuralLow){
   const t=activityAge-15,amount=Math.min(1,Math.max(0,t/.72),Math.max(0,(3-t)/.65));
   const neutral=emyLandmarks('idle',phase,false,reduced,cat.walkTravel,{neural,gait});
   for(const key of ['body','head','headRot'])l[key]=lerp(neutral[key],l[key],amount);
   for(const key of Object.keys(l.legs))for(const part of ['hip','knee','paw'])l.legs[key][part]=lerp(neutral.legs[key][part],l.legs[key][part],amount);
  }
- if(leap&&!neuralLeap){
+ if(leap&&!neuralLeap&&!neuralLow){
   const {compression,flight,airborne,strike=0,grip=0,rake=0}=leap;
   // A defensive pounce leads with the paws; retract the muzzle and keep
   // the neck behind the contact plane. No new meshes or bone allocation.
@@ -269,6 +280,12 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[1]=0;
   headRotation[2]=0;
  }
+ if(neuralLow){
+  const deep=mode==='crouch'?Math.max(0,Math.min(1,leap?.compression??0)):0;
+  headRotation[0]=mode==='stretch'?.31*lowAmount:.10+.18*deep;
+  headRotation[1]=mode==='stretch'?0:headRotation[1]*(1-deep);
+  headRotation[2]=0;
+ }
  const groomMotion=neural&&l.groom?neuralGroomCycle(phase,reduced):null;
  if(groomMotion){
   const {lift,wash,lick}=groomMotion;
@@ -279,7 +296,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]=lift*(-.045-.12*wash);
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
+ const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk&&!stair?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -438,5 +455,5 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));
  // The neural gaze uses a periodic response; do not clamp the wrapped angle.
  if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.65,Math.min(.65,headYaw));
- poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
+ poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,activityAge:cat.parts[0]?.box.emySpec.neural&&cat.phase==='stretch'?15+cat.phaseAge:null,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }

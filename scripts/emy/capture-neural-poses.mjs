@@ -72,7 +72,7 @@ try{
    // The leap review displays the actor's arc above the same floor.
    const u=leap?.flight??0;
    cat.y=mode==='leap'&&leap?.airborne?4*.38*u*(1-u):0;
-   poseEmy(cat,{mode,phase,walking:mode==='walk',reduced:false,blend:1,leap});
+   poseEmy(cat,{mode,phase,activityAge:mode==='stretch'?15+phase:null,walking:mode==='walk',reduced:false,blend:1,leap});
    const h=cat.y+(mode==='sleep'?.16:['crouch','stretch'].includes(mode)?.24:.33);
    const horizontal=distance*Math.cos(elevation);
    const camera={x:Math.sin(angle)*horizontal,y:h+Math.sin(elevation)*distance,z:Math.cos(angle)*horizontal,yaw:angle+Math.PI,pitch:-elevation};
@@ -93,7 +93,8 @@ try{
  manifest.walkDiagnostics=await page.evaluate(()=>window.auditEmyWalk());
  console.log('Walk landmark diagnostics:',JSON.stringify(manifest.walkDiagnostics));
  const views=[['front',0],['three-right',Math.PI/4],['right',Math.PI/2],['rear',Math.PI],['left',-Math.PI/2],['three-left',-Math.PI/4]];
- const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',0],['groom',.2],['groom',.4],['groom',.58],['groom',.94],['groom',1.2],['groom',1.5],['groom',1.75],['groom',2.1],['groom',2.35],['stretch',1],['sleep',1],['purr',1],['alert',1],['crouch',1],['jump',.5,{compression:0,flight:.5,airborne:true}],
+ const poses=[['idle',1],['walk',0],['walk',.15],['walk',.3],['walk',.45],['walk',.6],['walk',.9],['sit',1],['groom',0],['groom',.2],['groom',.4],['groom',.58],['groom',.94],['groom',1.2],['groom',1.5],['groom',1.75],['groom',2.1],['groom',2.35],['stretch',0],['stretch',.35],['stretch',.72],['stretch',1],['stretch',2.3],['stretch',2.7],['stretch',3],
+ ['sleep',1],['purr',1],['alert',1],['crouch',1],['crouch',1.25,{compression:.5,flight:0,airborne:false}],['crouch',1.5,{compression:1,flight:0,airborne:false}],['jump',.5,{compression:0,flight:.5,airborne:true}],
  ['leap',0,{compression:0,flight:0,airborne:false}],
  ['leap',.15,{compression:.85,flight:0,airborne:false}],
  ['leap',.2,{compression:1,flight:0,airborne:false}],

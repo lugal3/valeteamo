@@ -186,7 +186,7 @@ function fitNeuralWalkingLeg(leg,bind){
  return delta;
 }
 
-export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null,groomMotion=null}={}){
+export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=null,groomMotion=null,lowMotion=null}={}){
  const legs={};
  for(const [key,leg] of Object.entries(pose.legs)){
   const rest=EMY_SKIN_REST.legs[key],bind=EMY_NEURAL_BIND.legs[key];
@@ -273,6 +273,35 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
   lead.knee=[lead.hip[0]-.022*lift, .165+.025*lift, lead.hip[2]-.035];
   fitNeuralLeg(lead,EMY_NEURAL_BIND.legs['front-1'],1);
  }
+ // Low poses use the original scan as the neutral state. Move bone
+ // centers rather than stretching the torso or forcing the chest to
+ // follow a distant paw. The deep crouch is reserved for hiding.
+ let lowPose=null;
+ if(lowMotion&&(mode==='stretch'||mode==='crouch')){
+  const stretch=mode==='stretch',a=clamp(lowMotion.amount??1);
+  const deep=stretch?0:clamp(leap?.compression??0);
+  const mix=(p,q,t)=>p.map((v,k)=>v+(q[k]-v)*t);
+  const offsets=stretch?[[0,-.025,-.012],[0,.018,-.025],[0,-.112,.046],[0,-.125,.053],[0,-.100,.050]]:
+   [[0,-.075-.055*deep,0],[0,-.065-.060*deep,0],[0,-.082-.062*deep,.009],[0,-.100-.078*deep,.012],[0,-.078-.063*deep,.014]];
+  const headOffset=stretch?[0,-.151,.065]:[0,-.117-.101*deep,.020];
+  head.splice(0,3,...EMY_NEURAL_BIND.head.map((v,k)=>v+a*headOffset[k]));
+  const shifts={};
+  for(const [key,leg] of Object.entries(legs)){
+   const bind=EMY_NEURAL_BIND.legs[key],front=key.startsWith('front'),side=key.endsWith('-1')?-1:1;
+   const off=offsets[front?2:1];
+   const oldPaw=leg.paw.slice();
+   leg.hip=bind.hip.map((v,k)=>v+off[k]*a);
+   const target=bind.paw.map((v,k)=>v+(k===0?side*(stretch?.008:.011):k===2?(stretch?(front?.105:-.028):(front?.028:.014)):0));
+   leg.paw=!stretch&&lowMotion.walking?oldPaw:mix(bind.paw,target,a);
+   leg.knee=bind.knee.map((v,k)=>v+(k===1?off[1]*.60:k===2?(front?-.050:.055):0)*a);
+   // Keep ground contact exact. The bend pole follows the original scan,
+   // with forward hocks and rearward front elbows.
+   shifts[key]=fitNeuralWalkingLeg(leg,bind);
+  }
+  const mean=(u,v)=>u.map((x,k)=>(x+v[k])*.5);
+  const fore=mean(shifts['front-1'],shifts.front1),hind=mean(shifts['hind-1'],shifts.hind1);
+  lowPose={offsets,a,stretch,deep,fore,hind};
+ }
  // Ordinary jumps use the scanned limbs directly. The root trajectory
  // belongs to the controller; these are only body-relative joint offsets.
  let jumpPose=null;
@@ -313,7 +342,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate,{mode='idle',leap,walk=n
  if(!jumpPose&&(mode==='jump'||leap?.airborne||leap?.grip>0)){
   for(const [key,leg] of Object.entries(legs))fitNeuralLeg(leg,EMY_NEURAL_BIND.legs[key],1.08);
  }
- return {...pose,head,legs,walkPose,groomMotion,jumpPose};
+ return {...pose,head,legs,walkPose,groomMotion,jumpPose,lowPose};
 }
 
 export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
@@ -349,6 +378,16 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   for(const [key,angle] of Object.entries(pitch)){
    const i=EMY_SKIN_BONES.indexOf(key+'-paw');
    if(i>=0&&angle!==0)frames[i]=emySkinMatrix(l.legs[key].paw,[angle,0,0],unit,EMY_NEURAL_BIND.legs[key].paw,rotate);
+  }
+ }
+ if(l.lowPose){
+  const {offsets,a,stretch,fore,hind}=l.lowPose;
+  const pitch=stretch?[.12,-.03,.20,.17,.14]:[.025,0,.035,.06,.035];
+  const follow=[.5,0,1,.7,.85];
+  for(let i=0;i<5;i++){
+   const rest=EMY_NEURAL_BIND.centers[i];
+   const center=rest.map((v,k)=>v+offsets[i][k]*a+.65*(hind[k]*(1-follow[i])+fore[k]*follow[i]));
+   frames[i]=emySkinMatrix(center,[pitch[i]*a,0,0],unit,rest,rotate);
   }
  }
  if(l.jumpPose){
