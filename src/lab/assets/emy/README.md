@@ -39,3 +39,9 @@ girar la malla con el ratón, el toque o las flechas. El GLB es el archivo
 fuente. `node scripts/emy/export-neural-bind.mjs` regenera los atributos
 de la malla en el formato del motor. La calibración de articulaciones y
 la máscara de ojos corresponden a la forma y UV de este GLB.
+
+El GLB de juego ya contiene el rostro orientado al frente. La transición
+del cuello se ajustó en reposo, con el dorso y el rostro fijados. El atributo
+`_SKIN_REFERENCE` conserva las posiciones originales del escaneo para calcular
+los mismos pesos de piel y la misma máscara de párpados tras la exportación.
+El color del GLB coincide con el RGB de `neural-coat.png`.

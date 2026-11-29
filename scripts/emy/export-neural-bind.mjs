@@ -43,9 +43,18 @@ const buffer=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
      indices.length % 3 !== 0 || indices.some(index => index >= count)) {
   throw new Error('La malla excede los límites del renderizador WebGL1.');
  }
+// Both coordinates are authored in the GLB. Exporting again must not
+// rotate the corrected mesh or reassign weights against the new silhouette.
+if (prim.attributes._SKIN_REFERENCE == null) {
+ throw new Error('Falta _SKIN_REFERENCE en el GLB de Emy.');
+}
+const original = attribute(prim.attributes._SKIN_REFERENCE, Float32Array, 3, 5126);
+if (original.length !== pos.length) throw new Error('La referencia de pesos no coincide con la malla.');
+const skinReference=original.slice();
 const attributes=new Float32Array(count*8);
 for(let i=0;i<count;i++){
  const at=i*3;
+ skinReference[at+2]*=-1;
  // Reflect depth to the house basis and use the same bottom-origin UVs
  // as the rest of the house's texture uploader.
  attributes.set([pos[at],pos[at+1],-pos[at+2],normal[at],normal[at+1],-normal[at+2],uv[i*2],1-uv[i*2+1]],i*8);
@@ -54,6 +63,7 @@ const encode=array=>Buffer.from(array.buffer,array.byteOffset,array.byteLength).
 writeFileSync(new URL('neural-bind.js',folder),`// Generated from emy-neural-20k.glb: position, normal, UV and unsigned 16-bit triangles.
 export const EMY_NEURAL={
  attributes:'${encode(attributes)}',
+ skinReference:'${encode(skinReference)}',
  indices:'${encode(indices)}'
 };
 `);

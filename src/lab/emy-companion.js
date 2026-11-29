@@ -89,9 +89,10 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
  let headYaw=0,lookUp=0,turnTravel=0;
  const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
-  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+  const neural=!!cat.parts[0]?.box.emySpec.neural;
+  const faceYaw=neural?EMY_FACE_YAW:0;
   headYaw=deltaAngle(cat.yaw+faceYaw,Math.atan2(target.x-cat.x,target.z-cat.z));
-  if(target===lookAt&&faceYaw){
+  if(target===lookAt&&neural){
    lookUp=emyLookElevation(cat,target);
    // A nearby player can approach from behind. Step around in place once
    // the gaze exceeds a comfortable angle, using the existing paw contacts.
@@ -101,7 +102,7 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
     if(turnTravel)mode='walk';
    }
   }
-  if(!cat.parts[0]?.box.emySpec.neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
+  if(!neural)headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
  companion.turningToPlayer=turnTravel>0;
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
