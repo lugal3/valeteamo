@@ -978,7 +978,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    rebuild();play('cloth');
    return;
   }
-  if(equipment==='phone'&&!noteLift){releaseMouse();cancelEmote();phone.show();resetInput();}
+  if(equipment==='phone'&&!noteLift){releaseMouse();cancelEmote();phone.show(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'postprocessing':'home');resetInput();}
   if(equipment==='paper'){const note=s.inventory.pendingNote??s.inventory.notes.at(-1);if(note?.id==='mirror-note')showMirrorNote();else if(note)showNote(note);}
   if(equipment==='flashlight')toggleFlash();
  }
@@ -1481,7 +1481,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&!heldNoise&&$('house-emotes').hidden;
-   const useLabel=equipment==='phone'&&!noteLift?'Abrir teléfono':!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    padHints.hidden=!hintVisible||(!useLabel&&!canEmote);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
    if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;

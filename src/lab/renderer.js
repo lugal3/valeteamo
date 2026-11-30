@@ -1034,8 +1034,7 @@ export class HouseRenderer {
   this.updatePursuerShadow(motion.pursuer,time,motion.reduced);
   this.updateShadows(camera,flash,light,{right,up,forward});
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
-  this.postprocessing.beginWorld();
-  this.restorePostprocessingState();
+  if(this.postprocessing.beginWorld()||this.postprocessing.error)this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
   gl.uniform1i(this.uniform.uFascia,5);gl.uniform1f(this.uniform.uFasciaReady,Number(this.pursuerTexture.ready));
@@ -1103,6 +1102,7 @@ export class HouseRenderer {
   if(showHand)this.drawFirstPerson(camera,right,up,forward,time,flash,motion);
   if(this.postprocessing.active){this.postprocessing.present();this.restorePostprocessingState();}
   this.postprocessing.endFrame();
+  if(processingWorld&&!this.postprocessing.active&&!motion.postprocessingFallback)return this.render(camera,flash,time,showHand,{...motion,postprocessingFallback:true});
  }
  destroy({keepCanvas=false}={}){
   if(this.destroyed)return;

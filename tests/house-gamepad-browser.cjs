@@ -120,6 +120,45 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await press(1);
   await page.waitForFunction(()=>!document.querySelector('.house-piano-dialog'));
   console.log('PASS controller empty hands, HUD geometry, contextual triangle, bathroom emotes and chromatic piano');
+  // Exercise the real PianoSession with the authored score, real DOM and a
+  // deterministic time source. This avoids SwiftShader timing variability.
+  const qte=await page.evaluate(async()=>{
+   const {PianoSession}=await import('/src/lab/piano-session.js');
+   const {pianoKeyboard,PIANO_INTRO}=await import('/src/lab/piano-recital.js');
+   const {qteButton}=await import('/src/lab/piano-qte.js');
+   const dialog=document.createElement('section');
+   dialog.innerHTML='<div class="piano-score"></div><span class="piano-page-label"></span><div class="piano-time"><i></i></div><div class="piano-keys">'+pianoKeyboard()+'</div><output class="piano-result"></output><div class="piano-qte"><span data-qte-count></span><div data-qte-notes></div><span data-qte-status></span></div><button data-act="close">Close</button>';
+   document.body.append(dialog);
+   const object={scorePlaced:true,solved:false,keys:Array.from({length:13},()=>({y:0})),keyHeights:Array(13).fill(0),keyLights:Array.from({length:13},()=>({y:0})),scoreDots:Array.from({length:7},()=>({y:0,z:0})),scoreLight:{},floor:0};
+   const played=[];let segment=false;const sound={stopPiano(){},piano(note){played.push(note)},pianoSegment(){segment=true}};
+   try{
+    const session=new PianoSession(object,dialog,sound,()=>{});
+    session.tick(0);session.setControllerMode(true);
+    session.press(PIANO_INTRO[0][1],0);const blocked=session.index===0;
+    session.pressQte(qteButton(0),10);const early=session.index===0;
+    session.pressQte((qteButton(0)+1)%4,Math.round(session.qteState().target*1000));const wrong=session.index===0;
+    for(let i=0;i<PIANO_INTRO.length;i++){
+     const target=session.qteState().target;session.pressQte(qteButton(i),Math.round(target*1000));
+     if(i<PIANO_INTRO.length-1&&session.index!==i+1)throw Error('QTE did not advance at note '+i);
+    }
+    return {blocked,early,wrong,performed:session.mode==='performance'&&segment,played,expected:PIANO_INTRO.map(n=>n[1])};
+   }finally{dialog.remove();}
+  });
+  assert(qte.blocked&&qte.early&&qte.wrong&&qte.performed,JSON.stringify(qte));
+  assert.deepEqual(qte.played,qte.expected);
+  console.log('PASS score QTE rejects early/wrong/direct note input, plays original score and triggers recital');
+  const original=await page.evaluate(()=>window.__rescueHouse.postprocessing.settings());
+  assert.equal(original.presetId,'A00');assert.equal(original.enabled,false);
+  await page.evaluate(async()=>{
+   const {preset}=await import('/src/lab/postprocessing/presets.js');
+   window.__rescueHouse.postprocessing.apply(preset('A07'));
+  });
+  await page.waitForFunction(()=>{const d=window.__rescueHouse.postprocessing.diagnostics();return d.active&&d.passes>=2&&!d.error;},null,{timeout:60000});
+  const capture=await page.evaluate(()=>window.__rescueHouse.postprocessing.capture());
+  assert(capture.startsWith('data:image/png;base64,'));
+  await page.evaluate(()=>window.__rescueHouse.postprocessing.reset());
+  await page.waitForFunction(()=>{const d=window.__rescueHouse.postprocessing.diagnostics();return !d.active&&d.passes===0&&!d.error;});
+  console.log('PASS postprocessing Original, actual mobile preset rendering, capture and return to Original');
   // Verify spatial focus, disabled buttons, repeat timing, and restoration
   // after a real DOM reconstruction independently of frame/render timing.
   const results=await page.evaluate(async()=>{
