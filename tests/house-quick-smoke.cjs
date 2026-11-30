@@ -5,13 +5,21 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
  try{
   browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const page=await browser.newPage({viewport:{width:844,height:390}}),errors=[];
+  page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text());});
   page.on('pageerror',e=>errors.push(e.message));
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__quick-house');
   await page.click('#launch');await page.click('[data-act=start]');
   await page.waitForFunction(()=>window.__rescueHouse&&!window.__rescueHouse.snapshot().paused,{},{timeout:45000});
   await page.evaluate(()=>window.__rescueHouse.setPose({x:6,y:0,z:8,yaw:0,pitch:0}));
-  await page.waitForFunction(()=>window.__rescueHouse.snapshot().fps>0,{},{timeout:45000});
+  const startFrames=await page.evaluate(()=>window.__rescueHouse.snapshot().renderedFrames);
+  try{
+   await page.waitForFunction(start=>{const s=window.__rescueHouse.snapshot();return !!s.graphicsError||s.renderedFrames>=start+3;},startFrames,{timeout:45000});
+  }catch(e){console.error('STARTUP_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({snapshot:window.__rescueHouse?.snapshot(),dialog:document.querySelector('#lab-dialog')?.innerText}))),errors);throw e;}
+  const rendered=await page.evaluate(()=>window.__rescueHouse.snapshot());
+  assert.equal(rendered.graphicsError,null,'No captured graphics failure: '+JSON.stringify(rendered.graphicsError));
+  assert(rendered.renderedFrames>=startFrames+3,'Three real gameplay frames rendered');
+  assert(!rendered.paused,'Gameplay remains active');
   await page.waitForTimeout(2000);
   assert.equal(await page.locator('#lab3d canvas').count(),1);
   assert.deepEqual(errors,[],'No runtime errors during real 3D startup');
