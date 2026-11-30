@@ -17,3 +17,15 @@ export const EFFECTS={
 };
 export function defaults(){return {version:1,enabled:false,presetId:'A00',quality:'medium',effects:Object.fromEntries(Object.entries(EFFECTS).map(([id,e])=>[id,{enabled:false,params:Object.fromEntries(Object.entries(e.params).map(([k,p])=>[k,p[0]]))}])),dynamic:{enabled:false},accessibility:{reducedMotion:false,reducedFlashes:false,reducedDistortion:false},customPresets:[]};}
 export function parameter(id,key,value){const p=EFFECTS[id]?.params[key];if(!p||typeof value!=='number'||!Number.isFinite(value))throw Error('Parámetro gráfico inválido');return Math.max(p[1],Math.min(p[2],value));}
+
+export function validateSettings(data){
+ if(!data||typeof data!=='object'||Array.isArray(data)||data.version!==1)throw Error('Versión gráfica incompatible');
+ const output=defaults();const allowed=Object.keys(output);for(const key of Object.keys(data))if(!allowed.includes(key))throw Error('Propiedad desconocida: '+key);
+ if(typeof data.enabled!=='boolean'||typeof data.presetId!=='string'||!/^A0[0-8]$/.test(data.presetId)||!['low','medium','high','ultra','auto'].includes(data.quality))throw Error('Configuración gráfica inválida');
+ Object.assign(output,{enabled:data.enabled,presetId:data.presetId,quality:data.quality});
+ if(!data.effects||typeof data.effects!=='object'||Array.isArray(data.effects))throw Error('Efectos inválidos');
+ for(const [id,e] of Object.entries(data.effects)){if(!EFFECTS[id]||!e||typeof e.enabled!=='boolean'||!e.params||typeof e.params!=='object'||Array.isArray(e.params)||Object.keys(e).some(k=>!['enabled','params'].includes(k)))throw Error('Efecto inválido');output.effects[id].enabled=e.enabled;for(const [k,v] of Object.entries(e.params))output.effects[id].params[k]=parameter(id,k,v);}
+ for(const key of ['dynamic','accessibility']){if(!data[key]||typeof data[key]!=='object'||Array.isArray(data[key]))throw Error('Opciones inválidas');for(const [k,v] of Object.entries(data[key])){if(!(k in output[key])||typeof v!==typeof output[key][k])throw Error('Opción desconocida');output[key][k]=v;}}
+ if(!Array.isArray(data.customPresets)||data.customPresets.length>32)throw Error('Máximo 32 perfiles');
+ const seen=new Set();output.customPresets=data.customPresets.map(p=>{if(!p||typeof p.id!=='string'||!/^[a-zA-Z0-9-]{1,64}$/.test(p.id)||seen.has(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>48||!p.settings||p.settings.customPresets?.length)throw Error('Perfil inválido');seen.add(p.id);return {id:p.id,name:p.name,settings:validateSettings({...p.settings,customPresets:[]})};});return output;
+}

@@ -1,0 +1,38 @@
+import {EFFECTS} from './postprocessing/schema.js';
+import './postprocessing-phone.css';
+export function mountPostprocessingApp(container,controller,options={}){
+ const panel=document.createElement('section');panel.className='phone-postprocessing';container.replaceChildren(panel);const controls=[];let sequence=0;
+ const node=(tag,text,parent=panel)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el;};
+ const button=(text,action,parent=panel)=>{const el=node('button',text,parent);el.type='button';el.id='pp-button-'+sequence++;el.addEventListener('click',()=>{try{action();status.textContent='';}catch(error){status.textContent=error.message;}});return el;};
+ const status=node('output');status.setAttribute('role','status');
+ const checkbox=(text,get,set,parent=panel)=>{const label=node('label',text,parent),el=node('input','',label);el.type='checkbox';el.id='pp-check-'+sequence++;el.addEventListener('change',()=>{try{set(el.checked);}catch(e){status.textContent=e.message;sync();}});controls.push(()=>el.checked=get());return el;};
+ const select=(label,entries,get,set,parent=panel)=>{const row=node('label',label,parent),el=node('select','',row);el.id='pp-select-'+sequence++;for(const [id,text] of entries){const o=node('option',text,el);o.value=id;}el.addEventListener('change',()=>{try{set(el.value);}catch(e){status.textContent=e.message;sync();}});controls.push(()=>el.value=get());return el;};
+ checkbox('Activar laboratorio',()=>controller.settings.enabled,v=>controller.setEnabled(v));
+ const profile=select('Perfil',[['A00','A00 · Original'],['A08','A08 · Personalizado']],()=>controller.settings.presetId,v=>controller.applyPreset(v));
+ select('Calidad',[['low','Baja'],['medium','Media'],['high','Alta'],['ultra','Ultra'],['auto','Automática']],()=>controller.settings.quality,v=>{controller.settings.quality=v;controller.changed();});
+ const metrics=node('output');metrics.className='pp-metrics';
+ const comparison=node('div');comparison.className='pp-actions';button('Original / activo',()=>{controller.setComparison(controller.comparisonMode==='original'?'off':'original');},comparison);
+ const hold=button('Mantener: Original',()=>{},comparison);const release=()=>{controller.temporaryOriginal=false;};hold.addEventListener('pointerdown',e=>{controller.temporaryOriginal=true;hold.setPointerCapture(e.pointerId);});for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])hold.addEventListener(type,release);
+ button('Restablecer todo',()=>controller.resetAll());
+ for(const [id,effect] of Object.entries(EFFECTS)){
+  const details=node('details'),heading=node('summary',effect.label+' · '+effect.cost,details);heading.tabIndex=0;heading.id='pp-detail-'+id;
+  const toggle=checkbox('Activar',()=>controller.settings.effects[id].enabled,value=>controller.setEffectEnabled(id,value),details);
+  if(effect.requires&&!controller.capabilities[effect.requires]){toggle.disabled=true;node('small','No disponible: falta profundidad WebGL compatible.',details);}
+  const advanced=node('div','',details);advanced.className='pp-parameters';
+  for(const [key,[initial,min,max,step]] of Object.entries(effect.params)){
+   const row=node('label',key,advanced),value=node('output','',row),input=node('input','',row);input.type='range';input.id='pp-'+id+'-'+key;input.min=min;input.max=max;input.step=step;
+   input.addEventListener('input',()=>controller.setParameter(id,key,Number(input.value)));controls.push(()=>{const n=controller.settings.effects[id].params[key];input.value=n;value.textContent=Number(n.toFixed(3)).toString();});
+   button('↺',()=>controller.resetParameter(id,key),row).setAttribute('aria-label','Restablecer '+effect.label+' '+key);
+  }button('Restablecer efecto',()=>controller.resetEffect(id),details);
+ }
+ const custom=node('details');node('summary','Mis perfiles',custom).tabIndex=0;
+ const name=node('input','',custom);name.type='text';name.maxLength=48;name.placeholder='Nombre del perfil';name.setAttribute('aria-label','Nombre del perfil');name.id='pp-name';
+ const saved=select('Guardado',[],()=>controller.selectedCustom??'',v=>{controller.selectedCustom=v;},custom);
+ button('Guardar',()=>controller.saveCustom(name.value),custom);button('Aplicar',()=>controller.applyCustom(saved.value),custom);button('Renombrar',()=>controller.renameCustom(saved.value,name.value),custom);button('Eliminar',()=>controller.deleteCustom(saved.value),custom);
+ const json=node('textarea','',custom);json.maxLength=65536;json.setAttribute('aria-label','Configuración JSON');json.id='pp-json';
+ button('Exportar JSON',()=>{json.value=JSON.stringify(controller.getSettings(),null,2);},custom);button('Importar JSON',()=>controller.importJSON(json.value),custom);button('Copiar JSON',()=>{navigator.clipboard?.writeText(json.value).catch(()=>{status.textContent='Selecciona el texto JSON para copiarlo.';});},custom);
+ const file=node('input','',custom);file.type='file';file.accept='.json,application/json';file.setAttribute('aria-label','Importar archivo JSON');file.addEventListener('change',async()=>{try{const item=file.files?.[0];if(!item)return;if(item.size>65536)throw Error('Máximo 64 KiB');controller.importJSON(await item.text());}catch(e){status.textContent=e.message;}finally{file.value='';}});
+ let signature='';const sync=()=>{for(const update of controls)update();const list=controller.settings.customPresets;const stamp=list.map(p=>p.id+':'+p.name).join('|');if(stamp!==signature){signature=stamp;saved.replaceChildren();for(const item of list){const o=node('option',item.name,saved);o.value=item.id;}if(list.length&&!list.some(p=>p.id===controller.selectedCustom))controller.selectedCustom=list[0].id;saved.value=controller.selectedCustom??'';}};
+ const unsubscribe=controller.subscribe(sync);sync();window.addEventListener('blur',release);
+ return {panel,profile,node,button,checkbox,select,controls,sync,controller,status,options,update(){const d=controller.getDiagnostics();metrics.textContent=(d.fps?.toFixed(0)??'—')+' FPS · '+(d.frameMs?.toFixed(1)??'—')+' ms · '+d.width+'×'+d.height+' · '+d.passes+' pasadas'+(d.error?' · Original: '+d.error:'');},dispose(){release();unsubscribe();window.removeEventListener('blur',release);panel.remove();}};
+}

@@ -1,3 +1,4 @@
+import {mountPostprocessingApp} from './postprocessing-phone.js';
 import {EmyPreview} from './emy-gallery-preview.js';
 import {EMY_MODELS} from './emy-model-selector.js';
 import {DEFAULT_HUD,normalizeHUD,readHUD,writeHUD,hudRect} from './hud-layout.js';
@@ -15,7 +16,8 @@ const dockPaths={
 const dockIcon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dockPaths[kind]}</svg>`;
 
 export class PhoneUI{
- constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',onEmyModel=async()=>{throw Error('No disponible');}}={}){
+ constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',postprocessing=()=>null,onEmyModel=async()=>{throw Error('No disponible');}}={}){
+  this.getPostprocessing=postprocessing;
   this.emyModel='original';this.emyDraft='original';this.emyFull=false;this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
   this.gallery=[...gallerySprites];this.selectedPhoto=null;this.photoCount=0;this.messageTimes=new WeakMap();this.messageCount=0;this.latestNotice=null;this.clockMinute=-1;this.history=earlierMessages();
   this.canUse=canUse;this.onEdit=onEdit;this.onAppChange=onAppChange;this.onMusic=onMusic;this.manualHTML=manualHTML;this.homePage=0;this.flash=true;this.musicPlaying=false;this.notes=[];this.objective='';this.hint='';this.photoFlashTimer=0;this.editing=false;this.preview=false;this.onPresentationChange=()=>{};
@@ -146,13 +148,14 @@ export class PhoneUI{
   if(this.events)this.update(this.events,0);
   this.host.querySelector('[data-app=close]').focus();this.onPresentationChange();
  }
- get canWalk(){return this.open&&!['settings','snake','emy'].includes(this.app);}
+ get canWalk(){return this.open&&!['settings','snake','emy','postprocessing'].includes(this.app);}
  syncAppMode(){this.root.classList.toggle('house-phone-walk',this.canWalk);this.host.querySelector('.phone-screen').setAttribute('aria-modal',String(!this.canWalk));this.root.classList.toggle('house-phone-camera',this.open&&this.app==='camera');this.onAppChange(this.open?this.app:null);}
  setApp(app){
   if(this.app==='emy'&&app!=='emy')this.disposeEmy();if(app==='emy'&&this.app!=='emy')this.emyDraft=this.emyModel;
   const shell=this.host.querySelector('.phone-shell'),turn=this.open&&(this.app==='camera')!==(app==='camera');
   if(turn)this.rotation?.cancel();
   const before=turn?shell.getBoundingClientRect():null;
+  if(this.app==='postprocessing'&&app!=='postprocessing'){this.postprocessingApp?.dispose();this.postprocessingApp=null;}
   this.app=app;this.selectedPhoto=null;if(app==='snake')this.resetSnake();this.last='';this.syncAppMode();if(this.events)this.update(this.events,0);
   if(!before?.width||!shell.animate||this.root.classList.contains('house-motion-reduced')||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const after=shell.getBoundingClientRect(),angle=app==='camera'?-90:90;
@@ -169,7 +172,7 @@ export class PhoneUI{
   ],{duration:320,easing:'cubic-bezier(.22,.7,.3,1)'});
  }
  changePage(page){this.homePage=Math.max(0,Math.min(PHONE_PAGES.length-1,page));this.last='';if(this.events)this.update(this.events,0);}
- close(){this.disposeEmy();this.rotation?.cancel();if(this.settings){this.settings.open=false;this.settings.hidden=true;}const wasOpen=this.open;this.open=false;this.root.classList.remove('house-phone-open');if(wasOpen)this.syncAppMode();this.host.querySelector('.phone-screen').hidden=true;if(wasOpen&&this.previousFocus?.isConnected)this.previousFocus.focus({preventScroll:true});if(wasOpen)this.onPresentationChange();}
+ close(){this.postprocessingApp?.dispose();this.postprocessingApp=null;this.disposeEmy();this.rotation?.cancel();if(this.settings){this.settings.open=false;this.settings.hidden=true;}const wasOpen=this.open;this.open=false;this.root.classList.remove('house-phone-open');if(wasOpen)this.syncAppMode();this.host.querySelector('.phone-screen').hidden=true;if(wasOpen&&this.previousFocus?.isConnected)this.previousFocus.focus({preventScroll:true});if(wasOpen)this.onPresentationChange();}
  resetSnake(){this.snake=[[4,6],[3,6],[2,6]];this.food=[9,6];this.direction=[1,0];this.pending=[1,0];this.clock=0;this.score=0;this.dead=false;}
  turn(index){const d=[[0,-1],[1,0],[0,1],[-1,0]][index];if(d[0]!==-this.direction[0]||d[1]!==-this.direction[1])this.pending=d;}
  key(key){const n={ArrowUp:0,w:0,ArrowRight:1,d:1,ArrowDown:2,s:2,ArrowLeft:3,a:3}[key];if(this.open&&this.app==='snake'&&n!==undefined)this.turn(n);}
@@ -210,6 +213,7 @@ export class PhoneUI{
   const noticeHidden=!unread||this.open;if(!this.managedNotice&&notice.hidden!==noticeHidden)notice.hidden=noticeHidden;
   if(latest&&latest!==this.latestNotice){notice.innerHTML=phoneNotice(latest,this.messageTimes.get(latest));this.latestNotice=latest;}
   if(!this.open)return;
+  if(this.app==='postprocessing')this.postprocessingApp?.update();
   const minute=Math.floor(Date.now()/60000);
   if(this.clockMinute!==minute){this.clockMinute=minute;this.host.querySelector('.phone-status time').textContent=formatPhoneTime();}
   if(this.app==='messages')events.read();
@@ -243,8 +247,9 @@ export class PhoneUI{
    this.settings.open=this.app==='settings';
   }
   main.hidden=this.app==='settings';
+  if(this.app==='postprocessing'){const controller=this.getPostprocessing();if(controller&&this.postprocessingApp?.controller!==controller){this.postprocessingApp?.dispose();this.postprocessingApp=mountPostprocessingApp(main,controller,{phone:this});}}
   if(this.app==='progress')main.innerHTML=this.progress?.html||'';
-  shell.querySelector('header b').innerHTML={home:'',messages:'<span class="phone-avatar">L</span> Mi Luis ❤️',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo',emy:'Emi 🐾'}[this.app]||'';
+  shell.querySelector('header b').innerHTML={postprocessing:'Postprocesado',home:'',messages:'<span class="phone-avatar">L</span> Mi Luis ❤️',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo',emy:'Emi 🐾'}[this.app]||'';
   shell.querySelector('header [data-app=home]').hidden=this.app==='home';
   if(this.app==='home')main.innerHTML=phoneHome(unread,this.homePage);
   if(this.app==='messages'){
@@ -283,5 +288,5 @@ export class PhoneUI{
   this.onEdit();this.emyViewer.request();
  }
  disposeEmy(){const full=this.emyFull;this.emyFull=false;this.root.classList.remove('house-emy-full');this.emyPanel?.remove();this.emyPanel=null;this.emyViewer?.destroy();this.emyViewer=null;this.emyCanvas?.remove();this.emyCanvas=null;this.emyPreviewStatus?.remove();this.emyPreviewStatus=null;this.emyPreviewId=null;if(full)this.onEdit();}
- destroy(){this.disposeEmy();this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
+ destroy(){this.postprocessingApp?.dispose();this.disposeEmy();this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
 }
