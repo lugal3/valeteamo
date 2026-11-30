@@ -1,3 +1,4 @@
+import {LENS,SPATIAL,COMPARE} from './lens-shader.js';
 import {defaults,EFFECTS,parameter} from './schema.js';
 import {detectCapabilities} from './capabilities.js';
 import {RenderTarget} from './targets.js';
@@ -26,10 +27,39 @@ export class PostprocessingController{
   if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
  beginWorld(){this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
- processWorld(){if(!this.active)return;try{this.copy.draw(this.world.texture,null,this.width,this.height);this.passes++;}catch(e){this.fail(e);}}
+ processWorld({camera,time,motion}={}){
+  if(!this.active)return;
+  try{
+   const gl=this.gl,effects=this.settings.effects,w=this.width,h=this.height;
+   this.output??=new RenderTarget(gl,w,h);this.scratch??=new RenderTarget(gl,w,h);
+   let source=this.world.texture;let target=this.output;
+   const draw=(pass,setup)=>{pass.draw(source,target,w,h,setup);source=target.texture;target=target===this.output?this.scratch:this.output;this.passes++;};
+   if(['grading','vignette','grain','aberration','dither','pixel','analog','tone'].some(id=>effects[id].enabled)){
+    this.lens??=new FullscreenPass(gl,LENS,this.capabilities.maxAttributes);
+    draw(this.lens,(gl,p)=>{gl.uniform2f(p.uniform('uSize'),w,h);gl.uniform1f(p.uniform('uTime'),this.visualTime??time??0);gl.uniform1f(p.uniform('uProtection'),motion?.scanOutline||motion?.interactionOutline? .2:1);
+     for(const [id,e] of Object.entries(effects)){gl.uniform1f(p.uniform(id+'_enabled'),Number(e.enabled));for(const [key,value] of Object.entries(e.params))gl.uniform1f(p.uniform(id+'_'+key),value);}
+    });
+   }
+   const reduced=motion?.reduced||this.settings.accessibility.reducedMotion;
+   for(const [id,mode] of [['fxaa',1],['sharpen',0],['motion',2]]){
+    const e=effects[id];if(!e.enabled||id==='motion'&&reduced)continue;
+    this.spatial??=new FullscreenPass(gl,SPATIAL,this.capabilities.maxAttributes);
+    const p=e.params;let dx=0,dy=0;
+    if(id==='motion'&&camera&&this.previousCamera){const prev=this.previousCamera;let yaw=camera.yaw-prev.yaw;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));if(Math.hypot(camera.x-prev.x,camera.y-prev.y,camera.z-prev.z)<1&&Math.abs(yaw)<.4&&!motion?.grasp){dx=Math.max(-p.maxDisplacement,Math.min(p.maxDisplacement,yaw*w));dy=Math.max(-p.maxDisplacement,Math.min(p.maxDisplacement,(camera.pitch-prev.pitch)*h));}}
+    draw(this.spatial,(gl,pass)=>{gl.uniform2f(pass.uniform('uSize'),w,h);gl.uniform2f(pass.uniform('uMotion'),dx/w,dy/h);gl.uniform1f(pass.uniform('uMode'),mode);gl.uniform1f(pass.uniform('uAmount'),p.intensity??p.sensitivity);gl.uniform1f(pass.uniform('uRadius'),p.radius??1);gl.uniform1f(pass.uniform('uSamples'),p.samples??5);});
+   }
+   if(camera){this.previousCamera??={};Object.assign(this.previousCamera,camera);}
+   if(source!==this.world.texture){
+    this.compare??=new FullscreenPass(gl,COMPARE,this.capabilities.maxAttributes);
+    // Read original only into a separate target, never from its own attachment.
+    this.compare.draw(source,target,w,h,(gl,p)=>{gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.world.texture);gl.uniform1i(p.uniform('uOriginal'),1);gl.uniform1f(p.uniform('uSplit'),Number(this.comparisonMode==='split'));gl.uniform1f(p.uniform('uDivider'),this.comparisonDivider);});
+    this.copy.draw(target.texture,this.world,w,h);this.passes+=2;
+   }
+  }catch(e){this.fail(e);}
+ }
  present(){if(!this.active)return;try{this.copy.draw(this.world.texture,null,this.width,this.height);this.passes++;}catch(e){this.fail(e);}}
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
  fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
- releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;}
- dispose(){this.releaseTargets();this.copy?.dispose();this.listeners.clear();}
+ releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
+ dispose(){this.releaseTargets();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }
