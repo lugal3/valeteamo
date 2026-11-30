@@ -35,6 +35,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
    held:false,flight:null,broken,spent:broken,interactable:!broken,hung:isHung,mounted:isMounted,fridgeSlot:slot});
   Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw:finite(at.yaw)?at.yaw:finite(record.yaw)?record.yaw:0,roll:finite(record.roll)?record.roll:0,pitch:finite(record.pitch)?record.pitch:0});
   if(p.frameSecretOf&&!record.frameSecretOf){p.frameSecretOf=null;p.concealed=false;}
+  if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
   if(p.form==='glass')p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));
