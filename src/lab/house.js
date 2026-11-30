@@ -276,7 +276,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const caption=text=>{if(options.captions!==false)hudMessages.describeSound(text);};
  const isPortrait=()=>window.innerHeight>window.innerWidth;
  const captureRunning=()=>captureShot&&hasFocus&&!document.hidden&&!isPortrait()&&!contextLost;
- const isSuspended=()=>!ready||!!manual.active||paused||emyMenuOpen||!!modal||!!captureShot||phone.editing||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost;
+ const isSuspended=()=>!ready||!!manual.active||paused||emyMenuOpen||!!modal||!!captureShot||phone.editing||phone.emyFull||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost;
  const wakeShot=()=>events.phase==='lockdown'&&pursuer?.mode==='rising';
  const isPaused=()=>isSuspended()||!!cinematic||!!emyShot||!!poseTransition||events.phase==='car-preview'||wakeShot();
  const flashlightBeam=()=>!heldNoise&&s.flashlight&&batterySwap===null&&equipment==='flashlight'&&!s.hidden&&!s.lying&&!animator.performing&&!phone.open&&events.phase!=='arrival';
@@ -1545,6 +1545,10 @@ function runAction(act,node){
    houseMenu.step(dialog,pad,{page:'piano',preferred:'[data-act^="piano:"]',confirm:false});
    if(pad.pressed[0]){const key=document.activeElement;if(key?.matches('[data-act^="piano:"]'))playPiano(Number(key.dataset.act.slice(6)));else if(dialog.contains(key))key.click();}return;
   }
+  if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
+   if(phone.emyViewer){const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08)phone.emyViewer.orbitBy(pad.aimX*.037,pad.aimY*.028);if(zoom)phone.emyViewer.adjustZoom(Math.exp(zoom*.025));}
+   if(phone.emyFull){if(pad.pressed[1]){houseMenu.clear();phone.fullEmy(false);return;}if(pad.pressed[3])phone.emyViewer?.reset();houseMenu.step(phone.emyPanel,pad,{page:'emy-full',preferred:'[data-emy-preview=back]'});return;}
+  }
   if(phone.open&&phone.app==='snake'&&!modal&&!emyMenuOpen){
    houseMenu.clear();
    const dir=snakePad.step(pad,performance.now());
@@ -2716,7 +2720,7 @@ function runAction(act,node){
   if(e.key.toLowerCase()==='r'&&!e.repeat&&canLook()){if(mouseLocked())releaseMouse();else lockMouse();return;}
   if(phone.open){
    if(phone.app==='settings'&&e.key!=='Escape')return;
-   if(e.key==='Escape'){e.preventDefault();phone.close();resetInput();}
+   if(e.key==='Escape'){e.preventDefault();if(phone.emyFull)phone.fullEmy(false);else phone.close();resetInput();}
    else if(phone.app==='snake'){phone.key(e.key);if(movementKey(e))e.preventDefault();}
    else if(e.key==='Tab'){const b=[...root.querySelectorAll('.phone-screen button')].filter(el=>el.getClientRects().length),first=b[0],last=b.at(-1);if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus();}}
    else {const k=movementKey(e);if(phone.canWalk&&k&&!isPaused()){e.preventDefault();if(!e.repeat||keys.has(k))keys.add(k);}}
