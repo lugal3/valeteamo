@@ -6,8 +6,9 @@ export function rcControlHint(touch=false,noise=0,trapReady=false){
   'W/S: acelerar y retroceder · A/D: girar · Q: bocina · Esc: guardar';
 }
 export function throwableHint(touch=false){
- return touch?'Apunta moviendo la cámara · Toca Lanzar':
-  'Apunta con el ratón · E o G: lanzar';
+ return touch==='gamepad'?'Stick derecho: apuntar · □ o R2: lanzar · △: dejar':
+  touch===true||touch==='touch'?'Apunta moviendo la cámara · Lanzar o Dejar':
+  'Apunta con el ratón · E o G: lanzar · F: dejar';
 }
 export function threatAccessibility(mode='search'){
  if(mode==='chase')return 'Peligro inmediato: busca cobertura y rompe la línea de visión';
