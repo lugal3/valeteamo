@@ -103,18 +103,19 @@ export function storeNoiseProp(world,prop,camera){
 export function surfacePlacement(world,prop,camera){
  if(!prop?.held)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
+ const w=prop.box.w,h=prop.portableFrame?prop.box.d:prop.box.h,d=prop.portableFrame?prop.box.h:prop.box.d;
  if(dy>-.12)return null;
  let best=null,bestT=Infinity;
  for(const b of world.boxes){
-  if(!b.solid||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<prop.box.w||b.d<prop.box.d)continue;
+  if(!b.solid||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
   if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top/.test(b.id))continue;
-  const y=b.y+b.h/2+prop.box.h/2+.003,t=(y-camera.y)/dy;
+  const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
   if(t<.25||t>1.6||t>=bestT)continue;
   const x=camera.x+dx*t,z=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
-  if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-prop.box.w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-prop.box.d/2)continue;
-  const at={x,y,z};
-  if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-prop.box.h/2,z,Math.min(prop.box.w,prop.box.d)/2,prop.box.h))continue;
-  if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.abs(x-p.x)<(p.box.w+prop.box.w)/2+.012&&Math.abs(z-p.z)<(p.box.d+prop.box.d)/2+.012&&Math.abs(y-p.y)<(p.box.h+prop.box.h)/2+.012))continue;
+  if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-d/2)continue;
+  const at={x,y,z,pitch:prop.portableFrame?Math.PI/2:0,yaw:b.yaw||0};
+  if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
+  if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.abs(x-p.x)<(p.box.w+w)/2+.012&&Math.abs(z-p.z)<(p.box.d+d)/2+.012&&Math.abs(y-p.y)<(p.box.h+h)/2+.012))continue;
   best=at;bestT=t;
  }
  return best;
@@ -123,7 +124,7 @@ export function placeOnSurface(world,prop,camera){
  const at=surfacePlacement(world,prop,camera);if(!at)return false;
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
  prop.floor=groundHeight(at.x,at.z,camera.y-1.2,world.hatch?.amount>.92);
- Object.assign(prop.box,at,{roll:0,pitch:0,yaw:0});syncFoodParts(prop);return true;
+ Object.assign(prop.box,at,{roll:0});prop.frameLift=null;syncFoodParts(prop);return true;
 }
 export function installNoiseProps(world){
  const props=[];
@@ -149,14 +150,31 @@ export function installNoiseProps(world){
 }
 export function grabNoiseProp(prop){
  if(!prop||prop.broken||prop.spent||prop.flight||prop.held)return false;
- prop.held=true;prop.fridgeSlot=null;prop.concealed=false;prop.interactable=false;return true;
+ if(prop.portableFrame){
+  prop.frameLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0},hung:!!prop.hung};
+  prop.hung=false;prop.label='Recoger cuadro';
+ }
+ prop.held=true;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
-export function holdNoiseProp(prop,camera,charge=0){
+export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
  if(!prop?.held)return;
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
- const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),reach=.72-.22*ease,side=.20+.12*ease;
+ const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),reach=(prop.portableFrame?1.03:.72)-.22*ease,side=prop.portableFrame?.09:.20+.12*ease;
+ if(prop.portableFrame){
+  const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side,y:camera.y+forward.y*reach-.29,z:camera.z+forward.z*reach-Math.sin(yaw)*side,yaw:Math.PI-yaw,roll:.035,pitch:.10};
+  const lift=prop.frameLift;
+  if(lift){
+   lift.age+=reduced?1:dt;
+   const t=Math.min(1,lift.age/.42),e=t*t*(3-2*t);
+   for(const k of ['x','y','z','roll','pitch'])goal[k]=lift.from[k]+(goal[k]-lift.from[k])*e;
+   goal.y+=lift.hung?Math.sin(t*Math.PI)*.105:0;
+   goal.yaw=lift.from.yaw+Math.atan2(Math.sin(goal.yaw-lift.from.yaw),Math.cos(goal.yaw-lift.from.yaw))*e;
+   if(t>=1)prop.frameLift=null;
+  }
+  Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
+ }
  prop.x=camera.x+forward.x*reach+Math.cos(yaw)*side;
  prop.y=camera.y+forward.y*reach-.22+.09*ease;
  prop.z=camera.z+forward.z*reach-Math.sin(yaw)*side;
@@ -164,7 +182,7 @@ export function holdNoiseProp(prop,camera,charge=0){
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  if(!prop?.held)return false;
- prop.held=false;
+ prop.held=false;prop.frameLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
  prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
@@ -172,7 +190,7 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  return true;
 }
 export function kickNoiseProp(prop,camera){
- if(!prop||prop.held||prop.flight||prop.broken||prop.spent||prop.fridgeSlot||Math.abs(prop.y-prop.floor)>.28)return false;
+ if(!prop||prop.held||prop.flight||prop.broken||prop.spent||prop.fridgeSlot||prop.portableFrame||Math.abs(prop.y-prop.floor)>.28)return false;
  prop.interactable=false;
  prop.flight={vx:Math.sin(camera.yaw)*2.8,vy:.65,vz:Math.cos(camera.yaw)*2.8,ttl:1.4,throwing:true,impacts:0};
  return true;
@@ -225,7 +243,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   const base=groundHeight(prop.x,prop.z,prop.floor,world.hatch?.amount>.92);
   // Swept segment against solid furniture and walls: objects no longer pass
   // through tabletops or barriers simply because the floor is lower.
-  const half=prop.box.h/2,radius=Math.max(.025,Math.min(prop.box.w,prop.box.d)/2);
+  const half=(prop.portableFrame?prop.box.d:prop.box.h)/2,radius=Math.max(.025,Math.min(prop.box.w,prop.box.d)/2);
   // A downward crossing of a solid top settles at the correct object height,
   // rather than snapping from a counter or shelf down to the floor.
   let support=null,supportTop=-Infinity;
@@ -285,7 +303,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:0});syncFoodParts(prop);
+  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:prop.portableFrame?Math.PI/2:0});syncFoodParts(prop);
  }
  return cues;
 }
