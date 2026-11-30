@@ -679,8 +679,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(o.kind==='vent'){
    if(!o.unlatched&&equipment!=='screwdriver'){say(s.inventory.screwdriver?'Equipa el destornillador para quitar los tornillos.':'La rejilla tiene cuatro tornillos. Revisa el cajón del escritorio.');return;}
    if(removeVentCover(o,reducedMotion.matches,equipment)){
-    equip('empty');
-    if(o.coverAmount===1){s.inventory.screwdriver=false;phone.setInventory(s.inventory);}
+    // Once the tool is committed to the grate, it is no longer selectable
+    // in the hotbar. Persist the same unlocked state in either motion mode.
+    equip('empty');s.inventory.screwdriver=false;phone.setInventory(s.inventory);
     play('latch',o);saveCheckpoint();return;
    }
    if(o.coverAmount<1)return;
@@ -1460,7 +1461,8 @@ function runAction(act,node){
   const showAction=!isSuspended()&&!cinematic&&!emyShot&&!phone.open&&!remoteInUse()&&!finalCutscene&&!wakeShot()&&!['arrival','car-preview','safe','failed'].includes(events.phase);
   const throwing=!!heldNoise&&!s.hidden&&!s.lying;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
-  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving);
+  const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
+  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -2012,7 +2014,7 @@ function runAction(act,node){
   if(!lifeNoticeLeft)updateStory(shotDelta);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
-   advanceVentCover(world.studyVent,shotDelta);
+   advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
    if(world.studyVent.coverAmount===1&&s.inventory.screwdriver){
     s.inventory.screwdriver=false;
     if(equipment==='screwdriver')equip('empty');
@@ -2840,6 +2842,7 @@ function runAction(act,node){
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
    emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),
+   vent:()=>({unlatched:world.studyVent.unlatched,amount:world.studyVent.coverAmount,toolOwned:s.inventory.screwdriver,toolTaken:world.studyVent.tool.taken,equipment,reduced:reducedMotion.matches,suspended:isSuspended(),phoneOpen:phone.open,phase:events.phase,tutorial:manual.active}),
    emy:()=>({x:world.emy.x,y:world.emy.y,z:world.emy.z,phase:world.emy.phase,reaction:world.emy.reaction,hidden:world.emy.hidden,mood:emyCompanion?.mood,alarm:world.emy.alarm||0,refuge:emyCompanion?.refuge?{...emyCompanion.refuge}:null,companion:emyCompanion?.stage,fetch:emyCompanion?.fetch?{phase:emyCompanion.fetch.phase,stuck:emyCompanion.fetch.stuck||0,travelAge:emyCompanion.fetch.travelAge||0,route:emyCompanion.route.slice(0,6),goal:emyCompanion.routeTarget,age:emyCompanion.age}:null,hiddenAt:emyCompanion?.hiddenAt,sharedBed:!!emyCompanion?.sharedBed,stay:emyCompanion?.stage==='stay',ventOpen:world.studyVent.coverAmount===1,entrance:emyShot?.elapsed,trunk:emyCompanion?.stage==='trunk'}),
    emySkills:()=>({scanRendered:!!renderer?.lastScanOutline,scan:emyAbilities.scan,scanCooldown:emyAbilities.scanCooldown,distractCooldown:emyAbilities.distractCooldown,
     wave:emyAbilities.wave,stay:emyCompanion?.stage==='stay',menu:emyMenuOpen,mapOpen:!$('house-emy-map').hidden,mapReadOnly,miniatureView:{...miniatureView},mapPointers:mapPointers.size,preview:mapPreview?{goal:{...mapPreview.goal},seconds:mapPreview.seconds,waypoints:mapPreview.waypoints.map(p=>({...p}))}:null,stage:emyCompanion?.stage,

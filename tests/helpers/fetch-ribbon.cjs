@@ -10,14 +10,24 @@ module.exports=async page=>{
  const studyOpen=await page.evaluate(()=>window.__rescueHouse.snapshot().doors.find(o=>o.id==='estudio').open);
  if(!studyOpen)await use('estudio');
  if(!await page.evaluate(()=>window.__rescueHouse.emy().ventOpen)){
-  if(!await page.locator('[data-equip=screwdriver]').isVisible()){
-   if(!await page.evaluate(()=>window.__rescueHouse.snapshot().drawer.amount===1))await use('drawer');
-   await use('screwdriver');
-  }
-  if(await page.locator('[data-equip=screwdriver]').getAttribute('aria-pressed')!=='true')await page.locator('[data-equip=screwdriver]').click();
-  await use('emy-vent');
-  await page.waitForFunction(()=>window.__rescueHouse.emy().ventOpen);
-  await page.waitForTimeout(280);
+  try{
+   await page.waitForFunction(()=>!window.__rescueHouse.snapshot().paused,null,{timeout:60000,polling:250});
+   if(!await page.evaluate(()=>window.__rescueHouse.vent().toolOwned)){
+    if(!await page.evaluate(()=>window.__rescueHouse.snapshot().drawer.amount===1))await use('drawer');
+    await use('screwdriver');
+   }
+   const before=await page.evaluate(()=>window.__rescueHouse.vent());
+   if(!before.unlatched&&!before.toolOwned)throw Error('Screwdriver pickup did not complete');
+   // Production interact() automatically equips the required tool on aim.
+   // Do not click a toggling slot while that same automatic equip can occur.
+   if(!before.unlatched)await use('emy-vent');
+   const started=await page.evaluate(()=>window.__rescueHouse.vent());
+   if(!started.unlatched)throw Error('Vent interaction did not start: '+JSON.stringify(started));
+   if(started.reduced&&started.amount!==1)throw Error('Reduced-motion grate must open immediately');
+   await page.waitForFunction(()=>window.__rescueHouse.vent().amount===1,null,{timeout:120000,polling:250});
+   const done=await page.evaluate(()=>window.__rescueHouse.vent());
+   if(done.toolOwned)throw Error('Consumed screwdriver remains available');
+  }catch(error){console.log('RIBBON_GRATE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({vent:window.__rescueHouse.vent(),emy:window.__rescueHouse.emy(),story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot()}))));throw error;}
  }
  await use('emy-vent');
  // The renderer caps simulation deltas to preserve collision accuracy.
