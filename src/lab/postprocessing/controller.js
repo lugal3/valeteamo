@@ -1,3 +1,4 @@
+import {DepthEffects,AO_COMBINE,DOF,depthUniforms,focusRay} from './depth-effects.js';
 import {EmissiveBloom,BLOOM_COMBINE} from './bloom.js';
 import {LENS,SPATIAL,COMPARE} from './lens-shader.js';
 import {defaults,EFFECTS,parameter} from './schema.js';
@@ -10,7 +11,7 @@ export class PostprocessingController{
  subscribe(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn);}
  changed(){for(const fn of this.listeners)fn(this.settings);}
  setEnabled(value){this.settings.enabled=!!value;this.changed();}
- setEffectEnabled(id,value){if(!EFFECTS[id])throw Error('Efecto desconocido');this.settings.effects[id].enabled=!!value;this.settings.presetId='A08';this.changed();}
+ setEffectEnabled(id,value){if(!EFFECTS[id])throw Error('Efecto desconocido');if(value&&EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])throw Error('Efecto no disponible: requiere profundidad WebGL');this.settings.effects[id].enabled=!!value;this.settings.presetId='A08';this.changed();}
  setParameter(id,key,value){this.settings.effects[id].params[key]=parameter(id,key,value);this.settings.presetId='A08';this.changed();}
  resetParameter(id,key){this.setParameter(id,key,EFFECTS[id].params[key][0]);}
  resetEffect(id){this.settings.effects[id]=defaults().effects[id];this.changed();}
@@ -29,6 +30,8 @@ export class PostprocessingController{
  }
  beginWorld(){this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
  renderEmission(renderer,camera,basis,projection,near){
+  this.frameProjection=projection;this.frameNear=near;
+  if(this.active&&this.settings.effects.dof.enabled&&this.settings.effects.dof.params.auto&&(!this.focusTime||performance.now()-this.focusTime>250)){this.focusTarget=focusRay(renderer,camera,basis.forward);this.focusTime=performance.now();}
   this.bloomTexture=null;if(!this.active||!this.settings.effects.bloom.enabled||this.settings.effects.bloom.params.intensity===0)return;
   try{this.bloom??=new EmissiveBloom(this.gl,this.capabilities);this.bloomTexture=this.bloom.render(renderer,this.world,camera,basis,projection,near,this.settings.effects.bloom.params);this.passes+=4;}catch(e){this.fail(e);}
  }
@@ -39,6 +42,13 @@ export class PostprocessingController{
    this.output??=new RenderTarget(gl,w,h);this.scratch??=new RenderTarget(gl,w,h);
    let source=this.world.texture;let target=this.output;
    const draw=(pass,setup)=>{pass.draw(source,target,w,h,setup);source=target.texture;target=target===this.output?this.scratch:this.output;this.passes++;};
+   const projection=this.frameProjection??1.3,near=this.frameNear??.07;
+   if(effects.ao.enabled&&this.world.depthTexture){
+    this.depthEffects??=new DepthEffects(gl,this.capabilities);const ao=this.depthEffects.render(this.world,effects.ao.params,projection,near);this.passes++;
+    this.aoCombine??=new FullscreenPass(gl,AO_COMBINE,this.capabilities.maxAttributes);
+    draw(this.aoCombine,(gl,p)=>{depthUniforms(gl,p,this.world,projection,near);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ao.texture);gl.uniform1i(p.uniform('uAO'),2);gl.uniform2f(p.uniform('uAOSize'),ao.width,ao.height);});
+   }
+   if(effects.dof.enabled&&this.world.depthTexture){const e=effects.dof.params;const target=e.auto?(this.focusTarget??e.focus):e.focus;this.focus=(this.focus??target)+(target-(this.focus??target))*(1-Math.exp(-Math.min(.1,this.deltaSeconds??.016)/.25));this.dof??=new FullscreenPass(gl,DOF,this.capabilities.maxAttributes);draw(this.dof,(gl,p)=>{depthUniforms(gl,p,this.world,projection,near);gl.uniform1f(p.uniform('uFocus'),this.focus);gl.uniform1f(p.uniform('uIntensity'),e.intensity);gl.uniform1f(p.uniform('uAperture'),e.aperture);gl.uniform1f(p.uniform('uSamples'),12);gl.uniform1f(p.uniform('uProtect'),Number(!!motion?.interactionOutline));});}
    if(this.bloomTexture){this.bloomCombine??=new FullscreenPass(gl,BLOOM_COMBINE,this.capabilities.maxAttributes);draw(this.bloomCombine,(gl,p)=>{gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bloomTexture);gl.uniform1i(p.uniform('uBloom'),1);gl.uniform1f(p.uniform('uIntensity'),effects.bloom.params.intensity);});}
    if(['grading','vignette','grain','aberration','dither','pixel','analog','tone'].some(id=>effects[id].enabled)){
     this.lens??=new FullscreenPass(gl,LENS,this.capabilities.maxAttributes);
@@ -67,5 +77,5 @@ export class PostprocessingController{
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
  fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
- dispose(){this.releaseTargets();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){this.releaseTargets();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }

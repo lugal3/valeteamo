@@ -433,7 +433,7 @@ export class HouseRenderer {
   // This avoids shading the garden and neighboring houses behind interior walls.
   const order=b=>/^(west-|east-|north-|south-|music-west|music-south|kitchen-divider|bath-divider|stairwell-side)/.test(b.id)?0:/^(garden-|neighbor-|distant-|tree-|car-|moon|road|pavement|front-path)/.test(b.id)?4:/^(base|floor-up-|ceiling|roof)/.test(b.id)?3:1;
   const gl=this.gl,staticBoxes=boxes.filter(b=>!b.dynamic).sort((a,b)=>order(a)-order(b)),mesh=geometry(staticBoxes);
-  const {vertices,indices}=mesh;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);this.focusStatic=staticBoxes.map((box,i)=>({box,...mesh.ranges[i]}));this.focusTarget=null;this.focusParts=[];
+  const {vertices,indices}=mesh;this.worldVertices=vertices;this.worldIndices=indices;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);this.focusStatic=staticBoxes.map((box,i)=>({box,...mesh.ranges[i]}));this.focusTarget=null;this.focusParts=[];
   this.dynamicBoxes=boxes.filter(b=>b.dynamic);
   const emyBox=this.dynamicBoxes.find(box=>box.emySpec?.neural)||this.dynamicBoxes.find(box=>box.emySpec);
   if(emyBox)this.emyCoatTexture.enable(emyBox.emyVariant?.url);
@@ -1008,6 +1008,7 @@ export class HouseRenderer {
   const gl=this.gl;
   gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.useProgram(this.program);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);gl.stencilMask(0xff);gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.materialTextures[0]);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows.texture);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
   this.bind(this.vbo,this.ibo);
@@ -1032,6 +1033,7 @@ export class HouseRenderer {
   this.updateShadows(camera,flash,light,{right,up,forward});
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
   this.postprocessing.beginWorld();
+  this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
   gl.uniform1i(this.uniform.uFascia,5);gl.uniform1f(this.uniform.uFasciaReady,Number(this.pursuerTexture.ready));

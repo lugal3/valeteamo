@@ -1,4 +1,6 @@
 export const EFFECTS={
+ ao:{label:'SSAO',cost:'Alto',requires:'depthTexture',params:{intensity:[.7,0,2,.05],radius:[.4,.05,2,.05],distance:[15,2,45,1],samples:[8,4,16,1],resolution:[1,.25,1,.25]}},
+ dof:{label:'Profundidad de campo',cost:'Alto',requires:'depthTexture',params:{focus:[4,.3,45,.1],intensity:[.4,0,1,.01],aperture:[6,0,12,.1],auto:[1,0,1,1]}},
  bloom:{label:'Bloom emisivo',cost:'Medio',params:{intensity:[.3,0,1,.01],threshold:[.55,0,1,.01],radius:[1,.25,4,.05],softness:[.15,.01,.5,.01]}},
  vignette:{label:'Viñeta',cost:'Bajo',params:{intensity:[.2,0,.8,.01],radius:[.65,.1,1.5,.01],softness:[.4,.01,1,.01],red:[0,0,1,.01],green:[0,0,1,.01],blue:[0,0,1,.01],danger:[0,0,1,.01]}},
  grain:{label:'Grano',cost:'Bajo',params:{intensity:[.035,0,.15,.005],size:[1,1,6,.1],speed:[12,0,30,1],chromatic:[0,0,1,1]}},
