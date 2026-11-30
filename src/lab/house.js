@@ -190,6 +190,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <div class="lab-look" id="lab-look" aria-label="Arrastrar para mirar"></div>
  <div class="lab-buttons">
   <button data-act="interact" id="lab-interact" aria-keyshortcuts="E" hidden disabled><span class="house-action-icon" aria-hidden="true">${feedbackIcon("examine")}</span><kbd aria-hidden="true">E</kbd><small>Interactuar</small></button>
+  <button data-act="noise:kick" id="lab-kick" aria-label="Patear objeto" hidden>↗<small>Patear</small></button>
   <button data-act="emotes" aria-label="Elegir emote" aria-controls="house-emotes" aria-expanded="false" hidden>☺<small>Emotes</small></button>
   
   <button data-act="flash" id="house-light">☼<small>Luz</small></button>
@@ -197,7 +198,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   <button data-act="hop" id="lab-hop" aria-label="Saltar" aria-keyshortcuts="Space" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5M5 21h14"/></svg><small>Saltar</small></button>
   <button data-act="crouch" id="lab-crouch" aria-label="Agacharse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m13 8-3 4 5 2-2 3h5m-8-5-4 5M7 21h10m-7-12-3 2"/></svg><small>Agachar</small></button>
  </div>
- <div class="pad-context-hints" id="pad-context-hints" hidden><div id="pad-use-hint"><kbd>△</kbd><span></span></div><div id="pad-emote-hint" hidden><kbd>↑</kbd><span>Gestos frente al espejo</span></div></div>
+ <div class="pad-context-hints" id="pad-context-hints" hidden><div id="pad-use-hint"><kbd>△</kbd><span></span></div><div id="pad-kick-hint" hidden><kbd>R3</kbd><span>Patear objeto</span></div><div id="pad-emote-hint" hidden><kbd>↑</kbd><span>Gestos frente al espejo</span></div></div>
  <div class="house-emotes" id="house-emotes" hidden role="group" aria-label="Emotes"><span>En el espejo · moverte cancela</span>${EMOTES.map(e=>`<button data-act="emote:${e.id}">${e.key} · ${e.label}</button>`).join('')}<button data-act="emote:stop">Detener</button></div>
  <div class="house-rc-hud" id="house-rc-hud" hidden role="group" aria-label="Tablet de control RC">
   <div class="house-rc-display"><strong>Kitty RC <span class="rc-live-dot" aria-hidden="true">●</span><span class="pad-rc-record" aria-hidden="true"><i></i> REC</span></strong><div class="pad-rc-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="house-rc-keys">W/S acelerar · A/D girar</span><output id="house-rc-status" aria-live="off">Señal conectada</output><small id="house-rc-hint" class="house-control-hint"></small></div>
@@ -1471,6 +1472,9 @@ function runAction(act,node){
   const interactButton=$('lab-interact');
   const showAction=!isSuspended()&&!cinematic&&!emyShot&&!phone.open&&!remoteInUse()&&!finalCutscene&&!wakeShot()&&!['arrival','car-preview','safe','failed'].includes(events.phase);
   const throwing=!!heldNoise&&!s.hidden&&!s.lying;
+  const canKick=showAction&&!poseTransition&&!heldNoise&&!s.hidden&&!s.lying&&target?.kind==='noise-prop'&&!target.broken&&!target.flight&&Math.abs(target.y-target.floor)<=.28&&Math.abs(target.floor-s.y)<.3&&Math.hypot(target.x-s.x,target.z-s.z)<1.35;
+  $('lab-kick').hidden=!canKick||padSession.mode==='gamepad';
+  $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
   const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
@@ -1491,8 +1495,8 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
-   padHints.hidden=!hintVisible||(!useLabel&&!canEmote);
+   const useLabel=throwing?'Dejar objeto':equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   padHints.hidden=!hintVisible||(!useLabel&&!canEmote&&!canKick);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
    if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
   const focusLabel='';
