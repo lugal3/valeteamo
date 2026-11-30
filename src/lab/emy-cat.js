@@ -71,7 +71,15 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0}={}){
+export function poseEmy(cat,options={}){
+ cat.emyLastPose=options;
+ const previousAge=cat.emyPoseAge;
+ cat.emyPoseAge=cat.age;
+ if(cat.emyVariant?.model){
+  const elapsed=Number.isFinite(previousAge)?Math.max(0,Math.min(.1,cat.age-previousAge)):0;
+  return cat.emyVariant.model.poseEmy(cat,{...options,dt:options.dt===undefined?(elapsed||null):options.dt});
+ }
+ const {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0}=options;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);

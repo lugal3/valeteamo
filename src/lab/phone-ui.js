@@ -1,3 +1,4 @@
+import {EMY_MODELS} from './emy-model-selector.js';
 import {DEFAULT_HUD,normalizeHUD,readHUD,writeHUD,hudRect} from './hud-layout.js';
 import {formatPhoneTime} from './device-time.js';
 import {phoneHome,phoneChat,phoneNotice,gallerySprites,earlierMessages,phoneJournal,PHONE_PAGES} from './phone-content.js';
@@ -13,8 +14,8 @@ const dockPaths={
 const dockIcon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dockPaths[kind]}</svg>`;
 
 export class PhoneUI{
- constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>''}={}){
-  this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
+ constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',onEmyModel=async()=>{throw Error('No disponible');}}={}){
+  this.emyModel='original';this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
   this.gallery=[...gallerySprites];this.selectedPhoto=null;this.photoCount=0;this.messageTimes=new WeakMap();this.messageCount=0;this.latestNotice=null;this.clockMinute=-1;this.history=earlierMessages();
   this.canUse=canUse;this.onEdit=onEdit;this.onAppChange=onAppChange;this.onMusic=onMusic;this.manualHTML=manualHTML;this.homePage=0;this.flash=true;this.musicPlaying=false;this.notes=[];this.objective='';this.hint='';this.photoFlashTimer=0;this.editing=false;this.preview=false;this.onPresentationChange=()=>{};
   try{this.layout=readHUD(window.localStorage);}catch{this.layout={...DEFAULT_HUD};}
@@ -45,6 +46,14 @@ export class PhoneUI{
    if(e.target.closest('.phone-notice')){onEquip('phone',false);this.show('messages');return;}
    if(performance.now()<suppressUntil&&this.app==='home'){e.preventDefault();return;}
    const dot=e.target.closest('button[data-home-page]');if(dot){this.changePage(Number(dot.dataset.homePage));return;}
+   const model=e.target.closest('[data-emy-model]');
+   if(model&&this.app==='emy'&&this.open){
+    const id=model.dataset.emyModel;
+    if(this.emyBusy||id===this.emyModel||!canUse())return;
+    this.emyBusy=true;this.emyStatus='Cargando modelo…';this.last='';if(this.events)this.update(this.events,0);
+    void Promise.resolve().then(()=>onEmyModel(id)).then(()=>{this.emyModel=id;this.emyStatus='Modelo aplicado ♡';}).catch(error=>{console.warn('Emy model selector',error);this.emyStatus='No se pudo cambiar. Se conserva el anterior.';}).finally(()=>{this.emyBusy=false;this.last='';if(this.events&&this.host.isConnected)this.update(this.events,0);});
+    return;
+   }
    const manual=e.target.closest('[data-manual]');if(manual){onManual(manual.dataset.manual);return;}
    const b=e.target.closest('[data-app]');if(b){if(b.dataset.app==='maps'){onMap();return;}if(b.dataset.app==='close'){this.close();onClose();}else{this.setApp(b.dataset.app);}}
    if(e.target.closest('[data-photo=take]'))onPhoto();
@@ -191,7 +200,7 @@ export class PhoneUI{
   // controls while a player is pressing them. The unread dots update in
   // place, independently of the page and the actual app grid.
   const stamp=this.app==='home'?'home|'+this.homePage:
-   [this.app,this.homePage,events.messages.length,events.replyAt!==null,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0].join('|');
+   [this.app,this.homePage,events.messages.length,events.replyAt!==null,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
   if(stamp!==this.last){this.last=stamp;this.renderApp(events,unread);this.homeUnread=unread;}
   if(this.app==='home'&&this.homeUnread!==unread){
    for(const icon of this.host.querySelectorAll('.phone-app-icon.messages')){
@@ -217,7 +226,7 @@ export class PhoneUI{
   }
   main.hidden=this.app==='settings';
   if(this.app==='progress')main.innerHTML=this.progress?.html||'';
-  shell.querySelector('header b').innerHTML={home:'',messages:'<span class="phone-avatar">L</span> Mi Luis ❤️',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo'}[this.app]||'';
+  shell.querySelector('header b').innerHTML={home:'',messages:'<span class="phone-avatar">L</span> Mi Luis ❤️',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo',emy:'Emi 🐾'}[this.app]||'';
   shell.querySelector('header [data-app=home]').hidden=this.app==='home';
   if(this.app==='home')main.innerHTML=phoneHome(unread,this.homePage);
   if(this.app==='messages'){
@@ -230,6 +239,7 @@ export class PhoneUI{
   if(this.app==='camera')main.innerHTML=`<div class="phone-camera-view"><canvas width="480" height="270" aria-label="Visor de la casa"></canvas><div class="phone-camera-grid" aria-hidden="true"></div></div><div class="phone-camera-actions"><button data-app="photos" aria-label="Abrir Fotos">${this.photoCount?`<img src="${this.gallery[0].url}" alt="">`:'▧'}</button><button data-photo="take" aria-label="Fotografiar la casa"></button><button data-photo="flash" aria-label="Flash" aria-pressed="${this.flash}">${this.flash?'⚡':'⚡̸'}</button></div><small class="phone-camera-mode">FOTO · 16:9</small>`;
   if(this.app==='journal')main.innerHTML=phoneJournal(this.notes,this.objective);
   if(this.app==='manual')main.innerHTML=this.manualHTML();
+  if(this.app==='emy')main.innerHTML='<div class="phone-emy-models"><p>Elige cómo se ve tu compañera. Sus habilidades y tu partida no cambian.</p>'+EMY_MODELS.map(m=>'<button type="button" data-emy-model="'+m.id+'" aria-label="'+m.label+'" aria-pressed="'+(this.emyModel===m.id)+'" '+(this.emyBusy?'disabled':'')+'><b>'+m.label+'</b><small>'+m.description+'</small><span aria-hidden="true">'+(this.emyModel===m.id?'✓':'○')+'</span></button>').join('')+'<p role="status" aria-live="polite">'+this.emyStatus+'</p></div>';
   if(this.app==='music')main.innerHTML='<div class="phone-music"><div class="phone-album">♫</div><h2>Una melodía para Kitty</h2><p>Melodía original · caja musical</p><button data-phone-music aria-pressed="'+this.musicPlaying+'">'+(this.musicPlaying?'Ⅱ Pausar':'▶ Reproducir')+'</button></div>';
   if(['weather','clock','calendar','calculator','contacts','heart'].includes(this.app)){
    const descriptions={weather:'Noche tranquila · sin conexión meteorológica',clock:formatPhoneTime(),calendar:'Un día especial ♡',calculator:'Calculadora · vista decorativa',contacts:'Mi Luis ❤️ · Lois · Emy ♡',heart:'Cada recuerdo cuenta ♡'};

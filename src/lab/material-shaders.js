@@ -79,12 +79,21 @@ vec3 captureEye(vec2 uv,vec3 irisTint,vec3 normal,vec3 viewDir,vec3 key,float ex
 float shadowTap(vec2 pixel,vec2 corner,float reach,float depth){
  return 1.0-smoothstep(0.0,.035,depth-depthAt(pixel,corner,reach));
 }
+bool neuralEmy(){return vArt>20.1&&vArt<20.5;}
 float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  if(uHasShadows<.5)return 1.0;
  vec2 corner=vec2(mod(tile,${SHADOW_GRID.toFixed(1)}),floor(tile/${SHADOW_GRID.toFixed(1)}))*${SHADOW_TILE.toFixed(1)};
  vec2 pixel=uv*${SHADOW_TILE.toFixed(1)};
  // Compare each tap before averaging. Interpolating depth leaks light across silhouettes.
  float z=depth-(.016+.045*(1.0-slope)+.002*depth);
+ // Fine overlapping tufts fall inside the same coarse shadow texels.
+ // A small receiver bias keeps the room's shadows without stippling her coat.
+ if(neuralEmy()&&vArt>20.3)z-=.22;
+ else if(neuralEmy()){
+  float grazing=1.0-clamp(slope,0.0,1.0);
+  float footprint=clamp(depth*.065,0.0,1.0);
+  z-=mix(.075,.22,max(grazing*grazing,footprint));
+ }
  float soft=uOcclude>.5?1.35:.85;
  return .25*(shadowTap(pixel+vec2(-soft,-soft),corner,reach,z)+shadowTap(pixel+vec2(soft,-soft),corner,reach,z)
   +shadowTap(pixel+vec2(-soft,soft),corner,reach,z)+shadowTap(pixel+vec2(soft,soft),corner,reach,z));
@@ -157,16 +166,27 @@ void main(){
  // Airborne ambience removed; discard any obsolete dust/steam geometry.
  if(vStyle>15.5&&vStyle<31.5)discard;
  float warmth=0.0;
- for(int i=0;i<${VISIBLE_LAMPS};i++)warmth+=lampLight(uLamps[i],world,N,surfaceNormal);
- if(vArt>19.5&&vArt<21.5){
+ float strongestLamp=0.0;
+ vec3 eyeLamp=vec3(0.0);
+ for(int i=0;i<${VISIBLE_LAMPS};i++){
+  float contribution=lampLight(uLamps[i],world,N,surfaceNormal);
+  warmth+=contribution;
+  if(neuralEmy()&&contribution>strongestLamp){
+   strongestLamp=contribution;
+   eyeLamp=uLamps[i].xyz;
+  }
+ }
+ if(vArt>19.5&&vArt<21.5&&!neuralEmy()){
   vec3 viewDir=normalize(uEye-vWorld);
   vec3 key=normalize(vec3(-.45,.8,.6));
   float wrap=dot(surfaceNormal,key)*.5+.5;
   float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
+
   vec3 color;
   float shine=0.0;
   if(vArt<20.5){
-   vec3 coat=texture2D(uEmyCoat,vUV).rgb;
+   vec4 sampledCoat=texture2D(uEmyCoat,vUV);
+   vec3 coat=sampledCoat.rgb;
    float grey=dot(coat,vec3(.30,.59,.11));
    color=mix(vec3(grey),coat,.18)*vColor;
    // Fine fibre relief is restricted to the coat; highlights follow hair flow.
@@ -177,19 +197,23 @@ void main(){
    vec2 eye=(vUV-.5)*2.0;
    float radius=length(eye),angle=atan(eye.y,eye.x);
    float iris=.75+.14*sin(angle*61.0+radius*14.0)+.08*sin(angle*113.0-radius*21.0);
-   float pupil=1.0-smoothstep(.61,.69,length(eye*vec2(6.8,1.0)));
+   // Only the candidate iris carries the explicit 21.25 tag.
+   // Original material arithmetic stays identical for its 21.0 tag.
+   bool refined=vArt>21.1;
+   if(refined)iris=.87+.064*sin(angle*43.0+radius*9.0)+.036*sin(angle*77.0-radius*13.0)+.035*sin(radius*18.0);
+   float pupil=1.0-smoothstep(.61,.69,length(eye*vec2(refined?5.7:6.8,1.0)));
    float outer=smoothstep(.64,1.02,radius);
-   color=mix(vColor*iris,vec3(.15,.21,.12),outer*.67);
+   color=refined?mix(vColor*iris,vec3(.23,.26,.14),outer*.48):mix(vColor*iris,vec3(.15,.21,.12),outer*.67);
    color=mix(color,vec3(.018,.026,.021),pupil);
    float glint=1.0-smoothstep(.025,.10,length((eye-vec2(-.27,.34))*vec2(1.0,1.35)));
-   shine=glint*.48+pow(max(0.0,dot(surfaceNormal,normalize(key+viewDir))),80.0)*.20;
+   shine=glint*(refined?.58:.48)+pow(max(0.0,dot(surfaceNormal,normalize(key+viewDir))),80.0)*.20;
   }
   float exterior=smoothstep(.08,.7,max(max(-vWorld.x,vWorld.x-14.0),max(-vWorld.z,vWorld.z-12.0)));
   float exposure=clamp(.30+beam+.78*warmth+uShot+exterior*uDawn*.55,.30,1.4);
   vec3 light=vec3(.71+.30*wrap)*exposure;
   gl_FragColor=vec4(clamp(color*light+vec3(.80,.87,.86)*shine*exposure,0.0,1.0),1.0);return;
  }
- if(vArt>4.5){
+ if(vArt>4.5&&!neuralEmy()){
   // Layered pore, fibre and vascular detail in the model's own UV space.
   // Broad shadowing comes from the sculpted forms. Wet highlights are narrow.
   vec3 viewDir=normalize(uEye-vWorld);
@@ -329,7 +353,7 @@ void main(){
   color=color*light*(1.0-.61*voidMat-.31*saliva)+spec*(1.0-voidMat)+color*optical*.52;
   gl_FragColor=vec4(clamp(color,0.0,1.0),1.0);return;
  }
- if(vStyle>63.5){
+ if(vStyle>63.5&&!neuralEmy()){
   // Keep the grip legible close to the camera, and light the reflected body in the room.
   vec3 viewDir=normalize(uEye-vWorld);
   float key=dot(surfaceNormal,normalize(vec3(-.45,.8,.6)))*.5+.5;
@@ -376,6 +400,78 @@ void main(){
   ambient+=vec3(.27,.125,.058)*reach*pulse*uAltarPulse;
  }
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
+ if(neuralEmy()&&vArt>20.3){
+  // Preserve authored RGB including iris, pupil, nose and tabby markings.
+  // Alpha remains an eye mask, not a substitute for painted iris colour.
+  vec4 coat=texture2D(uEmyCoat,vUV);
+  float eye=1.0-smoothstep(.80,.98,coat.a);
+  float closed=clamp(vColor.g,0.0,1.0);
+  // A matte lid pigment; avoid reconstructing bands from alpha.
+  vec3 lid=vec3(.37,.32,.29);
+  vec3 albedo=mix(coat.rgb,lid,eye*closed);
+
+  // Balance the cool room cast locally, without adding a light or a
+  // visibility floor. Preserve the original atlas's colour differences.
+  float ambientLum=dot(ambient,vec3(.299,.587,.114));
+  vec3 coatAmbient=mix(ambient,ambientLum*vec3(1.04,1.0,.94),.68);
+  float wrap=.5+.5*dot(surfaceNormal,normalize(vec3(-.45,.8,.6)));
+  float form=.74+.26*wrap;
+  vec3 shotLight=uShot*vec3(.94,.88,.81)*form;
+  float direct=.48+.52*max(0.0,dot(surfaceNormal,-direction));
+  vec3 light=coatAmbient*form+shotLight
+   +beam*direct*vec3(.98,.96,.91)+warmth*vec3(1.0,.86,.69);
+
+  // Subtle albedo-coloured fibre scattering, not an additive white rim.
+  vec3 viewDir=normalize(uEye-vWorld);
+  float rim=pow(1.0-clamp(dot(surfaceNormal,viewDir),0.0,1.0),3.0);
+  float incident=clamp(beam+warmth+uShot,0.0,1.0);
+  vec3 diffuse=albedo*light/(1.0+.28*light);
+  diffuse+=albedo*rim*incident*.055*(1.0-eye);
+  // Confine the only specular lobe to the exposed eyes and actual beam.
+  float iris=eye*(1.0-closed);
+  float glint=iris*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir+vec3(.0001)))),48.0);
+  float reflection=iris*vColor.b*.018*beam*max(0.0,dot(surfaceNormal,-direction));
+  vec3 finalCol=diffuse+vec3(.96,.97,.92)*glint*.36+vec3(.85,.92,.67)*reflection;
+  gl_FragColor=vec4(clamp(finalCol,0.0,1.0),1.0);return;
+ }
+ if(neuralEmy()){
+  vec4 coat=texture2D(uEmyCoat,vUV);
+  float eye=(1.0-smoothstep(.80,.97,coat.a))*
+   (1.0-smoothstep(.60,1.05,abs(vColor.r-.5)));
+  // Red carries horizontal position in the eye's scan frame. The atlas
+  // alpha is only its aperture, so filtering a lid cannot rotate the pupil.
+  float incident=clamp(beam+warmth+uShot,0.0,1.0);
+  float pupilWidth=mix(.24,.067,smoothstep(.08,.85,incident));
+  float pupil=1.0-smoothstep(pupilWidth,pupilWidth+.038,abs(vColor.r-.5));
+  float luma=dot(coat.rgb,vec3(.299,.587,.114));
+  vec3 irisTone=mix(vec3(.40,.39,.17),vec3(.80,.72,.37),smoothstep(.17,.77,luma));
+  float limbus=smoothstep(.65,.92,coat.a);
+  vec3 catEye=mix(irisTone*(1.0-.36*limbus),vec3(.055,.046,.032),pupil);
+  vec3 lid=mix(vec3(.30,.26,.22),vec3(.52,.46,.40),smoothstep(.22,.72,luma));
+  vec3 eyeColor=mix(catEye,lid,vColor.g);
+  vec3 furAlbedo=coat.rgb*vec3(1.04,1.015,.985);
+  vec3 albedo=mix(furAlbedo,eyeColor,eye);
+
+  // vWorld is reflected geometry in the mirror pass. The view vector and
+  // the normal must both be in physical room coordinates for the highlight.
+  vec3 viewDir=normalize(uEye-vWorld);
+  if(uMirrorPass>.5)viewDir.x=-viewDir.x;
+  float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
+  float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
+  vec3 light=lighting+vec3(uShot*(wrap-.25)*.65)+vec3(.050,.043,.033)*wrap*incident;
+  float glint=beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),54.0);
+  if(eye>.01&&strongestLamp>.001){
+   vec3 toLamp=eyeLamp-world;
+   vec3 lampHalf=normalize(toLamp*inversesqrt(max(.0001,dot(toLamp,toLamp)))+viewDir);
+   glint+=strongestLamp*pow(max(0.0,dot(surfaceNormal,lampHalf)),48.0);
+  }
+  glint*=eye*(1.0-vColor.g);
+  float reflection=eye*(1.0-vColor.g)*vColor.b*.035*beam*max(0.0,dot(N,-direction));
+  vec3 finalCol=albedo*light/(1.0+.20*light)
+   +vec3(.74,.69,.60)*rim*incident*(1.0-eye)*.049
+   +vec3(.97,.96,.84)*glint*.20+vec3(.85,.92,.67)*reflection;
+  gl_FragColor=vec4(clamp(finalCol,0.0,1.0),1.0);return;
+ }
  // Retro character artwork carries a subtle baked fill light. Without it the
  // skin nearly disappears in shadow while the separate eyes remain bright.
  // Lighting is still dynamic above this floor; no lighting changes to the room.
