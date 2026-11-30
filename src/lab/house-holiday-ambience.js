@@ -8,11 +8,14 @@ export function installHolidayAmbience(add,obj,height){
   decor('wreath-'+id,x,y,z,.50,.50,.085,'foliage',{shape:'torus',majorRadius:.19,tubeRadius:.058,segments:10,tubeSegments:4,yaw,color:[.31,.48,.35]});
   for(const [i,dx,dy] of [[0,-.14,.11],[1,.14,.11],[2,-.14,-.12],[3,.14,-.12]])decor('wreath-berry-'+id+i,x+dx,y+dy,z-.05,.065,.065,.035,'bow',{color:[.83,.24,.35]});
   decor('wreath-bow-'+id,x,y-.20,z-.06,.24,.075,.055,'bow',{color:[.91,.45,.56]});
+  decor('wreath-hook-'+id,x,y+.255,z+.025,.035,.04,.07,'brass');
  }
  // Actual art tiles in small tabletop frames, books with paper edges.
  const picture=(id,x,y,z,art)=>{
   decor('photo-back-'+id,x,y,z,.24,.28,.035,'wood',{roll:.05});
   decor('photo-face-'+id,x,y,z+.023,.205,.24,.009,'paper',{art,front:'south',roll:.05});
+  decor('photo-foot-'+id,x,y-.136,z-.023,.19,.018,.105,'wood',{color:[.44,.30,.24]});
+  decor('photo-prop-'+id,x,y-.065,z-.039,.035,.14,.024,'wood',{pitch:.28});
  };
  picture('study',2.42,1.053,4.48,12);
  picture('reading',2.05,height+.983,5.12,2);
