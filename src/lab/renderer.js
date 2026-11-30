@@ -479,13 +479,14 @@ export class HouseRenderer {
   const gl=this.gl;
   this.noiseVbo??=gl.createBuffer();
   this.noiseIbo??=gl.createBuffer();
-  const mesh=geometry(props.map(prop=>({...prop.box,yaw:0,pitch:0,roll:0})));
+  this.noiseRenderParts=[...props,...props.flatMap(prop=>prop.shards||[])];
+  const mesh=geometry(this.noiseRenderParts.map(prop=>({...prop.box,yaw:0,pitch:0,roll:0})));
   if(mesh.vertices.length/16>65530)throw Error('Demasiados objetos ruidosos para WebGL1');
   this.noiseTemplate=mesh.vertices;
   this.noiseVertices=new Float32Array(mesh.vertices);
   this.noiseRanges=mesh.ranges;
-  this.noiseOrigins=props.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
-  this.noiseSignatures=props.map(()=>null);
+  this.noiseOrigins=this.noiseRenderParts.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
+  this.noiseSignatures=this.noiseRenderParts.map(()=>null);
   this.noiseCount=mesh.indices.length;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   gl.bufferData(gl.ARRAY_BUFFER,this.noiseVertices,gl.DYNAMIC_DRAW);
@@ -498,8 +499,8 @@ export class HouseRenderer {
   if(!this.noiseCount)return;
   const gl=this.gl;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
-  for(let i=0;i<this.noiseProps.length;i++){
-   const prop=this.noiseProps[i],box=prop.box;
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const prop=this.noiseRenderParts[i],box=prop.box;
    const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken)].join(',');
    if(signature===this.noiseSignatures[i])continue;
    this.noiseSignatures[i]=signature;
@@ -513,9 +514,9 @@ export class HouseRenderer {
    };
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
-    const pos=prop.broken?rotate(dx*1.5,dy*.15,dz*1.5):rotate(dx,dy,dz);
+    const pos=rotate(dx,dy,dz);
     this.noiseVertices[k]=box.x+pos[0];
-    this.noiseVertices[k+1]=box.y+pos[1];
+    this.noiseVertices[k+1]=(prop.broken?-100:box.y)+pos[1];
     this.noiseVertices[k+2]=box.z+pos[2];
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
     this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held?96:0);
