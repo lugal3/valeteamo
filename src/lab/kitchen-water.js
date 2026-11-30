@@ -48,7 +48,7 @@ export function placeGlassAtTap(world,prop,camera){
 }
 function underTap(prop,tap){
  const o=tap.flow.origin,top=prop.y+prop.box.h*.5;
- return !prop.broken&&!prop.flight&&Math.abs(prop.box.roll||0)<.45&&Math.abs(prop.box.pitch||0)<.45&&
+ return !prop.broken&&!prop.flight&&!prop.placementMotion&&!prop.concealed&&Math.abs(prop.box.roll||0)<.45&&Math.abs(prop.box.pitch||0)<.45&&
  Math.hypot(prop.x-o.x,prop.z-o.z)<prop.box.w*.55&&top<o.y+.012&&top>basin(tap)+.045;
 }
 function spill(prop,amount,world){
@@ -82,7 +82,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   if(prop.waterAmount>0){
    const tilt=Math.max(Math.abs(prop.box.roll||0),Math.abs(prop.box.pitch||0));
    if(prop.broken)spill(prop,prop.waterAmount,world);
-   else if(prop.flight||tilt>.75)spill(prop,Math.min(prop.waterAmount,d*(prop.flight?2.5:1.4)),world);
+   else if(!prop.placementMotion&&(prop.flight||tilt>.75))spill(prop,Math.min(prop.waterAmount,d*(prop.flight?2.5:1.4)),world);
   }
   if(prop.spillTime>0){prop.spillTime=Math.max(0,prop.spillTime-d);const b=prop.spillVisual.box;
    if(!prop.spillTime)b.y=hidden;else if(prop.spillTime<1.5){b.scaleX=b.scaleZ=Math.max(.02,prop.spillTime/1.5);}
@@ -90,7 +90,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const w=prop.waterVisual.box,amount=prop.waterAmount,roll=prop.box.roll||0,pitch=prop.box.pitch||0,yaw=prop.box.yaw||0;
   const offset=-prop.box.h*.38+w.h*amount/2;
   const lx=-offset*Math.sin(roll),ly=offset*Math.cos(roll)*Math.cos(pitch),lz=offset*Math.cos(roll)*Math.sin(pitch);
-  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw});
+  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||prop.concealed||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw});
  }
 }
 export function faucetSoundLevel(world,camera){
