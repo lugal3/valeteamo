@@ -88,7 +88,11 @@ float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  float z=depth-(.016+.045*(1.0-slope)+.002*depth);
  // Fine overlapping tufts fall inside the same coarse shadow texels.
  // A small receiver bias keeps the room's shadows without stippling her coat.
- if(neuralEmy())z-=.22;
+ if(neuralEmy()){
+  float grazing=1.0-clamp(slope,0.0,1.0);
+  float footprint=clamp(depth*.065,0.0,1.0);
+  z-=mix(.075,.22,max(grazing*grazing,footprint));
+ }
  float soft=uOcclude>.5?1.35:.85;
  return .25*(shadowTap(pixel+vec2(-soft,-soft),corner,reach,z)+shadowTap(pixel+vec2(soft,-soft),corner,reach,z)
   +shadowTap(pixel+vec2(-soft,soft),corner,reach,z)+shadowTap(pixel+vec2(soft,soft),corner,reach,z));
@@ -161,7 +165,16 @@ void main(){
  // Airborne ambience removed; discard any obsolete dust/steam geometry.
  if(vStyle>15.5&&vStyle<31.5)discard;
  float warmth=0.0;
- for(int i=0;i<${VISIBLE_LAMPS};i++)warmth+=lampLight(uLamps[i],world,N,surfaceNormal);
+ float strongestLamp=0.0;
+ vec3 eyeLamp=vec3(0.0);
+ for(int i=0;i<${VISIBLE_LAMPS};i++){
+  float contribution=lampLight(uLamps[i],world,N,surfaceNormal);
+  warmth+=contribution;
+  if(neuralEmy()&&contribution>strongestLamp){
+   strongestLamp=contribution;
+   eyeLamp=uLamps[i].xyz;
+  }
+ }
  if(vArt>19.5&&vArt<21.5&&!neuralEmy()){
   vec3 viewDir=normalize(uEye-vWorld);
   vec3 key=normalize(vec3(-.45,.8,.6));
@@ -387,8 +400,9 @@ void main(){
  }
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
  if(neuralEmy()){
-  vec4 coat=texture2D(uEmyCoat,vUV,-.5);
-  float eye=1.0-smoothstep(.80,.98,coat.a);
+  vec4 coat=texture2D(uEmyCoat,vUV);
+  float eye=(1.0-smoothstep(.80,.97,coat.a))*
+   (1.0-smoothstep(.60,1.05,abs(vColor.r-.5)));
   // Red carries horizontal position in the eye's scan frame. The atlas
   // alpha is only its aperture, so filtering a lid cannot rotate the pupil.
   float incident=clamp(beam+warmth+uShot,0.0,1.0);
@@ -396,7 +410,8 @@ void main(){
   float pupil=1.0-smoothstep(pupilWidth,pupilWidth+.038,abs(vColor.r-.5));
   float luma=dot(coat.rgb,vec3(.299,.587,.114));
   vec3 irisTone=mix(vec3(.40,.39,.17),vec3(.80,.72,.37),smoothstep(.17,.77,luma));
-  vec3 catEye=mix(irisTone,vec3(.055,.046,.032),pupil);
+  float limbus=smoothstep(.65,.92,coat.a);
+  vec3 catEye=mix(irisTone*(1.0-.36*limbus),vec3(.055,.046,.032),pupil);
   vec3 lid=mix(vec3(.30,.26,.22),vec3(.52,.46,.40),smoothstep(.22,.72,luma));
   vec3 eyeColor=mix(catEye,lid,vColor.g);
   vec3 furAlbedo=coat.rgb*vec3(1.04,1.015,.985);
@@ -409,7 +424,13 @@ void main(){
   float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
   float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
   vec3 light=lighting+vec3(uShot*(wrap-.25)*.65)+vec3(.050,.043,.033)*wrap*incident;
-  float glint=eye*(1.0-vColor.g)*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),54.0);
+  float glint=beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),54.0);
+  if(eye>.01&&strongestLamp>.001){
+   vec3 toLamp=eyeLamp-world;
+   vec3 lampHalf=normalize(toLamp*inversesqrt(max(.0001,dot(toLamp,toLamp)))+viewDir);
+   glint+=strongestLamp*pow(max(0.0,dot(surfaceNormal,lampHalf)),48.0);
+  }
+  glint*=eye*(1.0-vColor.g);
   float reflection=eye*(1.0-vColor.g)*vColor.b*.035*beam*max(0.0,dot(N,-direction));
   vec3 finalCol=albedo*light/(1.0+.20*light)
    +vec3(.74,.69,.60)*rim*incident*(1.0-eye)*.049
