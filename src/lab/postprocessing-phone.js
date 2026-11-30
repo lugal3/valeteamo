@@ -22,11 +22,12 @@ export function mountPostprocessingApp(container,controller,options={}){
  button('Restablecer todo',()=>controller.resetAll());
  for(const [id,effect] of Object.entries(EFFECTS)){
   const details=node('details'),heading=node('summary',effect.label+' · '+effect.cost,details);heading.tabIndex=0;heading.id='pp-detail-'+id;
+  if(id==='ao')node('small',controller.capabilities.depthTexture?'SSAO con profundidad y filtro bilateral':'Alternativa: sombras de contacto geométricas; no es SSAO.',details);
   const toggle=checkbox('Activar',()=>controller.settings.effects[id].enabled,value=>controller.setEffectEnabled(id,value),details);
   if(effect.requires&&!controller.capabilities[effect.requires]){toggle.disabled=true;node('small','No disponible: falta profundidad WebGL compatible.',details);}
   const advanced=node('div','',details);advanced.className='pp-parameters';
   for(const [key,[initial,min,max,step]] of Object.entries(effect.params)){
-   const row=node('label',key,advanced),value=node('output','',row),input=node('input','',row);input.type='range';input.id='pp-'+id+'-'+key;input.min=min;input.max=max;input.step=step;
+   const row=node('label',key,advanced),value=node('output','',row),input=node('input','',row);input.type='range';input.id='pp-'+id+'-'+key;input.min=min;input.max=max;input.step=step;if(id==='ao'&&!controller.capabilities.depthTexture&&['samples','resolution'].includes(key)){input.disabled=true;input.title='Solo disponible con SSAO';}
    input.addEventListener('input',()=>controller.setParameter(id,key,Number(input.value)));controls.push(()=>{const n=controller.settings.effects[id].params[key];input.value=n;value.textContent=Number(n.toFixed(3)).toString();});
    button('↺',()=>controller.resetParameter(id,key),row).setAttribute('aria-label','Restablecer '+effect.label+' '+key);
   }button('Restablecer efecto',()=>controller.resetEffect(id),details);

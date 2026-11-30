@@ -429,6 +429,7 @@ export class HouseRenderer {
   gl.uniform1i(this.uniform.uMaterials,2);
  }
  rebuild(boxes){
+  this.worldBoxes=boxes;this.postprocessing.contacts?.rebuild(boxes);
   // Opaque room walls write depth before furniture and the large exterior slabs.
   // This avoids shading the garden and neighboring houses behind interior walls.
   const order=b=>/^(west-|east-|north-|south-|music-west|music-south|kitchen-divider|bath-divider|stairwell-side)/.test(b.id)?0:/^(garden-|neighbor-|distant-|tree-|car-|moon|road|pavement|front-path)/.test(b.id)?4:/^(base|floor-up-|ceiling|roof)/.test(b.id)?3:1;
@@ -1082,6 +1083,7 @@ export class HouseRenderer {
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
   const processingWorld=this.postprocessing.active;
+  if(this.postprocessing.active){this.postprocessing.renderContactShadows(this,camera,basis,projection,motion.grasp?.032:.07);this.restorePostprocessingState();}
   if(this.postprocessing.active){this.postprocessing.renderVolumetrics(this,camera,basis,projection,motion.grasp?.032:.07,beamPower,this.postprocessing.visualTime??time);this.restorePostprocessingState();}
   if(this.postprocessing.active){this.postprocessing.renderEmission(this,camera,basis,projection,motion.grasp?.032:.07);this.postprocessing.processWorld({camera,time,motion});this.postprocessing.bindWorld();this.restorePostprocessingState();}
   if(processingWorld&&!this.postprocessing.active&&!motion.postprocessingFallback){this.restorePostprocessingState();this.postprocessing.endFrame();return this.render(camera,flash,time,showHand,{...motion,postprocessingFallback:true});}

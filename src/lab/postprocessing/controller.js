@@ -1,3 +1,4 @@
+import {ContactShadows} from './contact-shadows.js';
 import {readSettings,writeSettings} from './persistence.js';
 import {PostprocessingQuality} from './quality.js';
 import {PostprocessingMetrics} from './metrics.js';
@@ -30,7 +31,7 @@ export class PostprocessingController{
  deleteCustom(id){this.settings.customPresets=this.settings.customPresets.filter(p=>p.id!==id);this.changed();}
  importJSON(text){if(typeof text!=='string'||new TextEncoder().encode(text).length>65536)throw Error('Máximo 64 KiB');const settings=validateSettings(JSON.parse(text));for(const [id,effect] of Object.entries(settings.effects))if(EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])effect.enabled=false;this.settings=settings;this.error=null;this.changed();}
  getSettings(){return JSON.parse(JSON.stringify(this.settings));}
- getCapabilities(){const {timerQuery,...rest}=this.capabilities;return {...rest,timerQuery:!!timerQuery};}
+ getCapabilities(){const {timerQuery,...rest}=this.capabilities;return {...rest,ambientOcclusion:this.capabilities.depthTexture?'SSAO':'Sombras de contacto geométricas',timerQuery:!!timerQuery};}
  getDiagnostics(){return {storageNotice:this.storageNotice,quality:this.activeQuality?.name??this.settings.quality,cpuMs:this.metrics.cpuMs??null,gpuWorldMs:this.metrics.gpuMs,samples:this.metrics.report.samples??0,fps:this.frameMs?1000/this.frameMs:0,frameMs:this.frameMs??0,error:this.error,active:this.active,passes:this.passes,width:this.width,height:this.height};}
  setContext(context,deltaSeconds){this.context=context;this.deltaSeconds=deltaSeconds;}
  setVisualTime(time,seed=0){if(!import.meta.env.DEV)throw Error('Solo disponible en desarrollo');if(time!==null&&(!Number.isFinite(time)||time<0)||!Number.isFinite(seed))throw Error('Tiempo visual inválido');this.visualTime=time;this.visualSeed=seed;}
@@ -41,12 +42,16 @@ export class PostprocessingController{
  shouldProcess(){return !this.error&&this.settings.enabled&&this.settings.presetId!=='A00'&&this.comparisonMode!=='original'&&!this.temporaryOriginal&&(Object.entries(this.effectiveEffects??this.settings.effects).some(([id,e])=>{if(!e.enabled||EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])return false;if('intensity' in e.params&&e.params.intensity===0)return false;if(id==='grading')return Object.entries(e.params).some(([k,v])=>v!==EFFECTS.grading.params[k][0]);return true;}));}
  ensureResources(){
   this.copy??=new FullscreenPass(this.gl,COPY,this.capabilities.maxAttributes);
-  if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.settings.effects.ao.enabled=false;this.settings.effects.dof.enabled=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
+  if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.settings.effects.dof.enabled=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
  beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.effectiveEffects=this.dynamicVisuals.update(this.settings,this.context,this.deltaSeconds);
   if(this.preference.matches||this.context?.reducedMotion){this.effectiveEffects.motion.enabled=false;this.effectiveEffects.analog.enabled=false;this.effectiveEffects.grain.params.speed=0;this.effectiveEffects.aberration.params.intensity=Math.min(.15,this.effectiveEffects.aberration.params.intensity);}
   this.activeQuality=this.qualityControl.update(this.settings.quality,now,!document.hidden&&this.context?.qualityActive!==false);
   this.effectiveEffects.ao.params.samples=Math.min(this.activeQuality.samples,this.effectiveEffects.ao.params.samples);this.effectiveEffects.volumetric.params.quality=Math.min(this.activeQuality.scale,this.effectiveEffects.volumetric.params.quality);this.active=false;this.passes=0;this.metrics.begin(now,this.shouldProcess());if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
+ renderContactShadows(renderer,camera,basis,projection,near){
+  if(!this.active||this.capabilities.depthTexture||!(this.effectiveEffects??this.settings.effects).ao.enabled)return;
+  try{if(!this.contacts){this.contacts=new ContactShadows(this.gl,this.capabilities.maxAttributes);this.contacts.rebuild(renderer.worldBoxes??[]);}this.contacts.render(camera,basis,projection,near,(this.effectiveEffects??this.settings.effects).ao.params,this.height/this.width);}catch(e){this.fail(e);}
+ }
  renderVolumetrics(renderer,camera,basis,projection,near,flash,time){
   if(!this.active||!(this.effectiveEffects??this.settings.effects).volumetric.enabled)return;
   try{this.volumetric??=new Volumetrics(this.gl,this.capabilities.maxAttributes);this.volumetric.render(renderer,camera,basis,projection,near,flash,time,(this.effectiveEffects??this.settings.effects).volumetric.params);}catch(e){this.fail(e);}
@@ -100,5 +105,5 @@ export class PostprocessingController{
  fail(error){this.comparisonMode='off';this.temporaryOriginal=false;this.error=String(error?.message||error);this.active=false;this.settings.enabled=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
  endFrame(){this.metrics.end();}
- dispose(){this.flushSettings();window.removeEventListener('pagehide',this.onPageHide);this.metrics.dispose();if(this.captureRequest){clearTimeout(this.captureRequest.timer);this.captureRequest.reject(Error('Escena cerrada'));this.captureRequest=null;}this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){this.flushSettings();window.removeEventListener('pagehide',this.onPageHide);this.metrics.dispose();if(this.captureRequest){clearTimeout(this.captureRequest.timer);this.captureRequest.reject(Error('Escena cerrada'));this.captureRequest=null;}this.releaseTargets();this.contacts?.dispose();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }

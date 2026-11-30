@@ -1,7 +1,7 @@
 import {dynamicDefaults} from './dynamic.js';
 export const EFFECTS={
  volumetric:{label:'Haces volumétricos geométricos',cost:'Alto',params:{intensity:[.4,0,1,.01],density:[.5,0,2,.05],reach:[6,1,12,.25],scatter:[.5,0,1,.01],quality:[.5,.17,1,.01],dust:[0,0,1,1],dustDensity:[.3,0,1,.01]}},
- ao:{label:'SSAO',cost:'Alto',requires:'depthTexture',params:{intensity:[.7,0,2,.05],radius:[.4,.05,2,.05],distance:[15,2,45,1],samples:[8,4,16,1],resolution:[1,.25,1,.25]}},
+ ao:{label:'Oclusión ambiental',cost:'Alto',params:{intensity:[.7,0,2,.05],radius:[.4,.05,2,.05],distance:[15,2,45,1],samples:[8,4,16,1],resolution:[1,.25,1,.25]}},
  dof:{label:'Profundidad de campo',cost:'Alto',requires:'depthTexture',params:{focus:[4,.3,45,.1],intensity:[.4,0,1,.01],aperture:[6,0,12,.1],auto:[1,0,1,1]}},
  bloom:{label:'Bloom emisivo',cost:'Medio',params:{intensity:[.3,0,1,.01],threshold:[.55,0,1,.01],radius:[1,.25,4,.05],softness:[.15,.01,.5,.01]}},
  vignette:{label:'Viñeta',cost:'Bajo',params:{intensity:[.2,0,.8,.01],radius:[.65,.1,1.5,.01],softness:[.4,.01,1,.01],red:[0,0,1,.01],green:[0,0,1,.01],blue:[0,0,1,.01],danger:[0,0,1,.01]}},
