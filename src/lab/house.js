@@ -890,7 +890,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   placePianoScore();
   showModal('Piano antiguo',`<div class="piano-sheet-ui"><div class="piano-title">${object.scorePlaced?'Mia &amp; Sebastian’s Theme':'Piano libre'} <span class="piano-page-label"></span></div>
    <div class="piano-score" role="img" aria-label="Partitura"></div><div class="piano-time" aria-hidden="true"><i></i></div>
-   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
+   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>↑ ↓</kbd> Saltar 3 notas</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
    [['Levantarse','close']]);
   piano=new PianoSession(object,dialog,sound,saveCheckpoint);
   sound.preparePiano();
