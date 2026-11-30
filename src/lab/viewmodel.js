@@ -38,6 +38,7 @@ function rcHeldPieces(tabletOnly=false){
  ];
 }
 export function viewModelPieces(kind='flashlight', flash=true){
+ if(kind==='switch-paw')return placePieces(grippingPaw(),{x:.26,y:-.34,z:.72,scale:.85,prefix:'switch-paw-'});
  if(kind==='hop-hands')return [...placePieces(grippingPaw(),{x:-.29,y:-.46,z:.86,scale:.67,prefix:'hop-left-'}),...placePieces(grippingPaw(),{x:.29,y:-.46,z:.86,scale:.67,prefix:'hop-right-'})];
  if(kind==='rc'||kind==='rc-tablet')return placePieces(rcHeldPieces(kind==='rc-tablet'),{...noteGrip,scale:.84,prefix:'view-rc-'});
  if(kind==='screwdriver'){
@@ -115,6 +116,10 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
 
  // Smoothed actual speed and a small grip rotation settle naturally after a stop.
  const offset=viewModelOffsets(time,motion);
+ if(kind==='switch-paw'){
+  const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.clickAction||0)));
+  offset.x-=.16*reach;offset.y+=.29*reach;offset.z+=.30*reach;offset.pitch+=.24*reach;offset.roll-=.12*reach;
+ }
  if(Number.isFinite(motion.keyTurn)&&!reduced){
   const turn=Math.sin(Math.PI*motion.keyTurn/.52);offset.z+=.16*turn;offset.roll+=.85*turn;
  }
