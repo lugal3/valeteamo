@@ -46,7 +46,15 @@ const assert=require('node:assert/strict');
  let state=beginSeat(player,seat);for(let i=0;i<80;i++)state=advanceSeat(state,player,1/60);
  assert.equal(state.phase,'rest');player.seated=state;assert(Math.abs(seatCamera(player).y-1.29)<.001);
  leaveSeat(state);for(let i=0;i<40;i++)state=advanceSeat(state,player,1/60);assert.equal(state,null);
- console.log('PASS environmental isolated physics, water, curtains and seating');
+ const {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps}=await import('../src/lab/environment-checkpoint.js');
+ const savedProp=props.find(p=>p.form==='cup');at(savedProp,1,1,1);rememberEnvironmentalProps(props);
+ assert(grabNoiseProp(savedProp));at(savedProp,2,1,2);
+ const snapshot=captureEnvironment(fixture,props);
+ savedProp.held=false;assert(restoreEnvironment(snapshot,fixture,props,{toggleCurtain}));
+ assert.equal(savedProp.x,1,'Held object restores to last stable location');
+ assert(glass.broken,'Broken glass stays broken');
+ assert.equal(curtain.open,true);
+ console.log('PASS environmental isolated physics, water, curtains, seating and checkpoint persistence');
  // Real house integration: use actual furniture, routes and render geometry.
  const {createHouse}=await import('../src/lab/world.js');
  const {HouseRenderer}=await import('../src/lab/renderer.js');
