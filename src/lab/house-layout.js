@@ -65,6 +65,14 @@ export function buildHouse(spawn='ground'){
     if(!gap.intro){
      add(id+'-cross-'+low,x,floor+sill+height/2,z,vertical?.12:.055,height,vertical?.055:.12,'cream',false);
      const out=coordinate===0?-1:1;
+     // Only the study/living/bedroom/reading windows get fabric. Never
+     // cover the intro sash, the vent, or the kitchen and escape routes.
+     if(vertical&&coordinate===0){
+      const inside=.175,color=floor===0?(gap.center<4?[.59,.67,.58]:[.71,.42,.50]):(gap.center<4?[.79,.52,.60]:[.60,.56,.70]);
+      obj('curtain-'+id+'-'+low,'curtain','Cortina',x+inside+.065,floor+sill+height/2,z,{
+       window:{x,y:floor+sill+height/2,z,vertical,width:gap.width,height,inside,color},open:true,amount:1});
+     }
+
      for(const [i,level] of [.39,.68].entries()){
       const width=gap.width+.27,py=floor+sill+height*level,bx=x+(vertical?out*.115:0),bz=z+(vertical?0:out*.115);
       const planks=['board-low','board-high'];
