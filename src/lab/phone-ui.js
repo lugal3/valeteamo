@@ -6,6 +6,7 @@ import {formatPhoneTime} from './device-time.js';
 import {phoneHome,phoneChat,phoneNotice,gallerySprites,earlierMessages,phoneJournal,PHONE_PAGES} from './phone-content.js';
 const keyIcon='<path d="M14 10 5 19H2v-3l9-9"/><circle cx="15.5" cy="6.5" r="4"/><path d="M7 13l2 2"/>';
 const dockPaths={
+ empty:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6V3a1.5 1.5 0 0 1 3 0v8V5a1.5 1.5 0 0 1 3 0v7V9a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7h-1c-3 0-5-2-7-5l-2-3a1.6 1.6 0 0 1 2.5-2L8 14"/>',
  flashlight:'<path d="m6 4 12 0-2 8v8H8v-8Z"/><path d="M7 8h10M10 16h4"/>',
  phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4M11 5h2"/>',
  screwdriver:'<path d="m4 20 8-8m-1-2 6-7 4 4-7 7z"/>',
@@ -33,6 +34,8 @@ export class PhoneUI{
   const feed=root.querySelector('#house-messages');this.managedNotice=!!feed;if(feed){host.append(feed);feed.append(host.querySelector('.phone-notice'));}
   const nav=this.nav=host.querySelector('.house-hotbar');
   root.append(nav);
+  // Virtual controller slot: never changes keyboard shortcuts or touch layout.
+  this.emptySlot=document.createElement('button');this.emptySlot.dataset.equip='empty';this.emptySlot.title='Manos libres';this.emptySlot.setAttribute('aria-label','Manos libres');this.emptySlot.innerHTML=dockIcon('empty');
   nav.addEventListener('click',event=>{const slot=event.target.closest('[data-equip]');if(slot&&!this.editing&&canEquip())onEquip(slot.dataset.equip);});
   for(const [kind,label] of [['key','Llave con lazo'],['red-key','Llave roja'],['master-key','Llave maestra'],['paper','Nota'],['rc','Auto RC y tablet'],['screwdriver','Destornillador']]){
    const button=document.createElement('button');button.type='button';button.dataset.equip=kind;button.setAttribute('aria-label',label);button.title=label;
@@ -113,18 +116,20 @@ export class PhoneUI{
   if(kind!=='phone')this.close();
  }
  revealEquipment(dir){
-  const slots=this.visibleSlots().filter(b=>!b.disabled),i=slots.findIndex(b=>b.dataset.equip===this.selectedEquipment);
+  const slots=this.padSlots(),i=slots.findIndex(b=>b.dataset.equip===this.selectedEquipment);
   if(i<0)return;
   if(!this.carousel){this.carousel=document.createElement('div');this.carousel.className='pad-equipment-carousel';this.carousel.setAttribute('aria-hidden','true');this.root.append(this.carousel);}
   this.carousel.replaceChildren();
   const track=document.createElement('div');track.className='pad-equipment-track';
   for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('svg')||source.querySelector('span');if(icon)item.append(icon.cloneNode(true));else item.textContent=(source.getAttribute('aria-label')||'?').slice(0,1);track.append(item);}
   const name=document.createElement('small');name.textContent=slots[i].title||slots[i].getAttribute('aria-label')||'';
-  this.carousel.append(track,name);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
+  const controls=document.createElement('span');controls.className='pad-equipment-controls';controls.textContent='L1 / R1 · Cambiar objeto';
+  this.carousel.append(track,name,controls);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
   if(this.motionAllowed())track.animate([{transform:'translateX('+dir*12+'px)',opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:180,easing:'ease-out'});
   this.equipmentRevealTimer=setTimeout(()=>this.root.classList.remove('house-equipment-reveal'),1500);
  }
  visibleSlots(){return [...this.nav.querySelectorAll('[data-equip]:not([hidden])')];}
+ padSlots(){return [this.emptySlot,...this.visibleSlots().filter(b=>!b.disabled)];}
  setInventory(inventory){
   const available={'master-key':inventory.masterKey,screwdriver:inventory.screwdriver,flashlight:inventory.torch,phone:true,key:inventory.key,'red-key':inventory.redKey,paper:!!inventory.pendingNote||inventory.notes.length>0,rc:!!inventory.rc};
   const old=new Map(this.visibleSlots().map(button=>[button,button.getBoundingClientRect()]));

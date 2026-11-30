@@ -197,6 +197,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   <button data-act="hop" id="lab-hop" aria-label="Saltar" aria-keyshortcuts="Space" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5M5 21h14"/></svg><small>Saltar</small></button>
   <button data-act="crouch" id="lab-crouch" aria-label="Agacharse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m13 8-3 4 5 2-2 3h5m-8-5-4 5M7 21h10m-7-12-3 2"/></svg><small>Agachar</small></button>
  </div>
+ <div class="pad-context-hints" id="pad-context-hints" hidden><div id="pad-use-hint"><kbd>△</kbd><span></span></div><div id="pad-emote-hint" hidden><kbd>↑</kbd><span>Gestos frente al espejo</span></div></div>
  <div class="house-emotes" id="house-emotes" hidden role="group" aria-label="Emotes"><span>En el espejo · moverte cancela</span>${EMOTES.map(e=>`<button data-act="emote:${e.id}">${e.key} · ${e.label}</button>`).join('')}<button data-act="emote:stop">Detener</button></div>
  <div class="house-rc-hud" id="house-rc-hud" hidden role="group" aria-label="Tablet de control RC">
   <div class="house-rc-display"><strong>Kitty RC <span class="rc-live-dot" aria-hidden="true">●</span><span class="pad-rc-record" aria-hidden="true"><i></i> REC</span></strong><div class="pad-rc-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="house-rc-keys">W/S acelerar · A/D girar</span><output id="house-rc-status" aria-live="off">Señal conectada</output><small id="house-rc-hint" class="house-control-hint"></small></div>
@@ -284,7 +285,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const torchMarker=$('torch-outline');
  const desktop=window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
  let padState=EMPTY_PAD;
- const houseMenu=createHouseMenu(),snakePad=createMenuRepeat();
+ const houseMenu=createHouseMenu(),snakePad=createMenuRepeat(),pianoPad=createMenuRepeat();
  const padSession=createInputSession(root,mode=>{houseMenu.clear();snakePad.reset();resetInput();if(mode!=='keyboard')releaseMouse();syncPointerMode();});
  const remoteInUse=()=>['driving','deploying'].includes(rc?.mode);
  const canLook=()=>!isPaused()&&!finalCutscene?.gardenView&&(!finalCutscene||finalCutscene.playable)&&(!phone.open||phone.canWalk)&&events.phase!=='arrival'&&!remoteInUse();
@@ -322,7 +323,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function closePiano(){
   if(!piano)return;
-  piano.close();piano=null;s.poseCamera=null;
+  pianoPad.reset();piano.close();piano=null;s.poseCamera=null;
   dialog.classList.remove('house-piano-dialog');
  }
  function closeInspection(){inspection?.dispose();inspection=null;dialog.classList.remove('house-inspection-dialog');}
@@ -889,7 +890,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   placePianoScore();
   showModal('Piano antiguo',`<div class="piano-sheet-ui"><div class="piano-title">${object.scorePlaced?'Mia &amp; Sebastian’s Theme':'Piano libre'} <span class="piano-page-label"></span></div>
    <div class="piano-score" role="img" aria-label="Partitura"></div><div class="piano-time" aria-hidden="true"><i></i></div>
-   <div class="piano-keys">${pianoKeyboard()}</div></div><output class="piano-result" aria-live="polite"></output>`,
+   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>↑ ↓</kbd> Saltar 3 notas</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
    [['Levantarse','close']]);
   piano=new PianoSession(object,dialog,sound,saveCheckpoint);
   sound.preparePiano();
@@ -1478,6 +1479,12 @@ function runAction(act,node){
   if(interactButton.dataset.icon!==actionIcon){interactButton.dataset.icon=actionIcon;interactButton.querySelector('.house-action-icon').innerHTML=feedbackIcon(actionIcon);}
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
+   const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
+   const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&!heldNoise&&$('house-emotes').hidden;
+   const useLabel=equipment==='phone'&&!noteLift?'Abrir teléfono':!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   padHints.hidden=!hintVisible||(!useLabel&&!canEmote);
+   useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
+   if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
   const focusLabel='';
   if($('lab-focus').textContent!==focusLabel)$('lab-focus').textContent=focusLabel;
   const remote=rc?.mode==='driving';
@@ -1554,11 +1561,23 @@ function runAction(act,node){
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
-   if(pad.pressed[1]){houseMenu.clear();modalClose();return;}
-   houseMenu.step(dialog,pad,{page:'piano',preferred:'[data-act^="piano:"]',confirm:false});
-   if(pad.pressed[0]){const key=document.activeElement;if(key?.matches('[data-act^="piano:"]'))playPiano(Number(key.dataset.act.slice(6)));else if(dialog.contains(key))key.click();}return;
-  }
-  if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
+    houseMenu.clear();piano.setControllerMode(true);
+    if(pad.pressed[1]){modalClose();return;}
+    if(!['free','intro','practice'].includes(piano.mode)){
+     pianoPad.reset();piano.keys.forEach(key=>key.removeAttribute('data-pad-selected'));
+     if(piano.mode==='complete'&&pad.pressed[0])modalClose();return;
+    }
+    if(piano.padNote==null)piano.padNote=piano.mode==='free'?0:piano.score[piano.index][1];
+    const dir=pianoPad.step(pad,performance.now());
+    const offset=pad.pressed[4]?-1:pad.pressed[5]?1:dir==='left'?-1:dir==='right'?1:dir==='up'?-3:dir==='down'?3:0;
+    piano.padNote=(piano.padNote+offset+piano.keys.length)%piano.keys.length;
+    const key=piano.keys[piano.padNote];
+    for(const candidate of piano.keys){if(candidate===key)candidate.setAttribute('data-pad-selected','true');else candidate.removeAttribute('data-pad-selected');}
+    if(document.activeElement!==key)key.focus({preventScroll:true});
+    if(pad.pressed[0])playPiano(piano.padNote);return;
+   }
+   pianoPad.reset();
+   if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
    if(phone.emyViewer){const now=performance.now(),ms=Math.min(65,Math.max(0,now-viewerPadLast));viewerPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08)phone.emyViewer.orbitBy(pad.aimX*ms*.0022,pad.aimY*ms*.0017);if(zoom)phone.emyViewer.adjustZoom(Math.exp(zoom*ms*.0015));}
    if(phone.emyFull){if(pad.pressed[1]){houseMenu.clear();phone.fullEmy(false);return;}if(pad.pressed[3])phone.emyViewer?.reset();houseMenu.step(phone.emyPanel,pad,{page:'emy-full',preferred:'[data-emy-preview=back]'});return;}
   }
@@ -1615,9 +1634,9 @@ function runAction(act,node){
   if(pad.pressed[8]){runAction('bag');return;}
   if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){
-   const slots=Array.from(phone.visibleSlots()).filter(b=>!b.disabled);
+   const slots=phone.padSlots();
    const i=slots.findIndex(b=>b.dataset.equip===equipment);
-   if(slots.length&&!remoteInUse()){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
+   if(canUseHotbar()&&!remoteInUse()&&!notePresentation){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
   }
  }
  function doorActors(){
@@ -2603,6 +2622,7 @@ function runAction(act,node){
   root.classList.toggle('house-desktop',padSession.mode==='keyboard'&&desktop.matches);
   root.classList.toggle('house-keyboard',padSession.mode==='keyboard');
   root.classList.toggle('house-gamepad',padSession.mode==='gamepad');
+   if(padSession.mode!=='gamepad'&&piano){pianoPad.reset();piano.setControllerMode(false);piano.padNote=null;piano.keys.forEach(key=>key.removeAttribute('data-pad-selected'));}
   $('lab-interact').querySelector('kbd').textContent=padSession.mode==='gamepad'?'□':'E';
   $('house-lock-mouse').hidden=padSession.mode!=='keyboard'||!canvas.requestPointerLock;
   const locked=mouseLocked();
