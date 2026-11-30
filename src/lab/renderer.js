@@ -1081,6 +1081,7 @@ export class HouseRenderer {
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
+  if(this.postprocessing.active){this.postprocessing.renderVolumetrics(this,camera,basis,projection,motion.grasp?.032:.07,beamPower,time);this.restorePostprocessingState();}
   if(this.postprocessing.active){this.postprocessing.renderEmission(this,camera,basis,projection,motion.grasp?.032:.07);this.postprocessing.processWorld({camera,time,motion});this.postprocessing.bindWorld();this.restorePostprocessingState();}
   if(motion.scanOutline&&motion.pursuer?.active){
    this.drawScanOutline(motion.pursuer,motion.reduced);

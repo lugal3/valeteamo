@@ -1,3 +1,4 @@
+import {Volumetrics} from './volumetrics.js';
 import {DepthEffects,AO_COMBINE,DOF,depthUniforms,focusRay} from './depth-effects.js';
 import {EmissiveBloom,BLOOM_COMBINE} from './bloom.js';
 import {LENS,SPATIAL,COMPARE} from './lens-shader.js';
@@ -29,6 +30,10 @@ export class PostprocessingController{
   if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
  beginWorld(){this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
+ renderVolumetrics(renderer,camera,basis,projection,near,flash,time){
+  if(!this.active||!this.settings.effects.volumetric.enabled)return;
+  try{this.volumetric??=new Volumetrics(this.gl,this.capabilities.maxAttributes);this.volumetric.render(renderer,camera,basis,projection,near,flash,time,this.settings.effects.volumetric.params);}catch(e){this.fail(e);}
+ }
  renderEmission(renderer,camera,basis,projection,near){
   this.frameProjection=projection;this.frameNear=near;
   if(this.active&&this.settings.effects.dof.enabled&&this.settings.effects.dof.params.auto&&(!this.focusTime||performance.now()-this.focusTime>250)){this.focusTarget=focusRay(renderer,camera,basis.forward);this.focusTime=performance.now();}
@@ -77,5 +82,5 @@ export class PostprocessingController{
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
  fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
- dispose(){this.releaseTargets();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }
