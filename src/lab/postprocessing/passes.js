@@ -1,6 +1,7 @@
 import {VERTEX} from './shaders.js';
 export class FullscreenPass{
  constructor(gl,fragment,maxAttributes){
+  if(!gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision)fragment=fragment.replace('precision highp float;','precision mediump float;');
   this.gl=gl;this.maxAttributes=maxAttributes;this.uniforms={};const shaders=[];
   try{
    this.program=gl.createProgram();for(const [kind,source] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,fragment]]){const shader=gl.createShader(kind);shaders.push(shader);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));gl.attachShader(this.program,shader);}

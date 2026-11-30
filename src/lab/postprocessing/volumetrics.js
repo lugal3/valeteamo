@@ -8,6 +8,10 @@ export class Volumetrics{
   }catch(e){this.dispose();throw e;}finally{for(const s of shaders)gl.deleteShader(s);}
  }
  uniform(key){if(!Object.hasOwn(this.uniforms,key))this.uniforms[key]=this.gl.getUniformLocation(this.program,key);return this.uniforms[key];}
+ prepareWindows(renderer){
+  if(this.windowSource===renderer.worldBoxes)return;this.windowSource=renderer.worldBoxes;this.windows=[];
+  for(const box of renderer.worldBoxes??[]){if(!box.weatherPane)continue;let nearest=null,distance=Infinity;for(const lamp of renderer.fixtures){const d=Math.hypot(lamp.x-box.x,lamp.z-box.z);if(d<distance){distance=d;nearest=lamp;}}if(!nearest||distance>12)continue;const acrossX=box.w<box.d;const direction=acrossX?Math.sign(nearest.x-box.x):Math.sign(nearest.z-box.z);if(!direction)continue;const y=-.3,n=Math.sqrt(1+y*y),axis=acrossX?[direction/n,y/n,0]:[0,y/n,direction/n],side=acrossX?[0,0,1]:[1,0,0],tangent=[axis[1]*side[2]-axis[2]*side[1],axis[2]*side[0]-axis[0]*side[2],axis[0]*side[1]-axis[1]*side[0]];this.windows.push({x:box.x,y:box.y,z:box.z,axis,side,tangent});}
+ }
  render(renderer,camera,basis,projection,near,flash,time,params){const gl=this.gl;gl.useProgram(this.program);gl.enable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.STENCIL_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   for(let i=0;i<this.maxAttributes;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(this.attribute);
   gl.uniform3f(this.uniform('uEye'),camera.x,camera.y,camera.z);for(const [k,v] of [['uRight',basis.right],['uUp',basis.up],['uForward',basis.forward]])gl.uniform3fv(this.uniform(k),v);gl.uniform2f(this.uniform('uProjection'),projection*renderer.canvas.height/renderer.canvas.width,projection);gl.uniform1f(this.uniform('uNear'),near);gl.uniform1f(this.uniform('uFar'),45);gl.uniform1f(this.uniform('uTime'),time);gl.uniform1f(this.uniform('uDensity'),params.density);gl.uniform1f(this.uniform('uScatter'),params.scatter);
@@ -16,6 +20,7 @@ export class Volumetrics{
    if(params.dust>.5){gl.uniform1f(this.uniform('uDust'),1);gl.bindBuffer(gl.ARRAY_BUFFER,this.dust);gl.vertexAttribPointer(this.attribute,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.POINTS,0,Math.round(384*params.dustDensity*params.quality));}
   };
   if(flash>0)draw(camera.x,camera.y-.12,camera.z,basis.forward,basis.right,basis.up,.42,Math.min(1,flash),false);
+  this.prepareWindows(renderer);for(const window of this.windows){if(Math.hypot(window.x-camera.x,window.z-camera.z)>15)continue;draw(window.x,window.y,window.z,window.axis,window.side,window.tangent,.18,.12,false);}
   const lamps=renderer.lampUniforms;for(let i=0;i<4;i++){const n=i*4;if(!lamps[n+3])continue;draw(lamps[n],lamps[n+1],lamps[n+2],[0,-1,0],[1,0,0],[0,0,1],.55,.55,true);}
  }
  dispose(){const gl=this.gl;if(this.program)gl.deleteProgram(this.program);if(this.cone)gl.deleteBuffer(this.cone);if(this.dust)gl.deleteBuffer(this.dust);}
