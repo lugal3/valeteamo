@@ -1,3 +1,4 @@
+import {EmissiveBloom,BLOOM_COMBINE} from './bloom.js';
 import {LENS,SPATIAL,COMPARE} from './lens-shader.js';
 import {defaults,EFFECTS,parameter} from './schema.js';
 import {detectCapabilities} from './capabilities.js';
@@ -27,6 +28,10 @@ export class PostprocessingController{
   if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
  beginWorld(){this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
+ renderEmission(renderer,camera,basis,projection,near){
+  this.bloomTexture=null;if(!this.active||!this.settings.effects.bloom.enabled||this.settings.effects.bloom.params.intensity===0)return;
+  try{this.bloom??=new EmissiveBloom(this.gl,this.capabilities);this.bloomTexture=this.bloom.render(renderer,this.world,camera,basis,projection,near,this.settings.effects.bloom.params);this.passes+=4;}catch(e){this.fail(e);}
+ }
  processWorld({camera,time,motion}={}){
   if(!this.active)return;
   try{
@@ -34,6 +39,7 @@ export class PostprocessingController{
    this.output??=new RenderTarget(gl,w,h);this.scratch??=new RenderTarget(gl,w,h);
    let source=this.world.texture;let target=this.output;
    const draw=(pass,setup)=>{pass.draw(source,target,w,h,setup);source=target.texture;target=target===this.output?this.scratch:this.output;this.passes++;};
+   if(this.bloomTexture){this.bloomCombine??=new FullscreenPass(gl,BLOOM_COMBINE,this.capabilities.maxAttributes);draw(this.bloomCombine,(gl,p)=>{gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bloomTexture);gl.uniform1i(p.uniform('uBloom'),1);gl.uniform1f(p.uniform('uIntensity'),effects.bloom.params.intensity);});}
    if(['grading','vignette','grain','aberration','dither','pixel','analog','tone'].some(id=>effects[id].enabled)){
     this.lens??=new FullscreenPass(gl,LENS,this.capabilities.maxAttributes);
     draw(this.lens,(gl,p)=>{gl.uniform2f(p.uniform('uSize'),w,h);gl.uniform1f(p.uniform('uTime'),this.visualTime??time??0);gl.uniform1f(p.uniform('uProtection'),motion?.scanOutline||motion?.interactionOutline? .2:1);
@@ -61,5 +67,5 @@ export class PostprocessingController{
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
  fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
- dispose(){this.releaseTargets();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){this.releaseTargets();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }

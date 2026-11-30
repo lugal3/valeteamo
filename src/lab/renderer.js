@@ -1008,6 +1008,7 @@ export class HouseRenderer {
   const gl=this.gl;
   gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.useProgram(this.program);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);gl.stencilMask(0xff);gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows.texture);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
   this.bind(this.vbo,this.ibo);
  }
@@ -1078,7 +1079,7 @@ export class HouseRenderer {
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
-  if(this.postprocessing.active){this.postprocessing.processWorld({camera,time,motion});this.postprocessing.bindWorld();this.restorePostprocessingState();}
+  if(this.postprocessing.active){this.postprocessing.renderEmission(this,camera,basis,projection,motion.grasp?.032:.07);this.postprocessing.processWorld({camera,time,motion});this.postprocessing.bindWorld();this.restorePostprocessingState();}
   if(motion.scanOutline&&motion.pursuer?.active){
    this.drawScanOutline(motion.pursuer,motion.reduced);
    if(import.meta.env.DEV)this.scanFrame={sequence:(this.scanFrame?.sequence||0)+1,camera:{x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch},actor:{x:motion.pursuer.x,y:motion.pursuer.y,z:motion.pursuer.z}};

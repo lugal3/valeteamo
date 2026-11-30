@@ -1,4 +1,5 @@
 export const EFFECTS={
+ bloom:{label:'Bloom emisivo',cost:'Medio',params:{intensity:[.3,0,1,.01],threshold:[.55,0,1,.01],radius:[1,.25,4,.05],softness:[.15,.01,.5,.01]}},
  vignette:{label:'Viñeta',cost:'Bajo',params:{intensity:[.2,0,.8,.01],radius:[.65,.1,1.5,.01],softness:[.4,.01,1,.01],red:[0,0,1,.01],green:[0,0,1,.01],blue:[0,0,1,.01],danger:[0,0,1,.01]}},
  grain:{label:'Grano',cost:'Bajo',params:{intensity:[.035,0,.15,.005],size:[1,1,6,.1],speed:[12,0,30,1],chromatic:[0,0,1,1]}},
  aberration:{label:'Aberración',cost:'Bajo',params:{intensity:[.3,0,1,.01],separation:[2,0,4,.1],edges:[2,1,6,.1],danger:[0,0,1,.01]}},
