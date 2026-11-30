@@ -35,7 +35,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   const before=await snap();
   assert.equal(before.stage,'following');
   const select=async id=>{
+   const previous=(await state()).id;
    await page.locator('[data-emy-model="'+id+'"]').click();
+   assert.equal((await state()).id,previous,'preview does not apply');
+   if(previous!==id)await page.locator('[data-emy-apply]').click();
    try{await page.waitForFunction(id=>{const m=window.__rescueHouse.emyModel();return m.id===id&&m.grey===id&&m.selected===id&&m.phone===id&&m.ready&&!m.failed&&document.querySelector('[data-emy-model="'+id+'"]')?.getAttribute('aria-pressed')==='true';},id);}
    catch(error){console.error('EMY_SWITCH_DIAGNOSTIC',JSON.stringify({requested:id,state:await state(),status:await page.locator('.phone-emy-models [role=status]').textContent().catch(()=>null),errors}));await page.screenshot({path:path.join(output,'failed-'+id+'.png')});throw error;}
    const actual=await state(),after=await snap();
@@ -47,10 +50,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
    console.log('PASS',id,JSON.stringify(actual));
   };
   await select('polish');
+  await page.locator('[data-emy-preview=full]').click();
+  await page.locator('.emy-full-view canvas').waitFor({state:'visible'});
+  await page.locator('[data-emy-preview=plus]').click();
+  assert.equal((await state()).id,'polish');
+  await page.locator('[data-emy-preview=back]').click();
+  await page.locator('.emy-full-view').waitFor({state:'detached'});
   // Deliberate download failure, before the corrected atlas has been cached.
   const bad=/\/emy-variants\/corrected\/assets\/emy\/neural-coat\.png(?:\?.*)?$/;
   await page.route(bad,route=>route.abort());
   await page.locator('[data-emy-model=corrected]').click();
+  await page.locator('[data-emy-apply]').click();
   await page.waitForFunction(()=>document.querySelector('.phone-emy-models [role=status]')?.textContent.includes('Se conserva el anterior'));
   assert.equal((await state()).id,'polish','failed load retains previous representation');
   await page.unroute(bad);
