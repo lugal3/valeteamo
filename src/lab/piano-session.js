@@ -15,6 +15,15 @@ export class PianoSession{
   this.result=dialog.querySelector('.piano-result');
   this.start(!object.scorePlaced?'free':object.solved?'practice':'intro');
  }
+ // Controller selection requires several button presses between notes.
+ // Keep the same melody and error rules, but allow a longer input window.
+ setControllerMode(enabled){
+  const previous=this.controllerMode?2.5:1,next=enabled?2.5:1;
+  if(previous===next)return;
+  if(this.deadline>this.now)this.deadline=this.now+(this.deadline-this.now)*next/previous;
+  this.controllerMode=enabled;
+ }
+ inputWindow(){return pianoWindow(this.score,this.index)*(this.controllerMode?2.5:1);}
  stage(mode,label=''){
   this.dialog.dataset.pianoMode=mode;
   this.result.textContent=label;
@@ -71,7 +80,7 @@ export class PianoSession{
   const next=this.score[++this.index];
   if(next){
    const turn=this.mode==='intro'&&this.index%PIANO_PAGE_SIZE===0;
-   this.deadline=turn?0:this.now+pianoWindow(this.score,this.index);
+   this.deadline=turn?0:this.now+this.inputWindow();
    this.result.textContent=turn?'Primera hoja completa · Sigue con la segunda':'';
    this.guide();return;
   }
@@ -98,7 +107,7 @@ export class PianoSession{
   const dt=this.tick(now);
   if(this.mode==='intro'||this.mode==='practice'){
    this.expire();
-   const remaining=this.deadline?clamp((this.deadline-this.now)/pianoWindow(this.score,this.index)):1;
+   const remaining=this.deadline?clamp((this.deadline-this.now)/this.inputWindow()):1;
    this.line.style.transform='scaleX('+remaining+')';
   }
   if(this.mode!=='performance')return;
