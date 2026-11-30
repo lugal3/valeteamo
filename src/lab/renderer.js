@@ -1102,6 +1102,7 @@ export class HouseRenderer {
   if(motion.introHands)this.drawClimbingHands(motion.introHands);
   if(showHand)this.drawFirstPerson(camera,right,up,forward,time,flash,motion);
   if(this.postprocessing.active){this.postprocessing.present();this.restorePostprocessingState();}
+  this.postprocessing.endFrame();
  }
  destroy({keepCanvas=false}={}){
   if(this.destroyed)return;
