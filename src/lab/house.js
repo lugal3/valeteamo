@@ -1,4 +1,5 @@
 import {seatApproach,beginSeat,leaveSeat,advanceSeat,seatCamera} from './seating.js';
+import {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps} from './environment-checkpoint.js';
 import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
@@ -378,6 +379,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function saveCheckpoint(){
   if(!demo||emyShot||pursuer.caught||events.phase==='failed'||events.phase==='hide'||finalCutscene)return;
   lastSafeCheckpoint=captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy:emyCompanion&&snapshotEmyCompanion(emyCompanion)});
+  lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.tutorials=manual.seen;
   if(lastSafeCheckpoint.hide&&lastSafeCheckpoint.hide===pursuer.witnessed)lastSafeCheckpoint.hide=undefined;
   persistCheckpoint(lastSafeCheckpoint);
@@ -497,6 +499,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(scenario.events==='car')events.phase='car-preview';
   }
   const restored=restoreHouseCheckpoint(saved,{world,s,puzzle,events,mirrorSafe,rc,rcTrap,pursuer});
+   if(restored)restoreEnvironment(saved.environment,world,noiseProps,{poseFurniture,toggleCurtain});
+   stepNoiseProps(noiseProps,0,world,null,null);advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);advanceKitchenWater(world,noiseProps,0,true);
+   rememberEnvironmentalProps(noiseProps);
   pursuer.setDifficulty(difficultyProfile(options.difficulty,options.adaptive,s.lives,s.emyRescueUsed));
   if(world.studyVent.unlatched||puzzle.key)world.studyVent.tool.taken=true;
   if(puzzle.key){world.studyVent.interactable=false;world.studyVent.unlatched=true;poseVentCover(world.studyVent,1);}
@@ -532,6 +537,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   // Preserve the original checkpoint's narrative and life fields on retries.
   const emy=emyCompanion&&snapshotEmyCompanion(emyCompanion);
   lastSafeCheckpoint=restored?{...saved,emy}:captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy});
+   lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.tutorials=manual.seen;
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   phone.setInventory(s.inventory);phone.equip(equipment);
@@ -735,7 +741,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    return;
   }else if(o.kind==='noise-prop'){
    if(batterySwap!==null){say('Termina de cambiar la pila antes de recoger el objeto.');return;}
-   if(grabNoiseProp(o)){heldNoise=o;previousToolTarget=null;autoUseTarget=null;cancelEmote({immediate:true});play('pickup',o);if(o.portableFrame){say('Cuadro retirado. Puedes examinarlo, dejarlo o volver a colgarlo.',3);}else{say(o.label.replace('Recoger','Recogiste')+'. '+throwableHint(padSession.mode),3);tutorial('throw');}}
+   rememberEnvironmentalProps([o]);
+    if(grabNoiseProp(o)){heldNoise=o;previousToolTarget=null;autoUseTarget=null;cancelEmote({immediate:true});play('pickup',o);if(o.portableFrame){say('Cuadro retirado. Puedes examinarlo, dejarlo o volver a colgarlo.',3);}else{say(o.label.replace('Recoger','Recogiste')+'. '+throwableHint(padSession.mode),3);tutorial('throw');}}
    return;
   }else if(o.kind==='holiday-switch'){
    if(!housePowered(world.lights.power)){say('Sin corriente · revisa el interruptor general');return;}
@@ -1312,6 +1319,7 @@ function runAction(act,node){
   if(act==='noise:kick'){
     if(heldNoise||!canLook()||s.hidden||s.lying||finalCutscene)return;
     const target=closestObject(world,s,focus);
+    if(target?.kind==='noise-prop')rememberEnvironmentalProps([target]);
     if(target?.kind==='noise-prop'&&Math.hypot(target.x-s.x,target.z-s.z)<1.35&&Math.abs(target.floor-s.y)<.3&&kickNoiseProp(target,cameraOf(s))){handAction=1;play('cloth',target,.35);}
     return;
    }
