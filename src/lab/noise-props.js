@@ -96,7 +96,7 @@ export function fridgePlacement(world,prop,camera){
 }
 export function storeNoiseProp(world,prop,camera){
  const slot=fridgePlacement(world,prop,camera);if(!slot)return false;
- prop.held=false;prop.flight=null;prop.interactable=true;prop.fridgeSlot=slot.id;prop.floor=0;
+ prop.held=false;prop.flight=null;prop.interactable=true;prop.pickupLift=null;prop.mountLift=null;prop.fridgeSlot=slot.id;prop.floor=0;
  Object.assign(prop,{x:slot.x,y:slot.surface+prop.box.h/2+.003,z:slot.z});
  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:0,pitch:0,yaw:0});return true;
 }
@@ -126,7 +126,7 @@ export function placeOnSurface(world,prop,camera){
  const at=surfacePlacement(world,prop,camera);if(!at)return false;
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
  prop.floor=groundHeight(at.x,at.z,camera.y-1.2,world.hatch?.amount>.92);
- Object.assign(prop.box,at,{roll:0});prop.frameLift=null;syncFoodParts(prop);return true;
+ Object.assign(prop.box,at,{roll:0});prop.frameLift=null;prop.pickupLift=null;prop.mountLift=null;syncFoodParts(prop);return true;
 }
 export function installNoiseProps(world){
  const props=[];
@@ -161,6 +161,7 @@ export function grabNoiseProp(prop){
   prop.mountLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0},mounted:!!prop.mounted};
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
+ if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
  prop.held=true;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
@@ -168,7 +169,8 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
- const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),reach=(prop.portableFrame?1.03:.72)-.22*ease,side=prop.portableFrame?.09:.20+.12*ease;
+ const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),size=Math.max(prop.box.w,prop.box.h,prop.box.d),wide=prop.portableFrame||size>.25;
+ const reach=(prop.portableFrame?1.03:wide?.84:.72)-.18*ease,side=prop.portableFrame?.09:wide?.04+.06*ease:.20+.12*ease;
  if(prop.portableFrame){
   const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side,y:camera.y+forward.y*reach-.29,z:camera.z+forward.z*reach-Math.sin(yaw)*side,yaw:Math.PI-yaw,roll:.035,pitch:.10};
   const lift=prop.frameLift;
@@ -182,15 +184,15 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   }
   Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
  }
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side,y:camera.y+forward.y*reach-.22+.09*ease,z:camera.z+forward.z*reach-Math.sin(yaw)*side,roll:.22-.34*ease,pitch:.05-.28*ease};
- if(prop.holidayMount)goal.yaw=Math.PI-yaw;
- if(prop.mountLift){
-  const m=prop.mountLift;m.age+=reduced?1:dt;
+ const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-(wide?.29:.22)+.09*ease;
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:.05-.28*ease,yaw:Math.PI-yaw};
+ if(prop.mountLift||prop.pickupLift){
+  const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
   for(const k of ['x','y','z','roll','pitch'])goal[k]=m.from[k]+(goal[k]-m.from[k])*e;
   goal.y+=m.mounted?Math.sin(t*Math.PI)*.048:0;
   goal.yaw=m.from.yaw+Math.atan2(Math.sin(goal.yaw-m.from.yaw),Math.cos(goal.yaw-m.from.yaw))*e;
-  if(t>=1)prop.mountLift=null;
+  if(t>=1){prop.mountLift=null;prop.pickupLift=null;}
  }
  Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);
 }
