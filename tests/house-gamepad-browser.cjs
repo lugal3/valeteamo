@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   // simulated input until the actual gamepad polling loop observes it;
   // do not dispatch DOM clicks or bypass the production menu controller.
   const sampled=async change=>{
-   const epoch=await page.evaluate(change=>{if(change.button!==undefined)window.testPad.buttons[change.button]={pressed:change.down,value:Number(change.down)};else window.testPad.axes[0]=change.axis;return ++window.padEpoch;},change);
+   const epoch=await page.evaluate(change=>{if(change.button!==undefined)window.testPad.buttons[change.button]={pressed:change.down,value:Number(change.down)};else window.testPad.axes[change.axisIndex??0]=change.axis;return ++window.padEpoch;},change);
    await page.waitForFunction(epoch=>window.padSeen===epoch,epoch,{timeout:15000});
   };
   const press=async i=>{await sampled({button:i,down:true});await sampled({button:i,down:false});};
@@ -44,8 +44,31 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await sampled({axis:.95});await sampled({axis:0});
   const after=await page.evaluate(()=>document.activeElement.getAttribute('data-app'));
   assert(first&&after&&first!==after,'phone stick changes visual selection');
+  // Navigate the new viewer using only synthetic standard-pad input.
+  await press(5);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-app=weather]'));
+  await press(13);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-app=emy]'));
+  await press(0);
+  await page.waitForFunction(()=>window.__rescueHouse.emyViewer()?.ready&&document.activeElement.matches('[data-emy-preview=full]'));
+  await press(0);
+  await page.waitForFunction(()=>window.__rescueHouse.emyViewer()?.full&&document.activeElement.matches('[data-emy-preview=back]'));
+  const initialView=await page.evaluate(()=>window.__rescueHouse.emyViewer());
+  await sampled({axisIndex:2,axis:.95});await sampled({axisIndex:2,axis:0});
+  await press(7);
+  const moved=await page.evaluate(()=>window.__rescueHouse.emyViewer());
+  assert(Math.abs(moved.yaw-initialView.yaw)>.001,'right stick rotates real viewer');
+  assert(moved.zoom>initialView.zoom,'right trigger zooms real viewer');
+  await press(3);
+  await page.waitForFunction(()=>Math.abs(window.__rescueHouse.emyViewer().yaw-.65)<.001&&window.__rescueHouse.emyViewer().zoom===1);
+  await press(1);
+  await page.waitForFunction(()=>!window.__rescueHouse.emyViewer()?.full&&document.activeElement.matches('[data-emy-preview=full]'));
+  await press(1);
+  await page.waitForFunction(()=>!window.__rescueHouse.emyViewer()&&!!document.querySelector('.phone-apps'));
   await press(1);
   await page.waitForFunction(()=>!window.__rescueHouse.story().phoneOpen);
+  assert.equal(await page.locator('#lab3d canvas').count(),1,'viewer disposes its extra WebGL canvas');
+  console.log('PASS gamepad Emy viewer open, orbit, zoom, reset, return and resource cleanup');
   // Verify spatial focus, disabled buttons, repeat timing, and restoration
   // after a real DOM reconstruction independently of frame/render timing.
   const results=await page.evaluate(async()=>{
