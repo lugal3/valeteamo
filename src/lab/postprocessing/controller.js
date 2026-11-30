@@ -22,7 +22,7 @@ export class PostprocessingController{
  setEffectEnabled(id,value){if(!Object.hasOwn(EFFECTS,id))throw Error('Efecto desconocido');if(value&&EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])throw Error('Efecto no disponible: requiere profundidad WebGL');if(value&&this.comparisonMode==='split'&&(id==='volumetric'||id==='ao'&&!this.capabilities.depthTexture))this.comparisonMode='off';this.settings.effects[id].enabled=!!value;this.settings.presetId='A08';this.changed();}
  setParameter(id,key,value){this.settings.effects[id].params[key]=parameter(id,key,value);this.settings.presetId='A08';this.changed();}
  resetParameter(id,key){this.setParameter(id,key,EFFECTS[id].params[key][0]);}
- resetEffect(id){this.settings.effects[id]=defaults().effects[id];this.changed();}
+ resetEffect(id){if(!Object.hasOwn(EFFECTS,id))throw Error('Efecto desconocido');this.settings.effects[id]=defaults().effects[id];this.settings.presetId='A08';this.changed();}
  resetAll(){this.settings=defaults();this.error=null;this.changed();}
  applyPreset(id){this.comparisonMode='off';this.temporaryOriginal=false;const saved=this.settings.customPresets,accessibility=this.settings.accessibility;this.settings=preset(id);this.settings.customPresets=saved;this.settings.accessibility=accessibility;this.error=null;this.changed();}
  saveCustom(name){if(this.settings.customPresets.length>=32)throw Error('Máximo 32 perfiles');name=String(name).trim();if(!name||name.length>48)throw Error('Nombre de 1 a 48 caracteres');const settings=this.getSettings();settings.customPresets=[];const id=globalThis.crypto?.randomUUID?.()??'p-'+Date.now();this.settings.customPresets.push({id,name,settings});this.selectedCustom=id;this.changed();}
@@ -44,7 +44,7 @@ export class PostprocessingController{
   this.copy??=new FullscreenPass(this.gl,COPY,this.capabilities.maxAttributes);
   if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.settings.effects.dof.enabled=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
- beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.effectiveEffects=this.dynamicVisuals.update(this.settings,this.context,this.deltaSeconds);
+ beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.effectiveEffects=this.dynamicVisuals.update(this.settings,this.context,this.visualTime!=null?0:this.deltaSeconds);
   if(this.preference.matches||this.context?.reducedMotion){this.effectiveEffects.motion.enabled=false;this.effectiveEffects.analog.enabled=false;this.effectiveEffects.grain.params.speed=0;this.effectiveEffects.aberration.params.intensity=Math.min(.15,this.effectiveEffects.aberration.params.intensity);}
   this.activeQuality=this.qualityControl.update(this.settings.quality,now,!document.hidden&&this.context?.qualityActive!==false);
   this.effectiveEffects.ao.params.samples=Math.min(this.activeQuality.samples,this.effectiveEffects.ao.params.samples);this.effectiveEffects.volumetric.params.quality=Math.min(this.activeQuality.scale,this.effectiveEffects.volumetric.params.quality);this.active=false;this.passes=0;this.metrics.begin(now,this.shouldProcess());if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
@@ -85,7 +85,7 @@ export class PostprocessingController{
    }
    const reduced=motion?.reduced||this.settings.accessibility.reducedMotion;
    for(const [id,mode] of [['fxaa',1],['sharpen',0],['motion',2]]){
-    const e=effects[id];if(!e.enabled||id==='motion'&&reduced)continue;
+    const e=effects[id];if(!e.enabled||id==='motion'&&(reduced||this.context?.cinematic)){if(id==='motion')this.previousCamera=null;continue;}
     this.spatial??=new FullscreenPass(gl,SPATIAL,this.capabilities.maxAttributes);
     const p=e.params;let dx=0,dy=0;
     if(id==='motion'&&camera&&this.previousCamera){const prev=this.previousCamera;let yaw=camera.yaw-prev.yaw;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));if(Math.hypot(camera.x-prev.x,camera.y-prev.y,camera.z-prev.z)<1&&Math.abs(yaw)<.4&&!motion?.grasp){dx=Math.max(-p.maxDisplacement,Math.min(p.maxDisplacement,yaw*w));dy=Math.max(-p.maxDisplacement,Math.min(p.maxDisplacement,(camera.pitch-prev.pitch)*h));}}

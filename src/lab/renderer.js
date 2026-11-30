@@ -1015,6 +1015,7 @@ export class HouseRenderer {
   this.bind(this.vbo,this.ibo);
  }
  render(camera,flash,time,showHand=false,motion={}){
+  time=this.postprocessing.visualTime??time;
   this.pursuerFramePose=null;this.pursuerUploaded=null;this.pursuerPoseEvaluations=0;
   this.lastShowHand=showHand;
   this.lastScanOutline=!!motion.scanOutline&&!!motion.pursuer?.active;
