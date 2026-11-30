@@ -647,3 +647,22 @@
 #lab3d.house-gamepad .house-emy-menu::after{content:'✕ Elegir   ·   ○ Volver';font:500 10px system-ui;color:#d8c4d2;text-align:right;padding:5px 2px 0}
 #lab3d.house-gamepad .house-emy-menu .emy-card[data-pad-selected=true]{background:#493847}
 #lab3d.house-gamepad .pad-equipment-item svg{color:#f0dfe4}
+
+/* I02: live RC telemetry, controller-only. No real recording is started. */
+#lab3d .pad-rc-record,#lab3d .pad-rc-signal{display:none}
+#lab3d.house-gamepad .house-rc-keys,#lab3d.house-gamepad .rc-live-dot{display:none}
+#lab3d.house-gamepad .house-rc-display .pad-rc-record{display:inline-flex;align-items:center;gap:4px;color:#f1dce3;font:600 10px system-ui;letter-spacing:.12em}
+#lab3d.house-gamepad .pad-rc-record i{width:6px;height:6px;border-radius:50%;background:#ff7d87;animation:pad-rc-pulse 1.6s ease-in-out infinite}
+@keyframes pad-rc-pulse{50%{opacity:.38}}
+#lab3d.house-gamepad .pad-rc-signal{display:flex;align-items:flex-end;gap:3px;height:12px}
+#lab3d.house-gamepad .pad-rc-signal i{display:block;width:4px;height:4px;background:#635d66}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(2){height:7px}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(3){height:10px}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(4){height:12px}
+#lab3d.house-gamepad .pad-rc-signal[data-bars="1"] i:nth-child(-n+1),#lab3d.house-gamepad .pad-rc-signal[data-bars="2"] i:nth-child(-n+2),#lab3d.house-gamepad .pad-rc-signal[data-bars="3"] i:nth-child(-n+3),#lab3d.house-gamepad .pad-rc-signal[data-bars="4"] i{background:#b9d1c7}
+#lab3d.house-gamepad.house-rc-driving .house-rc-hud::before{content:'';position:absolute;inset:12px;pointer-events:none;background:linear-gradient(#e4d3de66,#e4d3de66) left top/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left top/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right top/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right top/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left bottom/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left bottom/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right bottom/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right bottom/1px 18px no-repeat}
+#lab3d.house-gamepad .house-emy-map .mini-tools,#lab3d.house-gamepad .house-emy-map .emy-map-nav [data-act="emy:close"]{display:none}
+#lab3d.house-gamepad .house-emy-map .house-emy-intro,#lab3d.house-gamepad .house-emy-map-board-title span{font-size:0}
+#lab3d.house-gamepad .house-emy-map .house-emy-intro::after{content:'L1/R1 Piso · R Girar · L2/R2 Zoom · ✕ Elegir · ○ Volver';font:500 10px system-ui;color:#d8c4d2}
+#lab3d.house-gamepad .house-emy-map-board-title span::after{content:'R · Girar';font:500 10px system-ui}
+@media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .pad-rc-record i{animation:none}}

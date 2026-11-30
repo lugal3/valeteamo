@@ -61,11 +61,11 @@ export function createHouseMenu(){
   if(!scope){clear();return false;}
   const changed=scope!==previousScope||page!==previousPage;
   if(changed){clear();previousScope=scope;previousPage=page;neutralRequired=!!menuDirection(pad);}
-  const all=available(scope);const cards=scope.id==='house-emy-menu'?all.filter(el=>el.matches('.emy-card')):[];const items=cards.length?cards:all;if(!items.length){clear();return false;}
+  const all=available(scope);const cards=scope.id==='house-emy-menu'?all.filter(el=>el.matches('.emy-card')):[];const items=cards.length?cards:scope.id==='house-emy-map'?all.filter(el=>el instanceof HTMLButtonElement&&!el.closest('.mini-tools')&&!el.matches('[data-act="emy:close"]')):all;if(!items.length){clear();return false;}
   const existing=items.includes(document.activeElement)?document.activeElement:null;
   const restored=items.find(el=>identity(el)===key);
   const preferredItem=preferred?items.find(el=>el.matches(preferred)):null;
-  const current=(changed&&preferredItem)||restored||existing||preferredItem||items[0];
+  const current=(changed&&preferredItem)||existing||restored||preferredItem||items[0];
   focus(current);
   if(neutralRequired){if(menuDirection(pad))return false;neutralRequired=false;}
   const dir=repeat.step(pad,now);
