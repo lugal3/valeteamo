@@ -98,6 +98,7 @@ export class PhoneUI{
  motionAllowed(){return !this.root.classList.contains('house-motion-reduced')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
  equip(kind){
   const changed=this.selectedEquipment!==kind;this.selectedEquipment=kind;
+  if(changed){this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);this.equipmentRevealTimer=setTimeout(()=>this.root.classList.remove('house-equipment-reveal'),2500);}
   for(const b of this.nav.querySelectorAll('[data-equip]')){
    const selected=b.dataset.equip===kind;
    if(b.getAttribute('aria-pressed')!==String(selected))b.setAttribute('aria-pressed',String(selected));
@@ -247,5 +248,5 @@ export class PhoneUI{
   }
   if(previous!==this.app)main.focus({preventScroll:true});
  }
- destroy(){clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
+ destroy(){clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
 }

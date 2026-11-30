@@ -41,7 +41,7 @@ function available(scope){
   const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';
  });
 }
-const identity=el=>el.id?'id:'+el.id:[el.tagName,...['data-act','data-id','data-inspect','data-manual','data-app','data-emy-model','data-photo','data-photo-index','data-home-page','data-setting','data-hud','data-layout','data-dir','aria-label'].map(a=>el.getAttribute(a)||'')].join('|');
+const identity=el=>el.id?'id:'+el.id:[el.tagName,...['data-act','data-id','data-inspect','data-manual','data-app','data-emy-model','data-emy-preview','data-emy-apply','data-photo','data-photo-index','data-home-page','data-setting','data-hud','data-layout','data-dir','aria-label'].map(a=>el.getAttribute(a)||'')].join('|');
 function adjust(el,dir){
  if(dir!=='left'&&dir!=='right')return false;
  const n=dir==='right'?1:-1;
@@ -62,8 +62,9 @@ export function createHouseMenu(){
   if(changed){clear();previousScope=scope;previousPage=page;}
   const items=available(scope);if(!items.length)return false;
   const existing=items.includes(document.activeElement)?document.activeElement:null;
+  const restored=items.find(el=>identity(el)===key);
   const preferredItem=preferred?items.find(el=>el.matches(preferred)):null;
-  const current=(changed&&preferredItem)||existing||items.find(el=>identity(el)===key)||preferredItem||items[0];
+  const current=(changed&&preferredItem)||restored||existing||preferredItem||items[0];
   focus(current);
   const dir=repeat.step(pad,now);
   if(dir&&!adjust(current,dir)){

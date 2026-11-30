@@ -1465,7 +1465,7 @@ function runAction(act,node){
   if(interactButton.dataset.icon!==actionIcon){interactButton.dataset.icon=actionIcon;interactButton.querySelector('.house-action-icon').innerHTML=feedbackIcon(actionIcon);}
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
-  const focusLabel=padSession.mode==='gamepad'&&!isPaused()&&!remoteInUse()&&!phone.open&&$('house-emotes').hidden?'L Mover · R Mirar · □ Interactuar · ✕ Saltar · ○ Agachar · △ Usar · L1/R1 Equipo':'';
+  const focusLabel='';
   if($('lab-focus').textContent!==focusLabel)$('lab-focus').textContent=focusLabel;
   const remote=rc?.mode==='driving';
   const deploying=rc?.mode==='deploying';
