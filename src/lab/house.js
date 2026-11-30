@@ -2001,7 +2001,7 @@ function runAction(act,node){
   if(idle||isPaused()||phone.open||piano||finalCutscene||captureShot)visualBudget.pause();
   const limit=1000/targetFPS;
   if(now-lastPaint<limit-2)return;
-  const shotDelta=Math.min(.1,Math.max(0,(now-last)/1000||0)),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
+  const elapsed=Math.max(0,(now-last)/1000||0),shotDelta=Math.min(.1,elapsed),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
   if(!s||!renderer)return;
   pollHousePad();syncPortrait(now);
   if(recoveryFadeLeft>0&&!isSuspended())recoveryFadeLeft=Math.max(0,recoveryFadeLeft-shotDelta);
@@ -2037,7 +2037,8 @@ function runAction(act,node){
    if(!lifeNoticeLeft)$('house-lives').hidden=true;
   }
   // Let Kitty get her bearings after respawning before resuming the patrol.
-  if(!lifeNoticeLeft)updateStory(shotDelta);
+  // The ten-second hiding countdown follows elapsed active time, not render FPS.
+  if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,elapsed):shotDelta);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
    advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
