@@ -7,13 +7,14 @@ const SPECS=[
  ['glass-kitchen','Vaso',13.60,1.10,2.64,0,'glass'],
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.14,0,'cup'],
- ['cup-reading','Taza',2.15,4.13,7.92,3.15,'cup']
+ ['cup-reading','Taza',2.15,4.13,7.92,3.15,'cup'],
+ ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
 ];
 export function installNoiseProps(world){
  const props=[];
  for(const [id,label,x,y,z,floor,form] of SPECS){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
-  const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':'cream',solid:false,dynamic:true,
+  const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'metal':'cream',solid:false,dynamic:true,
    shape:form==='plate'?'round':'lathe',segments:12,color:form==='glass'?[.70,.87,.93]:[.94,.86,.79]};
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
@@ -101,7 +102,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    const surface=hitEnemy?'soft':surfaceMaterial(struck?.mat||floorSurface?.mat||'tile');
    const response=impactResponse(prop.form,surface,impactSpeed);
    prop.flight=null;
-   const breaks=prop.fragile&&impactSpeed>=prop.breakThreshold&&surface!=='soft';
+   const breaks=prop.fragile&&f.throwing&&impactSpeed>=prop.breakThreshold&&surface!=='soft';
    prop.broken=breaks;prop.spent=breaks;prop.interactable=!breaks;
    if(breaks){prop.box.h*=.22;prop.box.w*=1.35;prop.box.d*=1.35;prop.box.shape='round';}
    else if(hitSurface&&!hitEnemy&&f.ttl>0&&f.impacts<3){
