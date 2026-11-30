@@ -205,7 +205,12 @@ export function buildHouse(spawn='ground'){
   for(let n=0;n<7;n++){const angle=n*Math.PI*2/7;add(id+'-leaf-'+n,x+Math.cos(angle)*.18,y+.67+.12*(n%3),z+Math.sin(angle)*.18,.24,.48,.08,'foliage',false,{shape:'leaf',yaw:angle,lean:.16});}
  }
  function frame(id,x,y,z,dir,art,{width=.76,height=.81,label=art===1?'Cuadro del corazón · One Direction':'Cuadro de One Direction',text=art===1?'Un corazón rojo está marcado junto al escenario. Parece una pista.':'Un cartel original inspirado en One Direction: música, viajes y recuerdos.'}={}){
-  const vertical=dir==='west'||dir==='east';add('frame-'+id,x,y,z,vertical?.10:width+.12,height+.12,vertical?width+.12:.10,'wood',false);
+  // These two decorative pictures are intentionally not puzzle pictures.
+   if(['living-tour','reading'].includes(id)){
+    obj('picture-'+id,'picture',label,x,y,z,{art,text,portableFrame:{dir,width,height,x,y,z,secret:id==='living-tour'}});
+    return;
+   }
+   const vertical=dir==='west'||dir==='east';add('frame-'+id,x,y,z,vertical?.10:width+.12,height+.12,vertical?width+.12:.10,'wood',false);
   add('picture-'+id,x+(dir==='east'?.06:dir==='west'?-.06:0),y,z+(dir==='south'?.06:dir==='north'?-.06:0),vertical?.02:width,height,vertical?width:.02,'paper',false,{art,front:dir});
   obj('picture-'+id,'picture',label,x,y,z,{art,text});
  }
