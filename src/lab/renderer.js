@@ -415,7 +415,7 @@ export class HouseRenderer {
   this.locations={};
   for(const [quality,p] of Object.entries(this.programs)){
    const atrib={},uniform={};for(const key of ['aPos','aCol','aNormal','aUV','aArt','aStyle','aTangent'])atrib[key]=gl.getAttribLocation(p,key);
-   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline'])uniform[key]=gl.getUniformLocation(p,key);
+   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
    uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');
    uniform.uLamps=gl.getUniformLocation(p,'uLamps[0]');
    this.locations[quality]={atrib,uniform};
@@ -431,7 +431,7 @@ export class HouseRenderer {
   // This avoids shading the garden and neighboring houses behind interior walls.
   const order=b=>/^(west-|east-|north-|south-|music-west|music-south|kitchen-divider|bath-divider|stairwell-side)/.test(b.id)?0:/^(garden-|neighbor-|distant-|tree-|car-|moon|road|pavement|front-path)/.test(b.id)?4:/^(base|floor-up-|ceiling|roof)/.test(b.id)?3:1;
   const gl=this.gl,staticBoxes=boxes.filter(b=>!b.dynamic).sort((a,b)=>order(a)-order(b)),mesh=geometry(staticBoxes);
-  const {vertices,indices}=mesh;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);
+  const {vertices,indices}=mesh;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);this.focusStatic=staticBoxes.map((box,i)=>({box,...mesh.ranges[i]}));this.focusTarget=null;this.focusParts=[];
   this.dynamicBoxes=boxes.filter(b=>b.dynamic);
   const emyBox=this.dynamicBoxes.find(box=>box.emySpec?.neural)||this.dynamicBoxes.find(box=>box.emySpec);
   if(emyBox)this.emyCoatTexture.enable(emyBox.emyVariant?.url);
@@ -542,7 +542,7 @@ export class HouseRenderer {
    this.shadowMeshes[1].count=uploadShadowIndices(gl,this.shadowMeshes[1].indices,this.dynamicMesh,this.dynamicCasters.map((caster,i)=>caster&&visible[i]));
    this.lightPose='';this.dirtyLampShadows=new Set(this.fixtures);
   }
-  this.dynamicVisible=visible;
+  this.dynamicVisible=visible;this.focusTarget=null;
  }
  prepareMirror(boxes,dynamicIndices){
   const gl=this.gl;
@@ -924,6 +924,44 @@ export class HouseRenderer {
   gl.stencilMask(0xff);gl.disable(gl.STENCIL_TEST);
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
  }
+ // Reuse the exact rendered triangle ranges, including animated door/prop geometry.
+ drawInteractionOutline(target,time,reduced=false){
+  if(!target||!this.mirrorSupported){this.focusTarget=null;return;}
+  const gl=this.gl;
+  if(this.focusTarget!==target){
+   this.focusTarget=target;this.focusSince=time;
+   const direct=new Set([target.box,...(target.parts||[]).map(p=>p.box),...(target.cover||[]).map(p=>p.box)].filter(Boolean));
+   const matches=b=>!b.hiddenGeometry&&!b.source?.taken&&(direct.has(b)||b.source===target||b.id===target.id||b.id.startsWith(target.id+'-'));
+   this.focusParts=this.focusStatic.filter(p=>matches(p.box)&&p.indexEnd>p.indexStart).map(p=>({...p,dynamic:false}));
+   let offset=0;
+   for(let i=0;i<this.dynamicBoxes.length;i++){
+    const box=this.dynamicBoxes[i],range=this.dynamicRanges[i],count=range.indexEnd-range.indexStart;
+    if(!this.dynamicVisible[i])continue;
+    if(count&&matches(box))this.focusParts.push({box,indexStart:offset,indexEnd:offset+count,dynamic:true});
+    offset+=count;
+   }
+  }
+  const parts=this.focusParts;if(!parts.length)return;
+  const alpha=reduced?.85:Math.max(.05,Math.min(.85,(time-this.focusSince)*7));
+  const draw=width=>{
+   let dynamic=null;
+   for(const p of parts){
+    if(p.box.hiddenGeometry||p.box.source?.taken)continue;
+    if(dynamic!==p.dynamic){dynamic=p.dynamic;this.bind(dynamic?this.dynamicVbo:this.vbo,dynamic?this.dynamicIbo:this.ibo);}
+    gl.uniform4f(this.uniform.uFocusShell,p.box.x,p.box.y,p.box.z,width);
+    gl.drawElements(gl.TRIANGLES,p.indexEnd-p.indexStart,gl.UNSIGNED_SHORT,p.indexStart*2);
+   }
+  };
+  gl.clearStencil(0);gl.stencilMask(0xff);gl.clear(gl.STENCIL_BUFFER_BIT);
+  gl.enable(gl.STENCIL_TEST);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
+  gl.stencilFunc(gl.ALWAYS,1,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+  gl.colorMask(false,false,false,false);gl.uniform1f(this.uniform.uFocusAlpha,1);draw(0);
+  gl.colorMask(true,true,true,true);gl.stencilFunc(gl.NOTEQUAL,1,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);gl.stencilMask(0);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(this.uniform.uFocusAlpha,alpha);draw(1.35/Math.max(1,this.canvas.height));
+  gl.uniform4f(this.uniform.uFocusShell,0,0,0,0);gl.uniform1f(this.uniform.uFocusAlpha,0);
+  gl.disable(gl.BLEND);gl.stencilMask(0xff);gl.disable(gl.STENCIL_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);
+ }
  drawCaptureGrasp(camera,basis,actor,grasp){
   const limbsVisible=grasp.time>=grasp.timing.tear+.18;
   const gl=this.gl;
@@ -995,6 +1033,7 @@ export class HouseRenderer {
   gl.uniform1f(this.uniform.uInner,isLow?INNER:INNER_MED);
   gl.uniform1f(this.uniform.uMirrorPass,0);
   gl.uniform1f(this.uniform.uScanOutline,0);
+  gl.uniform4f(this.uniform.uFocusShell,0,0,0,0);gl.uniform1f(this.uniform.uFocusAlpha,0);
   gl.uniform1f(this.uniform.uHeld,0);
   gl.uniform1f(this.uniform.uHasShadows,this.shadows.available?1:0);
   gl.uniform4fv(this.uniform.uLamps,this.lampUniforms);
@@ -1035,6 +1074,7 @@ export class HouseRenderer {
   // Capture the actual world image before drawing the held phone/paws.
   // This avoids photographing the device itself or compositing HUD elements.
   motion.onWorldFrame?.(this.canvas);
+  this.drawInteractionOutline(motion.interactionOutline,time,motion.reduced);
   gl.uniform1f(this.uniform.uHeld,1);
   if(motion.introHands)this.drawClimbingHands(motion.introHands);
   if(showHand)this.drawFirstPerson(camera,right,up,forward,time,flash,motion);

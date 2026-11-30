@@ -11,12 +11,20 @@ attribute float aArt,aStyle;
 uniform mediump vec3 uEye,uRight,uUp,uForward;
 uniform vec2 uProjection;
 uniform float uNear,uFar;
+uniform vec4 uFocusShell;
 varying mediump vec3 vColor,vNormal,vWorld,vTangent;
 varying mediump vec2 vUV;
 varying mediump float vArt,vStyle,vDistance;
 void main(){
  vec3 diff=aPos-uEye;float z=dot(diff,uForward);
  gl_Position=vec4(dot(diff,uRight)*uProjection.x,dot(diff,uUp)*uProjection.y,z*(uFar+uNear)/(uFar-uNear)-2.0*uFar*uNear/(uFar-uNear),z);
+ if(uFocusShell.w>0.0){
+  vec3 c=uFocusShell.xyz-uEye;float cz=max(.07,dot(c,uForward));
+  vec2 cp=vec2(dot(c,uRight)*uProjection.x,dot(c,uUp)*uProjection.y)/cz;
+  vec2 radial=gl_Position.xy/max(.07,z)-cp;
+  float n=length(radial/ uProjection);
+  if(n>.00001)gl_Position.xy+=radial/n*uFocusShell.w*gl_Position.w;
+ }
  vColor=aCol;vNormal=aNormal;vTangent=aTangent;vWorld=aPos;vUV=aUV;vArt=aArt;vStyle=aStyle;vDistance=length(diff);
 }`;
 export const FRAGMENT_SHADER=`
@@ -32,7 +40,7 @@ uniform float uHasShadows;
 uniform vec4 uLamps[${VISIBLE_LAMPS}];
 uniform float uTime,uHolidayMotion,uHolidayPower;
 uniform float uTVSignal,uRain,uDawn,uAltarPulse;
-uniform float uMirrorPass,uHeld,uScanOutline;
+uniform float uMirrorPass,uHeld,uScanOutline,uFocusAlpha;
 uniform float uAtlasSize,uTileSize,uGutter,uInner;
 float depthAt(vec2 pixel,vec2 corner,float reach){
  vec2 uv=(corner+clamp(pixel,vec2(.5),vec2(${(SHADOW_TILE-.5).toFixed(1)})))/${SHADOW_ATLAS.toFixed(1)};
@@ -116,6 +124,7 @@ float lampLight(vec4 lamp,vec3 world,vec3 normal,vec3 surfaceNormal){
   visibility(floor(lamp.w),projected*.5+.5,depth,${LAMP_REACH.toFixed(1)},max(0.0,dot(surfaceNormal,direction)));
 }
 void main(){
+ if(uFocusAlpha>0.0){gl_FragColor=vec4(.98,.94,.97,uFocusAlpha);return;}
  if(uScanOutline>.5){gl_FragColor=uScanOutline>1.5?vec4(.19,.82,.67,.28):vec4(.66,1.0,.88,.96);return;}
  if(uMirrorPass>.5&&vWorld.x<9.8375)discard;
  // Window-local procedural streaks: no texture lookup, emitter or new pass.
