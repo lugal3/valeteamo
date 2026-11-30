@@ -225,7 +225,7 @@ export function buildHouse(spawn='ground'){
  table('coffee-table',2.10,0,9.2,.83,1.08);add('table-runner',2.10,.918,9.2,.54,.012,.90,'velvet',false);
  add('cup-saucer',2.0,.930,8.9,.14,.016,.14,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
  add('cup-coffee',2.0,.976,8.9,.10,.09,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
- obj('sofa-note','inspect','Sofá',1.09,.67,9.20,{text:'La tela está gastada justo frente a la tele. Alguien pasaba mucho tiempo sentado aquí.'});
+ obj('sofa-note','seat','Sentarse en el sofá',1.09,.78,9.20,{seat:{floor:0,stand:{x:1.38,z:9.20},camera:{x:.73,y:1.29,z:9.20},yaw:Math.PI/2}});
  obj('coffee-cup','inspect','Taza de café',2.0,.99,8.9,{text:'Todavía queda café en el fondo. La taza está fría.'});
  add('living-rug',2.05,.014,9.12,3.55,.025,3.05,'carpet',false,{ao:.88});
  installCabinet(add,obj,{id:'media-cabinet',label:'Cajón de los mandos',x:2.63,z:5.04,w:1.56,h:.61,d:.46,
