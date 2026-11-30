@@ -214,7 +214,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-(wide?.29:.22)+.09*ease;
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:.05-.28*ease,yaw:Math.PI-yaw};
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,.05-.28*ease+Math.min(0,pitch+.62)*2.25)):.05-.28*ease,yaw:Math.PI-yaw};
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
@@ -227,7 +227,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
  if(!prop?.held)return false;
- if(world){const at=safeReleaseOrigin(world,prop,camera);Object.assign(prop,at);Object.assign(prop.box,at);}
+ if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);Object.assign(prop,at);Object.assign(prop.box,at);}
  prop.held=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
@@ -266,7 +266,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   }
   syncFoodParts(prop);
   if(!prop.flight)continue;
-  const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.ttl-=step;
+  const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.impacts??=0;f.ttl-=step;
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
   let hitEnemy=f.throwing&&pursuer?.active&&Math.abs(pursuer.x-prop.x)<.5&&Math.abs(pursuer.z-prop.z)<.5&&
