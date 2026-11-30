@@ -28,15 +28,16 @@ export function grabNoiseProp(prop){
  if(!prop||prop.broken||prop.spent||prop.flight||prop.held)return false;
  prop.held=true;prop.interactable=false;return true;
 }
-export function holdNoiseProp(prop,camera){
+export function holdNoiseProp(prop,camera,charge=0){
  if(!prop?.held)return;
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
- prop.x=camera.x+forward.x*.72+Math.cos(yaw)*.20;
- prop.y=camera.y+forward.y*.72-.22;
- prop.z=camera.z+forward.z*.72-Math.sin(yaw)*.20;
- Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:.22,pitch:.05});
+ const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),reach=.72-.22*ease,side=.20+.12*ease;
+ prop.x=camera.x+forward.x*reach+Math.cos(yaw)*side;
+ prop.y=camera.y+forward.y*reach-.22+.09*ease;
+ prop.z=camera.z+forward.z*reach-Math.sin(yaw)*side;
+ Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:.22-.34*ease,pitch:.05-.28*ease});
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  if(!prop?.held)return false;
