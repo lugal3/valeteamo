@@ -90,5 +90,5 @@ export function advancePortableHoliday(world,props,dt){
  }
 }
 export function canOpenPortableGift(world,prop){
- return !!prop?.rewardItem&&!prop.rewardItem.taken&&!prop.held&&!prop.flight&&!prop.holidayMotion&&!world.holiday.gift.opening;
+ return !!prop?.rewardItem&&!prop.rewardItem.taken&&!prop.held&&!prop.flight&&!prop.placementMotion&&!prop.holidayMotion&&prop.interactable!==false&&!world?.holiday?.gift.opening;
 }
