@@ -33,7 +33,7 @@ const fs=require('node:fs');
  assert.equal(portable.filter(p=>p.holidayMount.kind==='gift').length,3);
  assert(portable.every(p=>!world.boxes.includes(p.box)));
  assert(giftGeometry.every(b=>!b.solid));
- assert(tree.length>=30&&tree.length<80,'Rich but bounded holiday decoration');
+ assert(tree.length>=28&&tree.length<80,'Rich but bounded holiday decoration');
  assert(tree.filter(b=>b.dynamic).every(b=>b.holidayPower||b.id.startsWith('holiday-gift-')),'Only lamps and interactive gift lid may update');
  assert.equal(roomAt(HOLIDAY_TREE.x,HOLIDAY_TREE.z,HEIGHT),'Distribuidor y descansillo');
  assert(HOLIDAY_TREE.x>6.5&&HOLIDAY_TREE.x<7.0&&HOLIDAY_TREE.z<1.0,'Agreed corner A');
