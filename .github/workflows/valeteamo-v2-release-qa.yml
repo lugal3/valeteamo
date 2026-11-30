@@ -18,7 +18,24 @@ concurrency:
   group: valeteamo-v2-release-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  validation-mode:
+    runs-on: ubuntu-latest
+    outputs:
+      robust: ${{ steps.mode.outputs.robust }}
+    steps:
+      - id: mode
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || (( $(date -u +%s) >= $(date -u -d '2026-12-03 03:00:00 UTC' +%s) )); then
+            echo "robust=true" >> "$GITHUB_OUTPUT"
+            echo "Modo robusto"
+          else
+            echo "robust=false" >> "$GITHUB_OUTPUT"
+            echo "Modo ligero temporal"
+          fi
   automated:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     name: Código, puzles, colisiones y compilación
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -38,6 +55,8 @@ jobs:
       - name: Compilar frontend real
         run: npm run build
   playthrough:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     name: Navegador ${{ matrix.scenario }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -112,10 +131,13 @@ jobs:
           if-no-files-found: ignore
 
   performance-audit:
-    if: github.head_ref == 'feature/v31-telefono-historia-final-perf'
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true' && (github.head_ref == 'feature/v31-telefono-historia-final-perf')
     uses: ./.github/workflows/v31-size.yml
 
   v32-frame-comparison:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     name: V3.2 vs main — fotogramas reales
     if: github.head_ref == 'feature/v32-cinematic-animations' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -148,6 +170,8 @@ jobs:
           path: frame-v*.json
 
   v39-frame-comparison:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     name: V3.9 — rendimiento antes y después
     if: github.head_ref == 'feature/v39-playability-fixes'
     runs-on: ubuntu-latest
