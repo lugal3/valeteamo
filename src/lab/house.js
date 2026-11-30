@@ -265,7 +265,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  if(typeof config.initialMuted==='boolean')sound.settings.muted=config.initialMuted;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
  let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
- let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,lastInteraction=-Infinity,audioPreview=false;
+ let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwPower=1,lastInteraction=-Infinity,audioPreview=false;
  const handDrift={x:0,y:0,vx:0,vy:0};
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
@@ -313,6 +313,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function releaseCapture(element,pointer){try{if(pointer!==null&&element?.hasPointerCapture(pointer))element.releasePointerCapture(pointer);}catch{}}
  function capture(element,pointer){try{element.setPointerCapture?.(pointer);}catch{}}
  function resetInput(){
+  throwChargeStart=null;throwPower=1;
   endPeek();
   keys.clear();joystick.x=joystick.z=0;joystick.sprint=false;velocity.forward=velocity.side=0;velocity.speed=KITTY_SPEED.walk;
   endLook({pointerId:lookPointer,type:'reset'});
@@ -1282,8 +1283,8 @@ function runAction(act,node){
    if(act.startsWith('noise:')){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
-   if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',1))return;
-   heldNoise=null;lastInteraction=performance.now();handAction=1;
+   if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',throwPower))return;
+   heldNoise=null;throwChargeStart=null;throwPower=1;lastInteraction=performance.now();handAction=1;
    play('cloth',prop,.5);say(act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
@@ -1649,7 +1650,11 @@ function runAction(act,node){
   if(pad.pressed[1]){runAction('crouch');return;}
   if(pad.pressed[0]){runAction('hop');return;}
   if(pad.pressed[3]){runAction('flash');return;}
-  if(pad.pressed[7]){runAction('noise:throw');return;}
+  if(heldNoise&&pad.pressed[7])throwChargeStart=performance.now();
+  if(throwChargeStart!==null){
+   if(!heldNoise){throwChargeStart=null;throwPower=1;}
+   else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;runAction('noise:throw');throwPower=1;return;}
+  }
    if(pad.pressed[11]){runAction('noise:kick');return;}
   if(pad.pressed[8]){runAction('bag');return;}
   if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
