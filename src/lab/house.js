@@ -273,7 +273,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  if(typeof config.initialMuted==='boolean')sound.settings.muted=config.initialMuted;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
  let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
- let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwChargeSource=null,throwPower=1,lastInteraction=-Infinity,audioPreview=false;
+ let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwChargeSource=null,throwPower=1,chargePointer=null,lastInteraction=-Infinity,audioPreview=false;
  const handDrift={x:0,y:0,vx:0,vy:0};
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
@@ -321,7 +321,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function releaseCapture(element,pointer){try{if(pointer!==null&&element?.hasPointerCapture(pointer))element.releasePointerCapture(pointer);}catch{}}
  function capture(element,pointer){try{element.setPointerCapture?.(pointer);}catch{}}
  function resetInput(){
+  const oldChargePointer=chargePointer;chargePointer=null;
   throwChargeStart=null;throwChargeSource=null;throwPower=1;
+  releaseCapture($('lab-charge-throw'),oldChargePointer);
   endPeek();
   keys.clear();joystick.x=joystick.z=0;joystick.sprint=false;velocity.forward=velocity.side=0;velocity.speed=KITTY_SPEED.walk;
   endLook({pointerId:lookPointer,type:'reset'});
@@ -678,7 +680,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   toast.hidden=false;plushNoticeLeft=1.75;if(item.kind==='collectible')rebuild();else renderer.updateVisibility();play('pickup',item);haptics.pulse('puzzle');saveCheckpoint();queueTutorial('collectibles');
  }
  function canPetEmy(target,requireFocus=true){
-  const cat=world.emy;
+  const cat=world?.emy;
+  if(!s||!cat)return false;
   return (!requireFocus||target?.kind==='emy-cat')&&canLook()&&!phone.open&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&!finalCutscene&&!poseTransition&&events.phase!=='hide'&&batterySwap===null&&!notePresentation&&!keyTurn&&!!cat&&!cat.hidden&&!cat.dodge&&!(cat.alarm>.55)&&!(emyAbilities.scan>0)&&(!emyCompanion||['following','stay'].includes(emyCompanion.stage))&&Math.abs(s.y-cat.y)<.45&&Math.hypot(s.x-cat.x,s.z-cat.z)<1.35;
  }
  function beginEmyPet(){
@@ -688,6 +691,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function interact(){
    if(s.seated){leaveSeat(s.seated);return;}
+  if(!canLook()||phone.open||finalCutscene)return;
   // Throw is a distinct action from pickup: do not swallow an intentional
   // press of the newly enabled action button during the pickup debounce.
   if(heldNoise&&!s.hidden&&!s.lying){
@@ -1319,7 +1323,10 @@ function runAction(act,node){
     const stored=act==='noise:drop'&&!mounted&&storeNoiseProp(world,prop,camera);
     const placed=act==='noise:drop'&&!mounted&&!stored&&placeGlassAtTap(world,prop,camera);
     const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera);
-    if(!mounted&&!stored&&!placed&&!onSurface&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
+    if(!mounted&&!stored&&!placed&&!onSurface){
+     if(prop.pickupLift||prop.frameLift||prop.mountLift)holdNoiseProp(prop,camera,0,0,true);
+     if(!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
+    }
    if(stored||placed||onSurface)animatePropPlacement(prop,from,reducedMotion.matches);
    heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
    play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
@@ -1327,7 +1334,7 @@ function runAction(act,node){
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
    if(scenario?.events==='wake'){ready=false;intro=true;reset();showTrialStart();return;}
-   paused=false;modalClose();Object.assign(s,encounterCheckpoint);s.hidden=null;s.lying=false;s.crouched=false;s.eye=1.63;s.poseCamera=null;poseTransition=null;
+   paused=false;modalClose();Object.assign(s,encounterCheckpoint);s.hidden=null;s.lying=false;s.seated=null;s.crouched=false;s.eye=1.63;s.poseCamera=null;poseTransition=null;petAction=0;
    pursuer.reset();poseFurniture(world.objects.find(o=>o.id==='wardrobe'),0);
    if(world.objects.find(o=>o.id==='entrada').sealed){
     events.phase='hunt';events.remaining=28;pursuer.resumeSearch();pursuer.cooldown();saveCheckpoint();resetInput();return;
@@ -1446,7 +1453,7 @@ function runAction(act,node){
  // Avoid invalidating pointer hit targets and layout on every animation frame.
  function syncEquipmentControls(){
   const light=$('house-light'),use=$('house-use-phone');
-  const giftAction=!heldNoise&&!s.hidden&&!s.lying&&events.phase!=='hide'&&canOpenPortableGift(world,focus);
+  const giftAction=!!s&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&canLook()&&!phone.open&&events.phase!=='hide'&&canOpenPortableGift(world,focus);
   const petAvailable=canPetEmy(focus);
   const lightHidden=!heldNoise&&!giftAction&&!petAvailable&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
   const lightCaption=heldNoise?'Dejar':petAvailable?'Acariciar':giftAction?'Abrir regalo':'Luz';
@@ -1479,7 +1486,7 @@ function runAction(act,node){
   root.classList.toggle('house-carrying-noise',!!heldNoise);
   for(const button of phone.visibleSlots())if(button.disabled!==!!heldNoise)button.disabled=!!heldNoise;
   syncEquipmentControls();
-  const canEmote=!heldNoise&&inBathroom()&&!notePresentation&&!noteLift;
+  const canEmote=!s.seated&&!heldNoise&&inBathroom()&&!notePresentation&&!noteLift;
   const emoteButton=root.querySelector('[data-act=emotes]');if(emoteButton.hidden===canEmote)emoteButton.hidden=!canEmote;
   if(!canEmote){if(!$('house-emotes').hidden)$('house-emotes').hidden=true;
    if(emoteButton.getAttribute('aria-expanded')!=='false')emoteButton.setAttribute('aria-expanded','false');}
@@ -1706,7 +1713,7 @@ function runAction(act,node){
   if(pad.pressed[1]){runAction('crouch');return;}
   if(pad.pressed[0]){runAction('hop');return;}
   if(pad.pressed[3]){runAction('flash');return;}
-  if(heldNoise&&pad.pressed[7]){throwChargeStart=performance.now();throwChargeSource='pad';}
+  if(heldNoise&&pad.pressed[7]&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='pad';}
   if(throwChargeStart!==null&&throwChargeSource==='pad'){
    if(!heldNoise){throwChargeStart=null;throwChargeSource=null;throwPower=1;}
    else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;throwChargeSource=null;runAction('noise:throw');throwPower=1;return;}
@@ -1782,10 +1789,10 @@ function runAction(act,node){
   let side=Number(keys.has('d'))-Number(keys.has('a'))+joystick.x+padState.moveX;
   if(s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed'){forward=side=0;}
   if(s.seated){
-    const seat=s.seated;
+    const seat=s.seated,wasApproaching=seat.phase==='approach';
     if(Math.hypot(forward,side)>.15||pursuer.active&&Math.abs(pursuer.y-s.y)<.5&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<2.8)leaveSeat(seat);
     s.seated=advanceSeat(seat,s,dt,reducedMotion.matches);
-    if(seat.phase==='approach'){lookTarget.yaw=s.yaw;lookTarget.pitch=s.pitch;}
+    if(wasApproaching){lookTarget.yaw=s.yaw;lookTarget.pitch=s.pitch;}
     if(s.seated){forward=side=0;}
    }
    const length=Math.hypot(forward,side);if(length>1){forward/=length;side/=length;}
@@ -2815,9 +2822,8 @@ function runAction(act,node){
   root.querySelectorAll('[data-setting="'+key+'"]').forEach(el=>{if(el!==field){if(field.type==='checkbox')el.checked=field.checked;else el.value=field.value;}});
  },{signal});
  const chargeButton=$('lab-charge-throw');
- let chargePointer=null;
  chargeButton.addEventListener('pointerdown',e=>{
-  if(!heldNoise||!canLook()||chargePointer!==null)return;
+  if(!heldNoise||!canLook()||chargePointer!==null||throwChargeStart!==null||e.button!==0)return;
   e.preventDefault();e.stopPropagation();chargePointer=e.pointerId;
   capture(chargeButton,e.pointerId);throwChargeStart=performance.now();throwChargeSource='touch';
  },{signal});
@@ -2895,7 +2901,7 @@ function runAction(act,node){
    if($('lab-camera-settings').open){$('lab-camera-settings').open=false;resetInput();return;}
    if(modal){if(intro||contextLost)return;paused=false;modalClose();}else togglePause();return;
   }
-  if(e.key.toLowerCase()==='g'&&heldNoise&&!e.repeat&&canLook()){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
+  if(e.key.toLowerCase()==='g'&&heldNoise&&!e.repeat&&canLook()&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
    if(!e.repeat&&(e.key==='k'||e.key==='K'))runAction('noise:kick');
   if(e.key==='e'||e.key==='E')runAction('interact');
   if(e.key==='f'||e.key==='F')runAction('flash');
