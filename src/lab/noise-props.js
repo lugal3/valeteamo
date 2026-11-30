@@ -1,5 +1,5 @@
 // Lightweight, deterministic props. Their small render batch stays separate from the full WebGL1 dynamic scene.
-import {blocked,groundHeight,segmentHitsBox} from './world.js';
+import {blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
 const SPECS=[
  ['glass-living','Vaso',2.45,.995,8.79,0,'glass'],
@@ -98,6 +98,33 @@ export function storeNoiseProp(world,prop,camera){
  Object.assign(prop,{x:slot.x,y:slot.surface+prop.box.h/2+.003,z:slot.z});
  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:0,pitch:0,yaw:0});return true;
 }
+// Contextual support placement for a controlled drop onto real furniture.
+// No snapping through furniture, overlapping props, or reusing occupied fridge slots.
+export function surfacePlacement(world,prop,camera){
+ if(!prop?.held)return null;
+ const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
+ if(dy>-.12)return null;
+ let best=null,bestT=Infinity;
+ for(const b of world.boxes){
+  if(!b.solid||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<prop.box.w||b.d<prop.box.d)continue;
+  if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top/.test(b.id))continue;
+  const y=b.y+b.h/2+prop.box.h/2+.003,t=(y-camera.y)/dy;
+  if(t<.25||t>1.6||t>=bestT)continue;
+  const x=camera.x+dx*t,z=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
+  if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-prop.box.w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-prop.box.d/2)continue;
+  const at={x,y,z};
+  if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-prop.box.h/2,z,Math.min(prop.box.w,prop.box.d)/2,prop.box.h))continue;
+  if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.abs(x-p.x)<(p.box.w+prop.box.w)/2+.012&&Math.abs(z-p.z)<(p.box.d+prop.box.d)/2+.012&&Math.abs(y-p.y)<(p.box.h+prop.box.h)/2+.012))continue;
+  best=at;bestT=t;
+ }
+ return best;
+}
+export function placeOnSurface(world,prop,camera){
+ const at=surfacePlacement(world,prop,camera);if(!at)return false;
+ Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
+ prop.floor=groundHeight(at.x,at.z,camera.y-1.2,world.hatch?.amount>.92);
+ Object.assign(prop.box,at,{roll:0,pitch:0,yaw:0});syncFoodParts(prop);return true;
+}
 export function installNoiseProps(world){
  const props=[];
  for(const [id,label,x,y,z,floor,form] of SPECS){
@@ -152,6 +179,7 @@ export function kickNoiseProp(prop,camera){
 }
 export function stepNoiseProps(props,dt,world,pursuer,emy){
  const cues=[],open=fridgeOpen(world),door=fridgeDoor(world);
+ world.noiseStunCooldown=Math.max(0,(world.noiseStunCooldown||0)-Math.max(0,dt));
  if(door?.interiorLamp){door.interiorLamp.power??={on:false};door.interiorLamp.power.on=door.amount>.07&&world.lights?.power?.on!==false;}
  for(const prop of props){
   if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken;}
@@ -168,7 +196,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.ttl-=step;
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
-  let hitEnemy=pursuer?.active&&Math.abs(pursuer.x-prop.x)<.5&&Math.abs(pursuer.z-prop.z)<.5&&
+  let hitEnemy=f.throwing&&pursuer?.active&&Math.abs(pursuer.x-prop.x)<.5&&Math.abs(pursuer.z-prop.z)<.5&&
    prop.y>pursuer.y+.2&&prop.y<pursuer.y+2;
   const nearCat=emy&&!emy.hidden&&!emy.dodge&&!f.dodged&&Math.abs(emy.x-prop.x)<.48&&Math.abs(emy.z-prop.z)<.48&&Math.abs(emy.y+.35-prop.y)<.60;
   if(nearCat){
@@ -225,6 +253,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     Math.abs(box.y-base)<.09&&['carpet','velvet'].includes(box.mat));
    const surface=hitEnemy?'soft':surfaceMaterial(struck?.mat||floorSurface?.mat||'tile');
    const response=impactResponse(prop.form,surface,impactSpeed);
+   const restitution=THROWABLE_MATERIALS[propMaterial(prop.form)]?.restitution??.15;
    prop.flight=null;
    const breaks=prop.fragile&&f.throwing&&impactSpeed>=prop.breakThreshold&&surface!=='soft';
    prop.broken=breaks;prop.spent=breaks;prop.interactable=!breaks;
@@ -238,7 +267,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     prop.floor=floor;
    }
    else if(hitSurface&&!support&&!hitEnemy&&f.ttl>0&&f.impacts<3){
-    prop.flight={vx:-f.vx*.20,vy:Math.min(0,f.vy)*.35,vz:-f.vz*.20,ttl:Math.min(.85,f.ttl),impacts:f.impacts+1,throwing:f.throwing,dodged:f.dodged};
+    prop.flight={vx:-f.vx*restitution,vy:Math.min(0,f.vy)*.35,vz:-f.vz*restitution,ttl:Math.min(.85,f.ttl),impacts:f.impacts+1,throwing:f.throwing,dodged:f.dodged};
     prop.interactable=false;
    }
    if(!prop.flight&&Number.isFinite(base)){
@@ -249,9 +278,10 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
      else prop.y=base+half;
     }
    }
-   if(hitEnemy)pursuer.stun(2.0);
+   const stunned=hitEnemy&&impactSpeed>=2.5&&world.noiseStunCooldown<=0;
+   if(stunned){pursuer.stun(2.0);world.noiseStunCooldown=4.5;}
    else pursuer?.hearNoise({x:prop.x,y:Number.isFinite(base)?base:prop.floor,z:prop.z},response.alert);
-   cues.push({kind:hitEnemy?'stun':'impact',
+   cues.push({kind:stunned?'stun':'impact',
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
