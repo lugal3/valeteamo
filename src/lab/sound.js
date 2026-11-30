@@ -185,6 +185,24 @@ export class HouseSound {
   voice.gain.gain.setTargetAtTime(Math.min(.16,Math.max(0,level)),ctx.currentTime,.12);
   voice.source.playbackRate.setTargetAtTime(Math.max(.65,Math.min(1.5,rate)),ctx.currentTime,.09);
  }
+ faucet(level=0){
+  const ctx=this.context;
+  const enabled=ctx?.state==='running'&&!this.paused&&!this.settings.muted&&level>.002&&this.atmosphere?.noise;
+  if(!enabled){
+   const voice=this.faucetVoice;if(!voice)return;
+   this.faucetVoice=null;voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.035);
+   try{voice.source.stop(ctx.currentTime+.18);}catch{}
+   return;
+  }
+  if(!this.faucetVoice){
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
+   source.connect(filter);filter.connect(gain);gain.connect(this.channels.objects);
+   source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+   source.start();this.faucetVoice={source,filter,gain};
+  }
+  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*.11),ctx.currentTime,.065);
+ }
  stopPolishLoops(){for(const slot of this.polishLoops?.keys()||[])this.sampleLoop(slot,null);}
  preparePiano(){
   if(!this.context||this.pianoLoading)return;
@@ -490,7 +508,7 @@ export class HouseSound {
   tick();this.phoneMusicTimer=window.setInterval(tick,75);
  }
  stopPhoneMusic(){if(this.phoneMusicTimer!=null){window.clearInterval(this.phoneMusicTimer);this.phoneMusicTimer=null;}for(const node of this.phoneMusicVoices||[])try{node.stop();}catch{}this.phoneMusicVoices?.clear();}
- pause(){this.stopPhoneMusic();this.paused=true;this.carEngine(null);this.rcMotor(0);this.stopPolishLoops();this.recordings?.pause(this.emoteVoice);this.stopMusic();for(const node of this.sequenceNodes||[])try{node.stop();}catch{}for(const voice of this.foleyVoices||[])voice.stop();this.atmosphere?.pause();try{if(this.context?.state==='running')void this.context.suspend().catch(()=>{});}catch{}}
+ pause(){this.stopPhoneMusic();this.paused=true;this.carEngine(null);this.rcMotor(0);this.faucet(0);this.stopPolishLoops();this.recordings?.pause(this.emoteVoice);this.stopMusic();for(const node of this.sequenceNodes||[])try{node.stop();}catch{}for(const voice of this.foleyVoices||[])voice.stop();this.atmosphere?.pause();try{if(this.context?.state==='running')void this.context.suspend().catch(()=>{});}catch{}}
  async resume(){
   const ctx=this.context;if(!ctx)return false;
   this.paused=false;
