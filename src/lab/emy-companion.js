@@ -245,8 +245,9 @@ function fetchKey(companion,world,player,dt,reduced){
   const mouth=cat.parts.find(p=>p.id==='philtrum').box;
   // The ring sits between her teeth, with the shaft hanging down as she turns.
   const tilt=1.10,offset=.055*Math.cos(tilt);
-  Object.assign(key,{carried:true,yaw:cat.yaw,tilt,x:mouth.x+Math.sin(cat.yaw)*offset,
-   y:mouth.y-.055*Math.sin(tilt),z:mouth.z+Math.cos(cat.yaw)*offset});
+  const yaw=mouth.muzzleYaw??cat.yaw;
+  Object.assign(key,{carried:true,yaw,tilt,x:mouth.x+Math.sin(yaw)*offset,
+   y:mouth.y-.055*Math.sin(tilt),z:mouth.z+Math.cos(yaw)*offset});
  }
  return cue;
 }

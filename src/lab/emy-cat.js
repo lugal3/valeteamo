@@ -271,12 +271,6 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    }
   }else if(['head','eye','lid','tongue'].includes(joint)){
    p=rotateEmy(base,...headRotation).map((v,i)=>v+headPosition[i]);rot=[...headRotation];rot[2]+=box.emySpec.roll||0;
-   if(live&&walking&&part.id==='philtrum'){
-    // While the body blends into the gait, keep a carried key at the blended mouth.
-    const head=cat.parts[0].box.emySkinFrames[EMY_SKIN_BONES.length],origin=EMY_NEURAL_BIND.head;
-    const local=base.map((v,i)=>v+origin[i]);
-    p=local.map((_,i)=>head[i]*local[0]+head[i+3]*local[1]+head[i+6]*local[2]+head[i+9]);
-   }
    if(part.id.startsWith('concha')){rot[1]+=turn;rot[0]+=.35*flatten;rot[2]+=(base[0]<0?1:-1)*.18*flatten;}
    if(joint==='eye')scale=blink?[.001,.001,.001]:[1,eyes,1];
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
@@ -333,6 +327,22 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   if(blend<1){
    const turn=desired.rot[1]-old.rot[1];
    box.emyPose.rot[1]=old.rot[1]+Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+  }
+  if(neural&&(joint==='head'||joint==='eye'||joint==='tongue')){
+   // Use the same blended bone and root that the coat writer renders. A
+   // second smoothing pass on a mouth marker lets a carried ring trail it.
+   const coat=cat.parts[0].box;
+   const frame=coat.emySkinFrames[EMY_SKIN_BONES.length];
+   const bind=base.map((v,k)=>v+EMY_NEURAL_BIND.head[k]);
+   const rootPose=coat.emyPose;
+   const local=bind.map((_,k)=>(frame[k]*bind[0]+frame[k+3]*bind[1]+
+    frame[k+6]*bind[2]+frame[k+9])*rootPose.scale[k]);
+   box.emyPose.pos=rotateEmy(local,...rootPose.rot).map((v,k)=>v+rootPose.pos[k]);
+   if(part.id==='philtrum'){
+    const forward=rotateEmy(frame.slice(6,9),...rootPose.rot);
+    box.muzzleYaw=Math.hypot(forward[0],forward[2])>.0001?
+     Math.atan2(forward[0],forward[2]):rootPose.rot[1];
+   }
   }
   if(['pos','rot','scale'].some(key=>box.emyPose[key].some((v,i)=>Math.abs(v-old[key][i])>1e-6)))box.emyRevision=(box.emyRevision||0)+1;
   [box.x,box.y,box.z]=box.emyPose.pos;[box.pitch,box.yaw,box.roll]=box.emyPose.rot;
