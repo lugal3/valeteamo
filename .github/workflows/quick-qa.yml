@@ -25,3 +25,13 @@ jobs:
       - run: npm run build
       - run: npx playwright install chromium --with-deps
       - run: node tests/house-quick-smoke.cjs
+      - name: Environmental browser interactions (warentina)
+        if: github.ref_name == 'warentina' || github.head_ref == 'warentina'
+        run: node tests/environment-browser.cjs
+      - name: Environmental screenshots
+        if: always() && (github.ref_name == 'warentina' || github.head_ref == 'warentina')
+        uses: actions/upload-artifact@v4
+        with:
+          name: environmental-browser
+          path: artifacts/environment/
+          if-no-files-found: ignore
