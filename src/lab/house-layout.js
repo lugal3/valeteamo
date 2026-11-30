@@ -288,6 +288,7 @@ export function buildHouse(spawn='ground'){
  add('tap-spout',10.05,1.236,.33,.043,.046,.25,'torchmetal',false);
  add('tap-aerator',10.05,1.216,.447,.042,.055,.042,'dark',false,{shape:'round',segments:8});
  add('tap-lever',10.13,1.065,.214,.105,.027,.028,'torchmetal',false);
+ obj('kitchen-tap','tap','Llave de la cocina',10.05,1.15,.447,{on:false,flowOrigin:{x:10.05,y:1.189,z:.447},basinY:.905});
  installKitchenBar(add,obj);
  decorateKitchen(add);
  add('kitchen-mug-a',11.5,1.01,.46,.09,.09,.09,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:9});
