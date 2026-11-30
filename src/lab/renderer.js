@@ -1,3 +1,4 @@
+import {interactionOutlineMatcher} from './interaction-outline.js';
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
 import {createEmyCoatTexture} from './emy-texture.js';
 const variantSurface=box=>box.emyVariant?.surface?.emySurface(box)||emySurface(box);
@@ -471,7 +472,7 @@ export class HouseRenderer {
  // the already dense Emy/Lois buffer (WebGL1 on mobile has no guaranteed uint extension).
  setNoiseProps(props=[]){
   this.noiseProps=props;
-  this.noiseCount=0;
+  this.focusTarget=null;this.noiseCount=0;
   if(!props.length)return;
   const gl=this.gl;
   this.noiseVbo??=gl.createBuffer();
@@ -930,8 +931,7 @@ export class HouseRenderer {
   const gl=this.gl;
   if(this.focusTarget!==target){
    this.focusTarget=target;this.focusSince=time;
-   const direct=new Set([target.box,...(target.parts||[]).map(p=>p.box),...(target.cover||[]).map(p=>p.box)].filter(Boolean));
-   const matches=b=>!b.hiddenGeometry&&!b.source?.taken&&(direct.has(b)||b.source===target||b.id===target.id||b.id.startsWith(target.id+'-'));
+   const matches=interactionOutlineMatcher(target);
    this.focusParts=this.focusStatic.filter(p=>matches(p.box)&&p.indexEnd>p.indexStart).map(p=>({...p,dynamic:false}));
    let offset=0;
    for(let i=0;i<this.dynamicBoxes.length;i++){
@@ -940,6 +940,7 @@ export class HouseRenderer {
     if(count&&matches(box))this.focusParts.push({box,indexStart:offset,indexEnd:offset+count,dynamic:true});
     offset+=count;
    }
+   if(target.kind==='noise-prop'&&!target.held&&!target.spent){const i=this.noiseProps?.indexOf(target)??-1,range=this.noiseRanges?.[i];if(range&&range.indexEnd>range.indexStart)this.focusParts.push({box:target.box,indexStart:range.indexStart,indexEnd:range.indexEnd,dynamic:'noise'});}
   }
   const parts=this.focusParts;if(!parts.length)return;
   const alpha=reduced?.85:Math.max(.05,Math.min(.85,(time-this.focusSince)*7));
@@ -947,7 +948,7 @@ export class HouseRenderer {
    let dynamic=null;
    for(const p of parts){
     if(p.box.hiddenGeometry||p.box.source?.taken)continue;
-    if(dynamic!==p.dynamic){dynamic=p.dynamic;this.bind(dynamic?this.dynamicVbo:this.vbo,dynamic?this.dynamicIbo:this.ibo);}
+    if(dynamic!==p.dynamic){dynamic=p.dynamic;this.bind(dynamic==='noise'?this.noiseVbo:dynamic?this.dynamicVbo:this.vbo,dynamic==='noise'?this.noiseIbo:dynamic?this.dynamicIbo:this.ibo);}
     gl.uniform4f(this.uniform.uFocusShell,p.box.x,p.box.y,p.box.z,width);
     gl.drawElements(gl.TRIANGLES,p.indexEnd-p.indexStart,gl.UNSIGNED_SHORT,p.indexStart*2);
    }
