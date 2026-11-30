@@ -13,7 +13,7 @@ export const THROWABLE_MATERIALS=Object.freeze({
  paper:Object.freeze({mass:.035,noise:.18,restitution:.025})
 });
 export function propMaterial(form){
- return form==='glass'?'glass':form==='plate'||form==='cup'?'ceramic':
+ return form==='glass'||form==='glass-ornament'?'glass':form==='plate'||form==='cup'?'ceramic':
   Object.hasOwn(THROWABLE_MATERIALS,form)?form:'wood';
 }
 export function surfaceMaterial(mat=''){
