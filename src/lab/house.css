@@ -629,3 +629,15 @@
 #lab3d.house-gamepad .house-rc-display{border-radius:3px;background:#17151bd9;border:1px solid #aeb3b166;font-variant-numeric:tabular-nums}
 #lab3d.house-gamepad .house-rc-display strong{letter-spacing:.12em;text-transform:uppercase}
 #lab3d.house-gamepad.house-threat::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;box-shadow:inset 0 0 42px 10px #100b16a0}
+
+/* Controller pause panel and contextual secondary actions. */
+#lab3d.house-gamepad .lab-dialog:has(.pad-pause-panel){justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,#17131de8,#17131d25 65%,transparent)}
+#lab3d.house-gamepad .pad-pause-panel{width:min(280px,48vw);max-height:100%;margin:0;padding:clamp(12px,3vw,30px);border:0;border-right:1px solid #d8b4ce55;border-radius:0;background:#201a25ed;color:#f3e7ef;box-shadow:none;text-align:left;overflow:auto}
+#lab3d.house-gamepad .pad-pause-panel h2{color:#f3e7ef;text-align:left}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-mark{display:none}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-actions button{background:#ffffff0b;color:#f3e7ef;border:1px solid #ffffff20;border-radius:4px;box-shadow:none;text-align:left}
+#lab3d.house-gamepad #lois-talk:not([hidden]){font-size:0;pointer-events:none}
+#lab3d.house-gamepad #lois-talk:not([hidden])::after{content:'□ Hablar con Louis';font:500 12px system-ui}
+#lab3d.house-gamepad.pad-can-peek .lab-buttons::after{content:'L2 · Mantener para asomarse';position:absolute;bottom:44px;right:max(16px,env(safe-area-inset-right));color:#f0e6ed;font:500 11px system-ui;text-shadow:0 1px 3px #000}
+#lab3d.house-gamepad .phone-screen [data-pad-selected=true]{outline:2px solid #f5d6e9!important;outline-offset:2px;box-shadow:0 0 0 3px #5c3c5555!important}

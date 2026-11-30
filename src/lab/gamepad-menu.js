@@ -34,10 +34,10 @@ export function createMenuRepeat(){
   return null;
  }};
 }
-const selector='button,summary,input:not([type=hidden]),select,[role=button],[role=tab]';
+const selector='button,summary,input:not([type=hidden]),select,a[href],[role=button],[role=tab]';
 function available(scope){
  return Array.from(scope.querySelectorAll(selector)).filter(el=>{
-  if(el.disabled||el.getAttribute('aria-disabled')==='true'||el.closest('[hidden],[inert],[aria-hidden=true]')||!el.getClientRects().length)return false;
+  if(el.matches('input[type=text],input[type=password],input[type=email],input[type=search]')||el.disabled||el.getAttribute('aria-disabled')==='true'||el.closest('[hidden],[inert],[aria-hidden=true]')||!el.getClientRects().length)return false;
   if(el.closest('details:not([open])')&&!el.matches('summary'))return false;
   const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';
  });

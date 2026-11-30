@@ -330,7 +330,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   closeInspection();closePiano();
   modal=title;dialog.classList.remove('lab-hidden');
   $('house-messages').hidden=true;
-  dialog.innerHTML=`<section class="lab-paper" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}"><div class="lab-paper-mark">✿ ♡ ✿</div><h2>${escapeHTML(title)}</h2><div class="lab-paper-body">${body}</div><div class="lab-paper-actions">${actions.map(([label,act])=>`<button data-act="${escapeHTML(act)}">${escapeHTML(label)}</button>`).join('')}</div></section>`;
+  dialog.innerHTML=`<section class="lab-paper${title==='Pausa'?' pad-pause-panel':''}" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}"><div class="lab-paper-mark">✿ ♡ ✿</div><h2>${escapeHTML(title)}</h2><div class="lab-paper-body">${body}</div><div class="lab-paper-actions">${actions.map(([label,act])=>`<button data-act="${escapeHTML(act)}">${escapeHTML(label)}</button>`).join('')}</div></section>`;
   releaseMouse();resetInput();sound.pause();dialog.querySelector('button')?.focus({preventScroll:true});
  }
  function showTrialStart(){
@@ -1477,7 +1477,7 @@ function runAction(act,node){
    const status=(rc.noise>0?'📣 Señuelo · '+Math.ceil(rc.noise)+' s · ':'')+'Señal '+Math.round(strength*100)+'% · '+Math.round(Math.abs(rc.velocity)*10)/10+' m/s'+(rc.assist?' · Asistencia de túnel':'');
    if($('house-rc-status').dataset.bars!==String(bars))$('house-rc-status').dataset.bars=String(bars);
    if($('house-rc-status').textContent!==status)$('house-rc-status').textContent=status;
-   const help=padSession.mode==='gamepad'?'L · Conducir  ✕ · Bocina  △ · Escotilla  ○ · Guardar':rcControlHint(padSession.mode==='touch',rc.noise,canTrapPursuer(pursuer,world.hatch,rcTrap.armed));
+   const help=padSession.mode==='gamepad'?'L · Conducir  ✕ · Bocina'+(canTrapPursuer(pursuer,world.hatch,rcTrap.armed)?'  △ · Escotilla':'')+'  ○ · Guardar':rcControlHint(padSession.mode==='touch',rc.noise,canTrapPursuer(pursuer,world.hatch,rcTrap.armed));
    if($('house-rc-hint').textContent!==help)$('house-rc-hint').textContent=help;
    $('rc-trap-button').hidden=!canTrapPursuer(pursuer,world.hatch,rcTrap.armed);
    interactButton.hidden=true;
@@ -1572,9 +1572,10 @@ function runAction(act,node){
   if(cinematic){if(pad.pressed[9])runAction('pause');return;}
   if(isPaused()||finalCutscene&&!finalCutscene.playable)return;
   if(pad.pressed[9]){togglePause();return;}
-  if(rc?.mode==='driving'){padState=pad;if(pad.pressed[0])runAction('rc:noise');if(pad.pressed[3])runAction('rc:trap');if(pad.pressed[1])runAction('rc:stop');return;}
+  if(rc?.mode==='driving'){padState=pad;if(pad.pressed[0])runAction('rc:noise');if(pad.pressed[3]&&canTrapPursuer(pursuer,world.hatch,rcTrap.armed))runAction('rc:trap');if(pad.pressed[1])runAction('rc:stop');return;}
   padState=pad;
-  if(pad.pressed[2])runAction('interact');
+  if(hidePeekSupported(s.hidden)){peekHeld=!!pad.buttons?.[6];}
+  if(pad.pressed[2]){if(!$('lois-talk').hidden)runAction('lois:talk');else runAction('interact');}
   if(pad.pressed[1])runAction('crouch');
   if(pad.pressed[0])runAction('hop');
   if(pad.pressed[3])runAction('flash');
@@ -1971,6 +1972,7 @@ function runAction(act,node){
    sound.sampleLoop('breathing',!isPaused()&&!phone.open?(near?'kitty-breath-fear':'kitty-breath-calm'):null,near?.085:.045);
   }else{s.hidePeek=0;s.hideBreath=0;sound.sampleLoop('breathing',null);}
   peekButton.setAttribute('aria-pressed',String(peekHeld));
+  root.classList.toggle('pad-can-peek',canPeek);
   if(rcStaticLeft>0&&!isSuspended())rcStaticLeft=Math.max(0,rcStaticLeft-shotDelta);
   rcStatic.hidden=rcStaticLeft<=0||isSuspended()||!!captureShot||!!finalCutscene;
   if(plushNoticeLeft>0&&!isSuspended()){plushNoticeLeft=Math.max(0,plushNoticeLeft-shotDelta);if(!plushNoticeLeft)$('house-plush-toast').hidden=true;}
