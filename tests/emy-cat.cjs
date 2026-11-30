@@ -99,9 +99,10 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
  const readCoat=()=>geometry([coat]).vertices;
  review.age=0;poseEmy(review);
  const neutral=readCoat();
+ const weightReference=new Float32Array(Uint8Array.from(Buffer.from(EMY_NEURAL.skinReference,'base64')).buffer);
  const moved=(mesh,select,baseline=neutral)=>{
   let sum=0,count=0;
-  for(let i=0;i<mesh.length;i+=16)if(select(rest[i],rest[i+1],rest[i+2])){
+  for(let i=0;i<mesh.length;i+=16)if(select(rest[i],rest[i+1],rest[i+2],i/16)){
    sum+=Math.hypot(mesh[i]-baseline[i],mesh[i+1]-baseline[i+1],mesh[i+2]-baseline[i+2]);count++;
   }
   assert(count>10);return sum/count;
@@ -124,7 +125,8 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
  review.z=0;
  poseEmy(review,{mode:'alert'});const alert=readCoat();
  review.earFlatten=.85;poseEmy(review,{mode:'alert'});
- assert(moved(readCoat(),(x,y,z)=>y>.53,alert)>.016,'ear controls reach the reconstructed ear tips');
+ // Select the same source ear tips across authored rest heights.
+ assert(moved(readCoat(),(_x,_y,_z,index)=>weightReference[index*3+1]>.53,alert)>.016,'ear controls reach the reconstructed ear tips');
  review.earFlatten=0;review.age=4.51;review.darkEyes=true;poseEmy(review);
  assert.equal(coat.emyClosed,1);
  assert.equal(readCoat()[4],1,'blink reaches the coat material channel');

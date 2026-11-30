@@ -1,7 +1,7 @@
 import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
 import {rotateEmy,emyTailSurface,tailPoint} from './emy-surface.js';
 import {emyBlink,smoothEmy} from './emy-motion.js';
-import {EMY_FACE_YAW,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
+import {EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
 // Anatomical proportions from Emy's photos; silver long coat, tabby M,
 // almond green eyes, pink nose, tall tufted ears and a continuous plume tail.
 export const EMY_COLORS=Object.freeze({fur:[.45,.46,.47],dark:[.25,.26,.27],silver:[.60,.61,.60],ruff:[.64,.65,.62],ear:[.62,.43,.42],eye:[.61,.68,.35],nose:[.68,.42,.35]});
@@ -25,7 +25,7 @@ export function installEmyModel(add,{prefix='emy',hidden=false,neural=false}={})
   // Keep the original eye controls in the actor while the textured surface
   // supplies the visible pupils and lids.
   for(const side of [-1,1]){
-   part('iris'+side,rotateEmy([side*.040,.038,.094],0,EMY_FACE_YAW),[.001,.001,.001],p.eye,'eye');
+   part('iris'+side,EMY_EYE_OFFSETS[Number(side<0)],[.001,.001,.001],p.eye,'eye');
    parts.at(-1).box.emyMesh=attachment;
    parts.at(-1).box.castShadow=false;
   }
@@ -93,7 +93,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookBearing=null,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
@@ -224,11 +224,15 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  // Ease the gaze back toward neutral when the target passes behind Emy.
  // Clamping the wrapped angle made the head flip from one side to the other.
  const oldGaze=cat.lookYaw||0;
- cat.lookYaw=live?oldGaze+(.60*Math.sin(headYaw)-oldGaze)*(1-Math.exp(-9*dt)):headYaw;
+ // An explicit target bearing works in live and sampled poses. Authored
+ // gestures keep their existing direct pose and legacy smoothing semantics.
+ const limit=.60*Math.sin(.42);
+ const targetYaw=lookBearing===null?(live?.60*Math.sin(headYaw):headYaw):
+  Math.max(-limit,Math.min(limit,.60*Math.sin(lookBearing)));
+ cat.lookYaw=live?oldGaze+(targetYaw-oldGaze)*(1-Math.exp(-9*dt)):targetYaw;
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]*curl+cat.lookYaw,l.headRot[2]*curl];
  if(neural){
-  // Tilt about the face's own lateral axis. It looks over one shoulder
-  // in the bind pose, so pitching about body X alone would roll its ears.
+  // Pitch about the face's lateral axis in its authored rest frame.
   const target=Math.min(.32,Math.max(0,lookUp));
   const old=cat.lookUp||0;
   cat.lookUp=live?old+(target-old)*(1-Math.exp(-7*dt)):target;
@@ -382,7 +386,7 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
  let headYaw=near?Math.atan2(player.x-cat.x,player.z-cat.z)-cat.yaw-faceYaw:0;
  headYaw=Math.atan2(Math.sin(headYaw),Math.cos(headYaw));
- const maxYaw=cat.parts[0]?.box.emySpec.neural?.42:.65;
- headYaw=Math.max(-maxYaw,Math.min(maxYaw,headYaw));
- poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
+ const lookBearing=cat.parts[0]?.box.emySpec.neural?headYaw:null;
+ if(lookBearing===null)headYaw=Math.max(-.65,Math.min(.65,headYaw));
+ poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookBearing,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }

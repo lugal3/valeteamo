@@ -9,11 +9,11 @@ const smooth = (a,b,x) => {
 };
 const unit = [1,1,1];
 const headBone = EMY_SKIN_BONES.length, firstEar = headBone+1, firstTail = firstEar+2;
-// The sculpt looks over its shoulder. Keep its native shape and orient
-// facial attachments in that frame instead of twisting the skin at rest.
+// Gameplay tracks targets relative to the measured facial axis in rest space.
 export const EMY_FACE_YAW=EMY_REST.restFaceYaw;
 export const EMY_NEURAL_SCALE=1.13;
 const faceVector=v=>rotateEmy(v,0,EMY_FACE_YAW,0);
+const attachment=v=>rotateEmy(v,0,EMY_REST.attachmentYaw,0);
 const legacyHead = [0,.52,.26];
 
 // Measured in the approved mesh's coordinate system. The four paws have
@@ -27,12 +27,14 @@ export const EMY_NEURAL_BIND = {
   hind1:{hip:[.074,.274,-.072],knee:[.080,.141,-.019],paw:[.073,.027,.023]},
  },
  head:EMY_REST.head,
- mouth:faceVector(EMY_REST.mouthOffset),
- tongue:faceVector(EMY_REST.tongueOffset),
+ mouth:attachment(EMY_REST.mouthOffset),
+ tongue:attachment(EMY_REST.tongueOffset),
 };
 const eyesInSource = EMY_REST.eyeCentersInScan;
+export const EMY_EYE_OFFSETS=eyesInSource.map(center=>
+ rotateEmy(center.map((v,k)=>v-EMY_REST.scanHead[k]),0,EMY_REST.attachmentYaw-EMY_REST.scanFaceYaw,0));
 const earBind = EMY_REST.earOffsets.map(offset=>
- faceVector(offset).map((v,k)=>v+EMY_NEURAL_BIND.head[k]));
+ attachment(offset).map((v,k)=>v+EMY_NEURAL_BIND.head[k]));
 const tailBind = [
  [-.021,.280,-.110],[-.019,.214,-.162],[-.011,.161,-.213],[-.006,.132,-.265],
  [.009,.126,-.317],[.024,.117,-.369],[.052,.105,-.420],[.073,.089,-.470],
@@ -48,7 +50,7 @@ export function emyNeuralSurface(){
  const indices=new Uint16Array(decoded(EMY_NEURAL.indices));
  const count=source.length/8;
  const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*2);
- const {head}=EMY_NEURAL_BIND;
+ const head=EMY_REST.scanHead;
  const missingNormals=new Set();
  for(let i=0;i<count;i++){
   const j=i*8;
@@ -74,10 +76,15 @@ export function emyNeuralSurface(){
   // The atlas is authored in glTF coordinates and the runtime uploads with its origin at the bottom.
   vertices.set([...p,1,0,0,...n,source[j+6],source[j+7],20.25,64,1,0,0],i*16);
   skin.set(normalizeEmyWeights(influences),i*8);
+  // The zero crossing follows the measured iris line. Keep the coordinate
+  // signed across each eye so interpolation preserves its vertical slit.
+  const iris=original[2]<.342?[.108724,.467223,.301683]:[.115188,.461813,.380823];
+  const lateral=(x-iris[0])*.0814+(z-iris[2])*.9967;
+  vertices[i*16+3]=Math.max(-2,Math.min(3,.5+lateral/.038));
   for(const center of eyesInSource){
    const distance=Math.hypot((x-center[0])/.036,(y-center[1])/.029,(z-center[2])/.042);
    const influence=1-smooth(.47,1,distance);
-   if(influence>eye[i*2])eye.set([influence,center[1]],i*2);
+   if(influence>eye[i*2])eye.set([influence,center[1]+EMY_REST.head[1]-head[1]],i*2);
   }
  }
  // A few welded source vertices have an averaged zero normal. Recover

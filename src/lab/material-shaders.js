@@ -389,42 +389,31 @@ void main(){
  if(neuralEmy()){
   vec4 coat=texture2D(uEmyCoat,vUV,-.5);
   float eye=1.0-smoothstep(.80,.98,coat.a);
-  float eyeT=clamp((coat.a-.34)/.51,0.0,1.0);
-  float pupil=1.0-smoothstep(.16,.28,eyeT);
-  vec3 amberIris=mix(vec3(.94,.78,.22),vec3(.72,.56,.14),smoothstep(.25,.75,eyeT));
-  vec3 catEye=mix(amberIris,vec3(.02,.015,.015),pupil);
-  catEye=mix(catEye,vec3(.18,.14,.12),smoothstep(.72,.95,eyeT));
-  vec3 lid=mix(vec3(.48,.42,.36),vec3(.26,.21,.18),smoothstep(.35,.70,eyeT));
-  vec3 eyeColor=mix(catEye,lid,vColor.g);
-
-  // Fur color grading based on Tripo reference:
-  // Transform dull grey coat into rich cream/silver tabby with ivory chest and warm taupe markings
+  // Red carries horizontal position in the eye's scan frame. The atlas
+  // alpha is only its aperture, so filtering a lid cannot rotate the pupil.
+  float incident=clamp(beam+warmth+uShot,0.0,1.0);
+  float pupilWidth=mix(.24,.067,smoothstep(.08,.85,incident));
+  float pupil=1.0-smoothstep(pupilWidth,pupilWidth+.038,abs(vColor.r-.5));
   float luma=dot(coat.rgb,vec3(.299,.587,.114));
-  float furLuma=smoothstep(.08,.92,luma);
-  vec3 darkFur=vec3(.28,.22,.17);
-  vec3 midFur=vec3(.80,.74,.66);
-  vec3 lightFur=vec3(.97,.95,.92);
-  vec3 catTone=furLuma<.42?mix(darkFur,midFur,furLuma/.42):mix(midFur,lightFur,(furLuma-.42)/.58);
-  vec3 furAlbedo=mix(catTone,coat.rgb*vec3(1.26,1.18,1.04),.26);
-
+  vec3 irisTone=mix(vec3(.40,.39,.17),vec3(.80,.72,.37),smoothstep(.17,.77,luma));
+  vec3 catEye=mix(irisTone,vec3(.055,.046,.032),pupil);
+  vec3 lid=mix(vec3(.30,.26,.22),vec3(.52,.46,.40),smoothstep(.22,.72,luma));
+  vec3 eyeColor=mix(catEye,lid,vColor.g);
+  vec3 furAlbedo=coat.rgb*vec3(1.04,1.015,.985);
   vec3 albedo=mix(furAlbedo,eyeColor,eye);
 
-  // Fluffy fur Fresnel rim light (fuzzy halo around silhouette)
+  // vWorld is reflected geometry in the mirror pass. The view vector and
+  // the normal must both be in physical room coordinates for the highlight.
   vec3 viewDir=normalize(uEye-vWorld);
+  if(uMirrorPass>.5)viewDir.x=-viewDir.x;
   float rim=pow(1.0-max(0.0,dot(surfaceNormal,viewDir)),3.0);
-  vec3 furRim=vec3(.88,.84,.76)*rim*(.30+.70*uShot);
-
-  // Diffuse wrap scattering through hair volume
   float wrap=.5+.5*dot(N,normalize(vec3(-.45,.8,.6)));
-  vec3 scatter=vec3(.08,.07,.06)*pow(wrap,1.5);
-
-  // Specular eye glint & dark-adapted reflection
-  float iris=eye*(1.0-vColor.g);
-  float glint=iris*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),36.0);
-  float reflection=iris*vColor.b*.035*beam*max(0.0,dot(N,-direction));
-
-  vec3 light=lighting+vec3(uShot*(wrap-.25)*.8)+scatter;
-  vec3 finalCol=albedo*light/(1.0+.24*light)+furRim*(1.0-eye)*.22+(vec3(.96,.97,.92)*glint*.70+vec3(.85,.92,.67)*reflection);
+  vec3 light=lighting+vec3(uShot*(wrap-.25)*.65)+vec3(.050,.043,.033)*wrap*incident;
+  float glint=eye*(1.0-vColor.g)*beam*pow(max(0.0,dot(surfaceNormal,normalize(-direction+viewDir))),54.0);
+  float reflection=eye*(1.0-vColor.g)*vColor.b*.035*beam*max(0.0,dot(N,-direction));
+  vec3 finalCol=albedo*light/(1.0+.20*light)
+   +vec3(.74,.69,.60)*rim*incident*(1.0-eye)*.049
+   +vec3(.97,.96,.84)*glint*.20+vec3(.85,.92,.67)*reflection;
   gl_FragColor=vec4(clamp(finalCol,0.0,1.0),1.0);return;
  }
  // Retro character artwork carries a subtle baked fill light. Without it the

@@ -86,12 +86,13 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
  let mode=quiet?'crouch':alarm>.28?'alert':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
- let headYaw=0,lookUp=0,turnTravel=0;
+ let headYaw=0,lookBearing=null,lookUp=0,turnTravel=0;
  const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
-  const faceYaw=cat.parts[0]?.box.emySpec.neural?EMY_FACE_YAW:0;
+  const neural=cat.parts[0]?.box.emySpec.neural;
+  const faceYaw=neural?EMY_FACE_YAW:0;
   headYaw=deltaAngle(cat.yaw+faceYaw,Math.atan2(target.x-cat.x,target.z-cat.z));
-  if(target===lookAt&&faceYaw){
+  if(target===lookAt&&neural){
    lookUp=emyLookElevation(cat,target);
    // A nearby player can approach from behind. Step around in place once
    // the gaze exceeds a comfortable angle, using the existing paw contacts.
@@ -101,13 +102,13 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,stair
     if(turnTravel)mode='walk';
    }
   }
-  const maxYaw=cat.parts[0]?.box.emySpec.neural?.42:.72;
-  headYaw=Math.max(-maxYaw,Math.min(maxYaw,headYaw));
+  if(neural)lookBearing=headYaw;
+  else headYaw=Math.max(-.72,Math.min(.72,headYaw));
  }
  companion.turningToPlayer=turnTravel>0;
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:turnTravel>0,turnTravel,phase:cat.age,activityAge:t,reduced,headYaw,lookUp,dt,stair,blend:1-Math.exp(-dt*6)});
+ poseEmy(cat,{mode,walking:turnTravel>0,turnTravel,phase:cat.age,activityAge:t,reduced,headYaw,lookBearing,lookUp,dt,stair,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
