@@ -533,7 +533,7 @@ export class HouseRenderer {
     this.noiseVertices[k+1]=(prop.broken?-100:box.y)+pos[1];
     this.noiseVertices[k+2]=box.z+pos[2];
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
-    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle?96:0);
+    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle&&!box.noHeldFill?96:0);
     for(const offset of [6,13]){
      const norm=rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2]);
      for(let j=0;j<3;j++)this.noiseVertices[k+offset+j]=norm[j];
