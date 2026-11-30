@@ -94,22 +94,22 @@ export function decorateKitchen(add){
  add('pantry-wall-shelf',11.91,1.67,.26,1.16,.068,.28,'wood',false);
  for(const x of [11.47,12.35])add('pantry-shelf-bracket-'+x,x,1.54,.26,.048,.23,.20,'torchmetal',false);
  for(const [i,x,height,color] of [[0,11.51,.23,[.58,.35,.26]],[1,11.76,.29,[.71,.61,.39]],[2,12.04,.19,[.44,.51,.36]],[3,12.30,.26,[.49,.39,.53]]]){
-  add('pantry-jar-'+i,x,1.71+height/2,.26,.15,height,.15,'ceramica',false,{shape:'cylinder',segments:10,color});
-  add('pantry-lid-'+i,x,1.72+height,.26,.17,.034,.17,'brass',false,{shape:'cylinder',segments:10});
-  add('pantry-label-'+i,x,1.71+height*.44,.34,.093,.067,.009,'paper',false);
+  add('pantry-jar-'+i,x,1.704+height/2,.26,.15,.15,height,'ceramica',false,{shape:'cylinder',pitch:-Math.PI/2,segments:10,color});
+  add('pantry-lid-'+i,x,1.714+height,.26,.17,.17,.034,'brass',false,{shape:'cylinder',pitch:-Math.PI/2,segments:10});
+  add('pantry-label-'+i,x,1.704+height*.44,.34,.093,.067,.009,'paper',false);
  }
  // Props live on the newly rotated top; no floating fruit/towels left
  // at the obsolete side-on island location.
- add('island-fruit-dish',KITCHEN_BAR.x,1.173,3.17,.31,.040,.31,'ceramica',false,
+ add('island-fruit-dish',KITCHEN_BAR.x,1.1175,3.17,.31,.040,.31,'ceramica',false,
   {shape:'round',segments:12,rings:6,color:[.84,.76,.59]});
  for(const [i,x,z,color] of [[0,10.93,3.13,[.69,.24,.23]],[1,11.06,3.23,[.71,.48,.18]],[2,11.12,3.09,[.55,.60,.25]]])
-  add('island-fruit-'+i,x,1.25,z,.13,.13,.13,'paper',false,
+  add('island-fruit-'+i,x,1.196,z,.13,.13,.13,'paper',false,
    {shape:'round',segments:10,rings:6,color});
- for(let i=0;i<2;i++)add('island-towel-'+i,11.12,1.155+i*.018,2.99,
+ for(let i=0;i<2;i++)add('island-towel-'+i,11.12,1.1065+i*.018,2.90,
   .22-i*.016,.018,.25-i*.018,'velvet',false,
   {color:i%2?[.74,.62,.49]:[.42,.51,.45]});
- add('prep-recipe-book',13.48,1.01,2.70,.26,.040,.21,'wood',false,{color:[.43,.26,.28],yaw:.11});
- add('prep-recipe-pages',13.48,1.031,2.70,.237,.008,.188,'paper',false,{yaw:.11});
+ add('prep-recipe-book',13.56,1.002,1.79,.26,.040,.21,'wood',false,{color:[.43,.26,.28],yaw:.11});
+ add('prep-recipe-pages',13.56,1.023,1.79,.237,.008,.188,'paper',false,{yaw:.11});
 }
 
 export function installKitchenBar(add,obj){

@@ -400,13 +400,13 @@ void main(){
  ambient+=outdoors*uDawn*vec3(.54,.43,.35);
  ambient=mix(ambient,vec3(.056,.048,.047),smoothstep(.18,1.1,-world.y));
  // Local, power-gated warmth around the small Christmas tree. Restrict it
- // to the upstairs music room: no leak through its south wall or the floor.
+ // to the actual upstairs hall corner: no leak into adjacent rooms or the floor.
  // This is a bounded diffuse fill in the existing batch, not a new lamp,
  // shadow pass, screen overlay or source of gameplay visibility.
- if(uHolidayPower>.5&&world.y>${HEIGHT.toFixed(2)}&&world.y<${(HEIGHT+2.8).toFixed(2)}&&world.x>11.2&&world.z<3.0&&world.z>0.0){
+ if(uHolidayPower>.5&&world.y>${HEIGHT.toFixed(2)}&&world.y<${(HEIGHT+2.8).toFixed(2)}&&world.x>4.5&&world.x<7.4&&world.z<2.45&&world.z>.12){
   vec3 offset=world-vec3(${HOLIDAY_TREE.x.toFixed(2)},${(HEIGHT+1.13).toFixed(2)},${HOLIDAY_TREE.z.toFixed(2)});
   float nearTree=(1.0-smoothstep(.25,1.0,length(offset*vec3(1.0,.65,1.0))));
-  nearTree*=smoothstep(0.0,.14,world.y-${HEIGHT.toFixed(2)})*(1.0-smoothstep(2.85,3.0,world.z));
+  nearTree*=smoothstep(0.0,.14,world.y-${HEIGHT.toFixed(2)})*(1.0-smoothstep(2.2,2.45,world.z));
   ambient+=vec3(.34,.25,.20)*nearTree;
  }
  // Candle spill is a small local diffuse term in the existing pass. It

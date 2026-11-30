@@ -4,12 +4,12 @@ import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMateri
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
 const SPECS=[
- ['glass-living','Vaso',2.45,.995,8.79,0,'glass'],
+ ['glass-living','Vaso',2.35,.995,8.79,0,'glass'],
  ['plate-living','Plato',2.32,.95,9.43,0,'plate'],
  ['glass-kitchen','Vaso',13.60,1.10,2.64,0,'glass'],
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
- ['cup-study','Taza',3.10,.965,4.14,0,'cup'],
- ['cup-reading','Taza',1.72,4.13,8.12,3.15,'cup'],
+ ['cup-study','Taza',3.10,.965,4.04,0,'cup'],
+ ['cup-reading','Taza',1.72,4.13,8.11,3.15,'cup'],
  ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
 ];
 // Fixed shelf slots have enough clearance for upright kitchen objects.
@@ -158,7 +158,7 @@ export function installNoiseProps(world){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
   const supportId=id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
   const support=world.boxes.find(b=>b.id===supportId);
-  const y=support?support.y+support.h/2+size[1]/2+.006:oldY;
+  const y=support?support.y+support.h/2+size[1]/2+.0015:oldY;
   const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
    shape:form==='plate'?'round':form==='metal'?'upright-cylinder':'upright-lathe',segments:12,color:form==='glass'?[.70,.87,.93]:form==='metal'?[.64,.69,.71]:[.94,.86,.79]};
   if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];

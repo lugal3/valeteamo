@@ -5,7 +5,7 @@ const fs=require('node:fs');
  const {createHouse,HEIGHT}=await import('../src/lab/world.js');
  const {ENVIRONMENT_DECOR_IDS}=await import('../src/lab/house-ambient-details.js');
  const world=createHouse();
- assert.equal(ENVIRONMENT_DECOR_IDS.length,10,'bounded decorative budget');
+ assert.equal(ENVIRONMENT_DECOR_IDS.length,6,'bounded decorative budget');
  const unique=new Set(ENVIRONMENT_DECOR_IDS);
  assert.equal(unique.size,ENVIRONMENT_DECOR_IDS.length);
  const details=ENVIRONMENT_DECOR_IDS.map(id=>{
@@ -16,7 +16,8 @@ const fs=require('node:fs');
   return box;
  });
  assert.equal(details.filter(b=>b.dynamic).length,0,'stay within saturated WebGL1 dynamic vertex budget');
- assert.equal(details.filter(b=>b.ambient==='curtain-sway').length,4);
+ assert.equal(details.filter(b=>b.ambient==='curtain-sway').length,0,'Only one curtain system');
+ assert(!world.boxes.some(b=>/^v[23]-curtain-/.test(b.id)),'No duplicate static curtains');
  assert(!world.boxes.some(b=>b.ambient==='floating-dust'||b.atmosphere==='dust'||b.atmosphere==='steam'||/beam-dust|v2-dust|bath-steam/.test(b.id)),'No airborne particles in either floor');
  assert(details.some(b=>b.y>HEIGHT),'details on upper floor');
  assert(details.some(b=>b.y<HEIGHT),'details on ground floor');

@@ -1,11 +1,11 @@
 // Non-puzzle environmental props. Seed from actual furniture surfaces.
 const specs=[
- ['study-book','Libro del estudio','study-desk',-.43,.02,'paper',[.20,.046,.25],'box',[.36,.48,.59],'book'],
- ['study-pencil-box','Estuche','study-desk',.42,.06,'plastic',[.19,.055,.085],'rounded-box',[.74,.47,.58],'case'],
- ['living-tin','Caja metálica','coffee-table',-.23,.26,'metal',[.135,.085,.12],'rounded-box',[.64,.49,.39],'tin'],
+ ['study-book','Libro del estudio','study-desk',-.43,-.17,'paper',[.20,.046,.25],'box',[.36,.48,.59],'book'],
+ ['study-pencil-box','Estuche','study-desk',.48,.15,'plastic',[.19,.055,.085],'rounded-box',[.74,.47,.58],'case'],
+ ['living-tin','Caja metálica','coffee-table',-.29,.27,'metal',[.135,.085,.12],'rounded-box',[.64,.49,.39],'tin'],
  ['kitchen-spoon','Cuchara','kitchen-counter-east',-.56,.19,'metal',[.041,.018,.18],'round',[.65,.69,.73],'spoon'],
- ['kitchen-jar','Frasco','kitchen-counter-east',.69,.12,'glass-jar',[.09,.135,.09],'upright-lathe',[.64,.78,.66],'jar'],
- ['reading-book','Libro de lectura','reading-table',-.21,-.16,'paper',[.19,.041,.22],'box',[.56,.35,.43],'book'],
+ ['kitchen-jar','Frasco','kitchen-counter-east',.82,-.14,'glass-jar',[.09,.135,.09],'upright-lathe',[.64,.78,.66],'jar'],
+ ['reading-book','Libro de lectura','reading-table',.10,-.18,'paper',[.19,.041,.22],'box',[.56,.35,.43],'book'],
  ['music-box','Caja de recuerdos','music-console',.56,.02,'wood',[.22,.11,.17],'rounded-box',[.59,.36,.31],'case'],
  ['bedroom-toy','Juguete','bedroom-writing-table',-.20,-.22,'plastic',[.10,.10,.10],'round',[.90,.62,.38],'toy']
 ];
@@ -41,7 +41,7 @@ export function installRoomProps(world,props){
  for(const [name,label,supportId,dx,dz,form,size,shape,color,kind] of specs){
   const support=world.boxes.find(b=>b.id===supportId);if(!support)continue;
   const [w,h,d]=size,c=Math.cos(support.yaw||0),s=Math.sin(support.yaw||0);
-  const x=support.x+dx*c-dz*s,z=support.z+dx*s+dz*c,y=support.y+support.h/2+h/2+.006,id='noise-room-'+name;
+  const x=support.x+dx*c-dz*s,z=support.z+dx*s+dz*c,y=support.y+support.h/2+h/2+.0015,id='noise-room-'+name;
   const floor=support.y>2?3.15:0,fragile=form==='glass-jar';
   const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,parts:[],shards:[],
    box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':'cream',segments:10,rings:5,dynamic:true,solid:false}};
