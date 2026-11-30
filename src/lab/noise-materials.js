@@ -10,10 +10,11 @@ export const THROWABLE_MATERIALS=Object.freeze({
  carton:Object.freeze({mass:.48,noise:.46,restitution:.08}),
  food:Object.freeze({mass:.33,noise:.36,restitution:.05}),
  egg:Object.freeze({mass:.07,noise:.35,restitution:.03}),
- paper:Object.freeze({mass:.035,noise:.18,restitution:.025})
+ paper:Object.freeze({mass:.20,noise:.25,restitution:.035}),
+ fabric:Object.freeze({mass:.16,noise:.12,restitution:.025})
 });
 export function propMaterial(form){
- return form==='glass'||form==='glass-ornament'?'glass':form==='plate'||form==='cup'?'ceramic':
+ return form==='glass'||form==='glass-ornament'||form==='glass-jar'?'glass':form==='plate'||form==='cup'?'ceramic':
   Object.hasOwn(THROWABLE_MATERIALS,form)?form:'wood';
 }
 export function surfaceMaterial(mat=''){
@@ -28,7 +29,7 @@ export function impactResponse(form,surface='hard',speed=0){
  const material=propMaterial(form),profile=THROWABLE_MATERIALS[material];
  const velocity=Math.max(0,Math.min(16,Number.isFinite(speed)?speed:0));
  const damp=SURFACE_DAMP[surface]??1;
- return {material,surface,level:Math.max(['fruit','plastic','carton','food','egg','paper'].includes(material)?.12:.9,Math.min(1.5,(.8+velocity*.055)*profile.noise*damp)),
+ return {material,surface,level:Math.max(['fruit','plastic','carton','food','egg','paper','fabric'].includes(material)?.12:.9,Math.min(1.5,(.8+velocity*.055)*profile.noise*damp)),
   alert:Math.max(.18,Math.min(1.7,(.45+velocity*.07)*profile.noise*damp))};
 }
 export function throwSpeed(power=1){
