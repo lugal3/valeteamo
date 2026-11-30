@@ -38,7 +38,7 @@ uniform float uFlash,uOcclude;
 uniform float uShot,uFasciaReady,uPursuerSkinReady;
 uniform float uHasShadows;
 uniform vec4 uLamps[${VISIBLE_LAMPS}];
-uniform float uTime,uHolidayMotion,uHolidayPower;
+uniform float uTime,uHolidayMotion,uHolidayPower,uFridgeLight;
 uniform float uTVSignal,uRain,uDawn,uAltarPulse;
 uniform float uMirrorPass,uHeld,uScanOutline,uFocusAlpha;
 uniform float uAtlasSize,uTileSize,uGutter,uInner;
@@ -418,6 +418,13 @@ void main(){
   ambient+=vec3(.27,.125,.058)*reach*pulse*uAltarPulse;
  }
  vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
+  // Refrigerator-local fill. No additional shadow tile or scene-wide lamp.
+  if(uFridgeLight>.5&&world.x>12.87&&world.x<13.72&&world.y>.035&&world.y<1.22&&world.z>.14&&world.z<1.14){
+   vec3 deltaFridge=vec3(13.29,1.17,.32)-world;
+   float attenuation=1.0/(1.0+3.4*dot(deltaFridge,deltaFridge));
+   float diffuse=.45+.55*max(0.0,dot(N,normalize(deltaFridge+vec3(0.0,.001,0.0))));
+   lighting+=vec3(.73,.84,.91)*attenuation*diffuse*uFridgeLight;
+  }
  if(neuralEmy()&&vArt>20.3){
   // Preserve authored RGB including iris, pupil, nose and tabby markings.
   // Alpha remains an eye mask, not a substitute for painted iris colour.
