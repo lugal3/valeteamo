@@ -63,7 +63,7 @@ import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,H
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
-import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp} from './noise-props.js';
+import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface} from './noise-props.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
@@ -1294,9 +1294,10 @@ function runAction(act,node){
    const camera=cameraOf(s);
     const stored=act==='noise:drop'&&storeNoiseProp(world,prop,camera);
     const placed=act==='noise:drop'&&!stored&&placeGlassAtTap(world,prop,camera);
-    if(!stored&&!placed&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower))return;
+    const onSurface=act==='noise:drop'&&!stored&&!placed&&placeOnSurface(world,prop,camera);
+    if(!stored&&!placed&&!onSurface&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower))return;
    heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
-   play('cloth',prop,.5);say(stored?'Objeto guardado':placed?'Vaso bajo la llave':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
+   play('cloth',prop,.5);say(stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
@@ -1488,7 +1489,7 @@ function runAction(act,node){
   const charging=showAction&&throwing&&throwChargeStart!==null;
   $('throw-charge').hidden=!charging;
   if(charging)$('throw-charge-meter').value=Math.round(100*Math.min(1,(performance.now()-throwChargeStart)/850));
-  const canKick=showAction&&!poseTransition&&!heldNoise&&!s.hidden&&!s.lying&&target?.kind==='noise-prop'&&!target.broken&&!target.flight&&Math.abs(target.y-target.floor)<=.28&&Math.abs(target.floor-s.y)<.3&&Math.hypot(target.x-s.x,target.z-s.z)<1.35;
+  const canKick=showAction&&!poseTransition&&!heldNoise&&!s.hidden&&!s.lying&&target?.kind==='noise-prop'&&!target.fridgeSlot&&!target.broken&&!target.flight&&Math.abs(target.y-target.floor)<=.28&&Math.abs(target.floor-s.y)<.3&&Math.hypot(target.x-s.x,target.z-s.z)<1.35;
   $('lab-kick').hidden=!canKick||padSession.mode==='gamepad';
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
@@ -1502,6 +1503,7 @@ function runAction(act,node){
   root.querySelector('.lab-cross').classList.toggle('lab-target',canInteract);
   const canStore=throwing&&!!fridgePlacement(world,heldNoise,cameraOf(s));
   const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
+  const canPlaceSurface=throwing&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
   const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow;
   let action=throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canStore?'Guardar objeto':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
@@ -1514,7 +1516,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?(canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':'Dejar objeto'):equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':'Dejar objeto'):equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    padHints.hidden=!hintVisible||(!useLabel&&!canEmote&&!canKick);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
    if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
@@ -1671,7 +1673,7 @@ function runAction(act,node){
   if(heldNoise&&pad.pressed[7]){throwChargeStart=performance.now();throwChargeSource='pad';}
   if(throwChargeStart!==null&&throwChargeSource==='pad'){
    if(!heldNoise){throwChargeStart=null;throwChargeSource=null;throwPower=1;}
-   else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;runAction('noise:throw');throwPower=1;return;}
+   else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;throwChargeSource=null;runAction('noise:throw');throwPower=1;return;}
   }
    if(pad.pressed[11]){runAction('noise:kick');return;}
   if(pad.pressed[8]){runAction('bag');return;}
