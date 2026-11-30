@@ -1,6 +1,7 @@
 // Lightweight, deterministic props. Their small render batch stays separate from the full WebGL1 dynamic scene.
 import {blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
+import {installRoomProps} from './room-props.js';
 const SPECS=[
  ['glass-living','Vaso',2.45,.995,8.79,0,'glass'],
  ['plate-living','Plato',2.48,.95,9.43,0,'plate'],
@@ -145,6 +146,7 @@ export function installNoiseProps(world){
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 
   decorateFood(prop,id);world.objects.push(prop);props.push(prop);
  }
+ installRoomProps(world,props);
  world.noiseProps=props;
  return props;
 }
