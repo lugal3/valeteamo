@@ -37,7 +37,13 @@ export function replaceEmyVisuals(world,variant){
   const parts=install(add,{prefix,hidden:prefix==='grey-cat',neural:!!variant.model});
   const trial={...cat,parts,emyVariant:variant,footContacts:null,footTakeoffs:null,lastFootRoot:{x:cat.x,z:cat.z},walkAge:0,gaitStrength:0,emyPoseAge:cat.age};
   const mode=cat.visualMode||cat.phase||'idle';
-  poseEmy(trial,{...cat.emyLastPose,mode,phase:cat.age,walking:cat.emyLastPose?.walking??mode==='walk',dt:null,blend:1});
+  // The stock finale cat is installed dormant, with the original low-cost
+  // tail allocation. Pre-posing it while hidden adds hundreds of vertices
+  // and can overflow the house's 16-bit dynamic buffer on return to original.
+  // Keep the original dormant layout exactly as buildHouse does.
+  if(variant.model||prefix!=='grey-cat'||cat.active){
+   poseEmy(trial,{...cat.emyLastPose,mode,phase:cat.age,walking:cat.emyLastPose?.walking??mode==='walk',dt:null,blend:1});
+  }
   for(const {box} of parts)box.hiddenGeometry=hidden;
   return {cat,snapshot,trial,boxes,oldParts};
  });

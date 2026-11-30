@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1280,height:720},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',deviceScaleFactor:1});
   page.setDefaultTimeout(45000);const errors=[];
   page.on('pageerror',e=>errors.push(e.stack||e.message));
-  page.on('console',e=>{if(e.type()==='error'&&/shader|WebGL/i.test(e.text()))errors.push(e.text());});
+  page.on('console',e=>{if(e.type()==='error'&&/shader|WebGL/i.test(e.text()))errors.push(e.text());if(e.type()==='warning'&&/Emy model selector/i.test(e.text()))console.log('SELECTOR_WARNING',e.text());});
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__emy-model-phone');
   await page.waitForFunction(()=>!!window.__rescueHouse&&document.querySelector('#lab-canvas')?.width>300);
   if(await page.locator('#lab-dialog [data-act=start]').isVisible())await page.locator('#lab-dialog [data-act=start]').click();
@@ -36,7 +36,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   assert.equal(before.stage,'following');
   const select=async id=>{
    await page.locator('[data-emy-model="'+id+'"]').click();
-   await page.waitForFunction(id=>{const m=window.__rescueHouse.emyModel();return m.id===id&&m.grey===id&&m.selected===id&&m.phone===id&&m.ready&&!m.failed&&document.querySelector('[data-emy-model="'+id+'"]')?.getAttribute('aria-pressed')==='true';},id);
+   try{await page.waitForFunction(id=>{const m=window.__rescueHouse.emyModel();return m.id===id&&m.grey===id&&m.selected===id&&m.phone===id&&m.ready&&!m.failed&&document.querySelector('[data-emy-model="'+id+'"]')?.getAttribute('aria-pressed')==='true';},id);}
+   catch(error){console.error('EMY_SWITCH_DIAGNOSTIC',JSON.stringify({requested:id,state:await state(),status:await page.locator('.phone-emy-models [role=status]').textContent().catch(()=>null),errors}));await page.screenshot({path:path.join(output,'failed-'+id+'.png')});throw error;}
    const actual=await state(),after=await snap();
    assert.equal(actual.neural,id!=='original');assert(actual.vertices<=65530);
    assert.equal(after.stage,before.stage,'companion stage preserved');

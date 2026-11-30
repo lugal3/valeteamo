@@ -439,7 +439,7 @@ export class HouseRenderer {
   // The only retained atlas is Photo-A; no source swapping or duplicate GPU texture.
   if(this.dynamicBoxes.some(box=>box.shape==='lois-face'&&box.faceTexture!==false))this.loisFaceTexture.enable();
   const dynamic=geometry(this.dynamicBoxes);this.dynamicMesh=dynamic;this.dynamicCount=dynamic.indices.length;
-  if(dynamic.vertices.length/16>65530)throw Error('Demasiada geometría dinámica para WebGL1');
+  if(dynamic.vertices.length/16>65530)throw Error('Demasiada geometría dinámica para WebGL1: '+dynamic.vertices.length/16+' > 65530');
   this.dynamicVisible=this.dynamicBoxes.map(()=>true);
   this.dynamicTemplate=dynamic.vertices;this.dynamicVertices=new Float32Array(dynamic.vertices);this.dynamicRanges=dynamic.ranges;
   this.dynamicOrigins=this.dynamicBoxes.map(b=>[b.x,b.y,b.z,b.yaw||0,b.roll||0,b.pitch||0]);this.dynamicPositions=new Float32Array(this.dynamicBoxes.length*6);this.dynamicPositions.fill(Infinity);

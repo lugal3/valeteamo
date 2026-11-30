@@ -1,11 +1,25 @@
 const assert=require('node:assert/strict');
 (async()=>{
  const {createHouse}=await import('../src/lab/world.js');
- const {geometry}=await import('../src/lab/renderer.js');
+ const {geometry,pickupGeometry}=await import('../src/lab/renderer.js');
  const {poseEmy}=await import('../src/lab/emy-cat.js');
  const {loadEmyVariant,replaceEmyVisuals}=await import('../src/lab/emy-model-selector.js');
  const world=createHouse(),cat=world.emy,grey=world.greyCat,original=cat.parts;
  const position=[cat.x,cat.y,cat.z],oldBoxes=world.boxes.slice();
+ const dynamicVertices=()=>geometry([...world.boxes.filter(b=>(!b.hiddenGeometry||b.emySpec)&&(!b.source?.taken||b.dynamic)),...pickupGeometry(world.objects)].filter(b=>b.dynamic)).vertices.length/16;
+ const baselineCount=dynamicVertices();
+ assert(baselineCount<=65530);
+ // The real sequence must fit with pickups included, not only isolated swaps
+ // followed by undo; the dormant original finale actor must stay dormant.
+ for(const id of ['polish','corrected','original','corrected','polish','original']){
+  replaceEmyVisuals(world,await loadEmyVariant(id));
+  assert.equal(world.emy,cat);
+  const count=dynamicVertices();
+  assert(count<=65530,id+' complete house budget: '+count);
+  if(id==='original')assert.equal(count,baselineCount,'original return restores the exact baseline dynamic budget');
+  console.log('PASS sequential full-house model',id,count);
+ }
+ const sequentialParts=cat.parts, sequentialBoxes=world.boxes.slice();
  for(const id of ['polish','corrected','original','polish','original']){
   const variant=await loadEmyVariant(id),undo=replaceEmyVisuals(world,variant);
   assert.equal(world.emy,cat);assert.equal(world.greyCat,grey);assert.deepEqual([cat.x,cat.y,cat.z],position);
@@ -19,8 +33,8 @@ const assert=require('node:assert/strict');
    const tag=id==='corrected'?20.35:20.25;
    if(id!=='original')assert(mesh.vertices.some((v,i)=>i%16===11&&Math.abs(v-tag)<.01));
   }
-  const dynamic=geometry(world.boxes.filter(b=>b.dynamic&&(!b.hiddenGeometry||b.emySpec)&&(!b.source?.taken||b.dynamic)));assert(dynamic.vertices.length/16<=65530,id+' WebGL1 budget');
-  undo();assert.equal(cat.parts,original);assert.deepEqual(world.boxes,oldBoxes);
+  assert(dynamicVertices()<=65530,id+' WebGL1 budget including pickups');
+  undo();assert.equal(cat.parts,sequentialParts);assert.deepEqual(world.boxes,sequentialBoxes);
  }
  await assert.rejects(loadEmyVariant('bogus'));
  console.log('Emy model selector: actor identity, all model poses, rollback, WebGL1 budget OK');
