@@ -1,7 +1,7 @@
 import {EFFECTS} from './schema.js';
 const ids=['grading','vignette','grain','aberration','dither','pixel','analog','tone'];
 export const LENS=`precision mediump float;
-varying vec2 vUV;uniform sampler2D uSource;uniform vec2 uSize;uniform float uTime,uProtection;
+varying vec2 vUV;uniform sampler2D uSource;uniform vec2 uSize;uniform float uTime,uProtection,uSeed;
 ${ids.map(id=>`uniform float ${id}_enabled;`+Object.keys(EFFECTS[id].params).map(k=>`uniform float ${id}_${k};`).join('')).join('\n')}
 float noise(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*4375.5453);}
 float bayer(vec2 p){vec2 a=mod(floor(p),2.);vec2 b=mod(floor(p*.5),2.);return (4.*(2.*a.x+3.*a.y-4.*a.x*a.y)+(2.*b.x+3.*b.y-4.*b.x*b.y)+.5)/16.-.5;}
@@ -21,7 +21,7 @@ void main(){
  }
  if(tone_enabled>.5){vec3 t=max(vec3(0.),c+tone_black);t=t/(1.+tone_highlights*t);c=mix(c,t,tone_intensity);}
  if(vignette_enabled>.5){float d=length((vUV-.5)*vec2(1.414,1.414));float v=smoothstep(vignette_radius,vignette_radius+vignette_softness,d);c=mix(c,vec3(vignette_red,vignette_green,vignette_blue),v*vignette_intensity);}
- if(grain_enabled>.5){vec2 p=floor(vUV*uSize/grain_size);float t=floor(uTime*grain_speed);float n=noise(p+vec2(t,t*.17))-.5;vec3 rgb=vec3(n);if(grain_chromatic>.5)rgb=vec3(n,noise(p+vec2(t+7.,t))-.5,noise(p+vec2(t,t+19.))-.5);c+=rgb*grain_intensity;}
+ if(grain_enabled>.5){vec2 p=floor(vUV*uSize/grain_size);float t=floor(uTime*grain_speed)+uSeed;float n=noise(p+vec2(t,t*.17))-.5;vec3 rgb=vec3(n);if(grain_chromatic>.5)rgb=vec3(n,noise(p+vec2(t+7.,t))-.5,noise(p+vec2(t,t+19.))-.5);c+=rgb*grain_intensity;}
  if(dither_enabled>.5)c+=bayer(gl_FragCoord.xy/dither_size)*dither_intensity;
  gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }`;

@@ -33,6 +33,7 @@ export class PostprocessingController{
  getCapabilities(){const {timerQuery,...rest}=this.capabilities;return {...rest,timerQuery:!!timerQuery};}
  getDiagnostics(){return {storageNotice:this.storageNotice,quality:this.activeQuality?.name??this.settings.quality,cpuMs:this.metrics.cpuMs??null,gpuWorldMs:this.metrics.gpuMs,samples:this.metrics.report.samples??0,fps:this.frameMs?1000/this.frameMs:0,frameMs:this.frameMs??0,error:this.error,active:this.active,passes:this.passes,width:this.width,height:this.height};}
  setContext(context,deltaSeconds){this.context=context;this.deltaSeconds=deltaSeconds;}
+ setVisualTime(time,seed=0){if(!import.meta.env.DEV)throw Error('Solo disponible en desarrollo');if(time!==null&&(!Number.isFinite(time)||time<0)||!Number.isFinite(seed))throw Error('Tiempo visual inválido');this.visualTime=time;this.visualSeed=seed;}
  capture(){return new Promise((resolve,reject)=>{if(this.captureRequest){reject(Error('Captura pendiente'));return;}const timer=setTimeout(()=>{this.captureRequest=null;reject(Error('La captura requiere una escena activa'));},5000);this.captureRequest={resolve,reject,timer};});}
  captureFrame(canvas){if(!this.captureRequest)return;const request=this.captureRequest;this.captureRequest=null;clearTimeout(request.timer);try{request.resolve(canvas.toDataURL('image/png'));}catch(e){request.reject(e);}}
  setComparison(mode){if(!['off','original','split'].includes(mode))throw Error('Comparación inválida');if(mode==='split'&&this.settings.effects.volumetric.enabled)throw Error('La comparación dividida requiere apagar los haces volumétricos; utiliza Original / activo.');this.comparisonMode=mode;}
@@ -73,7 +74,7 @@ export class PostprocessingController{
    if(this.bloomTexture){this.bloomCombine??=new FullscreenPass(gl,BLOOM_COMBINE,this.capabilities.maxAttributes);draw(this.bloomCombine,(gl,p)=>{gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bloomTexture);gl.uniform1i(p.uniform('uBloom'),1);gl.uniform1f(p.uniform('uIntensity'),effects.bloom.params.intensity);});}
    if(['grading','vignette','grain','aberration','dither','pixel','analog','tone'].some(id=>effects[id].enabled)){
     this.lens??=new FullscreenPass(gl,LENS,this.capabilities.maxAttributes);
-    draw(this.lens,(gl,p)=>{gl.uniform2f(p.uniform('uSize'),w,h);gl.uniform1f(p.uniform('uTime'),this.visualTime??time??0);gl.uniform1f(p.uniform('uProtection'),motion?.scanOutline||motion?.interactionOutline? .2:1);
+    draw(this.lens,(gl,p)=>{gl.uniform2f(p.uniform('uSize'),w,h);gl.uniform1f(p.uniform('uTime'),this.visualTime??time??0);gl.uniform1f(p.uniform('uSeed'),this.visualSeed??0);gl.uniform1f(p.uniform('uProtection'),motion?.scanOutline||motion?.interactionOutline? .2:1);
      for(const [id,e] of Object.entries(effects)){gl.uniform1f(p.uniform(id+'_enabled'),Number(e.enabled));for(const [key,value] of Object.entries(e.params))gl.uniform1f(p.uniform(id+'_'+key),value);}
     });
    }

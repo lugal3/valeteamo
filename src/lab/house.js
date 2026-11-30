@@ -2825,6 +2825,15 @@ function runAction(act,node){
  // non-blocked player poses without altering the production build or saved game.
  if(import.meta.env.DEV&&demo){
   window.__rescueHouse={
+   postprocessing:{
+    settings:()=>renderer.postprocessing.getSettings(),
+    capabilities:()=>renderer.postprocessing.getCapabilities(),
+    diagnostics:()=>renderer.postprocessing.getDiagnostics(),
+    apply:settings=>{renderer.postprocessing.importJSON(JSON.stringify(settings));return renderer.postprocessing.getSettings();},
+    reset:()=>renderer.postprocessing.resetAll(),
+    capture:()=>renderer.postprocessing.capture(),
+    setVisualTime:(time,seed=0)=>renderer.postprocessing.setVisualTime(time,seed)
+   },
    inspection:()=>inspection?.snapshot()??null,
    recovery:()=>({fade:recoveryFadeLeft,saveNotice:saveNoticeLeft}),
    arrival:()=>({car:world.car.progress,wardrobe:poseTransition?.walk?wardrobeWalk(poseTransition.elapsed,poseTransition.walk):null,rising:wakeShot()}),

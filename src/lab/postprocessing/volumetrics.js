@@ -7,7 +7,7 @@ export class Volumetrics{
    const dust=new Float32Array(384*3);for(let i=0;i<384;i++){const a=i*2.399963,r=Math.sqrt(((i*73)%383)/383);dust.set([Math.cos(a)*r,Math.sin(a)*r,((i*127)%383)/383],i*3);}this.dust=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.dust);gl.bufferData(gl.ARRAY_BUFFER,dust,gl.STATIC_DRAW);
   }catch(e){this.dispose();throw e;}finally{for(const s of shaders)gl.deleteShader(s);}
  }
- uniform(key){return this.uniforms[key]??(this.uniforms[key]=this.gl.getUniformLocation(this.program,key));}
+ uniform(key){if(!Object.hasOwn(this.uniforms,key))this.uniforms[key]=this.gl.getUniformLocation(this.program,key);return this.uniforms[key];}
  render(renderer,camera,basis,projection,near,flash,time,params){const gl=this.gl;gl.useProgram(this.program);gl.enable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.STENCIL_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
   for(let i=0;i<this.maxAttributes;i++)gl.disableVertexAttribArray(i);gl.enableVertexAttribArray(this.attribute);
   gl.uniform3f(this.uniform('uEye'),camera.x,camera.y,camera.z);for(const [k,v] of [['uRight',basis.right],['uUp',basis.up],['uForward',basis.forward]])gl.uniform3fv(this.uniform(k),v);gl.uniform2f(this.uniform('uProjection'),projection*renderer.canvas.height/renderer.canvas.width,projection);gl.uniform1f(this.uniform('uNear'),near);gl.uniform1f(this.uniform('uFar'),45);gl.uniform1f(this.uniform('uTime'),time);gl.uniform1f(this.uniform('uDensity'),params.density);gl.uniform1f(this.uniform('uScatter'),params.scatter);

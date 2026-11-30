@@ -8,7 +8,7 @@ export class FullscreenPass{
    this.attribute=gl.getAttribLocation(this.program,'aPosition');this.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   }catch(e){this.dispose();throw e;}finally{for(const shader of shaders)gl.deleteShader(shader);}
  }
- uniform(name){return this.uniforms[name]??(this.uniforms[name]=this.gl.getUniformLocation(this.program,name));}
+ uniform(name){if(!Object.hasOwn(this.uniforms,name))this.uniforms[name]=this.gl.getUniformLocation(this.program,name);return this.uniforms[name];}
  draw(source,target,width,height,setup){const gl=this.gl;
   gl.bindFramebuffer(gl.FRAMEBUFFER,target?.framebuffer||null);gl.viewport(0,0,width,height);gl.useProgram(this.program);
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.STENCIL_TEST);gl.stencilMask(0);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);
