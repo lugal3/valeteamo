@@ -1,3 +1,4 @@
+import {PRESETS} from './postprocessing/presets.js';
 import {EFFECTS} from './postprocessing/schema.js';
 import './postprocessing-phone.css';
 export function mountPostprocessingApp(container,controller,options={}){
@@ -8,7 +9,7 @@ export function mountPostprocessingApp(container,controller,options={}){
  const checkbox=(text,get,set,parent=panel)=>{const label=node('label',text,parent),el=node('input','',label);el.type='checkbox';el.id='pp-check-'+sequence++;el.addEventListener('change',()=>{try{set(el.checked);}catch(e){status.textContent=e.message;sync();}});controls.push(()=>el.checked=get());return el;};
  const select=(label,entries,get,set,parent=panel)=>{const row=node('label',label,parent),el=node('select','',row);el.id='pp-select-'+sequence++;for(const [id,text] of entries){const o=node('option',text,el);o.value=id;}el.addEventListener('change',()=>{try{set(el.value);}catch(e){status.textContent=e.message;sync();}});controls.push(()=>el.value=get());return el;};
  checkbox('Activar laboratorio',()=>controller.settings.enabled,v=>controller.setEnabled(v));
- const profile=select('Perfil',[['A00','A00 · Original'],['A08','A08 · Personalizado']],()=>controller.settings.presetId,v=>controller.applyPreset(v));
+ const profile=select('Perfil',Object.entries(PRESETS).map(([id,p])=>[id,id+' · '+p.name]),()=>controller.settings.presetId,v=>controller.applyPreset(v));
  select('Calidad',[['low','Baja'],['medium','Media'],['high','Alta'],['ultra','Ultra'],['auto','Automática']],()=>controller.settings.quality,v=>{controller.settings.quality=v;controller.changed();});
  const metrics=node('output');metrics.className='pp-metrics';
  const comparison=node('div');comparison.className='pp-actions';button('Original / activo',()=>{controller.setComparison(controller.comparisonMode==='original'?'off':'original');},comparison);

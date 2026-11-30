@@ -1,3 +1,4 @@
+import {preset} from './presets.js';
 import {Volumetrics} from './volumetrics.js';
 import {DepthEffects,AO_COMBINE,DOF,depthUniforms,focusRay} from './depth-effects.js';
 import {EmissiveBloom,BLOOM_COMBINE} from './bloom.js';
@@ -17,7 +18,7 @@ export class PostprocessingController{
  resetParameter(id,key){this.setParameter(id,key,EFFECTS[id].params[key][0]);}
  resetEffect(id){this.settings.effects[id]=defaults().effects[id];this.changed();}
  resetAll(){this.settings=defaults();this.error=null;this.changed();}
- applyPreset(id){if(id==='A00')this.resetAll();else if(id==='A08'){this.settings.presetId=id;this.changed();}else throw Error('Perfil no disponible');}
+ applyPreset(id){const saved=this.settings.customPresets,accessibility=this.settings.accessibility;this.settings=preset(id);this.settings.customPresets=saved;this.settings.accessibility=accessibility;this.error=null;this.changed();}
  saveCustom(name){if(this.settings.customPresets.length>=32)throw Error('Máximo 32 perfiles');name=String(name).trim();if(!name||name.length>48)throw Error('Nombre de 1 a 48 caracteres');const settings=this.getSettings();settings.customPresets=[];const id=globalThis.crypto?.randomUUID?.()??'p-'+Date.now();this.settings.customPresets.push({id,name,settings});this.selectedCustom=id;this.changed();}
  applyCustom(id){const p=this.settings.customPresets.find(p=>p.id===id);if(!p)throw Error('Selecciona un perfil');const list=this.settings.customPresets;this.settings=validateSettings({...p.settings,customPresets:[]});this.settings.customPresets=list;this.settings.presetId='A08';this.changed();}
  renameCustom(id,name){const p=this.settings.customPresets.find(p=>p.id===id);if(!p)throw Error('Selecciona un perfil');name=String(name).trim();if(!name||name.length>48)throw Error('Nombre de 1 a 48 caracteres');p.name=name;this.changed();}
