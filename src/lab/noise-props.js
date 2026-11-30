@@ -17,14 +17,14 @@ export function installNoiseProps(world){
    shape:form==='plate'?'round':'lathe',segments:12,color:form==='glass'?[.70,.87,.93]:[.94,.86,.79]};
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
-  const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false};
+  const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2};
   world.objects.push(prop);props.push(prop);
  }
  world.noiseProps=props;
  return props;
 }
 export function grabNoiseProp(prop){
- if(!prop||prop.spent||prop.flight)return false;
+ if(!prop||prop.broken||prop.spent||prop.flight||prop.held)return false;
  prop.held=true;prop.interactable=false;return true;
 }
 export function holdNoiseProp(prop,camera){
@@ -41,7 +41,8 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  if(!prop?.held)return false;
  prop.held=false;
  const speed=throwing?throwSpeed(power):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
- prop.flight={vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
+ prop.interactable=false;
+ prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
   vz:Math.cos(camera.yaw)*cp*speed,ttl:2.2};
  return true;
 }
@@ -99,7 +100,15 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     Math.abs(box.y-base)<.09&&['carpet','velvet'].includes(box.mat));
    const surface=hitEnemy?'soft':surfaceMaterial(struck?.mat||floorSurface?.mat||'tile');
    const response=impactResponse(prop.form,surface,impactSpeed);
-   prop.flight=null;prop.spent=true;prop.interactable=false;
+   prop.flight=null;
+   const breaks=prop.fragile&&impactSpeed>=prop.breakThreshold&&surface!=='soft';
+   prop.broken=breaks;prop.spent=breaks;prop.interactable=!breaks;
+   if(breaks){prop.box.h*=.22;prop.box.w*=1.35;prop.box.d*=1.35;prop.box.shape='round';}
+   else if(hitSurface&&!hitEnemy&&f.ttl>0&&f.impacts<3){
+    prop.flight={vx:-f.vx*.20,vy:Math.min(0,f.vy)*.35,vz:-f.vz*.20,ttl:Math.min(.85,f.ttl),impacts:f.impacts+1,throwing:f.throwing,dodged:f.dodged};
+    prop.interactable=false;
+   }
+   if(!prop.flight&&Number.isFinite(base)&&!hitSurface)prop.floor=base;
    if(hitEnemy)pursuer.stun(2.0);
    else pursuer?.hearNoise({x:prop.x,y:Number.isFinite(base)?base:prop.floor,z:prop.z},response.alert);
    cues.push({kind:hitEnemy?'stun':'impact',
