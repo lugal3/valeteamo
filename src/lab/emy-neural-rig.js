@@ -31,6 +31,10 @@ export const EMY_NEURAL_BIND = {
  tongue:attachment(EMY_REST.tongueOffset),
 };
 const eyesInSource = EMY_REST.eyeCentersInScan;
+const eyeMidpoint=eyesInSource[0].map((v,k)=>(v+eyesInSource[1][k])*.5);
+const eyeLine=eyesInSource[1].map((v,k)=>v-eyesInSource[0][k]);
+const eyeWidth=Math.hypot(eyeLine[0],eyeLine[2]);
+const eyeRight=[eyeLine[0]/eyeWidth,eyeLine[2]/eyeWidth];
 export const EMY_EYE_OFFSETS=eyesInSource.map(center=>
  rotateEmy(center.map((v,k)=>v-EMY_REST.scanHead[k]),0,EMY_REST.attachmentYaw-EMY_REST.scanFaceYaw,0));
 const earBind = EMY_REST.earOffsets.map(offset=>
@@ -78,9 +82,12 @@ export function emyNeuralSurface(){
   skin.set(normalizeEmyWeights(influences),i*8);
   // The zero crossing follows the measured iris line. Keep the coordinate
   // signed across each eye so interpolation preserves its vertical slit.
-  const iris=original[2]<.342?[.108724,.467223,.301683]:[.115188,.461813,.380823];
-  const lateral=(x-iris[0])*.0814+(z-iris[2])*.9967;
-  vertices[i*16+3]=Math.max(-2,Math.min(3,.5+lateral/.038));
+  const rightEye=(x-eyeMidpoint[0])*eyeRight[0]+(z-eyeMidpoint[2])*eyeRight[1]>0;
+  const iris=eyesInSource[Number(rightEye)];
+  const lateral=(x-iris[0])*eyeRight[0]+(z-iris[2])*eyeRight[1];
+  const height=(y-iris[1])/.014;
+  const taper=Math.sqrt(Math.max(.21,1-height*height));
+  vertices[i*16+3]=Math.max(-2,Math.min(3,.5+lateral/(.038*taper)));
   for(const center of eyesInSource){
    const distance=Math.hypot((x-center[0])/.036,(y-center[1])/.029,(z-center[2])/.042);
    const influence=1-smooth(.47,1,distance);

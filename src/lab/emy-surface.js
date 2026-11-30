@@ -158,7 +158,9 @@ export function writeEmySurface(out,start,box){
    return [...bc,...cross(c,a),...cross(a,b)].map(v=>v/det);
   });
  }
- const eyeScale=(box.emyOpen??1)-1;
+ // The upper lid closes toward the lower lid while preserving a thin seam.
+ const closure=box.emyClosed??0;
+ const eyeScale=(box.emyOpen??1)*(1-.69*closure)-1;
  const floor=box.emyOnTreads?-.38:.0005;
  const s=p.scale||[1,1,1],a=rotateEmy([1,0,0],...p.rot),b=rotateEmy([0,1,0],...p.rot),c=rotateEmy([0,0,1],...p.rot);
  for(let i=0;i<v.length;i+=16){
@@ -172,7 +174,7 @@ export function writeEmySurface(out,start,box){
   }
   if(mesh.eye&&eyeScale){
    const eyeStretch=eyeScale*mesh.eye[i/8];
-   py+=eyeStretch*(py-mesh.eye[i/8+1]);
+   py+=eyeStretch*(py-mesh.eye[i/8+1]+.0025*closure);
    nny/=1+eyeStretch;
   }
   if(box.bristle&&box.emySpec.neural&&py>.14&&py<.40){
