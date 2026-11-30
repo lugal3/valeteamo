@@ -13,6 +13,58 @@ const SPECS=[
 // Fixed shelf slots have enough clearance for upright kitchen objects.
 const FRIDGE_SLOTS=[.0665,.5315,.884].flatMap((surface,row)=>
  [13.02,13.29,13.56].flatMap((x,col)=>[.43,.76].map((z,depth)=>({id:row+'-'+col+'-'+depth,x,z,surface,clearance:[.44,.30,.30][row]}))));
+// Small accessory meshes are baked with the main prop batch and inherit its pose.
+function foodPart(prop,name,offset,size,shape,color,extra={}){
+ const [dx,dy,dz]=offset,[w,h,d]=size;
+ return {local:offset,box:{id:prop.id+'-'+name,x:prop.x+dx,y:prop.y+dy,z:prop.z+dz,w,h,d,shape,color,mat:'cream',segments:8,rings:4,solid:false,dynamic:true,...extra}};
+}
+function decorateFood(prop,id){
+ const p=prop.box,parts=[];
+ const add=(...args)=>parts.push(foodPart(prop,...args));
+ const upright=(profile)=>{p.shape='upright-lathe';p.profile=profile;};
+ if(id==='apple'){
+  add('stem',[0,.054,0],[.016,.026,.014],'rounded-box',[.36,.23,.17]);
+  add('leaf',[.020,.059,0],[.044,.010,.025],'round',[.23,.54,.29]);
+ }else if(id==='orange'){
+  add('calyx',[0,.055,0],[.023,.008,.023],'round',[.34,.46,.24]);
+ }else if(id==='bottle'){
+  upright([[-.5,0],[-.5,.85],[-.44,1],[.17,1],[.35,.45],[.45,.42],[.5,.42],[.5,0]]);
+  add('cap',[0,.136,0],[.045,.020,.045],'upright-cylinder',[.30,.44,.70]);
+  add('label',[0,-.027,0],[.097,.073,.097],'upright-cylinder',[.84,.89,.94]);
+  add('label-mark',[0,-.026,.049],[.046,.037,.004],'rounded-box',[.39,.67,.81]);
+ }else if(id==='milk'){
+  add('gable',[0,.103,0],[.105,.032,.085],'gable',[.93,.94,.89]);
+  add('fold',[0,.122,0],[.096,.010,.023],'box',[.77,.85,.87]);
+  add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74]);
+  add('milk-mark',[0,-.021,.046],[.035,.046,.004],'round',[.93,.94,.88]);
+ }else if(id==='yogurt'){
+  upright([[-.5,0],[-.5,.65],[-.4,.72],[.44,1],[.5,1],[.5,0]]);
+  add('lid',[0,.048,0],[.104,.008,.104],'upright-cylinder',[.92,.87,.82]);
+  add('label',[0,0,.045],[.051,.035,.004],'rounded-box',[.96,.91,.85]);
+ }else if(id==='cheese'){
+  p.shape='gable';add('rind',[0,-.026,0],[.163,.015,.111],'box',[.80,.47,.16]);
+  add('hole-a',[-.033,-.009,.052],[.024,.018,.004],'round',[.73,.52,.20]);
+  add('hole-b',[.027,-.015,.054],[.017,.015,.004],'round',[.73,.52,.20]);
+ }else if(id==='meal'){
+  add('lid',[0,.038,0],[.197,.018,.143],'rounded-box',[.81,.85,.72],{roundness:.18});
+  add('clip',[0,.012,.072],[.038,.028,.012],'rounded-box',[.35,.57,.45]);
+ }else if(id==='soda'){
+  upright([[-.5,0],[-.5,.90],[-.42,1],[.42,1],[.5,.90],[.5,0]]);
+  for(const y of [-.063,.063])add('rim-'+y,[0,y,0],[.080,.009,.080],'upright-cylinder',[.63,.67,.69]);
+  add('pull',[.013,.070,0],[.025,.006,.016],'round',[.77,.80,.81]);
+  add('label',[0,0,.04],[.041,.063,.004],'rounded-box',[.89,.71,.82]);
+ }
+ prop.parts=parts;
+}
+function syncFoodParts(prop){
+ if(!prop.parts?.length)return;
+ const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0,cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+ for(const part of prop.parts){
+  const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
+  Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
+  part.held=prop.held;part.broken=prop.broken;
+ }
+}
 const FOODS=[
  ['apple','Manzana',6,'fruit',[.115,.106,.115],'round',[.77,.18,.22]],
  ['orange','Naranja',8,'fruit',[.112,.11,.112],'round',[.94,.47,.13]],
@@ -27,7 +79,7 @@ const FOODS=[
 function fridgeDoor(world){return world.objects.find(o=>o.id==='fridge');}
 function fridgeOpen(world){const door=fridgeDoor(world);return !!door?.open&&door.amount>=.98&&!door.motion;}
 export function fridgePlacement(world,prop,camera){
- if(!prop?.held||!fridgeOpen(world)||prop.box.w>.22||prop.box.d>.24)return null;
+ if(!prop?.held||!fridgeOpen(world)||prop.box.w>.22||prop.box.d>.24||camera.z<1.10||Math.abs(camera.x-13.29)>1.4)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  if(dz>-.12)return null;
  let best=null,score=Infinity;
@@ -63,7 +115,7 @@ export function installNoiseProps(world){
   const box={id:'noise-food-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='metal'?'torchmetal':'cream',shape,segments:10,rings:7,roundness:shape==='rounded-box'?.23:undefined,color,solid:false,dynamic:true};
   const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 
-  world.objects.push(prop);props.push(prop);
+  decorateFood(prop,id);world.objects.push(prop);props.push(prop);
  }
  world.noiseProps=props;
  return props;
@@ -93,13 +145,14 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  return true;
 }
 export function kickNoiseProp(prop,camera){
- if(!prop||prop.held||prop.flight||prop.broken||prop.spent||Math.abs(prop.y-prop.floor)>.28)return false;
+ if(!prop||prop.held||prop.flight||prop.broken||prop.spent||prop.fridgeSlot||Math.abs(prop.y-prop.floor)>.28)return false;
  prop.interactable=false;
  prop.flight={vx:Math.sin(camera.yaw)*2.8,vy:.65,vz:Math.cos(camera.yaw)*2.8,ttl:1.4,throwing:true,impacts:0};
  return true;
 }
 export function stepNoiseProps(props,dt,world,pursuer,emy){
- const cues=[],open=fridgeOpen(world);
+ const cues=[],open=fridgeOpen(world),door=fridgeDoor(world);
+ if(door?.interiorLamp){door.interiorLamp.power??={on:false};door.interiorLamp.power.on=door.amount>.07&&world.lights?.power?.on!==false;}
  for(const prop of props){
   if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken;}
   for(const shard of prop.shards||[]){
@@ -110,6 +163,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    b.y+=shard.vy*d;b.yaw+=shard.spin*d;b.roll+=shard.spin*d*.7;
    if(b.y<=shard.floor+.012){b.y=shard.floor+.012;b.roll=0;b.pitch=0;shard.active=false;}
   }
+  syncFoodParts(prop);
   if(!prop.flight)continue;
   const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.ttl-=step;
   const prev={x:prop.x,y:prop.y,z:prop.z};
@@ -201,7 +255,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:0});
+  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:0});syncFoodParts(prop);
  }
  return cues;
 }
