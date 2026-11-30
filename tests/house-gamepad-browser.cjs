@@ -69,6 +69,57 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.waitForFunction(()=>!window.__rescueHouse.story().phoneOpen);
   assert.equal(await page.locator('#lab3d canvas').count(),1,'viewer disposes its extra WebGL canvas');
   console.log('PASS gamepad Emy viewer open, orbit, zoom, reset, return and resource cleanup');
+  // Empty hand is a real equip state, reachable in both directions.
+  await press(5);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='empty'&&document.querySelector('.pad-equipment-carousel small')?.textContent==='Manos libres');
+  const carouselSize=await page.locator('.pad-equipment-item.active').evaluate(el=>el.getBoundingClientRect().width);
+  assert(carouselSize>=46,'controller carousel is enlarged');
+  await press(4);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='phone'&&document.querySelector('#pad-use-hint span').textContent==='Abrir teléfono');
+  // Contextual action geometry: the square glyph must not cover the label.
+  await page.evaluate(()=>window.__rescueHouse.interactWith('media-flashlight',false));
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='media-flashlight'&&!document.querySelector('#lab-interact').disabled);
+  const action=await page.locator('#lab-interact').evaluate(el=>{
+   const a=el.querySelector('kbd').getBoundingClientRect(),b=el.querySelector('small').getBoundingClientRect();
+   return {separated:a.right<=b.left,font:parseFloat(getComputedStyle(el.querySelector('small')).fontSize),glyph:a.width};
+  });
+  assert(action.separated&&action.font>=15&&action.glyph>=24,JSON.stringify(action));
+  await press(2);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='flashlight'&&document.querySelector('#pad-use-hint span').textContent==='Apagar linterna');
+  await press(3);
+  await page.waitForFunction(()=>!window.__rescueHouse.snapshot().flashlight&&document.querySelector('#pad-use-hint span').textContent==='Encender linterna');
+  await press(3);
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().flashlight);
+  await press(4);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='empty');
+  // Bathroom hint and the actual D-pad emote menu.
+  await page.evaluate(()=>window.__rescueHouse.setPose({x:8.35,y:0,z:5.55,yaw:Math.PI/2,pitch:0}));
+  await page.locator('#pad-emote-hint').waitFor({state:'visible'});
+  await press(12);
+  await page.waitForFunction(()=>!document.querySelector('#house-emotes').hidden&&!!document.querySelector('#house-emotes [data-pad-selected=true]'));
+  await press(1);
+  await page.waitForFunction(()=>document.querySelector('#house-emotes').hidden);
+  // Play all chromatic notes through a linear controller selection, not
+  // spatial DOM guessing between the staggered white/black keys.
+  await page.evaluate(()=>window.__rescueHouse.interactWith('piano',false));
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='piano'&&!document.querySelector('#lab-interact').disabled);
+  await press(2);
+  await page.waitForFunction(()=>document.querySelector('[data-piano-mode=free]')&&document.querySelector('[data-act="piano:0"][data-pad-selected=true]'));
+  await page.locator('.piano-pad-help').waitFor({state:'visible'});
+  await press(15);
+  await page.waitForFunction(()=>document.querySelector('[data-act="piano:1"][data-pad-selected=true]'));
+  await page.evaluate(()=>{
+   const key=document.querySelector('[data-act="piano:1"]');window.padPianoPlayed=false;
+   const observer=new MutationObserver(records=>{if(records.some(r=>r.oldValue?.includes('pressed'))||key.classList.contains('pressed')){window.padPianoPlayed=true;observer.disconnect();}});
+   observer.observe(key,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+  });
+  await press(0);
+  await page.waitForFunction(()=>window.padPianoPlayed);
+  await press(4);await page.waitForFunction(()=>document.querySelector('[data-act="piano:0"][data-pad-selected=true]'));
+  await press(4);await page.waitForFunction(()=>document.querySelector('[data-act="piano:12"][data-pad-selected=true]'));
+  await press(1);
+  await page.waitForFunction(()=>!document.querySelector('.house-piano-dialog'));
+  console.log('PASS controller empty hands, HUD geometry, contextual triangle, bathroom emotes and chromatic piano');
   // Verify spatial focus, disabled buttons, repeat timing, and restoration
   // after a real DOM reconstruction independently of frame/render timing.
   const results=await page.evaluate(async()=>{
