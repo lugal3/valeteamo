@@ -5,7 +5,7 @@ import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
 const SPECS=[
  ['glass-living','Vaso',2.45,.995,8.79,0,'glass'],
- ['plate-living','Plato',2.48,.95,9.43,0,'plate'],
+ ['plate-living','Plato',2.32,.95,9.43,0,'plate'],
  ['glass-kitchen','Vaso',13.60,1.10,2.64,0,'glass'],
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.14,0,'cup'],
@@ -90,7 +90,7 @@ export function fridgePlacement(world,prop,camera){
    (p.fridgeSlot===slot.id||Math.abs(p.x-slot.x)<(p.box.w+prop.box.w)/2+.015&&Math.abs(p.z-slot.z)<(p.box.d+prop.box.d)/2+.015&&Math.abs(p.y-(slot.surface+prop.box.h/2))<(p.box.h+prop.box.h)/2+.025)))continue;
   const t=(slot.z-camera.z)/dz;if(t<.28||t>1.9)continue;
   const e=Math.hypot(camera.x+dx*t-slot.x,camera.y+dy*t-(slot.surface+prop.box.h/2));
-  if(e<.24&&e<score){best=slot;score=e;}
+  if(e<.24&&e<score&&!lineBlocked(world.boxes,camera,{x:slot.x,y:slot.surface+prop.box.h/2+.003,z:slot.z})){best=slot;score=e;}
  }
  return best;
 }
@@ -170,7 +170,7 @@ export function installNoiseProps(world){
   world.objects.push(prop);props.push(prop);
  }
  if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){
-  const slot=FRIDGE_SLOTS[slotIndex],x=slot.x,y=slot.surface+size[1]/2+.003,z=slot.z;
+  const slot=FRIDGE_SLOTS[slotIndex+1],x=slot.x,y=slot.surface+size[1]/2+.003,z=slot.z;
   const box={id:'noise-food-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='metal'?'torchmetal':'cream',shape,segments:10,rings:7,roundness:shape==='rounded-box'?.23:undefined,color,solid:false,dynamic:true};
   const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 

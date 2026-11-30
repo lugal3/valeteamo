@@ -1,3 +1,4 @@
+import {lineBlocked} from './world.js';
 // Water simulation uses the existing small prop batch. No emitter allocation per frame.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const hidden=-100;
@@ -34,7 +35,7 @@ export function faucetPlacement(world,prop,camera){
   const origin=tap.flow.origin,y=basin(tap)+prop.box.h/2;
   const vx=origin.x-camera.x,vy=y-camera.y,vz=origin.z-camera.z;
   const t=vx*dx+vy*dy+vz*dz;if(t<.25||t>1.65)continue;
-  const e=Math.hypot(vx-dx*t,vy-dy*t,vz-dz*t);if(e>.25||e>=score)continue;
+  const e=Math.hypot(vx-dx*t,vy-dy*t,vz-dz*t);if(e>.25||e>=score||lineBlocked(world.boxes,camera,{x:origin.x,y,z:origin.z}))continue;
   if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.hypot(p.x-origin.x,p.z-origin.z)<.12&&Math.abs(p.y-y)<.18))continue;
   best=tap;score=e;
  }

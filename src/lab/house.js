@@ -275,7 +275,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let qaRenderedFrames=0,qaGraphicsError=null;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
  let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
- let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwChargeSource=null,throwPower=1,chargePointer=null,lastInteraction=-Infinity,audioPreview=false;
+ let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwChargeSource=null,throwPower=1,chargePointer=null,lastInteraction=-Infinity,lastInteractionTarget=null,audioPreview=false;
  const handDrift={x:0,y:0,vx:0,vy:0};
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
@@ -438,7 +438,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   releaseMouse();events.reset();mirrorSafe.reset();hudMessages.reset();phone.close();sound.setPhoneMusic(false);phone.musicPlaying=false;phone.hint='';phoneTurn=0;encounterCheckpoint=null;danger.hidden=true;
    root.querySelector('[data-act=emotes]').setAttribute('aria-expanded','false');
   batterySwap=null;equipmentBeforeNote='empty';
-  animator.reset();sound.stopEmote();floorSounds.reset();if(phone.editing)void phone.layoutAction('done');$('house-emotes').hidden=true;cinematic=null;emyShot=null;poseTransition=null;paused=false;lastInteraction=-Infinity;handAction=0;clickAction=0;switchAction=0;noteLift=0;noteHold=0;capturePhoto=false;
+  animator.reset();sound.stopEmote();floorSounds.reset();if(phone.editing)void phone.layoutAction('done');$('house-emotes').hidden=true;cinematic=null;emyShot=null;poseTransition=null;paused=false;lastInteraction=-Infinity;lastInteractionTarget=null;handAction=0;clickAction=0;switchAction=0;noteLift=0;noteHold=0;capturePhoto=false;
   sound.setTension(.55);
   root.classList.remove('lab-intro-active');$('lab-window-intro').classList.add('lab-hidden');$('lab-camera-settings').open=false;
   world=createHouse(checkpoint);
@@ -711,9 +711,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(heldNoise.portableFrame){showModal(heldNoise.pictureLabel,`<p>${escapeHTML(heldNoise.text)}</p>`);return;}
    runAction('noise:throw');return;
   }
-  const now=performance.now();if(now-lastInteraction<260)return;lastInteraction=now;handAction=1;
-  if(s.hidden||s.lying){exitPose();return;}
+  const now=performance.now();
+  if(s.hidden||s.lying){if(now-lastInteraction<260)return;lastInteraction=now;handAction=1;exitPose();return;}
   const o=closestObject(world,s,focus);if(!o){say('Acércate a un objeto y míralo para interactuar');return;}
+  // Rapid presses on the same target are debounced, not a different object.
+  if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
+  lastInteraction=now;lastInteractionTarget=o.id;handAction=1;
   if(events.phase==='hide'&&!['door','hide'].includes(o.kind)){say('¡Busca el armario o agáchate bajo la cama!',2);return;}
   const tool=toolFor(o);
   if(tool&&tool!==equipment)equip(tool);
@@ -1340,7 +1343,7 @@ function runAction(act,node){
      if(!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
     }
    if(stored||placed||onSurface)animatePropPlacement(prop,from,reducedMotion.matches);
-   heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();handAction=1;
+   heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();lastInteractionTarget=prop.id;handAction=1;
    play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
@@ -3014,19 +3017,19 @@ function runAction(act,node){
     distraction:emyCompanion?.distraction?{remaining:emyCompanion.distraction.remaining,arrived:emyCompanion.distraction.arrived,
       goal:{...emyCompanion.distraction.goal}}:null}),
    noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight,interactable:p.interactable!==false,concealed:!!p.concealed,hung:!!p.hung,mounted:!!p.mounted})),
-   environment:()=>({held:heldNoise?.id??null,charging:throwChargeSource,chargePointer,seat:s.seated?.phase??null,petAction,switchAction,fridge:world.objects.find(o=>o.id==='fridge')?.amount,taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:o.on,flow:o.flow?.amount})),curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:o.open,amount:o.amount})),frame:qaRenderedFrames}),
+   environment:()=>({held:heldNoise?.id??null,power:housePowered(world.lights.power),interactionAge:performance.now()-lastInteraction,lastInteractionTarget,charging:throwChargeSource,chargePointer,seat:s.seated?.phase??null,petAction,switchAction,fridge:world.objects.find(o=>o.id==='fridge')?.amount,taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:o.on,flow:o.flow?.amount})),curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:o.open,amount:o.amount})),frame:qaRenderedFrames}),
    aimEnvironmentalPlacement:(kind)=>{
     if(!heldNoise)throw Error('No held prop');
     const targets=kind==='fridge'?world.objects.filter(o=>o.id==='fridge').map(o=>({x:13.29,y:.65,z:.55})):kind==='tap'?world.objects.filter(o=>o.id==='kitchen-tap').map(o=>({x:o.flow.origin.x,y:o.basinY+heldNoise.box.h/2,z:o.flow.origin.z})):[];
     const valid=kind==='fridge'?fridgePlacement:faucetPlacement;
-    for(const t of targets)for(const radius of [.65,.8,1,1.25,1.45])for(let i=0;i<48;i++){
+    for(const t of targets)for(const eye of (kind==='fridge'?[1.03,1.63]:[1.63,1.03]))for(const radius of [.65,.8,1,1.25,1.45])for(let i=0;i<48;i++){
      const a=i*Math.PI*2/48,x=t.x+Math.cos(a)*radius,z=t.z+Math.sin(a)*radius;
-     if(blocked(world.boxes,x,0,z,.2,1.7))continue;
+     if(blocked(world.boxes,x,0,z,.2,eye+.07))continue;
      for(const offset of [0,-.18,.18,-.36,.36]){
-      const yaw=Math.atan2(t.x-x,t.z-z)+offset,pitch=Math.max(-1.10,Math.atan2(t.y-1.63,radius));
-      const camera={x,y:1.63,z,yaw,pitch};
+      const yaw=Math.atan2(t.x-x,t.z-z)+offset,pitch=Math.max(-1.10,Math.min(1.10,Math.atan2(t.y-eye,radius)));
+      const camera={x,y:eye,z,yaw,pitch};
       if(!valid(world,heldNoise,camera))continue;
-      Object.assign(s,{x,y:0,z,yaw,pitch,cameraGround:0,eye:1.63,crouched:false});resetInput();focus=null;
+      Object.assign(s,{x,y:0,z,yaw,pitch,cameraGround:0,eye,crouched:eye<1.2});resetInput();focus=null;
       return {x,z,yaw,pitch};
      }
     }
@@ -3087,8 +3090,9 @@ function runAction(act,node){
     modalClose();paused=false;ready=true;focus=null;s.hidden=null;s.lying=false;s.crouched=crouched;s.eye=crouched?1.03:1.63;s.pitch=0;
     const y=o.floor??(o.y>HEIGHT?HEIGHT:0);
     let found=false;
-    for(const radius of [.65,.8,1.0,1.25,1.5,1.85,2.15]){
+    for(const crouch of (o.fridgeSlot?[true,false]:[crouched]))for(const radius of [.65,.8,1.0,1.25,1.5,1.85,2.15]){
      if(found)break;
+     s.crouched=crouch;s.eye=crouch?1.03:1.63;
      for(let i=0;i<32;i++){
       const a=i*Math.PI*2/32,x=o.x+Math.cos(a)*radius,z=o.z+Math.sin(a)*radius;
       if(o.kind==='hatch'&&inHatch(x,z,.14))continue;
@@ -3096,7 +3100,7 @@ function runAction(act,node){
       // Use the candidate floor for the QA raycast, even after a basement teleport.
       // A stale cameraGround made obtainable items look blocked by invisible walls.
       s.x=x;s.y=y;s.z=z;s.cameraGround=y;s.yaw=Math.atan2(o.x-x,o.z-z);
-      s.pitch=Math.atan2(o.y-(y+s.eye),Math.hypot(o.x-x,o.z-z));
+      s.pitch=Math.max(-1.10,Math.min(1.10,Math.atan2(o.y-(y+s.eye),Math.hypot(o.x-x,o.z-z))));
       if(closestObject(world,s,null)?.id===o.id){
        if(['door','drawer','safe','cupboard'].includes(o.kind)&&!sweepClear(o,o.amount||0,o.open?0:1,s))continue;
        found=true;break;

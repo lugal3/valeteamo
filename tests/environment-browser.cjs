@@ -24,7 +24,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   const wait=(expr,arg)=>page.waitForFunction(expr,arg,{timeout:45000});
   const frame=async()=>{const n=(await env()).frame;await wait(n=>window.__rescueHouse.environment().frame>n,n);};
   const aim=async id=>{await page.evaluate(id=>window.__rescueHouse.interactWith(id,false),id);await wait(id=>window.__rescueHouse.snapshot().target===id,id);};
-  const key=async k=>{await page.keyboard.press(k);await frame();};
+  const key=async k=>{if(k==='e')await wait(()=>window.__rescueHouse.environment().interactionAge>=270);await page.keyboard.press(k);await frame();};
   const aimPlacement=async kind=>{await page.evaluate(kind=>window.__rescueHouse.aimEnvironmentalPlacement(kind),kind);await frame();};
   const capture=async name=>{await page.screenshot({path:dir+'/'+name+'.png'});};
   const held=async id=>wait(id=>window.__rescueHouse.environment().held===id,id);
@@ -36,7 +36,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   // Keyboard: switch animation with an equipped flashlight, no lost equipment.
   await aim('media-flashlight');await key('e');
   await wait(()=>window.__rescueHouse.story().equipment==='flashlight');
-  await aim('switch-cocina');const lights=await page.evaluate(()=>window.__rescueHouse.amenities().lights);
+  await aim('switch-cocina');assert((await env()).power,'House supply must be on for switch test');const lights=await page.evaluate(()=>window.__rescueHouse.amenities().lights);
   await key('e');await wait(before=>JSON.stringify(window.__rescueHouse.amenities().lights)!==JSON.stringify(before),lights);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().equipment),'flashlight');
   console.log('PASS environmental switch with equipped flashlight');
@@ -56,7 +56,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   await capture('02-water-fill');await key('e');
   console.log('PASS environmental glass placement and filling');
   // Mando: charge while holding, disconnect cancels without releasing it.
-  await aim('noise-can-kitchen');await press(2);await held('noise-can-kitchen');
+  await aim('noise-can-kitchen');await sampled(2,false);await press(2);await held('noise-can-kitchen');
   await sampled(7,true);await wait(()=>window.__rescueHouse.environment().charging==='pad');
   await page.evaluate(()=>{window.padEnabled=false;});await wait(()=>window.__rescueHouse.environment().charging===null);
   assert.equal((await env()).held,'noise-can-kitchen');
