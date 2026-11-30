@@ -154,6 +154,10 @@ export function grabNoiseProp(prop){
   prop.frameLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0},hung:!!prop.hung};
   prop.hung=false;prop.label='Recoger cuadro';
  }
+ if(prop.holidayMount){
+  prop.mountLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0},mounted:!!prop.mounted};
+  prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
+ }
  prop.held=true;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
@@ -175,14 +179,21 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   }
   Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
  }
- prop.x=camera.x+forward.x*reach+Math.cos(yaw)*side;
- prop.y=camera.y+forward.y*reach-.22+.09*ease;
- prop.z=camera.z+forward.z*reach-Math.sin(yaw)*side;
- Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:.22-.34*ease,pitch:.05-.28*ease});
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side,y:camera.y+forward.y*reach-.22+.09*ease,z:camera.z+forward.z*reach-Math.sin(yaw)*side,roll:.22-.34*ease,pitch:.05-.28*ease};
+ if(prop.holidayMount)goal.yaw=Math.PI-yaw;
+ if(prop.mountLift){
+  const m=prop.mountLift;m.age+=reduced?1:dt;
+  const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
+  for(const k of ['x','y','z','roll','pitch'])goal[k]=m.from[k]+(goal[k]-m.from[k])*e;
+  goal.y+=m.mounted?Math.sin(t*Math.PI)*.048:0;
+  goal.yaw=m.from.yaw+Math.atan2(Math.sin(goal.yaw-m.from.yaw),Math.cos(goal.yaw-m.from.yaw))*e;
+  if(t>=1)prop.mountLift=null;
+ }
+ Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  if(!prop?.held)return false;
- prop.held=false;prop.frameLift=null;
+ prop.held=false;prop.frameLift=null;prop.mountLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
  prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
@@ -191,7 +202,7 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1){
 }
 export function kickNoiseProp(prop,camera){
  if(!prop||prop.held||prop.flight||prop.broken||prop.spent||prop.fridgeSlot||prop.portableFrame||Math.abs(prop.y-prop.floor)>.28)return false;
- prop.interactable=false;
+ prop.interactable=false;if(prop.holidayMount)prop.mounted=false;
  prop.flight={vx:Math.sin(camera.yaw)*2.8,vy:.65,vz:Math.cos(camera.yaw)*2.8,ttl:1.4,throwing:true,impacts:0};
  return true;
 }
