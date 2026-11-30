@@ -34,13 +34,19 @@ export function installRefrigerator(add,obj){
  const box=add('fridge-door',x,.64,front,.82,1.12,.058,'cream',true,{dynamic:true,surface:'paint',shape:'rounded-box',roundness:.14,segments:8,rings:5});
  const handle=add('fridge-pull',13.01,.83,1.16,.043,.25,.041,'torchmetal',false,{dynamic:true});
  const seal=add('fridge-seal',x,.64,front-.034,.806,1.08,.014,'dark',false,{dynamic:true});
- add('fridge-grape-dish',x,.548,.79,.24,.027,.19,'cream',false);
- for(const [i,[dx,dz]] of [[-.05,0],[-.01,-.04],[.03,.028],[.06,-.027],[.0,.048]].entries())
-  add('fridge-grape-'+i,x+dx,.582,.79+dz,.047,.047,.047,'foliage',false,{shape:'round',segments:7,rings:4,color:[.49,.59,.22]});
- const inside=obj('fridge-list','inspect','Lista en el refrigerador',x+.15,.58,.86,{concealed:true,text:'Quedan unas uvas y un vaso de agua. En el papel dice «no olvides dejarle comida a Louis».'});
+ // A shallow third shelf, rear liner and transparent-looking tray rims.
+ // Shelf coordinates match the reusable placement slots in noise-props.js.
+ shell('shelf-middle',x,.87,z,.84,.028,.92);
+ for(const y of [.0665,.5315,.884]){
+  add('fridge-tray-'+y,x,y+.018,.98,.79,.035,.038,'glass',false,{color:[.64,.81,.85]});
+  for(const side of [-1,1])add('fridge-rail-'+y+'-'+side,x+side*.375,y+.027,z,.025,.055,.78,'cream',false,{color:[.78,.86,.87]});
+ }
+ add('fridge-liner',x,.66,.197,.75,1.13,.012,'cream',false,{color:[.82,.91,.91]});
+ const lamp=add('fridge-interior-lamp',x,1.168,.32,.32,.035,.10,'torchglass',false,{dynamic:true,color:[.97,.94,.77]});
+ const inside=obj('fridge-list','inspect','Lista en el refrigerador',x+.30,.75,.30,{concealed:true,text:'Quedan unas uvas y un vaso de agua. En el papel dice «no olvides dejarle comida a Louis».'});
  // The rotated breakfast bar changes the approach to the fridge.
  // Keep the physical refrigerator, door and hinge in place, but expose
  // the USE target on its front-left accessible corner for mobile players.
  obj('fridge','cupboard','Refrigerador',x-.29,.76,front+.27,{box,origin:{x,z:front},hinge,swingAngle:-Math.PI*.47,slideDistance:.82,
-  parts:[handle,seal].map(part=>({box:part,origin:{x:part.x,z:part.z}})),inside,open:false,amount:0,state:'closed'});
+  parts:[handle,seal].map(part=>({box:part,origin:{x:part.x,z:part.z}})),inside,interiorLamp:lamp,open:false,amount:0,state:'closed'});
 }
