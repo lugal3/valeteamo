@@ -363,7 +363,7 @@ export class HouseSound {
   }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
-   const timbre=material==='glass'?1.32:material==='metal'?.78:material==='wood'?.55:material==='plastic'?.72:material==='carton'||material==='paper'?.48:material==='fruit'||material==='food'||material==='egg'?.37:1;
+   const timbre=material==='glass'?1.32:material==='metal'?.78:material==='fabric'?.30:material==='wood'?.55:material==='plastic'?.72:material==='carton'||material==='paper'?.48:material==='fruit'||material==='food'||material==='egg'?.37:1;
    const softness=surface==='soft'?.42:surface==='wood'?.78:1;
    // PROVISIONAL crash for falling glass/ceramic: sharp attack, low impact
    // and two bright rattles. No samples/downloads or unbounded timers.
@@ -371,7 +371,7 @@ export class HouseSound {
    const impact=Math.min(.8,.60/(1+.06*distance*distance)*
     (occluded?.68:1)*(floorMask*.75+.25)*Math.max(0,Math.min(1.5,level))*softness);
    const now=ctx.currentTime;
-   const softProp=['fruit','food','carton','egg','paper'].includes(material);
+   const softProp=['fruit','food','carton','egg','paper','fabric'].includes(material);
    const tones=softProp?[130,410]:material==='plastic'?[190,880,1400]:[180,1250,1810,2560];
    for(const [i,hz] of tones.entries()){
     const at=now+(i===0?0:i*.036),osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
