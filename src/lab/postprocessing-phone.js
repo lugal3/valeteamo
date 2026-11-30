@@ -1,3 +1,4 @@
+import {CONTEXT_STATES} from './postprocessing/dynamic.js';
 import {PRESETS} from './postprocessing/presets.js';
 import {EFFECTS} from './postprocessing/schema.js';
 import './postprocessing-phone.css';
@@ -30,6 +31,11 @@ export function mountPostprocessingApp(container,controller,options={}){
    button('↺',()=>controller.resetParameter(id,key),row).setAttribute('aria-label','Restablecer '+effect.label+' '+key);
   }button('Restablecer efecto',()=>controller.resetEffect(id),details);
  }
+ const dynamic=node('details');node('summary','Efectos contextuales',dynamic).tabIndex=0;
+ checkbox('Activar efectos dinámicos',()=>controller.settings.dynamic.enabled,v=>{controller.settings.dynamic.enabled=v;controller.changed();},dynamic);
+ for(const key of CONTEXT_STATES){checkbox(key,()=>controller.settings.dynamic[key+'Enabled'],v=>{controller.settings.dynamic[key+'Enabled']=v;controller.changed();},dynamic);const row=node('label','Intensidad',dynamic),slider=node('input','',row);slider.type='range';slider.id='pp-state-'+key;slider.min=0;slider.max=1;slider.step=.05;const value=node('output','',row);slider.addEventListener('input',()=>{controller.settings.dynamic[key+'Intensity']=Number(slider.value);controller.changed();});controls.push(()=>{slider.value=controller.settings.dynamic[key+'Intensity'];value.textContent=slider.value;});}
+ const accessibility=node('details');node('summary','Accesibilidad',accessibility).tabIndex=0;
+ for(const [key,label] of [['reducedMotion','Movimiento reducido'],['reducedFlashes','Destellos reducidos'],['reducedDistortion','Distorsión reducida']])checkbox(label,()=>controller.settings.accessibility[key],v=>{controller.settings.accessibility[key]=v;controller.changed();},accessibility);
  const custom=node('details');node('summary','Mis perfiles',custom).tabIndex=0;
  const name=node('input','',custom);name.type='text';name.maxLength=48;name.placeholder='Nombre del perfil';name.setAttribute('aria-label','Nombre del perfil');name.id='pp-name';
  const saved=select('Guardado',[],()=>controller.selectedCustom??'',v=>{controller.selectedCustom=v;},custom);

@@ -1,3 +1,4 @@
+import {DynamicVisuals} from './dynamic.js';
 import {preset} from './presets.js';
 import {Volumetrics} from './volumetrics.js';
 import {DepthEffects,AO_COMBINE,DOF,depthUniforms,focusRay} from './depth-effects.js';
@@ -9,7 +10,7 @@ import {RenderTarget} from './targets.js';
 import {FullscreenPass} from './passes.js';
 import {COPY} from './shaders.js';
 export class PostprocessingController{
- constructor(gl){this.gl=gl;this.settings=defaults();this.capabilities=detectCapabilities(gl);this.width=1;this.height=1;this.comparisonMode='off';this.temporaryOriginal=false;this.comparisonDivider=.5;this.listeners=new Set();this.error=null;this.active=false;this.passes=0;}
+ constructor(gl){this.gl=gl;this.settings=defaults();this.dynamicVisuals=new DynamicVisuals(this.settings.effects);this.capabilities=detectCapabilities(gl);this.width=1;this.height=1;this.comparisonMode='off';this.temporaryOriginal=false;this.comparisonDivider=.5;this.listeners=new Set();this.error=null;this.active=false;this.passes=0;}
  subscribe(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn);}
  changed(){for(const fn of this.listeners)fn(this.settings);}
  setEnabled(value){this.settings.enabled=!!value;this.changed();}
@@ -32,26 +33,26 @@ export class PostprocessingController{
  captureFrame(canvas){if(!this.captureRequest)return;const request=this.captureRequest;this.captureRequest=null;clearTimeout(request.timer);try{request.resolve(canvas.toDataURL('image/png'));}catch(e){request.reject(e);}}
  setComparison(mode){if(!['off','original','split'].includes(mode))throw Error('Comparación inválida');if(mode==='split'&&this.settings.effects.volumetric.enabled)throw Error('La comparación dividida requiere apagar los haces volumétricos; utiliza Original / activo.');this.comparisonMode=mode;}
  resize(width,height){if(width!==this.width||height!==this.height){this.releaseTargets();this.width=width;this.height=height;}}
- shouldProcess(){return !this.error&&this.settings.enabled&&this.settings.presetId!=='A00'&&this.comparisonMode!=='original'&&!this.temporaryOriginal&&Object.values(this.settings.effects).some(e=>e.enabled);}
+ shouldProcess(){return !this.error&&this.settings.enabled&&this.settings.presetId!=='A00'&&this.comparisonMode!=='original'&&!this.temporaryOriginal&&(this.settings.dynamic.enabled||Object.values(this.settings.effects).some(e=>e.enabled));}
  ensureResources(){
   this.copy??=new FullscreenPass(this.gl,COPY,this.capabilities.maxAttributes);
   if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
- beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
+ beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.effectiveEffects=this.dynamicVisuals.update(this.settings,this.context,this.deltaSeconds);this.active=false;this.passes=0;if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
  renderVolumetrics(renderer,camera,basis,projection,near,flash,time){
-  if(!this.active||!this.settings.effects.volumetric.enabled)return;
-  try{this.volumetric??=new Volumetrics(this.gl,this.capabilities.maxAttributes);this.volumetric.render(renderer,camera,basis,projection,near,flash,time,this.settings.effects.volumetric.params);}catch(e){this.fail(e);}
+  if(!this.active||!(this.effectiveEffects??this.settings.effects).volumetric.enabled)return;
+  try{this.volumetric??=new Volumetrics(this.gl,this.capabilities.maxAttributes);this.volumetric.render(renderer,camera,basis,projection,near,flash,time,(this.effectiveEffects??this.settings.effects).volumetric.params);}catch(e){this.fail(e);}
  }
  renderEmission(renderer,camera,basis,projection,near){
   this.frameProjection=projection;this.frameNear=near;
   if(this.active&&this.settings.effects.dof.enabled&&this.settings.effects.dof.params.auto&&(!this.focusTime||performance.now()-this.focusTime>250)){this.focusTarget=focusRay(renderer,camera,basis.forward);this.focusTime=performance.now();}
-  this.bloomTexture=null;if(!this.active||!this.settings.effects.bloom.enabled||this.settings.effects.bloom.params.intensity===0)return;
-  try{this.bloom??=new EmissiveBloom(this.gl,this.capabilities);this.bloomTexture=this.bloom.render(renderer,this.world,camera,basis,projection,near,this.settings.effects.bloom.params);this.passes+=4;}catch(e){this.fail(e);}
+  this.bloomTexture=null;if(!this.active||!(this.effectiveEffects??this.settings.effects).bloom.enabled||(this.effectiveEffects??this.settings.effects).bloom.params.intensity===0)return;
+  try{this.bloom??=new EmissiveBloom(this.gl,this.capabilities);this.bloomTexture=this.bloom.render(renderer,this.world,camera,basis,projection,near,(this.effectiveEffects??this.settings.effects).bloom.params);this.passes+=4;}catch(e){this.fail(e);}
  }
  processWorld({camera,time,motion}={}){
   if(!this.active)return;
   try{
-   const gl=this.gl,effects=this.settings.effects,w=this.width,h=this.height;
+   const gl=this.gl,effects=this.effectiveEffects??this.settings.effects,w=this.width,h=this.height;
    this.output??=new RenderTarget(gl,w,h);this.scratch??=new RenderTarget(gl,w,h);
    let source=this.world.texture;let target=this.output;
    const draw=(pass,setup)=>{pass.draw(source,target,w,h,setup);source=target.texture;target=target===this.output?this.scratch:this.output;this.passes++;};
