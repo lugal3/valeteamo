@@ -47,6 +47,12 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1){
   vz:Math.cos(camera.yaw)*cp*speed,ttl:2.2};
  return true;
 }
+export function kickNoiseProp(prop,camera){
+ if(!prop||prop.held||prop.flight||prop.broken||prop.spent||Math.abs(prop.y-prop.floor)>.28)return false;
+ prop.interactable=false;
+ prop.flight={vx:Math.sin(camera.yaw)*2.8,vy:.65,vz:Math.cos(camera.yaw)*2.8,ttl:1.4,throwing:true,impacts:0};
+ return true;
+}
 export function stepNoiseProps(props,dt,world,pursuer,emy){
  const cues=[];
  for(const prop of props){
