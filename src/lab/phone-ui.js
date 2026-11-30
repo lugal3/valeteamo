@@ -5,7 +5,7 @@ import {formatPhoneTime} from './device-time.js';
 import {phoneHome,phoneChat,phoneNotice,gallerySprites,earlierMessages,phoneJournal,PHONE_PAGES} from './phone-content.js';
 const keyIcon='<path d="M14 10 5 19H2v-3l9-9"/><circle cx="15.5" cy="6.5" r="4"/><path d="M7 13l2 2"/>';
 const dockPaths={
- empty:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7h-1c-3 0-5-2-7-5l-2-3a1.6 1.6 0 0 1 2.5-2z"/>',
+ empty:'<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6V3a1.5 1.5 0 0 1 3 0v8V5a1.5 1.5 0 0 1 3 0v7V9a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7h-1c-3 0-5-2-7-5l-2-3a1.6 1.6 0 0 1 2.5-2L8 14"/>',
  flashlight:'<path d="m6 4 12 0-2 8v8H8v-8Z"/><path d="M7 8h10M10 16h4"/>',
  phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4M11 5h2"/>',
  screwdriver:'<path d="m4 20 8-8m-1-2 6-7 4 4-7 7z"/>',
