@@ -104,7 +104,9 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    prop.flight=null;
    const breaks=prop.fragile&&f.throwing&&impactSpeed>=prop.breakThreshold&&surface!=='soft';
    prop.broken=breaks;prop.spent=breaks;prop.interactable=!breaks;
-   if(breaks){prop.box.h*=.22;prop.box.w*=1.35;prop.box.d*=1.35;prop.box.shape='round';}
+   if(breaks){prop.box.h*=.22;prop.box.w*=1.35;prop.box.d*=1.35;prop.box.shape='round';
+    if(Number.isFinite(base)){prop.y=base+.025;prop.floor=base;}
+   }
    else if(hitSurface&&!hitEnemy&&f.ttl>0&&f.impacts<3){
     prop.flight={vx:-f.vx*.20,vy:Math.min(0,f.vy)*.35,vz:-f.vz*.20,ttl:Math.min(.85,f.ttl),impacts:f.impacts+1,throwing:f.throwing,dodged:f.dodged};
     prop.interactable=false;
@@ -116,7 +118,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.flight?prop.box.roll+step*9:1.2,pitch:prop.flight?prop.box.pitch+step*8:0});
+  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?prop.box.roll+step*9:1.2,pitch:prop.flight?prop.box.pitch+step*8:0});
  }
  return cues;
 }
