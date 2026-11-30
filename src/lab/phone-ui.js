@@ -1,3 +1,4 @@
+import {EmyPreview} from './emy-gallery-preview.js';
 import {EMY_MODELS} from './emy-model-selector.js';
 import {DEFAULT_HUD,normalizeHUD,readHUD,writeHUD,hudRect} from './hud-layout.js';
 import {formatPhoneTime} from './device-time.js';
@@ -15,7 +16,7 @@ const dockIcon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 export class PhoneUI{
  constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',onEmyModel=async()=>{throw Error('No disponible');}}={}){
-  this.emyModel='original';this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
+  this.emyModel='original';this.emyDraft='original';this.emyFull=false;this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
   this.gallery=[...gallerySprites];this.selectedPhoto=null;this.photoCount=0;this.messageTimes=new WeakMap();this.messageCount=0;this.latestNotice=null;this.clockMinute=-1;this.history=earlierMessages();
   this.canUse=canUse;this.onEdit=onEdit;this.onAppChange=onAppChange;this.onMusic=onMusic;this.manualHTML=manualHTML;this.homePage=0;this.flash=true;this.musicPlaying=false;this.notes=[];this.objective='';this.hint='';this.photoFlashTimer=0;this.editing=false;this.preview=false;this.onPresentationChange=()=>{};
   try{this.layout=readHUD(window.localStorage);}catch{this.layout={...DEFAULT_HUD};}
@@ -46,9 +47,13 @@ export class PhoneUI{
    if(e.target.closest('.phone-notice')){onEquip('phone',false);this.show('messages');return;}
    if(performance.now()<suppressUntil&&this.app==='home'){e.preventDefault();return;}
    const dot=e.target.closest('button[data-home-page]');if(dot){this.changePage(Number(dot.dataset.homePage));return;}
-   const model=e.target.closest('[data-emy-model]');
+   const previewAction=e.target.closest('[data-emy-preview]')?.dataset.emyPreview;
+   if(previewAction){if(previewAction==='full')this.fullEmy(true);if(previewAction==='back')this.fullEmy(false);if(previewAction==='reset')this.emyViewer?.reset();if(previewAction==='plus')this.emyViewer?.adjustZoom(1.2);if(previewAction==='minus')this.emyViewer?.adjustZoom(1/1.2);return;}
+   const draft=e.target.closest('[data-emy-model]');
+   if(draft&&this.app==='emy'&&this.open){if(!this.emyBusy){this.emyDraft=draft.dataset.emyModel;this.emyStatus='';this.last='';this.update(this.events,0);}return;}
+   const model=e.target.closest('[data-emy-apply]');
    if(model&&this.app==='emy'&&this.open){
-    const id=model.dataset.emyModel;
+    const id=this.emyDraft;
     if(this.emyBusy||id===this.emyModel||!canUse())return;
     this.emyBusy=true;this.emyStatus='Cargando modelo…';this.last='';if(this.events)this.update(this.events,0);
     void Promise.resolve().then(()=>onEmyModel(id)).then(()=>{this.emyModel=id;this.emyStatus='Modelo aplicado ♡';}).catch(error=>{console.warn('Emy model selector',error);this.emyStatus='No se pudo cambiar. Se conserva el anterior.';}).finally(()=>{this.emyBusy=false;this.last='';if(this.events&&this.host.isConnected)this.update(this.events,0);});
@@ -105,6 +110,18 @@ export class PhoneUI{
   }
   if(kind!=='phone')this.close();
  }
+ revealEquipment(dir){
+  const slots=this.visibleSlots().filter(b=>!b.disabled),i=slots.findIndex(b=>b.dataset.equip===this.selectedEquipment);
+  if(i<0)return;
+  if(!this.carousel){this.carousel=document.createElement('div');this.carousel.className='pad-equipment-carousel';this.carousel.setAttribute('aria-hidden','true');this.root.append(this.carousel);}
+  this.carousel.replaceChildren();
+  const track=document.createElement('div');track.className='pad-equipment-track';
+  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('svg')||source.querySelector('span');if(icon)item.append(icon.cloneNode(true));else item.textContent=(source.getAttribute('aria-label')||'?').slice(0,1);track.append(item);}
+  const name=document.createElement('small');name.textContent=slots[i].title||slots[i].getAttribute('aria-label')||'';
+  this.carousel.append(track,name);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
+  if(this.motionAllowed())track.animate([{transform:'translateX('+dir*12+'px)',opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:180,easing:'ease-out'});
+  this.equipmentRevealTimer=setTimeout(()=>this.root.classList.remove('house-equipment-reveal'),1500);
+ }
  visibleSlots(){return [...this.nav.querySelectorAll('[data-equip]:not([hidden])')];}
  setInventory(inventory){
   const available={'master-key':inventory.masterKey,screwdriver:inventory.screwdriver,flashlight:inventory.torch,phone:true,key:inventory.key,'red-key':inventory.redKey,paper:!!inventory.pendingNote||inventory.notes.length>0,rc:!!inventory.rc};
@@ -124,14 +141,15 @@ export class PhoneUI{
  }
  show(app='home'){
   if(!this.canUse()||this.editing||this.open)return;
-  this.open=true;this.root.classList.add('house-phone-open');this.app=app;this.selectedPhoto=null;this.last='';this.previousFocus=document.activeElement;this.syncAppMode();
+  this.open=true;this.root.classList.add('house-phone-open');this.app=app;if(app==='emy')this.emyDraft=this.emyModel;this.selectedPhoto=null;this.last='';this.previousFocus=document.activeElement;this.syncAppMode();
   this.host.querySelector('.phone-screen').hidden=false;
   if(this.events)this.update(this.events,0);
   this.host.querySelector('[data-app=close]').focus();this.onPresentationChange();
  }
- get canWalk(){return this.open&&!['settings','snake'].includes(this.app);}
+ get canWalk(){return this.open&&!['settings','snake','emy'].includes(this.app);}
  syncAppMode(){this.root.classList.toggle('house-phone-walk',this.canWalk);this.host.querySelector('.phone-screen').setAttribute('aria-modal',String(!this.canWalk));this.root.classList.toggle('house-phone-camera',this.open&&this.app==='camera');this.onAppChange(this.open?this.app:null);}
  setApp(app){
+  if(this.app==='emy'&&app!=='emy')this.disposeEmy();if(app==='emy'&&this.app!=='emy')this.emyDraft=this.emyModel;
   const shell=this.host.querySelector('.phone-shell'),turn=this.open&&(this.app==='camera')!==(app==='camera');
   if(turn)this.rotation?.cancel();
   const before=turn?shell.getBoundingClientRect():null;
@@ -151,7 +169,7 @@ export class PhoneUI{
   ],{duration:320,easing:'cubic-bezier(.22,.7,.3,1)'});
  }
  changePage(page){this.homePage=Math.max(0,Math.min(PHONE_PAGES.length-1,page));this.last='';if(this.events)this.update(this.events,0);}
- close(){this.rotation?.cancel();if(this.settings){this.settings.open=false;this.settings.hidden=true;}const wasOpen=this.open;this.open=false;this.root.classList.remove('house-phone-open');if(wasOpen)this.syncAppMode();this.host.querySelector('.phone-screen').hidden=true;if(wasOpen&&this.previousFocus?.isConnected)this.previousFocus.focus({preventScroll:true});if(wasOpen)this.onPresentationChange();}
+ close(){this.disposeEmy();this.rotation?.cancel();if(this.settings){this.settings.open=false;this.settings.hidden=true;}const wasOpen=this.open;this.open=false;this.root.classList.remove('house-phone-open');if(wasOpen)this.syncAppMode();this.host.querySelector('.phone-screen').hidden=true;if(wasOpen&&this.previousFocus?.isConnected)this.previousFocus.focus({preventScroll:true});if(wasOpen)this.onPresentationChange();}
  resetSnake(){this.snake=[[4,6],[3,6],[2,6]];this.food=[9,6];this.direction=[1,0];this.pending=[1,0];this.clock=0;this.score=0;this.dead=false;}
  turn(index){const d=[[0,-1],[1,0],[0,1],[-1,0]][index];if(d[0]!==-this.direction[0]||d[1]!==-this.direction[1])this.pending=d;}
  key(key){const n={ArrowUp:0,w:0,ArrowRight:1,d:1,ArrowDown:2,s:2,ArrowLeft:3,a:3}[key];if(this.open&&this.app==='snake'&&n!==undefined)this.turn(n);}
@@ -200,7 +218,7 @@ export class PhoneUI{
   // controls while a player is pressing them. The unread dots update in
   // place, independently of the page and the actual app grid.
   const stamp=this.app==='home'?'home|'+this.homePage:
-   [this.app,this.homePage,events.messages.length,events.replyAt!==null,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
+   [this.app,this.homePage,events.messages.length,events.replyAt!==null,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyDraft+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
   if(stamp!==this.last){this.last=stamp;this.renderApp(events,unread);this.homeUnread=unread;}
   if(this.app==='home'&&this.homeUnread!==unread){
    for(const icon of this.host.querySelectorAll('.phone-app-icon.messages')){
@@ -239,7 +257,10 @@ export class PhoneUI{
   if(this.app==='camera')main.innerHTML=`<div class="phone-camera-view"><canvas width="480" height="270" aria-label="Visor de la casa"></canvas><div class="phone-camera-grid" aria-hidden="true"></div></div><div class="phone-camera-actions"><button data-app="photos" aria-label="Abrir Fotos">${this.photoCount?`<img src="${this.gallery[0].url}" alt="">`:'▧'}</button><button data-photo="take" aria-label="Fotografiar la casa"></button><button data-photo="flash" aria-label="Flash" aria-pressed="${this.flash}">${this.flash?'⚡':'⚡̸'}</button></div><small class="phone-camera-mode">FOTO · 16:9</small>`;
   if(this.app==='journal')main.innerHTML=phoneJournal(this.notes,this.objective);
   if(this.app==='manual')main.innerHTML=this.manualHTML();
-  if(this.app==='emy')main.innerHTML='<div class="phone-emy-models"><p>Elige cómo se ve tu compañera. Sus habilidades y tu partida no cambian.</p>'+EMY_MODELS.map(m=>'<button type="button" data-emy-model="'+m.id+'" aria-label="'+m.label+'" aria-pressed="'+(this.emyModel===m.id)+'" '+(this.emyBusy?'disabled':'')+'><b>'+m.label+'</b><small>'+m.description+'</small><span aria-hidden="true">'+(this.emyModel===m.id?'✓':'○')+'</span></button>').join('')+'<p role="status" aria-live="polite">'+this.emyStatus+'</p></div>';
+  if(this.app==='emy'){
+   main.innerHTML='<div class="phone-emy-models emy-gallery"><div class="emy-preview-slot"></div><button data-emy-preview="full" aria-label="Ampliar modelo">⛶ Pantalla completa</button><div class="emy-model-options">'+EMY_MODELS.map(m=>'<button data-emy-model="'+m.id+'" aria-pressed="'+(this.emyDraft===m.id)+'" '+(this.emyBusy?'disabled':'')+'><b>'+m.label+'</b><small>'+(this.emyModel===m.id?'En uso':m.description)+'</small></button>').join('')+'</div><button data-emy-apply '+(this.emyBusy||this.emyDraft===this.emyModel?'disabled':'')+'>Aplicar modelo</button><p role="status" aria-live="polite">'+this.emyStatus+'</p></div>';
+   this.mountEmy(main.querySelector('.emy-preview-slot'));
+  }
   if(this.app==='music')main.innerHTML='<div class="phone-music"><div class="phone-album">♫</div><h2>Una melodía para Kitty</h2><p>Melodía original · caja musical</p><button data-phone-music aria-pressed="'+this.musicPlaying+'">'+(this.musicPlaying?'Ⅱ Pausar':'▶ Reproducir')+'</button></div>';
   if(['weather','clock','calendar','calculator','contacts','heart'].includes(this.app)){
    const descriptions={weather:'Noche tranquila · sin conexión meteorológica',clock:formatPhoneTime(),calendar:'Un día especial ♡',calculator:'Calculadora · vista decorativa',contacts:'Mi Luis ❤️ · Lois · Emy ♡',heart:'Cada recuerdo cuenta ♡'};
@@ -247,5 +268,20 @@ export class PhoneUI{
   }
   if(previous!==this.app)main.focus({preventScroll:true});
  }
- destroy(){clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
+ mountEmy(slot){
+  if(!this.emyCanvas){this.emyCanvas=document.createElement('canvas');this.emyCanvas.setAttribute('aria-label','Vista previa 3D de Emy');this.emyPreviewStatus=document.createElement('small');this.emyPreviewStatus.className='emy-preview-status';}
+  if(!this.emyFull)slot.append(this.emyCanvas,this.emyPreviewStatus);
+  if(!this.emyViewer){try{this.emyViewer=new EmyPreview(this.emyCanvas,s=>{if(this.emyPreviewStatus)this.emyPreviewStatus.textContent=s;});}catch(e){this.emyPreviewStatus.textContent='Vista previa no disponible';return;}}
+  if(this.emyPreviewId!==this.emyDraft){this.emyPreviewId=this.emyDraft;void this.emyViewer.select(this.emyDraft);}
+  this.emyViewer.request();
+ }
+ fullEmy(open){
+  if(open===this.emyFull||!this.emyViewer)return;
+  this.emyFull=open;
+  if(open){const panel=document.createElement('section');panel.className='emy-full-view';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Visor de Emy');panel.innerHTML='<header><button data-emy-preview="back">‹ Volver</button><b>Emy · Vista 3D</b><button data-emy-preview="reset">Restablecer</button></header><div class="emy-full-canvas"></div><footer><button data-emy-preview="minus">−</button><span>Arrastra para girar · pellizca para acercar</span><button data-emy-preview="plus">+</button></footer>';this.host.append(panel);this.root.classList.add('house-emy-full');this.emyPanel=panel;panel.querySelector('.emy-full-canvas').append(this.emyCanvas,this.emyPreviewStatus);panel.querySelector('button').focus();}
+  else{this.root.classList.remove('house-emy-full');this.host.querySelector('.emy-preview-slot')?.append(this.emyCanvas,this.emyPreviewStatus);this.emyPanel?.remove();this.emyPanel=null;this.host.querySelector('[data-emy-preview=full]')?.focus();}
+  this.onEdit();this.emyViewer.request();
+ }
+ disposeEmy(){const full=this.emyFull;this.emyFull=false;this.root.classList.remove('house-emy-full');this.emyPanel?.remove();this.emyPanel=null;this.emyViewer?.destroy();this.emyViewer=null;this.emyCanvas?.remove();this.emyCanvas=null;this.emyPreviewStatus?.remove();this.emyPreviewStatus=null;this.emyPreviewId=null;if(full)this.onEdit();}
+ destroy(){this.disposeEmy();this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
 }

@@ -597,3 +597,103 @@
 .phone-emy-models button span{grid-column:2;grid-row:1/3;font-size:18px}
 .phone-emy-models button[aria-pressed=true]{border-color:#a76eb1;background:#f3dfef}
 .phone-emy-models button:disabled{opacity:.65}
+
+/* Controller HUD: visual layer only, existing action dispatch stays intact. */
+#lab3d.house-gamepad:not(.house-hud-editing) .lab-buttons > button:not(#lab-interact){display:none!important}
+#lab3d.house-gamepad:not(.house-hud-editing) .lab-buttons{position:absolute;inset:0;pointer-events:none;display:block;background:none;border:0;box-shadow:none}
+#lab3d.house-gamepad:not(.house-hud-editing) #lab-interact{position:absolute;left:50%;top:calc(50% + 22px);bottom:auto;right:auto;transform:translateX(-50%);width:max-content;min-width:0;max-width:70%;min-height:0;height:auto;display:flex;flex-direction:row;align-items:center;gap:7px;padding:5px 9px;background:#17151bc9;border:0;border-radius:5px;box-shadow:none;color:#f7f0f5;pointer-events:none;font:500 12px system-ui}
+#lab3d.house-gamepad #lab-interact[hidden],#lab3d.house-gamepad #lab-interact:disabled{display:none!important}
+#lab3d.house-gamepad #lab-interact .house-action-icon{display:none}
+#lab3d.house-gamepad #lab-interact kbd{display:grid;place-items:center;width:19px;height:19px;border:1px solid #d5a4c8;border-radius:5px;color:#f2b8df;background:none;font:600 16px/1 system-ui}
+#lab3d.house-gamepad #lab-interact small{font:500 12px/1.2 system-ui;white-space:normal}
+#lab3d.house-gamepad:not(.house-hud-editing) .house-hotbar{opacity:0;pointer-events:none;transition:opacity .2s ease}
+#lab3d.house-gamepad.house-equipment-reveal .house-hotbar,#lab3d.house-gamepad.house-phone-open .house-hotbar{opacity:1}
+#lab3d.house-gamepad .house-rc-actions{display:none}
+#lab3d.house-gamepad .lab-cross:not(.lab-target){opacity:.22}
+#lab3d.house-gamepad [data-pad-selected=true]{outline:2px solid #f2d4e7!important;outline-offset:2px;box-shadow:none!important}
+@media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .house-hotbar{transition:none}}
+
+/* Approved controller-only visual vocabulary. */
+#lab3d .pad-equipment-carousel{display:none}
+#lab3d.house-gamepad:not(.house-hud-editing) .house-hotbar{visibility:hidden!important}
+#lab3d.house-gamepad.house-equipment-reveal:not(.house-phone-open):not(.house-rc-driving):not(.house-hud-editing) .pad-equipment-carousel{display:flex;position:absolute;z-index:23;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#f3e5ef;font:10px system-ui}
+#lab3d .pad-equipment-track{display:flex;align-items:center;gap:5px}
+#lab3d .pad-equipment-item{width:26px;height:26px;border:1px solid #aaa0aa66;border-radius:5px;background:#241e28bb;display:grid;place-items:center;opacity:.5}
+#lab3d .pad-equipment-item.active{width:36px;height:36px;opacity:1;border-color:#e7bed5;background:#4a3544e0}
+#lab3d .pad-equipment-item svg{width:18px;height:18px}
+#lab3d.house-gamepad:not(.house-hud-editing) #lab-interact{left:auto;top:auto;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));transform:none;background:#17151b99;border-radius:0;border-bottom:1px solid #e2b9d1;padding:5px 2px}
+#lab3d.house-gamepad [data-pad-selected=true]{outline:1px solid #e8c9dc!important;outline-offset:2px;box-shadow:inset 0 0 0 100px #eac1dc16!important}
+#lab3d.house-gamepad .house-emy-menu{width:min(240px,48vw);padding:10px;gap:5px;background:#211b26ed;border:1px solid #cda8bd77;border-radius:8px}
+#lab3d.house-gamepad .house-emy-menu .emy-card{min-height:36px;padding:6px 9px;border-radius:4px;background:#302833}
+#lab3d.house-gamepad .house-emy-menu .emy-card span{font-size:10px}
+#lab3d.house-gamepad .house-rc-display{border-radius:3px;background:#17151bd9;border:1px solid #aeb3b166;font-variant-numeric:tabular-nums}
+#lab3d.house-gamepad .house-rc-display strong{letter-spacing:.12em;text-transform:uppercase}
+#lab3d.house-gamepad.house-threat::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;box-shadow:inset 0 0 42px 10px #100b16a0}
+
+/* Controller pause panel and contextual secondary actions. */
+#lab3d.house-gamepad .lab-dialog:has(.pad-pause-panel){justify-content:flex-start;align-items:stretch;background:linear-gradient(90deg,#17131de8,#17131d25 65%,transparent)}
+#lab3d.house-gamepad .pad-pause-panel{width:min(280px,48vw);max-height:100%;margin:0;padding:clamp(12px,3vw,30px);border:0;border-right:1px solid #d8b4ce55;border-radius:0;background:#201a25ed;color:#f3e7ef;box-shadow:none;text-align:left;overflow:auto}
+#lab3d.house-gamepad .pad-pause-panel h2{color:#f3e7ef;text-align:left}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-mark{display:none}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+#lab3d.house-gamepad .pad-pause-panel .lab-paper-actions button{background:#ffffff0b;color:#f3e7ef;border:1px solid #ffffff20;border-radius:4px;box-shadow:none;text-align:left}
+#lab3d.house-gamepad #lois-talk:not([hidden]){font-size:0;pointer-events:none}
+#lab3d.house-gamepad #lois-talk:not([hidden])::after{content:'□ Hablar con Louis';font:500 12px system-ui}
+#lab3d.house-gamepad.pad-can-peek .lab-buttons::after{content:'L2 · Mantener para asomarse';position:absolute;bottom:44px;right:max(16px,env(safe-area-inset-right));color:#f0e6ed;font:500 11px system-ui;text-shadow:0 1px 3px #000}
+#lab3d.house-gamepad .phone-screen [data-pad-selected=true]{outline:2px solid #f5d6e9!important;outline-offset:2px;box-shadow:0 0 0 3px #5c3c5555!important}
+
+#lab3d.house-gamepad:is(.house-finale-shot,.house-finale-reunion,.house-finale-run,.lab-intro-active) .pad-equipment-carousel,#lab3d.house-gamepad:has(.lab-dialog:not(.lab-hidden)) .pad-equipment-carousel,#lab3d.house-gamepad:has(.house-emy-menu:not([hidden]),.house-emy-map:not([hidden])) .pad-equipment-carousel{display:none!important}
+#lab3d.house-gamepad .house-emy-menu .emy-close{display:none}
+#lab3d.house-gamepad .house-emy-menu::after{content:'✕ Elegir   ·   ○ Volver';font:500 10px system-ui;color:#d8c4d2;text-align:right;padding:5px 2px 0}
+#lab3d.house-gamepad .house-emy-menu .emy-card[data-pad-selected=true]{background:#493847}
+#lab3d.house-gamepad .pad-equipment-item svg{color:#f0dfe4}
+
+/* I02: live RC telemetry, controller-only. No real recording is started. */
+#lab3d .pad-rc-record,#lab3d .pad-rc-signal{display:none}
+#lab3d.house-gamepad .house-rc-keys,#lab3d.house-gamepad .rc-live-dot{display:none}
+#lab3d.house-gamepad .house-rc-display .pad-rc-record{display:inline-flex;align-items:center;gap:4px;color:#f1dce3;font:600 10px system-ui;letter-spacing:.12em}
+#lab3d.house-gamepad .pad-rc-record i{width:6px;height:6px;border-radius:50%;background:#ff7d87;animation:pad-rc-pulse 1.6s ease-in-out infinite}
+@keyframes pad-rc-pulse{50%{opacity:.38}}
+#lab3d.house-gamepad .pad-rc-signal{display:flex;align-items:flex-end;gap:3px;height:12px}
+#lab3d.house-gamepad .pad-rc-signal i{display:block;width:4px;height:4px;background:#635d66}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(2){height:7px}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(3){height:10px}
+#lab3d.house-gamepad .pad-rc-signal i:nth-child(4){height:12px}
+#lab3d.house-gamepad .pad-rc-signal[data-bars="1"] i:nth-child(-n+1),#lab3d.house-gamepad .pad-rc-signal[data-bars="2"] i:nth-child(-n+2),#lab3d.house-gamepad .pad-rc-signal[data-bars="3"] i:nth-child(-n+3),#lab3d.house-gamepad .pad-rc-signal[data-bars="4"] i{background:#b9d1c7}
+#lab3d.house-gamepad.house-rc-driving .house-rc-hud::before{content:'';position:absolute;inset:12px;pointer-events:none;background:linear-gradient(#e4d3de66,#e4d3de66) left top/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left top/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right top/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right top/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left bottom/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) left bottom/1px 18px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right bottom/18px 1px no-repeat,linear-gradient(#e4d3de66,#e4d3de66) right bottom/1px 18px no-repeat}
+#lab3d.house-gamepad .house-emy-map .mini-tools,#lab3d.house-gamepad .house-emy-map .emy-map-nav [data-act="emy:close"]{display:none}
+#lab3d.house-gamepad .house-emy-map .house-emy-intro,#lab3d.house-gamepad .house-emy-map-board-title span{font-size:0}
+#lab3d.house-gamepad .house-emy-map .house-emy-intro::after{content:'L1/R1 Piso · R Girar · L2/R2 Zoom · ✕ Elegir · ○ Volver';font:500 10px system-ui;color:#d8c4d2}
+#lab3d.house-gamepad .house-emy-map-board-title span::after{content:'R · Girar';font:500 10px system-ui}
+@media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .pad-rc-record i{animation:none}}
+
+#lab3d .emy-gallery{padding:0;gap:5px}
+#lab3d .emy-gallery .emy-preview-slot{position:relative;min-height:86px;height:clamp(86px,20dvh,160px);background:#515459;border-radius:9px;overflow:hidden}
+#lab3d .emy-gallery canvas,#lab3d .emy-full-view canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;border-radius:0}
+#lab3d .emy-gallery .emy-model-options{display:flex;flex-direction:column;gap:4px}
+#lab3d .emy-gallery .emy-model-options button{display:flex;flex-direction:column;align-items:flex-start;min-height:34px;padding:5px 7px}
+#lab3d .emy-gallery [data-emy-apply]{background:#a76eb1;color:white;display:block;text-align:center;min-height:34px}
+#lab3d .emy-gallery [data-emy-preview=full]{display:block;min-height:28px;text-align:center}
+#lab3d .emy-preview-status{position:absolute;bottom:5px;left:5px;right:5px;text-align:center;color:white;font:11px system-ui;pointer-events:none}
+#lab3d .emy-full-view{position:absolute;inset:0;z-index:1000;background:#515459;color:#fff;display:flex;flex-direction:column;pointer-events:auto;touch-action:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#lab3d .emy-full-view header,#lab3d .emy-full-view footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;font:13px system-ui;background:#292b30}
+#lab3d .emy-full-view button{background:#454850;color:white;border:1px solid #777;border-radius:9px;min-height:40px;min-width:44px;padding:6px 12px}
+#lab3d .emy-full-canvas{position:relative;flex:1;min-height:0}
+#lab3d.house-emy-full .house-equipment{z-index:1000}
+#lab3d.house-emy-full .phone-screen{visibility:hidden;pointer-events:none}
+#lab3d.house-gamepad .emy-full-view footer span{font-size:0}
+#lab3d.house-gamepad .emy-full-view footer span::after{content:'R Girar · L2/R2 Zoom · △ Restablecer · ○ Volver';font:12px system-ui}
+#lab3d.house-gamepad .emy-gallery [data-emy-preview=full]::after{content:' · R Girar / L2-R2 Zoom';font-size:9px}
+
+#lab3d .pad-emy-portrait{display:none}
+#lab3d.house-gamepad .house-emy-menu:not([hidden]){display:grid;width:min(375px,75vw);grid-template-columns:minmax(68px,32%) minmax(0,1fr);grid-template-rows:auto repeat(4,auto) auto;gap:5px 9px}
+#lab3d.house-gamepad .house-emy-menu>header{grid-column:2;grid-row:1}
+#lab3d.house-gamepad .house-emy-menu>.emy-card{grid-column:2}
+#lab3d.house-gamepad .pad-emy-portrait{grid-column:1;grid-row:1/6;display:flex;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:5px;background:#332b37;border:1px solid #b9a0b744;border-radius:5px;overflow:hidden}
+#lab3d.house-gamepad .pad-emy-portrait canvas{width:100%;height:clamp(70px,25vh,132px);object-fit:contain;pointer-events:none}
+#lab3d.house-gamepad .pad-emy-portrait small{font:500 11px system-ui;color:#ead4e3}
+#lab3d.house-gamepad .house-emy-menu::after{grid-column:2}
+#lab3d.house-gamepad #lois-talk:not([hidden])::after{content:'↓ Hablar con Louis'}
+#lab3d.house-gamepad .pad-pause-panel{animation:pad-panel-enter .16s ease-out}
+@keyframes pad-panel-enter{from{transform:translateX(-12px);opacity:.6}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .pad-pause-panel{animation:none}}

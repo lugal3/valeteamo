@@ -19,7 +19,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   // simulated input until the actual gamepad polling loop observes it;
   // do not dispatch DOM clicks or bypass the production menu controller.
   const sampled=async change=>{
-   const epoch=await page.evaluate(change=>{if(change.button!==undefined)window.testPad.buttons[change.button]={pressed:change.down,value:Number(change.down)};else window.testPad.axes[0]=change.axis;return ++window.padEpoch;},change);
+   const epoch=await page.evaluate(change=>{if(change.button!==undefined)window.testPad.buttons[change.button]={pressed:change.down,value:Number(change.down)};else window.testPad.axes[change.axisIndex??0]=change.axis;return ++window.padEpoch;},change);
    await page.waitForFunction(epoch=>window.padSeen===epoch,epoch,{timeout:15000});
   };
   const press=async i=>{await sampled({button:i,down:true});await sampled({button:i,down:false});};
@@ -30,19 +30,45 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert((await page.evaluate(()=>window.__rescueHouse.snapshot())).paused);
   await press(1);
   await page.waitForFunction(()=>!window.__rescueHouse.snapshot().paused).catch(async e=>{console.error('PAD_CLOSE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({mode:document.querySelector('#lab3d').dataset.inputMode,dialog:document.querySelector('#lab-dialog').innerText,seen:window.padSeen,epoch:window.padEpoch,snapshot:window.__rescueHouse.snapshot()}))));throw e;});
-  const strip=await page.evaluate(()=>{const e=document.querySelector('#lab-focus'),r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,text:e.textContent};});
-  assert(strip.text&&strip.top>innerHeightFallback()*.65&&strip.bottom<=390&&strip.height<60,'compact bottom strip '+JSON.stringify(strip));
-  function innerHeightFallback(){return 390;}
+  const hud=await page.evaluate(()=>{const root=document.querySelector('#lab3d'),strip=document.querySelector('#lab-focus'),hotbar=root.querySelector('.house-hotbar');return {mode:root.dataset.inputMode,stripHidden:!strip.textContent.trim(),hotbarHidden:getComputedStyle(hotbar).visibility==='hidden',canvasCount:root.querySelectorAll('canvas').length};});
+  assert.equal(hud.mode,'gamepad');
+  assert(hud.stripHidden&&hud.hotbarHidden,'controller idle HUD is immersive '+JSON.stringify(hud));
+  assert.equal(hud.canvasCount,1,'portrait allocates no canvas outside its dialog');
   await press(5);
   await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='phone');
+  await page.waitForFunction(()=>{const e=document.querySelector('.pad-equipment-carousel');return e&&getComputedStyle(e).display!=='none'&&e.querySelectorAll('.pad-equipment-item.active').length===1;});
+  await page.waitForFunction(()=>!document.querySelector('#lab3d').classList.contains('house-equipment-reveal'),null,{timeout:7000});
   await press(3);
   await page.waitForFunction(()=>window.__rescueHouse.story().phoneOpen&&!!document.querySelector('.phone-screen main [data-pad-selected=true]'));
   const first=await page.evaluate(()=>document.activeElement.getAttribute('data-app'));
   await sampled({axis:.95});await sampled({axis:0});
   const after=await page.evaluate(()=>document.activeElement.getAttribute('data-app'));
   assert(first&&after&&first!==after,'phone stick changes visual selection');
+  // Navigate the new viewer using only synthetic standard-pad input.
+  await press(5);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-app=weather]'));
+  await press(13);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-app=emy]'));
+  await press(0);
+  await page.waitForFunction(()=>window.__rescueHouse.emyViewer()?.ready&&document.activeElement.matches('[data-emy-preview=full]'));
+  await press(0);
+  await page.waitForFunction(()=>window.__rescueHouse.emyViewer()?.full&&document.activeElement.matches('[data-emy-preview=back]'));
+  const initialView=await page.evaluate(()=>window.__rescueHouse.emyViewer());
+  await sampled({axisIndex:2,axis:.95});await sampled({axisIndex:2,axis:0});
+  await press(7);
+  const moved=await page.evaluate(()=>window.__rescueHouse.emyViewer());
+  assert(Math.abs(moved.yaw-initialView.yaw)>.001,'right stick rotates real viewer');
+  assert(moved.zoom>initialView.zoom,'right trigger zooms real viewer');
+  await press(3);
+  await page.waitForFunction(()=>Math.abs(window.__rescueHouse.emyViewer().yaw-.65)<.001&&window.__rescueHouse.emyViewer().zoom===1);
+  await press(1);
+  await page.waitForFunction(()=>!window.__rescueHouse.emyViewer()?.full&&document.activeElement.matches('[data-emy-preview=full]'));
+  await press(1);
+  await page.waitForFunction(()=>!window.__rescueHouse.emyViewer()&&!!document.querySelector('.phone-apps'));
   await press(1);
   await page.waitForFunction(()=>!window.__rescueHouse.story().phoneOpen);
+  assert.equal(await page.locator('#lab3d canvas').count(),1,'viewer disposes its extra WebGL canvas');
+  console.log('PASS gamepad Emy viewer open, orbit, zoom, reset, return and resource cleanup');
   // Verify spatial focus, disabled buttons, repeat timing, and restoration
   // after a real DOM reconstruction independently of frame/render timing.
   const results=await page.evaluate(async()=>{

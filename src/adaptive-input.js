@@ -49,6 +49,16 @@ export function createInputSession(root,onMode=()=>{}){
   if(sample.pressed.some(Boolean)||Math.hypot(sample.moveX,sample.moveY)>.22||Math.hypot(sample.aimX,sample.aimY)>.22)switchMode('gamepad');
   return mode==='gamepad'?sample:EMPTY_PAD;
  }
+ // Standard Gamepad vibration is optional; unsupported devices remain silent.
+ function rumble(pattern){
+  if(mode!=='gamepad'||document.hidden||!document.hasFocus())return false;
+  const pad=pads().find(p=>p.index===index),actuator=pad?.vibrationActuator;
+  if(!actuator?.playEffect)return false;
+  if(!pattern){try{Promise.resolve(actuator.reset?.()).catch(()=>{});return true;}catch{return false;}}
+  const duration=Math.min(350,Array.isArray(pattern)?pattern.reduce((n,v)=>n+v,0):Number(pattern)||0);
+  if(duration<=0)return false;
+  try{Promise.resolve(actuator.playEffect('dual-rumble',{duration,startDelay:0,strongMagnitude:duration>100?.32:.12,weakMagnitude:duration>100?.48:.25})).catch(()=>{});return true;}catch{return false;}
+ }
  function calibrate(){
   if(calibration)return;
   reset();
@@ -68,7 +78,7 @@ export function createInputSession(root,onMode=()=>{}){
    if(step===21){const p=pads().find(p=>p.index===chosen.index&&p.id===chosen.id),record={axes,buttons};
     if(validPadProfile(record,p)){profiles.set(p.id,record);try{localStorage.setItem(profileKey(p.id),JSON.stringify(record));}catch{}index=null;switchMode('gamepad');close();}else{status.textContent='No se pudo validar el perfil. Cancela y vuelve a intentarlo.';cancelAnimationFrame(raf);}return;}
    progress.textContent=(step+1)+' / 21';
-   status.textContent='Suelta el mando. Después '+(step<4?'mueve '+axisNames[step]:'pulsa '+names[step-4])+'.';
+   status.textContent='Suelta el mando. Después '+(step<4?'mueve '+axisNames[step]:'pulsa '+names[step-4])+'.'+(step>=4&&buttons[1]!==null?' · Círculo: cancelar.':'')+(step>=4&&!required.has(step-4)&&buttons[0]!==null?' · X: omitir.':'');
    skip.hidden=step<4||required.has(step-4);
   }
   skip.onclick=()=>{if(step>=4&&!required.has(step-4))next();};
@@ -83,11 +93,11 @@ export function createInputSession(root,onMode=()=>{}){
    if(!armed){if(!neutral){neutralSince=0;return;}if(!neutralSince)neutralSince=now;if(now-neutralSince<220)return;armed=true;}
    if(step<4){let best=-1;for(let i=0;i<values.length;i++)if(!axes.some(a=>a.index===i)&&Math.abs(values[i])>.65&&(best<0||Math.abs(values[i])>Math.abs(values[best])))best=i;
     if(best>=0){axes.push({index:best,sign:Math.sign(values[best]),center:centers[best]});next();}}
-   else{const pressed=down.findIndex((b,i)=>b&&!buttons.includes(i));if(pressed>=0){buttons[step-4]=pressed;next();}}
+   else{if(buttons[1]!==null&&down[buttons[1]]){close();return;}if(!required.has(step-4)&&buttons[0]!==null&&down[buttons[0]]){next();return;}const pressed=down.findIndex((b,i)=>b&&!buttons.includes(i));if(pressed>=0){buttons[step-4]=pressed;next();}}
   };
   raf=requestAnimationFrame(frame);
  }
- return {get calibrating(){return !!calibration;},calibrate,get mode(){return mode;},poll,reset,diagnostic:()=>pads().map(p=>({id:p.id,mapping:p.mapping||'sin mapeo estándar',axes:Array.from(p.axes).map(n=>Math.round(n*100)/100),buttons:p.buttons.map((b,i)=>b.pressed?i:null).filter(n=>n!==null)})),destroy(){calibration?.close();controller.abort();delete root.dataset.inputMode;}};
+ return {get calibrating(){return !!calibration;},calibrate,get mode(){return mode;},poll,reset,rumble,diagnostic:()=>pads().map(p=>({id:p.id,mapping:p.mapping||'sin mapeo estándar',axes:Array.from(p.axes).map(n=>Math.round(n*100)/100),buttons:p.buttons.map((b,i)=>b.pressed?i:null).filter(n=>n!==null)})),destroy(){calibration?.close();controller.abort();delete root.dataset.inputMode;}};
 }
 export function visibleButtons(root){return Array.from(root.querySelectorAll('button:not(:disabled),[role="button"]:not([aria-disabled="true"])')).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!el.closest('[hidden]'));}
 export function padMenu(root,pad){

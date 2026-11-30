@@ -60,6 +60,6 @@ export function removeVentCover(vent,reduced,equipped){
  if(reduced)poseVentCover(vent,1);
  return true;
 }
-export function advanceVentCover(vent,dt){
- if(vent.unlatched&&vent.coverAmount<1)poseVentCover(vent,Math.min(1,vent.coverAmount+dt/3.4));
+export function advanceVentCover(vent,dt,reduced=false){
+ if(vent.unlatched&&vent.coverAmount<1)poseVentCover(vent,reduced?1:Math.min(1,vent.coverAmount+Math.max(0,dt)/3.4));
 }

@@ -1,3 +1,4 @@
+import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
@@ -118,7 +119,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <div class="house-emy-wave" id="house-emy-wave" hidden aria-hidden="true"></div>
  <div id="house-emy-name" class="house-emy-name" aria-hidden="true" hidden>Emy ♡</div>
  <div class="house-emy-menu" id="house-emy-menu" hidden role="dialog" aria-modal="true" aria-label="Acciones de Emy">
-  <header><strong>Emy ♡</strong><span>Tu pequeña compañera</span><button data-act="emy:close" class="emy-close" aria-label="Cerrar acciones de Emy">✕</button></header>
+  <div class="pad-emy-portrait" aria-hidden="true"><small>Emy ♡</small></div><header><strong>Emy ♡</strong><span>Tu pequeña compañera</span><button data-act="emy:close" class="emy-close" aria-label="Cerrar acciones de Emy">✕</button></header>
   <button class="emy-card pet" data-act="emy:pet"><i aria-hidden="true">♡</i><b>Acariciar</b><span>Dale un poquito de cariño ♡</span></button>
   <button class="emy-card stay" id="house-emy-stay" data-act="emy:stay" aria-pressed="false"><i id="house-emy-stay-icon" aria-hidden="true">Ⅱ</i><b id="house-emy-stay-title">Quédate aquí</b><span id="house-emy-stay-copy">Emy esperará en este lugar</span></button>
   <button class="emy-card scan" data-act="emy:scan"><i aria-hidden="true">◎</i><b>Escaneo</b><span>Detecta amenazas cercanas</span><small id="house-emy-scan-cd" hidden></small></button>
@@ -198,7 +199,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  </div>
  <div class="house-emotes" id="house-emotes" hidden role="group" aria-label="Emotes"><span>En el espejo · moverte cancela</span>${EMOTES.map(e=>`<button data-act="emote:${e.id}">${e.key} · ${e.label}</button>`).join('')}<button data-act="emote:stop">Detener</button></div>
  <div class="house-rc-hud" id="house-rc-hud" hidden role="group" aria-label="Tablet de control RC">
-  <div class="house-rc-display"><strong>Kitty RC <span class="rc-live-dot" aria-hidden="true">●</span></strong><span class="house-rc-keys">W/S acelerar · A/D girar</span><output id="house-rc-status" aria-live="off">Señal conectada</output><small id="house-rc-hint" class="house-control-hint"></small></div>
+  <div class="house-rc-display"><strong>Kitty RC <span class="rc-live-dot" aria-hidden="true">●</span><span class="pad-rc-record" aria-hidden="true"><i></i> REC</span></strong><div class="pad-rc-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="house-rc-keys">W/S acelerar · A/D girar</span><output id="house-rc-status" aria-live="off">Señal conectada</output><small id="house-rc-hint" class="house-control-hint"></small></div>
   <div class="house-rc-actions"><button data-act="rc:noise" aria-keyshortcuts="Q" aria-label="Tocar bocina del auto RC para atraer al secuestrador">📣 Bocina <kbd>Q</kbd></button><button data-act="rc:trap" id="rc-trap-button" aria-keyshortcuts="T" hidden>Cerrar escotilla <kbd>T</kbd></button><button data-act="rc:stop" aria-keyshortcuts="X Escape">Guardar <kbd>Esc</kbd></button></div>
  </div>
  <div class="house-rc-caption" id="house-rc-caption" hidden role="status"></div>
@@ -228,9 +229,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const recoveryVeil=document.createElement('div');recoveryVeil.className='house-recovery-veil';recoveryVeil.hidden=true;recoveryVeil.setAttribute('aria-hidden','true');root.append(recoveryVeil);
  function startRecoveryFade(){recoveryFadeLeft=reducedMotion.matches?0:.58;recoveryVeil.hidden=recoveryFadeLeft===0;recoveryVeil.style.opacity='1';}
  const peekButton=document.createElement('button');peekButton.type='button';peekButton.className='house-hide-peek';peekButton.hidden=true;peekButton.setAttribute('aria-keyshortcuts','V');peekButton.setAttribute('aria-label','Mantener para asomarse');peekButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 12Q12 1 22 12 12 23 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Asomarse</span><kbd>V</kbd>';root.querySelector('.lab-buttons').append(peekButton);
- let peekPointer=null,peekHeld=false,rcStaticLeft=0,pursuerCreakLeft=3.6;
+ let peekPointer=null,peekHeld=false,padPeekHeld=false,rcStaticLeft=0,pursuerCreakLeft=3.6;
  const rcStatic=document.createElement('div');rcStatic.className='house-rc-static';rcStatic.hidden=true;rcStatic.innerHTML='<i></i><strong>SEÑAL INTERRUMPIDA</strong>';rcStatic.setAttribute('role','status');root.append(rcStatic);
- const endPeek=()=>{const p=peekPointer;peekPointer=null;peekHeld=false;if(p!==null)releaseCapture(peekButton,p);};
+ const endPeek=()=>{const p=peekPointer;peekPointer=null;peekHeld=false;padPeekHeld=false;if(p!==null)releaseCapture(peekButton,p);};
  peekButton.addEventListener('pointerdown',e=>{if(e.button!==0||peekButton.hidden||isPaused())return;e.preventDefault();peekPointer=e.pointerId;peekHeld=true;capture(peekButton,e.pointerId);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])peekButton.addEventListener(event,e=>{if(e.pointerId===peekPointer)endPeek();});
  function persistCheckpoint(value){if(!checkpointStore)return false;const result=checkpointStore.save(value);if(result===true&&value){saveNoticeLeft=1.65;}return result===true;}
@@ -269,14 +270,14 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const cameraSettings=(()=>{try{return readCameraSettings(window.localStorage)}catch{return {...DEFAULT_CAMERA_SETTINGS}}})();
  const options={...cameraSettings,bob:cameraSettings.bob??!motionMedia.matches,quality:'medium',qualityMode:'fixed',difficulty:cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
  const reducedMotion={get matches(){return motionMedia.matches||options.motion===true;}};
- const haptics=createHaptics({vibrate:pattern=>navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
+ const haptics=createHaptics({vibrate:pattern=>padSession.mode==='gamepad'?padSession.rumble(pattern):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
  const points={ground:'Planta baja',upstairs:'Planta alta',sound:'Iluminación / sonido',interactions:'Interacciones',mirror:'Espejo del baño'};
  const say=(text,seconds=2.4)=>hudMessages.say(text,seconds);
  const caption=text=>{if(options.captions!==false)hudMessages.describeSound(text);};
  const isPortrait=()=>window.innerHeight>window.innerWidth;
  const captureRunning=()=>captureShot&&hasFocus&&!document.hidden&&!isPortrait()&&!contextLost;
- const isSuspended=()=>!ready||!!manual.active||paused||emyMenuOpen||!!modal||!!captureShot||phone.editing||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost;
+ const isSuspended=()=>!ready||!!manual.active||paused||emyMenuOpen||!!modal||!!captureShot||phone.editing||phone.emyFull||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost;
  const wakeShot=()=>events.phase==='lockdown'&&pursuer?.mode==='rising';
  const isPaused=()=>isSuspended()||!!cinematic||!!emyShot||!!poseTransition||events.phase==='car-preview'||wakeShot();
  const flashlightBeam=()=>!heldNoise&&s.flashlight&&batterySwap===null&&equipment==='flashlight'&&!s.hidden&&!s.lying&&!animator.performing&&!phone.open&&events.phase!=='arrival';
@@ -330,7 +331,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   closeInspection();closePiano();
   modal=title;dialog.classList.remove('lab-hidden');
   $('house-messages').hidden=true;
-  dialog.innerHTML=`<section class="lab-paper" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}"><div class="lab-paper-mark">✿ ♡ ✿</div><h2>${escapeHTML(title)}</h2><div class="lab-paper-body">${body}</div><div class="lab-paper-actions">${actions.map(([label,act])=>`<button data-act="${escapeHTML(act)}">${escapeHTML(label)}</button>`).join('')}</div></section>`;
+  dialog.innerHTML=`<section class="lab-paper${title==='Pausa'?' pad-pause-panel':''}" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}"><div class="lab-paper-mark">✿ ♡ ✿</div><h2>${escapeHTML(title)}</h2><div class="lab-paper-body">${body}</div><div class="lab-paper-actions">${actions.map(([label,act])=>`<button data-act="${escapeHTML(act)}">${escapeHTML(label)}</button>`).join('')}</div></section>`;
   releaseMouse();resetInput();sound.pause();dialog.querySelector('button')?.focus({preventScroll:true});
  }
  function showTrialStart(){
@@ -622,6 +623,16 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(target.id==='entrada'&&target.sealed&&events.phase==='escape'&&bag.masterKey)return 'master-key';
   if(target.kind==='piano'&&world.pianoSheet.taken&&!target.scorePlaced)return 'paper';
  }
+ let portraitViewer=null,portraitModel=null,portraitFailed=false,portraitLast=0;
+ function disposePortrait(){portraitViewer?.destroy();portraitViewer=null;portraitModel=null;portraitFailed=false;root.querySelector('.pad-emy-portrait canvas')?.remove();}
+ function syncPortrait(now){
+  const visible=padSession.mode==='gamepad'&&emyMenuOpen&&!$('house-emy-menu').hidden&&!manual.active&&!document.hidden&&hasFocus;
+  if(!visible){if(portraitViewer||portraitFailed)disposePortrait();return;}
+  if(portraitFailed)return;
+  if(!portraitViewer){try{const host=root.querySelector('.pad-emy-portrait'),portrait=document.createElement('canvas');host.prepend(portrait);portraitViewer=new EmyPreview(portrait,status=>{const node=root.querySelector('.pad-emy-portrait');if(node)node.dataset.loading=String(!!status);});portraitViewer.yaw=.28;portraitViewer.pitch=-.08;}catch{portraitFailed=true;return;}}
+  if(portraitModel!==selectedEmy.id){portraitModel=selectedEmy.id;void portraitViewer.select(portraitModel);}
+  if(!reducedMotion.matches&&now-portraitLast>=80){portraitLast=now;portraitViewer.yaw=.28+Math.sin(now*.0013)*.12;portraitViewer.pitch=-.08+Math.sin(now*.0017)*.035;portraitViewer.request();}
+ }
  function refreshEmyMenu(){
   for(const [act,id,left] of [['emy:scan','house-emy-scan-cd',emyAbilities.scanCooldown],['emy:map','house-emy-distract-cd',emyAbilities.distractCooldown]]){
    const badge=$(id),button=badge.closest('button');
@@ -641,7 +652,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function closeEmyMenu(){
   const backToPhone=mapReadOnly;mapReadOnly=false;mapPreview=null;mapReveal=false;
-  emyMenuOpen=false;$('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;clearMiniatureInput();
+  emyMenuOpen=false;$('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;disposePortrait();clearMiniatureInput();
   resetInput();if(!isSuspended())sound.resume();
   if(backToPhone&&ready&&!isSuspended()&&!s.hidden&&equipment==='phone'){phone.show('home');return;}
   // Return focus to the game action instead of retaining a hidden dialog card.
@@ -668,8 +679,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(o.kind==='vent'){
    if(!o.unlatched&&equipment!=='screwdriver'){say(s.inventory.screwdriver?'Equipa el destornillador para quitar los tornillos.':'La rejilla tiene cuatro tornillos. Revisa el cajón del escritorio.');return;}
    if(removeVentCover(o,reducedMotion.matches,equipment)){
-    equip('empty');
-    if(o.coverAmount===1){s.inventory.screwdriver=false;phone.setInventory(s.inventory);}
+    // Once the tool is committed to the grate, it is no longer selectable
+    // in the hotbar. Persist the same unlocked state in either motion mode.
+    equip('empty');s.inventory.screwdriver=false;phone.setInventory(s.inventory);
     play('latch',o);saveCheckpoint();return;
    }
    if(o.coverAmount<1)return;
@@ -1449,7 +1461,8 @@ function runAction(act,node){
   const showAction=!isSuspended()&&!cinematic&&!emyShot&&!phone.open&&!remoteInUse()&&!finalCutscene&&!wakeShot()&&!['arrival','car-preview','safe','failed'].includes(events.phase);
   const throwing=!!heldNoise&&!s.hidden&&!s.lying;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
-  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving);
+  const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
+  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -1465,7 +1478,7 @@ function runAction(act,node){
   if(interactButton.dataset.icon!==actionIcon){interactButton.dataset.icon=actionIcon;interactButton.querySelector('.house-action-icon').innerHTML=feedbackIcon(actionIcon);}
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
-  const focusLabel=padSession.mode==='gamepad'&&!isPaused()&&!remoteInUse()&&!phone.open&&$('house-emotes').hidden?'L Mover · R Mirar · □ Interactuar · ✕ Saltar · ○ Agachar · △ Usar · L1/R1 Equipo':'';
+  const focusLabel='';
   if($('lab-focus').textContent!==focusLabel)$('lab-focus').textContent=focusLabel;
   const remote=rc?.mode==='driving';
   const deploying=rc?.mode==='deploying';
@@ -1473,11 +1486,12 @@ function runAction(act,node){
   if(!remote)rcViewSmoothed=null;
   if(remote){
    const strength=rcSignalStrength(rc,s);rc.signal=strength;
-   const bars=Math.max(1,Math.ceil(strength*4));
+   const bars=Math.max(0,Math.min(4,Math.ceil(strength*4)));
+   const signalMeter=$('house-rc-hud').querySelector('.pad-rc-signal');if(signalMeter.dataset.bars!==String(bars))signalMeter.dataset.bars=String(bars);
    const status=(rc.noise>0?'📣 Señuelo · '+Math.ceil(rc.noise)+' s · ':'')+'Señal '+Math.round(strength*100)+'% · '+Math.round(Math.abs(rc.velocity)*10)/10+' m/s'+(rc.assist?' · Asistencia de túnel':'');
    if($('house-rc-status').dataset.bars!==String(bars))$('house-rc-status').dataset.bars=String(bars);
    if($('house-rc-status').textContent!==status)$('house-rc-status').textContent=status;
-   const help=padSession.mode==='gamepad'?'L · Conducir  ✕ · Bocina  △ · Escotilla  ○ · Guardar':rcControlHint(padSession.mode==='touch',rc.noise,canTrapPursuer(pursuer,world.hatch,rcTrap.armed));
+   const help=padSession.mode==='gamepad'?'L · Conducir  ✕ · Bocina'+(canTrapPursuer(pursuer,world.hatch,rcTrap.armed)?'  △ · Escotilla':'')+'  ○ · Guardar':rcControlHint(padSession.mode==='touch',rc.noise,canTrapPursuer(pursuer,world.hatch,rcTrap.armed));
    if($('house-rc-hint').textContent!==help)$('house-rc-hint').textContent=help;
    $('rc-trap-button').hidden=!canTrapPursuer(pursuer,world.hatch,rcTrap.armed);
    interactButton.hidden=true;
@@ -1533,15 +1547,20 @@ function runAction(act,node){
    default:return target.label||'Examinar';
   }
  }
+ let mapPadLast=0,viewerPadLast=0;
  function pollHousePad(){
   const pad=padSession.poll();padState=EMPTY_PAD;
-  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){houseMenu.clear();snakePad.reset();return;}
+  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){houseMenu.clear();snakePad.reset();if(padPeekHeld)endPeek();return;}
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
    if(pad.pressed[1]){houseMenu.clear();modalClose();return;}
    houseMenu.step(dialog,pad,{page:'piano',preferred:'[data-act^="piano:"]',confirm:false});
    if(pad.pressed[0]){const key=document.activeElement;if(key?.matches('[data-act^="piano:"]'))playPiano(Number(key.dataset.act.slice(6)));else if(dialog.contains(key))key.click();}return;
+  }
+  if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
+   if(phone.emyViewer){const now=performance.now(),ms=Math.min(65,Math.max(0,now-viewerPadLast));viewerPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08)phone.emyViewer.orbitBy(pad.aimX*ms*.0022,pad.aimY*ms*.0017);if(zoom)phone.emyViewer.adjustZoom(Math.exp(zoom*ms*.0015));}
+   if(phone.emyFull){if(pad.pressed[1]){houseMenu.clear();phone.fullEmy(false);return;}if(pad.pressed[3])phone.emyViewer?.reset();houseMenu.step(phone.emyPanel,pad,{page:'emy-full',preferred:'[data-emy-preview=back]'});return;}
   }
   if(phone.open&&phone.app==='snake'&&!modal&&!emyMenuOpen){
    houseMenu.clear();
@@ -1554,6 +1573,16 @@ function runAction(act,node){
   const emotesOpen=!$('house-emotes').hidden;
   if(modal||intro||emyMenuOpen||phone.open||phone.editing||$('lab-camera-settings').open||emotesOpen){
    const scope=modal||intro?dialog:emyMenuOpen?($('house-emy-map').hidden?$('house-emy-menu'):$('house-emy-map')):phone.editing?phone.host.querySelector(phone.preview?'.hud-preview-tools':'.hud-editor'):phone.open?phone.host.querySelector('.phone-screen'):emotesOpen?$('house-emotes'):$('lab-camera-settings');
+   if(modal==='Caja fuerte'&&activeSafe){
+    if(pad.pressed[2]){runAction('safe:back');return;}
+    if(pad.pressed[3]){runAction('safe:submit');return;}
+   }
+   if(phone.open&&!modal&&!emyMenuOpen&&!phone.editing&&phone.app==='home'&&(pad.pressed[4]||pad.pressed[5])){phone.changePage((phone.homePage+(pad.pressed[4]?-1:1)+2)%2);houseMenu.clear();return;}
+   if(scope===$('house-emy-map')){
+    if(pad.pressed[4]||pad.pressed[5]){const floor=((emyMapFloor+1+(pad.pressed[4]?-1:1)+3)%3)-1;emyMapSelected='';mapPreview=null;runAction('emy:floor:'+floor);houseMenu.clear();return;}
+    const now=performance.now(),elapsed=Math.min(65,Math.max(0,now-mapPadLast));
+    if(elapsed>=32){mapPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08||zoom){miniatureView=changeMiniatureView(miniatureView,{yaw:pad.aimX*elapsed*.0025,pitch:-pad.aimY*elapsed*.0016,zoom:Math.exp(zoom*elapsed*.0017)});scheduleMiniature();}}
+   }
    const page=modal||intro?String(modal||'intro'):emyMenuOpen?String(emyMapFloor):phone.editing?'editor':phone.open?phone.app+':'+phone.homePage:'';
    if(pad.pressed[1]){
     houseMenu.clear();
@@ -1566,25 +1595,27 @@ function runAction(act,node){
     return;
    }
    const preferred=scope===$('house-emy-menu')?'.emy-card':scope===$('house-emy-map')?'[aria-selected=true]':phone.open&&!emyMenuOpen&&!modal?'main button,#lab-camera-settings input,#lab-camera-settings select':'';
-   houseMenu.step(scope,pad,{page,preferred});return;
+   if(houseMenu.step(scope,pad,{page,preferred})){play('click',null,.12);if(options.haptics!==false)padSession.rumble([18]);}return;
   }
   houseMenu.clear();
   if(cinematic){if(pad.pressed[9])runAction('pause');return;}
   if(isPaused()||finalCutscene&&!finalCutscene.playable)return;
   if(pad.pressed[9]){togglePause();return;}
-  if(rc?.mode==='driving'){padState=pad;if(pad.pressed[0])runAction('rc:noise');if(pad.pressed[3])runAction('rc:trap');if(pad.pressed[1])runAction('rc:stop');return;}
+  if(rc?.mode==='driving'){padState=pad;if(pad.pressed[0])runAction('rc:noise');if(pad.pressed[3]&&canTrapPursuer(pursuer,world.hatch,rcTrap.armed))runAction('rc:trap');if(pad.pressed[1])runAction('rc:stop');return;}
   padState=pad;
-  if(pad.pressed[2])runAction('interact');
-  if(pad.pressed[1])runAction('crouch');
-  if(pad.pressed[0])runAction('hop');
-  if(pad.pressed[3])runAction('flash');
-  if(pad.pressed[7])runAction('noise:throw');
-  if(pad.pressed[8])runAction('bag');
-  if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden)runAction('emotes');
+  if(hidePeekSupported(s.hidden)){padPeekHeld=!!pad.buttons?.[6];peekHeld=padPeekHeld;}else if(padPeekHeld)endPeek();
+  if(pad.pressed[2]){if(!$('lois-talk').hidden&&!root.classList.contains('house-action-ready'))runAction('lois:talk');else runAction('interact');return;}
+  if(pad.pressed[13]&&!$('lois-talk').hidden){runAction('lois:talk');return;}
+  if(pad.pressed[1]){runAction('crouch');return;}
+  if(pad.pressed[0]){runAction('hop');return;}
+  if(pad.pressed[3]){runAction('flash');return;}
+  if(pad.pressed[7]){runAction('noise:throw');return;}
+  if(pad.pressed[8]){runAction('bag');return;}
+  if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){
    const slots=Array.from(phone.visibleSlots()).filter(b=>!b.disabled);
    const i=slots.findIndex(b=>b.dataset.equip===equipment);
-   if(slots.length&&!remoteInUse())equip(slots[(i+(pad.pressed[4]?-1:1)+slots.length)%slots.length].dataset.equip,true);
+   if(slots.length&&!remoteInUse()){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
   }
  }
  function doorActors(){
@@ -1946,7 +1977,7 @@ function runAction(act,node){
   if(now-lastPaint<limit-2)return;
   const shotDelta=Math.min(.1,Math.max(0,(now-last)/1000||0)),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
   if(!s||!renderer)return;
-  pollHousePad();
+  pollHousePad();syncPortrait(now);
   if(recoveryFadeLeft>0&&!isSuspended())recoveryFadeLeft=Math.max(0,recoveryFadeLeft-shotDelta);
   if(recoveryFadeLeft>0&&!reducedMotion.matches){recoveryVeil.hidden=false;recoveryVeil.style.opacity=String((recoveryFadeLeft/.58)**1.5);}else recoveryVeil.hidden=true;
   if(saveNoticeLeft>0&&!isSuspended()&&!cinematic&&!finalCutscene)saveNoticeLeft=Math.max(0,saveNoticeLeft-shotDelta);
@@ -1971,6 +2002,7 @@ function runAction(act,node){
    sound.sampleLoop('breathing',!isPaused()&&!phone.open?(near?'kitty-breath-fear':'kitty-breath-calm'):null,near?.085:.045);
   }else{s.hidePeek=0;s.hideBreath=0;sound.sampleLoop('breathing',null);}
   peekButton.setAttribute('aria-pressed',String(peekHeld));
+  root.classList.toggle('pad-can-peek',canPeek);
   if(rcStaticLeft>0&&!isSuspended())rcStaticLeft=Math.max(0,rcStaticLeft-shotDelta);
   rcStatic.hidden=rcStaticLeft<=0||isSuspended()||!!captureShot||!!finalCutscene;
   if(plushNoticeLeft>0&&!isSuspended()){plushNoticeLeft=Math.max(0,plushNoticeLeft-shotDelta);if(!plushNoticeLeft)$('house-plush-toast').hidden=true;}
@@ -1982,7 +2014,7 @@ function runAction(act,node){
   if(!lifeNoticeLeft)updateStory(shotDelta);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
-   advanceVentCover(world.studyVent,shotDelta);
+   advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
    if(world.studyVent.coverAmount===1&&s.inventory.screwdriver){
     s.inventory.screwdriver=false;
     if(equipment==='screwdriver')equip('empty');
@@ -2440,7 +2472,7 @@ function runAction(act,node){
    const takingPhoto=capturePhoto&&cameraMode;capturePhoto=false;
    const emyMemory=!phone.emyMemory&&!world.emy.hidden&&!reducedMotion.matches&&((emyShot&&emyShot.elapsed>1.25&&emyShot.elapsed<2.6)||(pet.reaction>1&&pet.reaction<2.4&&!phone.open&&!isSuspended()));
    const cameraFlash=takingPhoto&&phone.flash;
-   renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,scanOutline:emyAbilities.scan>0&&pursuer.active,bob:s.bob,action:handAction,clickAction,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
+   renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.active,bob:s.bob,action:handAction,clickAction,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
    if(handoff&&!handoffPainted){handoffPainted=true;handoff.classList.add('is-painted');root.dataset.campaignFrame='ready';}
   }catch(e){interruptGraphics('Error de renderizado',String(e.message||e));return;}
   const mirrorDistance=Math.hypot(view.x-BATH_MIRROR.x,view.z-BATH_MIRROR.z);
@@ -2706,7 +2738,7 @@ function runAction(act,node){
   if(e.key.toLowerCase()==='r'&&!e.repeat&&canLook()){if(mouseLocked())releaseMouse();else lockMouse();return;}
   if(phone.open){
    if(phone.app==='settings'&&e.key!=='Escape')return;
-   if(e.key==='Escape'){e.preventDefault();phone.close();resetInput();}
+   if(e.key==='Escape'){e.preventDefault();if(phone.emyFull)phone.fullEmy(false);else phone.close();resetInput();}
    else if(phone.app==='snake'){phone.key(e.key);if(movementKey(e))e.preventDefault();}
    else if(e.key==='Tab'){const b=[...root.querySelectorAll('.phone-screen button')].filter(el=>el.getClientRects().length),first=b[0],last=b.at(-1);if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus();}}
    else {const k=movementKey(e);if(phone.canWalk&&k&&!isPaused()){e.preventDefault();if(!e.repeat||keys.has(k))keys.add(k);}}
@@ -2810,6 +2842,7 @@ function runAction(act,node){
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
    emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),
+   vent:()=>({unlatched:world.studyVent.unlatched,amount:world.studyVent.coverAmount,toolOwned:s.inventory.screwdriver,toolTaken:world.studyVent.tool.taken,equipment,reduced:reducedMotion.matches,suspended:isSuspended(),phoneOpen:phone.open,phase:events.phase,tutorial:manual.active}),
    emy:()=>({x:world.emy.x,y:world.emy.y,z:world.emy.z,phase:world.emy.phase,reaction:world.emy.reaction,hidden:world.emy.hidden,mood:emyCompanion?.mood,alarm:world.emy.alarm||0,refuge:emyCompanion?.refuge?{...emyCompanion.refuge}:null,companion:emyCompanion?.stage,fetch:emyCompanion?.fetch?{phase:emyCompanion.fetch.phase,stuck:emyCompanion.fetch.stuck||0,travelAge:emyCompanion.fetch.travelAge||0,route:emyCompanion.route.slice(0,6),goal:emyCompanion.routeTarget,age:emyCompanion.age}:null,hiddenAt:emyCompanion?.hiddenAt,sharedBed:!!emyCompanion?.sharedBed,stay:emyCompanion?.stage==='stay',ventOpen:world.studyVent.coverAmount===1,entrance:emyShot?.elapsed,trunk:emyCompanion?.stage==='trunk'}),
    emySkills:()=>({scanRendered:!!renderer?.lastScanOutline,scan:emyAbilities.scan,scanCooldown:emyAbilities.scanCooldown,distractCooldown:emyAbilities.distractCooldown,
     wave:emyAbilities.wave,stay:emyCompanion?.stage==='stay',menu:emyMenuOpen,mapOpen:!$('house-emy-map').hidden,mapReadOnly,miniatureView:{...miniatureView},mapPointers:mapPointers.size,preview:mapPreview?{goal:{...mapPreview.goal},seconds:mapPreview.seconds,waypoints:mapPreview.waypoints.map(p=>({...p}))}:null,stage:emyCompanion?.stage,
@@ -2850,6 +2883,7 @@ function runAction(act,node){
    placeRC:(pose)=>{if(rc.mode!=='driving')throw Error('RC must be deployed first');const y=groundHeight(pose.x,pose.z,pose.y??rc.y,world.hatch?.amount>.92);if(!Number.isFinite(y)||blocked(world.boxes,pose.x,y,pose.z,.155,.38))throw Error('Blocked RC test position');rc.x=pose.x;rc.y=y;rc.z=pose.z;rc.yaw=pose.yaw??rc.yaw;rc.noise=0;syncRCObject(rc);return {x:rc.x,y:rc.y,z:rc.z};},
    altar:()=>({...altarVisit,waiting:!!emyCompanion?.altarWait,fear:!!emyCompanion?.altarFear,bristle:world.emy.parts.find(p=>p.id==='coat')?.box.bristle??0,earFlatten:world.emy.earFlatten??0}),
    scanFrame:()=>renderer?.scanFrame??null,
+   emyViewer:()=>phone.emyViewer?{ready:phone.emyViewer.count>0,full:phone.emyFull,yaw:phone.emyViewer.yaw,pitch:phone.emyViewer.pitch,zoom:phone.emyViewer.zoom,draft:phone.emyDraft}:null,
    performance:()=>perfReport(),
    windowIntro:()=>cinematic?{elapsed:cinematic.elapsed,amount:world.entryWindow.amount,view:windowSequenceCamera(cinematic),establishAge:cinematic.establishAge}:null,
    finale:()=>finalCutscene?{elapsed:finalCutscene.elapsed,playable:finalCutscene.playable,runAge:finalCutscene.runAge,stage:finalCutscene.gardenView?'reunion':finalCutscene.playable?'run':finalCutscene.stage,weather:finaleWeather(finalCutscene,s),view:finalCutscene.lastView}:null,
@@ -2898,7 +2932,7 @@ function runAction(act,node){
   if(idleWarm!==null&&typeof window.cancelIdleCallback==='function')window.cancelIdleCallback(idleWarm);
   // A GPU/audio teardown must never strand the LP React route. Each resource
   // is independent; detach the root even if a browser rejects one disposal.
-  for(const dispose of [()=>haptics.stop(),closeInspection,clearMiniatureInput,releaseMouse,()=>cancelAnimationFrame(raf),()=>padSession.destroy(),()=>controller.abort(),()=>television.destroy(),()=>phone.destroy(),()=>sound.destroy(),()=>renderer?.destroy()]){
+  for(const dispose of [()=>haptics.stop(),disposePortrait,closeInspection,clearMiniatureInput,releaseMouse,()=>cancelAnimationFrame(raf),()=>padSession.destroy(),()=>controller.abort(),()=>television.destroy(),()=>phone.destroy(),()=>sound.destroy(),()=>renderer?.destroy()]){
    try{dispose();}catch(error){console.warn('House cleanup:',error);}
   }
   if(window.__rescueHouse)delete window.__rescueHouse;root.remove();
