@@ -249,7 +249,27 @@ async function run(){
   assert(await page.locator('[data-equip=key]').isHidden(),'The bedroom already consumed the study key');
 
   const interior=await read(RESCUE_KEY);
-  await page.waitForFunction(()=>window.__rescueHouse.story().tutorial==='hide',null,{timeout:60000});
+  // Arrival uses capped simulation deltas; SwiftShader can take much longer
+  // than the nominal 6.8 seconds of game time. Keep the real transition and
+  // tutorial assertions, but allow the same bounded budget as the hide outcome.
+  const awaitArrivalHide=async expectTutorial=>{
+   const started=Date.now();
+   try{
+    await page.waitForFunction(expectTutorial=>{
+     const {phase,tutorial}=window.__rescueHouse.story();
+     if(phase==='failed')throw Error('Arrival failed before hide verification');
+     return phase==='hide'&&(!expectTutorial||tutorial==='hide');
+    },expectTutorial,{timeout:240000,polling:500});
+   }catch(error){
+    console.error('ARRIVAL_HIDE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({
+     story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot(),
+     arrival:window.__rescueHouse.arrival(),visibility:document.visibilityState,hasFocus:document.hasFocus()
+    }))));
+    throw error;
+   }
+   console.log('PASS arrival to hide',JSON.stringify({expectTutorial,wallMs:Date.now()-started,storyTime:await page.evaluate(()=>window.__rescueHouse.story().time)}));
+  };
+  await awaitArrivalHide(true);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().remaining),10);
   await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>window.__rescueHouse.story().remaining),10,'Reading time is not survival time');
   await shot('02b-tutorial-escondite');await dismissField('hide');
@@ -277,7 +297,7 @@ async function run(){
   const seen=(await checkpoint()).tutorials;assert(seen.includes('stealth'));
   await write(RESCUE_KEY,{...interior,houseCheckpoint:{...interior.houseCheckpoint,tutorials:seen}});
   await reloadHouse();
-  await page.waitForFunction(()=>window.__rescueHouse.story().phase==='hide',null,{timeout:60000});
+  await awaitArrivalHide(false);
   assert.equal(await field().count(),0,'Hide tutorial does not repeat on retry');
   await awaitHideOutcome('failed');
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().pursuer.y),3.15);
