@@ -38,7 +38,7 @@ const selector='button,summary,input:not([type=hidden]),select,a[href],[role=but
 function available(scope){
  return Array.from(scope.querySelectorAll(selector)).filter(el=>{
   if(el.matches('input[type=text],input[type=password],input[type=email],input[type=search]')||el.disabled||el.getAttribute('aria-disabled')==='true'||el.closest('[hidden],[inert],[aria-hidden=true]')||!el.getClientRects().length)return false;
-  if(el.closest('details:not([open])')&&!el.matches('summary'))return false;
+  const closed=el.closest('details:not([open])');if(closed&&el!==closed.querySelector(':scope > summary'))return false;
   const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';
  });
 }
@@ -77,7 +77,7 @@ export function createHouseMenu(){
   }
   if(confirm&&!changed&&pad.pressed?.[0]){
    const el=selected;
-   if(el.matches('input[type=range],select'))return true;
+   if(el.matches('input[type=range],select'))return false;
    if(el.matches('input[type=radio],input[type=checkbox]')){el.click();return true;}
    el.click();return true;
   }

@@ -684,3 +684,16 @@
 #lab3d.house-gamepad .emy-full-view footer span{font-size:0}
 #lab3d.house-gamepad .emy-full-view footer span::after{content:'R Girar · L2/R2 Zoom · △ Restablecer · ○ Volver';font:12px system-ui}
 #lab3d.house-gamepad .emy-gallery [data-emy-preview=full]::after{content:' · R Girar / L2-R2 Zoom';font-size:9px}
+
+#lab3d .pad-emy-portrait{display:none}
+#lab3d.house-gamepad .house-emy-menu:not([hidden]){display:grid;width:min(375px,75vw);grid-template-columns:minmax(68px,32%) minmax(0,1fr);grid-template-rows:auto repeat(4,auto) auto;gap:5px 9px}
+#lab3d.house-gamepad .house-emy-menu>header{grid-column:2;grid-row:1}
+#lab3d.house-gamepad .house-emy-menu>.emy-card{grid-column:2}
+#lab3d.house-gamepad .pad-emy-portrait{grid-column:1;grid-row:1/6;display:flex;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:5px;background:#332b37;border:1px solid #b9a0b744;border-radius:5px;overflow:hidden}
+#lab3d.house-gamepad .pad-emy-portrait canvas{width:100%;height:clamp(70px,25vh,132px);object-fit:contain;pointer-events:none}
+#lab3d.house-gamepad .pad-emy-portrait small{font:500 11px system-ui;color:#ead4e3}
+#lab3d.house-gamepad .house-emy-menu::after{grid-column:2}
+#lab3d.house-gamepad #lois-talk:not([hidden])::after{content:'↓ Hablar con Louis'}
+#lab3d.house-gamepad .pad-pause-panel{animation:pad-panel-enter .16s ease-out}
+@keyframes pad-panel-enter{from{transform:translateX(-12px);opacity:.6}to{transform:translateX(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .pad-pause-panel{animation:none}}
