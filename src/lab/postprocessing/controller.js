@@ -1,3 +1,4 @@
+import {readSettings,writeSettings} from './persistence.js';
 import {PostprocessingQuality} from './quality.js';
 import {PostprocessingMetrics} from './metrics.js';
 import {DynamicVisuals} from './dynamic.js';
@@ -12,11 +13,12 @@ import {RenderTarget} from './targets.js';
 import {FullscreenPass} from './passes.js';
 import {COPY} from './shaders.js';
 export class PostprocessingController{
- constructor(gl){this.gl=gl;this.settings=defaults();this.dynamicVisuals=new DynamicVisuals(this.settings.effects);this.capabilities=detectCapabilities(gl);this.metrics=new PostprocessingMetrics(gl,this.capabilities.timerQuery);this.qualityControl=new PostprocessingQuality();this.width=1;this.height=1;this.comparisonMode='off';this.temporaryOriginal=false;this.comparisonDivider=.5;this.listeners=new Set();this.error=null;this.active=false;this.passes=0;}
+ constructor(gl){this.gl=gl;const saved=readSettings();this.settings=saved.settings;this.storageNotice=saved.notice;this.preference=window.matchMedia('(prefers-reduced-motion: reduce)');this.dynamicVisuals=new DynamicVisuals(this.settings.effects);this.capabilities=detectCapabilities(gl);this.metrics=new PostprocessingMetrics(gl,this.capabilities.timerQuery);this.qualityControl=new PostprocessingQuality();this.width=1;this.height=1;this.comparisonMode='off';this.temporaryOriginal=false;this.comparisonDivider=.5;this.listeners=new Set();this.error=null;this.active=false;this.passes=0;this.onPageHide=()=>this.flushSettings();window.addEventListener('pagehide',this.onPageHide);}
+ flushSettings(){clearTimeout(this.saveTimer);const notice=writeSettings(this.settings);if(notice)this.storageNotice=notice;}
  subscribe(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn);}
- changed(){for(const fn of this.listeners)fn(this.settings);}
+ changed(){clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.flushSettings(),180);for(const fn of this.listeners)fn(this.settings);}
  setEnabled(value){this.settings.enabled=!!value;this.changed();}
- setEffectEnabled(id,value){if(!EFFECTS[id])throw Error('Efecto desconocido');if(value&&EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])throw Error('Efecto no disponible: requiere profundidad WebGL');this.settings.effects[id].enabled=!!value;this.settings.presetId='A08';this.changed();}
+ setEffectEnabled(id,value){if(!Object.hasOwn(EFFECTS,id))throw Error('Efecto desconocido');if(value&&EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])throw Error('Efecto no disponible: requiere profundidad WebGL');this.settings.effects[id].enabled=!!value;this.settings.presetId='A08';this.changed();}
  setParameter(id,key,value){this.settings.effects[id].params[key]=parameter(id,key,value);this.settings.presetId='A08';this.changed();}
  resetParameter(id,key){this.setParameter(id,key,EFFECTS[id].params[key][0]);}
  resetEffect(id){this.settings.effects[id]=defaults().effects[id];this.changed();}
@@ -26,10 +28,10 @@ export class PostprocessingController{
  applyCustom(id){const p=this.settings.customPresets.find(p=>p.id===id);if(!p)throw Error('Selecciona un perfil');const list=this.settings.customPresets;this.settings=validateSettings({...p.settings,customPresets:[]});this.settings.customPresets=list;this.settings.presetId='A08';this.changed();}
  renameCustom(id,name){const p=this.settings.customPresets.find(p=>p.id===id);if(!p)throw Error('Selecciona un perfil');name=String(name).trim();if(!name||name.length>48)throw Error('Nombre de 1 a 48 caracteres');p.name=name;this.changed();}
  deleteCustom(id){this.settings.customPresets=this.settings.customPresets.filter(p=>p.id!==id);this.changed();}
- importJSON(text){if(typeof text!=='string'||new TextEncoder().encode(text).length>65536)throw Error('Máximo 64 KiB');const settings=validateSettings(JSON.parse(text));this.settings=settings;this.error=null;this.changed();}
+ importJSON(text){if(typeof text!=='string'||new TextEncoder().encode(text).length>65536)throw Error('Máximo 64 KiB');const settings=validateSettings(JSON.parse(text));for(const [id,effect] of Object.entries(settings.effects))if(EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])effect.enabled=false;this.settings=settings;this.error=null;this.changed();}
  getSettings(){return JSON.parse(JSON.stringify(this.settings));}
  getCapabilities(){const {timerQuery,...rest}=this.capabilities;return {...rest,timerQuery:!!timerQuery};}
- getDiagnostics(){return {quality:this.activeQuality?.name??this.settings.quality,cpuMs:this.metrics.cpuMs??null,gpuWorldMs:this.metrics.gpuMs,samples:this.metrics.report.samples??0,fps:this.frameMs?1000/this.frameMs:0,frameMs:this.frameMs??0,error:this.error,active:this.active,passes:this.passes,width:this.width,height:this.height};}
+ getDiagnostics(){return {storageNotice:this.storageNotice,quality:this.activeQuality?.name??this.settings.quality,cpuMs:this.metrics.cpuMs??null,gpuWorldMs:this.metrics.gpuMs,samples:this.metrics.report.samples??0,fps:this.frameMs?1000/this.frameMs:0,frameMs:this.frameMs??0,error:this.error,active:this.active,passes:this.passes,width:this.width,height:this.height};}
  setContext(context,deltaSeconds){this.context=context;this.deltaSeconds=deltaSeconds;}
  capture(){return new Promise((resolve,reject)=>{if(this.captureRequest){reject(Error('Captura pendiente'));return;}const timer=setTimeout(()=>{this.captureRequest=null;reject(Error('La captura requiere una escena activa'));},5000);this.captureRequest={resolve,reject,timer};});}
  captureFrame(canvas){if(!this.captureRequest)return;const request=this.captureRequest;this.captureRequest=null;clearTimeout(request.timer);try{request.resolve(canvas.toDataURL('image/png'));}catch(e){request.reject(e);}}
@@ -38,9 +40,10 @@ export class PostprocessingController{
  shouldProcess(){return !this.error&&this.settings.enabled&&this.settings.presetId!=='A00'&&this.comparisonMode!=='original'&&!this.temporaryOriginal&&(Object.entries(this.effectiveEffects??this.settings.effects).some(([id,e])=>{if(!e.enabled||EFFECTS[id].requires&&!this.capabilities[EFFECTS[id].requires])return false;if('intensity' in e.params&&e.params.intensity===0)return false;if(id==='grading')return Object.entries(e.params).some(([k,v])=>v!==EFFECTS.grading.params[k][0]);return true;}));}
  ensureResources(){
   this.copy??=new FullscreenPass(this.gl,COPY,this.capabilities.maxAttributes);
-  if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
+  if(!this.world){try{this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true,sampleDepth:this.capabilities.depthTexture});}catch(e){if(!this.capabilities.depthTexture)throw e;this.capabilities.depthTexture=false;this.settings.effects.ao.enabled=false;this.settings.effects.dof.enabled=false;this.world=new RenderTarget(this.gl,this.width,this.height,{depth:true});}}
  }
  beginWorld(){const now=performance.now();if(this.lastFrameTime){const dt=now-this.lastFrameTime;if(dt<500)this.frameMs=this.frameMs?this.frameMs*.9+dt*.1:dt;}this.lastFrameTime=now;this.effectiveEffects=this.dynamicVisuals.update(this.settings,this.context,this.deltaSeconds);
+  if(this.preference.matches||this.context?.reducedMotion){this.effectiveEffects.motion.enabled=false;this.effectiveEffects.analog.enabled=false;this.effectiveEffects.grain.params.speed=0;this.effectiveEffects.aberration.params.intensity=Math.min(.15,this.effectiveEffects.aberration.params.intensity);}
   this.activeQuality=this.qualityControl.update(this.settings.quality,now,!document.hidden&&this.context?.qualityActive!==false);
   this.effectiveEffects.ao.params.samples=Math.min(this.activeQuality.samples,this.effectiveEffects.ao.params.samples);this.effectiveEffects.volumetric.params.quality=Math.min(this.activeQuality.scale,this.effectiveEffects.volumetric.params.quality);this.active=false;this.passes=0;this.metrics.begin(now,this.shouldProcess());if(!this.shouldProcess())return false;try{this.ensureResources();this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.world.framebuffer);this.active=true;}catch(e){this.fail(e);}return this.active;}
  renderVolumetrics(renderer,camera,basis,projection,near,flash,time){
@@ -93,8 +96,8 @@ export class PostprocessingController{
  }
  present(){if(!this.active)return;try{this.copy.draw(this.world.texture,null,this.width,this.height);this.passes++;}catch(e){this.fail(e);}}
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
- fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
+ fail(error){this.comparisonMode='off';this.temporaryOriginal=false;this.error=String(error?.message||error);this.active=false;this.settings.enabled=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
  endFrame(){this.metrics.end();}
- dispose(){this.metrics.dispose();if(this.captureRequest){clearTimeout(this.captureRequest.timer);this.captureRequest.reject(Error('Escena cerrada'));this.captureRequest=null;}this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){this.flushSettings();window.removeEventListener('pagehide',this.onPageHide);this.metrics.dispose();if(this.captureRequest){clearTimeout(this.captureRequest.timer);this.captureRequest.reject(Error('Escena cerrada'));this.captureRequest=null;}this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }
