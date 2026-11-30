@@ -64,7 +64,7 @@ import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,H
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
-import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface} from './noise-props.js';
+import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,animatePropPlacement} from './noise-props.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
 import {installCurtains,toggleCurtain,advanceCurtains} from './house-curtains.js';
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
@@ -1314,12 +1314,13 @@ function runAction(act,node){
    if(act.startsWith('noise:')){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
-   const camera=cameraOf(s);
+   const camera=cameraOf(s),from={x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0};
     const mounted=act==='noise:drop'&&(beginFrameMount(world,prop,camera,reducedMotion.matches)||beginHolidayMount(world,prop,camera,reducedMotion.matches));
     const stored=act==='noise:drop'&&!mounted&&storeNoiseProp(world,prop,camera);
     const placed=act==='noise:drop'&&!mounted&&!stored&&placeGlassAtTap(world,prop,camera);
     const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera);
     if(!mounted&&!stored&&!placed&&!onSurface&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
+   if(stored||placed||onSurface)animatePropPlacement(prop,from,reducedMotion.matches);
    heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
    play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
