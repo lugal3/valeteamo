@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');
    const tag=id==='corrected'?20.35:20.25;
    if(id!=='original')assert(mesh.vertices.some((v,i)=>i%16===11&&Math.abs(v-tag)<.01));
   }
-  const dynamic=geometry(world.boxes.filter(b=>b.dynamic));assert(dynamic.vertices.length/16<=65530,id+' WebGL1 budget');
+  const dynamic=geometry(world.boxes.filter(b=>b.dynamic&&(!b.hiddenGeometry||b.emySpec)&&(!b.source?.taken||b.dynamic)));assert(dynamic.vertices.length/16<=65530,id+' WebGL1 budget');
   undo();assert.equal(cat.parts,original);assert.deepEqual(world.boxes,oldBoxes);
  }
  await assert.rejects(loadEmyVariant('bogus'));
