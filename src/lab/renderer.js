@@ -1,5 +1,15 @@
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
 import {createEmyCoatTexture} from './emy-texture.js';
+const variantSurface=box=>box.emyVariant?.surface?.emySurface(box)||emySurface(box);
+const variantTail=box=>box.emyVariant?.surface?.emyTailSurface()||emyTailSurface();
+function writeVariantSurface(out,start,box){
+ const write=box.emyVariant?.surface?.writeEmySurface||writeEmySurface;
+ write(out,start,box);
+ if(box.emyVariant?.id==='corrected'&&box.emySpec.neural){
+  const length=variantSurface(box).vertices.length;
+  for(let i=start+11;i<start+length;i+=16)if(Math.abs(out[i]-20.25)<.01)out[i]=20.35;
+ }
+}
 import {createPose,createRigBinding,evaluateRig,JOINT_INDEX} from './character-rig.js';
 import {sampleBlink} from './animations/face.js';
 import {facetSurface,smoothSurface,torusSurface,roundedBoxSurface} from './chibi-geometry.js';
@@ -243,8 +253,8 @@ export function geometry(boxes){
    rotateMesh();continue;
   }
   if(box.emySpec){
-   const mesh=box.emySpec.form==='tail'?(box.emyTailMesh||emyTailSurface()):emySurface(box);
-   const posed=new Float32Array(mesh.vertices.length);writeEmySurface(posed,0,box);
+   const mesh=box.emySpec.form==='tail'?(box.emyTailMesh||variantTail(box)):variantSurface(box);
+   const posed=new Float32Array(mesh.vertices.length);writeVariantSurface(posed,0,box);
    for(const value of posed)vertices.push(value);for(const i of mesh.indices)indices.push(offset+i);
    groups.push({start:offset,end:offset+posed.length/16,joint:'emy'});offset+=posed.length/16;
    range.end=vertices.length;range.indexEnd=indices.length;continue;
@@ -423,12 +433,13 @@ export class HouseRenderer {
   const gl=this.gl,staticBoxes=boxes.filter(b=>!b.dynamic).sort((a,b)=>order(a)-order(b)),mesh=geometry(staticBoxes);
   const {vertices,indices}=mesh;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);
   this.dynamicBoxes=boxes.filter(b=>b.dynamic);
-  if(this.dynamicBoxes.some(box=>box.emySpec))this.emyCoatTexture.enable();
+  const emyBox=this.dynamicBoxes.find(box=>box.emySpec?.neural)||this.dynamicBoxes.find(box=>box.emySpec);
+  if(emyBox)this.emyCoatTexture.enable(emyBox.emyVariant?.url);
   // Avoid fetching the face atlas in unrelated 3D scenes and editor previews.
   // The only retained atlas is Photo-A; no source swapping or duplicate GPU texture.
   if(this.dynamicBoxes.some(box=>box.shape==='lois-face'&&box.faceTexture!==false))this.loisFaceTexture.enable();
   const dynamic=geometry(this.dynamicBoxes);this.dynamicMesh=dynamic;this.dynamicCount=dynamic.indices.length;
-  if(dynamic.vertices.length/16>65530)throw Error('Demasiada geometría dinámica para WebGL1');
+  if(dynamic.vertices.length/16>65530)throw Error('Demasiada geometría dinámica para WebGL1: '+dynamic.vertices.length/16+' > 65530');
   this.dynamicVisible=this.dynamicBoxes.map(()=>true);
   this.dynamicTemplate=dynamic.vertices;this.dynamicVertices=new Float32Array(dynamic.vertices);this.dynamicRanges=dynamic.ranges;
   this.dynamicOrigins=this.dynamicBoxes.map(b=>[b.x,b.y,b.z,b.yaw||0,b.roll||0,b.pitch||0]);this.dynamicPositions=new Float32Array(this.dynamicBoxes.length*6);this.dynamicPositions.fill(Infinity);
@@ -617,7 +628,7 @@ export class HouseRenderer {
     if(this.dynamicRigKeys[i]===signature)continue;
     this.dynamicRigKeys[i]=signature;
     const {start,end}=this.dynamicRanges[i];
-    writeEmySurface(this.dynamicVertices,start,box);
+    writeVariantSurface(this.dynamicVertices,start,box);
     if(rigStart<0)rigStart=start;rigEnd=end;
     if(this.dynamicCasters?.[i]??castsShadow(box)){
      this.lightPose='';

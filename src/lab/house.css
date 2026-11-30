@@ -587,3 +587,13 @@
 /* Controller focus is explicit, including programmatic focus after redraw. */
 #lab3d.house-gamepad [data-pad-selected=true]{outline:2px solid #ffd5eb!important;outline-offset:2px;box-shadow:0 0 0 4px #9d527966!important}
 #lab3d.house-gamepad:is(.house-phone-open,.house-rc-driving) #lab-focus{visibility:hidden}
+
+/* Emi: opt-in model selector in the existing phone, not a new overlay. */
+.phone-app-icon.emy{background:linear-gradient(145deg,#f7c5d5,#b69cde);color:#47344c}
+.phone-emy-models{display:flex;flex-direction:column;gap:8px;padding:10px;color:#45334b}
+.phone-emy-models p{margin:0;font-size:12px;line-height:1.35}
+.phone-emy-models button{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:3px 8px;padding:10px;border:1px solid #d8c6da;border-radius:12px;background:#fff8fc;color:#45334b;min-height:52px}
+.phone-emy-models button b,.phone-emy-models button small{grid-column:1}
+.phone-emy-models button span{grid-column:2;grid-row:1/3;font-size:18px}
+.phone-emy-models button[aria-pressed=true]{border-color:#a76eb1;background:#f3dfef}
+.phone-emy-models button:disabled{opacity:.65}

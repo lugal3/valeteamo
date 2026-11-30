@@ -1,3 +1,4 @@
+import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
 import {trialCheckpoint,trialStartPose,trialEmyStage} from './trial-checkpoint.js';
@@ -242,7 +243,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let emergencyEvidence=[];
  let equipmentBeforeNote='empty',batterySwap=null;
  const canUseHotbar=()=>ready&&!heldNoise&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
- const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&events.phase!=='hide')queueTutorial('phone');},onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
+ let selectedEmy=ORIGINAL_EMY;
+ const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
  const danger=document.createElement('div');danger.className='house-danger';danger.hidden=true;danger.setAttribute('role','status');root.querySelector('#house-messages').append(danger);
  const enableSound=document.createElement('button');enableSound.className='house-enable-sound';enableSound.textContent='Activar sonido';enableSound.hidden=true;root.querySelector('.house-mixer').before(enableSound);
  enableSound.addEventListener('click',async()=>{
@@ -334,12 +336,30 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function showTrialStart(){
   showModal(scenario.title,`<p>${escapeHTML(scenario.description)}</p>`,[['Iniciar prueba','start'],[exitLabel,'exit']]);
  }
- function rebuild(){
-  // Keep Emy's skinned meshes in the dynamic buffer while she waits outside
-  // or hides, so the window jump and shared hide can reveal her without a rebuild.
-  renderer.rebuild([...world.boxes.filter(box=>(!box.hiddenGeometry||box.emySpec)&&(!box.source?.taken||box.dynamic)),...pickupGeometry(world.objects)]);
-  renderer.setNoiseProps(noiseProps);
-  renderer.updateVisibility();
+ async function selectEmyModel(id){
+  const usable=()=>active&&ready&&phone.open&&phone.app==='emy'&&canUseHotbar()&&!finalCutscene&&!poseTransition&&!captureShot&&!contextLost;
+  if(!usable())throw Error('Emy no está disponible en esta escena');
+  const originalWorld=world,originalRenderer=renderer,variant=await loadEmyVariant(id);
+  await originalRenderer.emyCoatTexture.prepare(variant.url);
+  if(!usable()||world!==originalWorld||renderer!==originalRenderer)throw Error('La escena cambió durante la carga');
+  const undo=replaceEmyVisuals(world,variant);
+  try{rebuild({strictEmy:true});selectedEmy=variant;}
+  catch(error){undo();rebuild({strictEmy:true});throw error;}
+ }
+ function rebuild({strictEmy=false}={}){
+  const apply=()=>{
+   // Keep both feline actors in the dynamic buffer for the reveal sequences.
+   renderer.rebuild([...world.boxes.filter(box=>(!box.hiddenGeometry||box.emySpec)&&(!box.source?.taken||box.dynamic)),...pickupGeometry(world.objects)]);
+   renderer.setNoiseProps(noiseProps);
+   renderer.updateVisibility();
+  };
+  try{apply();}catch(error){
+   if(strictEmy||!world.emy.emyVariant?.model)throw error;
+   const undo=replaceEmyVisuals(world,ORIGINAL_EMY);
+   try{apply();}catch(fallbackError){undo();throw fallbackError;}
+   selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';
+   console.warn('Emy: fallback after scene rebuild',error);
+  }
  }
  function saveCheckpoint(){
   if(!demo||emyShot||pursuer.caught||events.phase==='failed'||events.phase==='hide'||finalCutscene)return;
@@ -401,7 +421,11 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   animator.reset();sound.stopEmote();floorSounds.reset();if(phone.editing)void phone.layoutAction('done');$('house-emotes').hidden=true;cinematic=null;emyShot=null;poseTransition=null;paused=false;lastInteraction=-Infinity;handAction=0;clickAction=0;noteLift=0;noteHold=0;capturePhoto=false;
   sound.setTension(.55);
   root.classList.remove('lab-intro-active');$('lab-window-intro').classList.add('lab-hidden');$('lab-camera-settings').open=false;
-  world=createHouse(checkpoint);noiseProps=installNoiseProps(world);
+  world=createHouse(checkpoint);
+  if(selectedEmy.id!=='original'){
+   try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
+  }
+  noiseProps=installNoiseProps(world);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -2785,6 +2809,7 @@ function runAction(act,node){
    rc:()=>({projection:renderer.lastProjection,mode:rc.mode,elapsed:rc.elapsed,position:{x:rc.x,y:rc.y,z:rc.z,yaw:rc.yaw},noise:rc.noise,crashes:rc.crashes,driveSpeed:rc.driveSpeed,steerAngle:rc.steerAngle,roll:rc.roll,tilt:rc.tilt,suspension:rc.suspension,signal:rc.signal,inventory:!!s.inventory.rc,trap:{...rcTrap},pursuer:{x:pursuer.x,y:pursuer.y,z:pursuer.z,mode:pursuer.mode}}),
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
+   emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),
    emy:()=>({x:world.emy.x,y:world.emy.y,z:world.emy.z,phase:world.emy.phase,reaction:world.emy.reaction,hidden:world.emy.hidden,mood:emyCompanion?.mood,alarm:world.emy.alarm||0,refuge:emyCompanion?.refuge?{...emyCompanion.refuge}:null,companion:emyCompanion?.stage,fetch:emyCompanion?.fetch?{phase:emyCompanion.fetch.phase,stuck:emyCompanion.fetch.stuck||0,travelAge:emyCompanion.fetch.travelAge||0,route:emyCompanion.route.slice(0,6),goal:emyCompanion.routeTarget,age:emyCompanion.age}:null,hiddenAt:emyCompanion?.hiddenAt,sharedBed:!!emyCompanion?.sharedBed,stay:emyCompanion?.stage==='stay',ventOpen:world.studyVent.coverAmount===1,entrance:emyShot?.elapsed,trunk:emyCompanion?.stage==='trunk'}),
    emySkills:()=>({scanRendered:!!renderer?.lastScanOutline,scan:emyAbilities.scan,scanCooldown:emyAbilities.scanCooldown,distractCooldown:emyAbilities.distractCooldown,
     wave:emyAbilities.wave,stay:emyCompanion?.stage==='stay',menu:emyMenuOpen,mapOpen:!$('house-emy-map').hidden,mapReadOnly,miniatureView:{...miniatureView},mapPointers:mapPointers.size,preview:mapPreview?{goal:{...mapPreview.goal},seconds:mapPreview.seconds,waypoints:mapPreview.waypoints.map(p=>({...p}))}:null,stage:emyCompanion?.stage,

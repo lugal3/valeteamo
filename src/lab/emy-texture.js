@@ -1,22 +1,38 @@
-// Generated coat albedo only: the private reference photographs are never shipped.
+// Generated albedo only; no reference photographs are shipped.
 export const EMY_COAT_URL=new URL('./assets/emy/coat-v2.jpg',import.meta.url).href;
 export function createEmyCoatTexture(gl){
- const texture=gl.createTexture(),image=new Image();let started=false,disposed=false;
+ const texture=gl.createTexture();let selected,disposed=false;
+ const decoded=new Map(),pending=new Map();
  const state={texture,ready:false,failed:false};
  const bind=()=>{gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,texture);};
  bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([139,142,145,255]));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
- image.onload=()=>{
-  if(disposed||gl.isContextLost?.())return;
-  const active=gl.getParameter(gl.ACTIVE_TEXTURE),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
-  try{bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);state.ready=true;}
-  catch(error){state.failed=true;state.error=String(error);}
-  finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);gl.activeTexture(active);}
+ state.prepare=(url=EMY_COAT_URL)=>{
+  if(disposed)return Promise.reject(Error('Textura destruida'));
+  if(decoded.has(url))return Promise.resolve(decoded.get(url));
+  if(!pending.has(url))pending.set(url,new Promise((resolve,reject)=>{
+   const image=new Image();
+   image.onload=()=>{if(disposed){reject(Error('Textura destruida'));return;}decoded.set(url,image);resolve(image);};
+   image.onerror=()=>reject(Error('No se pudo cargar el pelaje de Emy'));
+   image.src=url;
+  }).finally(()=>pending.delete(url)));
+  return pending.get(url);
  };
- image.onerror=()=>{state.failed=true;};
- state.enable=()=>{if(!started&&!disposed){started=true;image.src=EMY_COAT_URL;}};
- state.destroy=()=>{disposed=true;image.onload=image.onerror=null;gl.deleteTexture(texture);};
+ const upload=(url,image)=>{
+  if(disposed||selected!==url||gl.isContextLost?.())return;
+  const active=gl.getParameter(gl.ACTIVE_TEXTURE),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),premult=gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+  try{bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);state.ready=true;state.failed=false;}
+  catch(error){state.failed=true;state.error=String(error);throw error;}
+  finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premult);gl.activeTexture(active);}
+ };
+ state.enable=(url=EMY_COAT_URL)=>{
+  if(disposed||url===selected&&!state.failed)return;
+  selected=url;state.ready=false;state.failed=false;
+  if(decoded.has(url)){upload(url,decoded.get(url));return;}
+  void state.prepare(url).then(image=>upload(url,image)).catch(error=>{if(!disposed&&selected===url){state.failed=true;state.error=String(error);}});
+ };
+ state.destroy=()=>{disposed=true;decoded.clear();pending.clear();gl.deleteTexture(texture);};
  return state;
 }

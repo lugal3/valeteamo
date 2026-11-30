@@ -1,0 +1,61 @@
+name: Emi - model selector QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lab/emy*'
+      - 'src/lab/emy-variants/**'
+      - 'src/lab/phone*'
+      - 'src/lab/renderer.js'
+      - 'src/lab/house.js'
+      - 'tests/emy-model-selector*'
+      - '.github/workflows/emy-model-selector-qa.yml'
+permissions:
+  contents: read
+jobs:
+  selector-logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node tests/emy-model-selector.cjs
+      - run: npm test
+      - run: npm run test:perf
+      - run: npm run build
+  selector-browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            viewport: desktop
+          - engine: chromium
+            viewport: mobile
+          - engine: webkit
+            viewport: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node tests/emy-model-selector-browser.cjs
+        env:
+          EMY_MODEL_ENGINE: ${{ matrix.engine }}
+          EMY_MODEL_VIEWPORT: ${{ matrix.viewport }}
+          EMY_MODEL_QA_DIR: artifacts/emy-model-selector
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emy-phone-${{ matrix.engine }}-${{ matrix.viewport }}
+          path: artifacts/emy-model-selector/
+          if-no-files-found: ignore
