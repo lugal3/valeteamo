@@ -137,9 +137,8 @@ jobs:
 
   v32-frame-comparison:
     needs: validation-mode
-    if: needs.validation-mode.outputs.robust == 'true'
     name: V3.2 vs main — fotogramas reales
-    if: github.head_ref == 'feature/v32-cinematic-animations' || github.event_name == 'workflow_dispatch'
+    if: needs.validation-mode.outputs.robust == 'true' && (github.head_ref == 'feature/v32-cinematic-animations' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -171,9 +170,8 @@ jobs:
 
   v39-frame-comparison:
     needs: validation-mode
-    if: needs.validation-mode.outputs.robust == 'true'
     name: V3.9 — rendimiento antes y después
-    if: github.head_ref == 'feature/v39-playability-fixes'
+    if: needs.validation-mode.outputs.robust == 'true' && github.head_ref == 'feature/v39-playability-fixes'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
