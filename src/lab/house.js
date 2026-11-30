@@ -63,7 +63,8 @@ import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,H
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
-import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps} from './noise-props.js';
+import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp} from './noise-props.js';
+import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
@@ -431,7 +432,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);
+  noiseProps=installNoiseProps(world);installKitchenWater(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -674,7 +675,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function interact(){
   // Throw is a distinct action from pickup: do not swallow an intentional
   // press of the newly enabled action button during the pickup debounce.
-  if(heldNoise&&!s.hidden&&!s.lying){runAction('noise:throw');return;}
+  if(heldNoise&&!s.hidden&&!s.lying){
+   const o=closestObject(world,s,focus),cam=cameraOf(s);
+   if(heldNoise.form==='glass'&&o?.kind==='tap'&&o.flow){o.on=!o.on;handAction=1;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;}
+   if(fridgePlacement(world,heldNoise,cam)){runAction('noise:drop');return;}
+   runAction('noise:throw');return;
+  }
   const now=performance.now();if(now-lastInteraction<260)return;lastInteraction=now;handAction=1;
   if(s.hidden||s.lying){exitPose();return;}
   const o=closestObject(world,s,focus);if(!o){say('Acércate a un objeto y míralo para interactuar');return;}
@@ -742,7 +748,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(reducedMotion.matches&&(!o.open||!emyOccupiesHatch(emyCompanion)))poseHatch(o,Number(o.open));
    play(o.open?'door-open':'door-close',o,.85);
   }else if(o.kind==='tap'){
-   o.on=!o.on;o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
+   o.on=!o.on;if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
   }else if(o.kind==='door'||o.kind==='cupboard'){
    if(o.id==='salon'&&!o.open&&emyCompanion?.stage==='waiting'&&beginEmyShot(o))return;
    if(o.id==='entrada'&&o.sealed&&events.phase==='escape'){
@@ -1285,9 +1291,12 @@ function runAction(act,node){
    if(act.startsWith('noise:')){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
-   if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',throwPower))return;
+   const camera=cameraOf(s);
+    const stored=act==='noise:drop'&&storeNoiseProp(world,prop,camera);
+    const placed=act==='noise:drop'&&!stored&&placeGlassAtTap(world,prop,camera);
+    if(!stored&&!placed&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower))return;
    heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
-   play('cloth',prop,.5);say(act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
+   play('cloth',prop,.5);say(stored?'Objeto guardado':placed?'Vaso bajo la llave':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
@@ -1491,7 +1500,10 @@ function runAction(act,node){
   const catAction=emyShot||vent.unlatched&&vent.coverAmount<1||['leap-in','crawl','leap-out'].includes(emyCompanion?.fetch?.phase);
   root.classList.toggle('house-emy-action',!!catAction&&!isSuspended()&&!phone.open);
   root.querySelector('.lab-cross').classList.toggle('lab-target',canInteract);
-  let action=throwing?'Lanzar':s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?'Recoger objeto':interactionLabel(target);
+  const canStore=throwing&&!!fridgePlacement(world,heldNoise,cameraOf(s));
+  const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
+  const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow;
+  let action=throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canStore?'Guardar objeto':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
   else if(!throwing&&!s.hidden&&!s.lying&&(target?.motion||hatchMoving))action=target.state==='opening'||hatchMoving&&target.open?'Abriendo…':'Cerrando…';
   const actionLabel=interactButton.querySelector('small');
@@ -1502,7 +1514,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?'Dejar objeto':equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':'Dejar objeto'):equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    padHints.hidden=!hintVisible||(!useLabel&&!canEmote&&!canKick);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
    if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
@@ -2122,6 +2134,7 @@ function runAction(act,node){
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}
     else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);caption('Un objeto cayó e hizo ruido.');}
    }
+   advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
   }
   if(!isPaused()){
    const inside=roomAt(s.x,s.z,s.y)==='Sala de música';
@@ -2509,6 +2522,7 @@ function runAction(act,node){
   }
   const outdoor=s.y<-.12?0:view.x<0||view.x>HOUSE.width||view.z<0||view.z>HOUSE.depth?1:Math.max(0,1-Math.min(view.x,HOUSE.width-view.x,view.z,HOUSE.depth-view.z)/1.5)*.22;
   sound.locate({room:roomAt(view.x,view.z,s.y),outdoor,hidden:!!s.hidden,powered:housePowered(world.lights.power)});
+  sound.faucet(isPaused()?0:faucetSoundLevel(world,view));
   try{
    const wave=$('house-emy-wave');
    if(emyAbilities.wave>0&&!world.emy.hidden){
@@ -2930,7 +2944,7 @@ function runAction(act,node){
     wave:emyAbilities.wave,stay:emyCompanion?.stage==='stay',menu:emyMenuOpen,mapOpen:!$('house-emy-map').hidden,mapReadOnly,miniatureView:{...miniatureView},mapPointers:mapPointers.size,preview:mapPreview?{goal:{...mapPreview.goal},seconds:mapPreview.seconds,waypoints:mapPreview.waypoints.map(p=>({...p}))}:null,stage:emyCompanion?.stage,
     distraction:emyCompanion?.distraction?{remaining:emyCompanion.distraction.remaining,arrived:emyCompanion.distraction.arrived,
       goal:{...emyCompanion.distraction.goal}}:null}),
-   noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,flight:!!p.flight})),
+   noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight})),
    greyCat:()=>({active:world.greyCat.active,x:world.greyCat.x,z:world.greyCat.z,called:world.greyCat.called}),
    // DEV-only placement for screenshotting the exact outline behind a wall.
    placeThreat:(pose)=>{
