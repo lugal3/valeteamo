@@ -4,7 +4,12 @@ export const THROWABLE_MATERIALS=Object.freeze({
  glass:Object.freeze({mass:.52,noise:1.27,restitution:.16}),
  ceramic:Object.freeze({mass:.82,noise:1.13,restitution:.09}),
  metal:Object.freeze({mass:1.18,noise:1.37,restitution:.22}),
- wood:Object.freeze({mass:.94,noise:.74,restitution:.12})
+ wood:Object.freeze({mass:.94,noise:.74,restitution:.12}),
+ fruit:Object.freeze({mass:.26,noise:.42,restitution:.17}),
+ plastic:Object.freeze({mass:.24,noise:.58,restitution:.29}),
+ carton:Object.freeze({mass:.48,noise:.46,restitution:.08}),
+ food:Object.freeze({mass:.33,noise:.36,restitution:.05}),
+ egg:Object.freeze({mass:.07,noise:.35,restitution:.03})
 });
 export function propMaterial(form){
  return form==='glass'?'glass':form==='plate'||form==='cup'?'ceramic':
