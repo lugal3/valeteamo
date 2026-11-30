@@ -890,7 +890,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   placePianoScore();
   showModal('Piano antiguo',`<div class="piano-sheet-ui"><div class="piano-title">${object.scorePlaced?'Mia &amp; Sebastian’s Theme':'Piano libre'} <span class="piano-page-label"></span></div>
    <div class="piano-score" role="img" aria-label="Partitura"></div><div class="piano-time" aria-hidden="true"><i></i></div>
-   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>↑ ↓</kbd> Saltar 3 notas</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
+   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-qte" aria-label="Reto de ritmo"><div class="piano-qte-top"><strong>Sigue el ritmo</strong><span data-qte-count></span></div><div class="piano-qte-notes" data-qte-notes></div><div class="piano-qte-timing"><i data-qte-window></i><b data-qte-cursor></b></div><div class="piano-qte-status" data-qte-status></div><small>✕ ○ □ △ · Pulsa al entrar en la zona rosa · OPTIONS para levantarte</small></div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>↑ ↓</kbd> Saltar 3 notas</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
    [['Levantarse','close']]);
   piano=new PianoSession(object,dialog,sound,saveCheckpoint);
   sound.preparePiano();
@@ -898,7 +898,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function pianoRunning(){return !paused&&hasFocus&&!document.hidden&&!isPortrait()&&!contextLost&&!$('lab-camera-settings').open;}
  function playPiano(index){
-  if(piano&&pianoRunning())piano.press(index,performance.now());
+  if(piano&&pianoRunning()&&!piano.isQte())piano.press(index,performance.now());
  }
  function showMirrorNote(back='close'){
   showModal('Nota con escritura extraña',`<div class="house-note-sheet mirror-note-paper"><span class="mirror-note-writing" aria-hidden="true">${SAFE_CODE}</span><span class="mirror-note-description">Cuatro cifras escritas al revés.</span></div>${mirrorSafe.revealed?`<p class="mirror-note-reading">Lectura del espejo: <strong>${SAFE_CODE}</strong></p>`:'<p>Las marcas parecen tener sentido desde otro punto de vista.</p>'}`,[['Volver',back]]);
@@ -1562,7 +1562,12 @@ function runAction(act,node){
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
     houseMenu.clear();piano.setControllerMode(true);
-    if(pad.pressed[1]){modalClose();return;}
+    if(piano.isQte()){
+     if(pad.pressed[9]){modalClose();return;}
+     const hits=[0,1,2,3].filter(i=>pad.pressed[i]);
+     if(hits.length)piano.pressQte(hits.length===1?hits[0]:-1,performance.now());return;
+    }
+    if(pad.pressed[1]||pad.pressed[9]){modalClose();return;}
     if(!['free','intro','practice'].includes(piano.mode)){
      pianoPad.reset();piano.keys.forEach(key=>key.removeAttribute('data-pad-selected'));
      if(piano.mode==='complete'&&pad.pressed[0])modalClose();return;

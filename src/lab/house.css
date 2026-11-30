@@ -752,3 +752,21 @@
  #lab3d.house-gamepad #lab-interact small{font-size:14px}
  #lab3d.house-gamepad .pad-context-hints>div:not([hidden]){font-size:12px;padding:4px 5px;gap:4px}
 }
+
+/* The four face buttons become rhythm inputs only while a score is active. */
+#lab3d .piano-qte{display:none}
+#lab3d.house-gamepad .piano-qte-active .piano-qte{display:grid;gap:7px;padding:8px 12px;background:#281e2b;color:#fff0f5;border:1px solid #d6a4c080;border-radius:8px;text-align:center;font:500 13px/1.25 system-ui}
+#lab3d.house-gamepad .piano-qte-active :is(.piano-pad-help,.piano-time,.piano-keys){display:none}
+#lab3d.house-gamepad .piano-qte-active [data-act=close]::before{content:'OPTIONS · '}
+#lab3d .piano-qte-top{display:flex;justify-content:space-between;align-items:center}
+#lab3d .piano-qte-notes{display:flex;align-items:center;justify-content:center;gap:9px;min-height:58px}
+#lab3d .piano-qte-note{display:grid;place-items:center;width:34px;height:34px;border:1px solid #9a8099;border-radius:9px;color:#e1c9db;font:600 24px/1 system-ui;opacity:.6}
+#lab3d .piano-qte-note.current{width:54px;height:54px;opacity:1;border:2px solid #f5cce7;background:#4b3549;font-size:35px}
+#lab3d .piano-qte-note[data-button="0"]{color:#a8c9fa}#lab3d .piano-qte-note[data-button="1"]{color:#ffaeb4}#lab3d .piano-qte-note[data-button="2"]{color:#f4b3e3}#lab3d .piano-qte-note[data-button="3"]{color:#a4e6c5}
+#lab3d .piano-qte.on-beat .piano-qte-note.current{box-shadow:0 0 0 3px #f3c2dd66;background:#67435b}
+#lab3d .piano-qte-timing{position:relative;height:12px;border-radius:8px;background:#17121d;border:1px solid #b08aab;overflow:hidden}
+#lab3d .piano-qte-timing i{position:absolute;left:calc(var(--qte-start, .7)*100%);right:0;top:0;bottom:0;background:#b76b9d}
+#lab3d .piano-qte-timing b{position:absolute;left:calc(var(--qte-progress, 0)*100%);top:0;bottom:0;width:3px;background:#fff3e6;transform:translateX(-50%)}
+#lab3d .piano-qte-status{min-height:17px;color:#f5cfe4;font-weight:700}
+#lab3d .piano-qte small{font-size:11px;color:#e7d2df}
+@media(max-height:420px){#lab3d.house-gamepad .piano-qte-active .piano-qte{padding:5px 8px;gap:4px}#lab3d .piano-qte-notes{min-height:44px}#lab3d .piano-qte-note.current{width:43px;height:43px;font-size:29px}}
