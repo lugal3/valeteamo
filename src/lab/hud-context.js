@@ -7,7 +7,7 @@ export function rcControlHint(touch=false,noise=0,trapReady=false){
 }
 export function throwableHint(touch=false){
  return touch==='gamepad'?'Stick derecho: apuntar · □ o R2: lanzar · △: dejar':
-  touch===true||touch==='touch'?'Apunta moviendo la cámara · Lanzar o Dejar':
+  touch===true||touch==='touch'?'Apunta moviendo la cámara · Toca Lanzar o Dejar · Mantén Cargar':
   'Apunta con el ratón · E o G: lanzar · F: dejar';
 }
 export function threatAccessibility(mode='search'){
