@@ -28,7 +28,9 @@ export class PostprocessingController{
  getCapabilities(){const {timerQuery,...rest}=this.capabilities;return {...rest,timerQuery:!!timerQuery};}
  getDiagnostics(){return {fps:this.frameMs?1000/this.frameMs:0,frameMs:this.frameMs??0,error:this.error,active:this.active,passes:this.passes,width:this.width,height:this.height};}
  setContext(context,deltaSeconds){this.context=context;this.deltaSeconds=deltaSeconds;}
- setComparison(mode){if(!['off','original','split'].includes(mode))throw Error('Comparación inválida');this.comparisonMode=mode;}
+ capture(){return new Promise((resolve,reject)=>{if(this.captureRequest){reject(Error('Captura pendiente'));return;}const timer=setTimeout(()=>{this.captureRequest=null;reject(Error('La captura requiere una escena activa'));},5000);this.captureRequest={resolve,reject,timer};});}
+ captureFrame(canvas){if(!this.captureRequest)return;const request=this.captureRequest;this.captureRequest=null;clearTimeout(request.timer);try{request.resolve(canvas.toDataURL('image/png'));}catch(e){request.reject(e);}}
+ setComparison(mode){if(!['off','original','split'].includes(mode))throw Error('Comparación inválida');if(mode==='split'&&this.settings.effects.volumetric.enabled)throw Error('La comparación dividida requiere apagar los haces volumétricos; utiliza Original / activo.');this.comparisonMode=mode;}
  resize(width,height){if(width!==this.width||height!==this.height){this.releaseTargets();this.width=width;this.height=height;}}
  shouldProcess(){return !this.error&&this.settings.enabled&&this.settings.presetId!=='A00'&&this.comparisonMode!=='original'&&!this.temporaryOriginal&&Object.values(this.settings.effects).some(e=>e.enabled);}
  ensureResources(){
@@ -88,5 +90,5 @@ export class PostprocessingController{
  bindWorld(){this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.active?this.world.framebuffer:null);}
  fail(error){this.error=String(error?.message||error);this.active=false;this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,null);this.changed();}
  releaseTargets(){this.world?.dispose();this.world=null;this.output?.dispose();this.output=null;this.scratch?.dispose();this.scratch=null;this.previousCamera=null;}
- dispose(){this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
+ dispose(){if(this.captureRequest){clearTimeout(this.captureRequest.timer);this.captureRequest.reject(Error('Escena cerrada'));this.captureRequest=null;}this.releaseTargets();this.volumetric?.dispose();this.depthEffects?.dispose();this.aoCombine?.dispose();this.dof?.dispose();this.bloom?.dispose();this.bloomCombine?.dispose();this.copy?.dispose();this.lens?.dispose();this.spatial?.dispose();this.compare?.dispose();this.listeners.clear();}
 }

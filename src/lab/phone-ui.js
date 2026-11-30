@@ -141,8 +141,14 @@ export class PhoneUI{
    else {const x=before.left-after.left,y=before.top-after.top;if(Math.hypot(x,y)>2)button.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:230,easing:'ease-out'});}
   }
  }
+ minimizePostprocessing(){
+  this.postprocessingFocus=document.activeElement?.id;this.close();
+  if(!this.postprocessingPreview){const button=document.createElement('button');button.className='pp-return';button.textContent='↩ Postprocesado';button.addEventListener('click',()=>this.show('postprocessing'));this.root.append(button);this.postprocessingPreview=button;}
+  this.postprocessingPreview.hidden=false;
+ }
  show(app='home'){
   if(!this.canUse()||this.editing||this.open)return;
+  if(this.postprocessingPreview)this.postprocessingPreview.hidden=true;
   this.open=true;this.root.classList.add('house-phone-open');this.app=app;if(app==='emy')this.emyDraft=this.emyModel;this.selectedPhoto=null;this.last='';this.previousFocus=document.activeElement;this.syncAppMode();
   this.host.querySelector('.phone-screen').hidden=false;
   if(this.events)this.update(this.events,0);
@@ -288,5 +294,5 @@ export class PhoneUI{
   this.onEdit();this.emyViewer.request();
  }
  disposeEmy(){const full=this.emyFull;this.emyFull=false;this.root.classList.remove('house-emy-full');this.emyPanel?.remove();this.emyPanel=null;this.emyViewer?.destroy();this.emyViewer=null;this.emyCanvas?.remove();this.emyCanvas=null;this.emyPreviewStatus?.remove();this.emyPreviewStatus=null;this.emyPreviewId=null;if(full)this.onEdit();}
- destroy(){this.postprocessingApp?.dispose();this.disposeEmy();this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
+ destroy(){this.postprocessingPreview?.remove();this.postprocessingApp?.dispose();this.disposeEmy();this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
 }

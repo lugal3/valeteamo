@@ -1089,7 +1089,8 @@ export class HouseRenderer {
   }
   // Capture the actual world image before drawing the held phone/paws.
   // This avoids photographing the device itself or compositing HUD elements.
-  if(motion.onWorldFrame&&this.postprocessing.active){this.postprocessing.present();this.postprocessing.bindWorld();this.restorePostprocessingState();}
+  if((motion.onWorldFrame||this.postprocessing.captureRequest)&&this.postprocessing.active){this.postprocessing.present();this.postprocessing.bindWorld();this.restorePostprocessingState();}
+  this.postprocessing.captureFrame(this.canvas);
   motion.onWorldFrame?.(this.canvas);
   this.drawInteractionOutline(motion.interactionOutline,time,motion.reduced);
   gl.uniform1f(this.uniform.uHeld,1);
