@@ -612,3 +612,20 @@
 #lab3d.house-gamepad .lab-cross:not(.lab-target){opacity:.22}
 #lab3d.house-gamepad [data-pad-selected=true]{outline:2px solid #f2d4e7!important;outline-offset:2px;box-shadow:none!important}
 @media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .house-hotbar{transition:none}}
+
+/* Approved controller-only visual vocabulary. */
+#lab3d .pad-equipment-carousel{display:none}
+#lab3d.house-gamepad:not(.house-hud-editing) .house-hotbar{visibility:hidden!important}
+#lab3d.house-gamepad.house-equipment-reveal:not(.house-phone-open):not(.house-rc-driving):not(.house-hud-editing) .pad-equipment-carousel{display:flex;position:absolute;z-index:23;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#f3e5ef;font:10px system-ui}
+#lab3d .pad-equipment-track{display:flex;align-items:center;gap:5px}
+#lab3d .pad-equipment-item{width:26px;height:26px;border:1px solid #aaa0aa66;border-radius:5px;background:#241e28bb;display:grid;place-items:center;opacity:.5}
+#lab3d .pad-equipment-item.active{width:36px;height:36px;opacity:1;border-color:#e7bed5;background:#4a3544e0}
+#lab3d .pad-equipment-item svg{width:18px;height:18px}
+#lab3d.house-gamepad:not(.house-hud-editing) #lab-interact{left:auto;top:auto;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));transform:none;background:#17151b99;border-radius:0;border-bottom:1px solid #e2b9d1;padding:5px 2px}
+#lab3d.house-gamepad [data-pad-selected=true]{outline:1px solid #e8c9dc!important;outline-offset:2px;box-shadow:inset 0 0 0 100px #eac1dc16!important}
+#lab3d.house-gamepad .house-emy-menu{width:min(240px,48vw);padding:10px;gap:5px;background:#211b26ed;border:1px solid #cda8bd77;border-radius:8px}
+#lab3d.house-gamepad .house-emy-menu .emy-card{min-height:36px;padding:6px 9px;border-radius:4px;background:#302833}
+#lab3d.house-gamepad .house-emy-menu .emy-card span{font-size:10px}
+#lab3d.house-gamepad .house-rc-display{border-radius:3px;background:#17151bd9;border:1px solid #aeb3b166;font-variant-numeric:tabular-nums}
+#lab3d.house-gamepad .house-rc-display strong{letter-spacing:.12em;text-transform:uppercase}
+#lab3d.house-gamepad.house-threat::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;box-shadow:inset 0 0 42px 10px #100b16a0}

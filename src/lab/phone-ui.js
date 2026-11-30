@@ -98,13 +98,24 @@ export class PhoneUI{
  motionAllowed(){return !this.root.classList.contains('house-motion-reduced')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
  equip(kind){
   const changed=this.selectedEquipment!==kind;this.selectedEquipment=kind;
-  if(changed){this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);this.equipmentRevealTimer=setTimeout(()=>this.root.classList.remove('house-equipment-reveal'),2500);}
   for(const b of this.nav.querySelectorAll('[data-equip]')){
    const selected=b.dataset.equip===kind;
    if(b.getAttribute('aria-pressed')!==String(selected))b.setAttribute('aria-pressed',String(selected));
    if(changed&&selected&&this.motionAllowed()&&b.animate){b.querySelector('span')?.animate([{transform:'translateY(4px) scale(.87)',opacity:.65},{transform:'translateY(-2px) scale(1.08)',opacity:1},{transform:'translateY(0) scale(1)',opacity:1}],{duration:260,easing:'ease-out'});}
   }
   if(kind!=='phone')this.close();
+ }
+ revealEquipment(dir){
+  const slots=this.visibleSlots().filter(b=>!b.disabled),i=slots.findIndex(b=>b.dataset.equip===this.selectedEquipment);
+  if(i<0)return;
+  if(!this.carousel){this.carousel=document.createElement('div');this.carousel.className='pad-equipment-carousel';this.carousel.setAttribute('aria-hidden','true');this.root.append(this.carousel);}
+  this.carousel.replaceChildren();
+  const track=document.createElement('div');track.className='pad-equipment-track';
+  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('span');if(icon)item.append(icon.cloneNode(true));track.append(item);}
+  const name=document.createElement('small');name.textContent=slots[i].title||slots[i].getAttribute('aria-label')||'';
+  this.carousel.append(track,name);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
+  if(this.motionAllowed())track.animate([{transform:'translateX('+dir*12+'px)',opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:180,easing:'ease-out'});
+  this.equipmentRevealTimer=setTimeout(()=>this.root.classList.remove('house-equipment-reveal'),1500);
  }
  visibleSlots(){return [...this.nav.querySelectorAll('[data-equip]:not([hidden])')];}
  setInventory(inventory){
@@ -248,5 +259,5 @@ export class PhoneUI{
   }
   if(previous!==this.app)main.focus({preventScroll:true});
  }
- destroy(){clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
+ destroy(){this.carousel?.remove();this.root.classList.remove('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);clearTimeout(this.photoFlashTimer);this.root.classList.remove('phone-photo-taken');this.observer.disconnect();this.nav.remove();window.removeEventListener('resize',this.resize);this.host.remove();}
 }

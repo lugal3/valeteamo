@@ -1584,7 +1584,7 @@ function runAction(act,node){
   if(pad.pressed[4]||pad.pressed[5]){
    const slots=Array.from(phone.visibleSlots()).filter(b=>!b.disabled);
    const i=slots.findIndex(b=>b.dataset.equip===equipment);
-   if(slots.length&&!remoteInUse())equip(slots[(i+(pad.pressed[4]?-1:1)+slots.length)%slots.length].dataset.equip,true);
+   if(slots.length&&!remoteInUse()){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
   }
  }
  function doorActors(){

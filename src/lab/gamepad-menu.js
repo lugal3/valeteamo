@@ -20,6 +20,7 @@ export function spatialNext(rects,index,dir){
   const rank=along+cross*2.8+cross*cross/Math.max(12,along);
   if(rank<score){score=rank;best=i;}
  }
+ if(best===index&&rects.length>1){let opposite=Infinity;for(let i=0;i<rects.length;i++){if(i===index)continue;const b=rects[i],dx=b.x-a.x,dy=b.y-a.y,along=dx*x+dy*y,cross=Math.abs(dx*y-dy*x);const rank=along+cross*3;if(along< -2&&rank<opposite){opposite=rank;best=i;}}}
  return best;
 }
 export function createMenuRepeat(){
@@ -60,7 +61,7 @@ export function createHouseMenu(){
   if(!scope){clear();return false;}
   const changed=scope!==previousScope||page!==previousPage;
   if(changed){clear();previousScope=scope;previousPage=page;}
-  const items=available(scope);if(!items.length)return false;
+  const all=available(scope);const cards=scope.id==='house-emy-menu'?all.filter(el=>el.matches('.emy-card')):[];const items=cards.length?cards:all;if(!items.length){clear();return false;}
   const existing=items.includes(document.activeElement)?document.activeElement:null;
   const restored=items.find(el=>identity(el)===key);
   const preferredItem=preferred?items.find(el=>el.matches(preferred)):null;
