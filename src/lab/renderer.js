@@ -1,3 +1,4 @@
+import {PostprocessingController} from './postprocessing/controller.js';
 import {interactionOutlineMatcher} from './interaction-outline.js';
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
 import {createEmyCoatTexture} from './emy-texture.js';
@@ -397,7 +398,7 @@ export class HouseRenderer {
   this.canvas=canvas;this.quality=quality;this.adaptiveScale=1;
   const gl=canvas.getContext('webgl',{alpha:false,stencil:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)throw Error('El navegador no permite WebGL. Activa aceleración gráfica o prueba otro navegador.');
-  this.gl=gl;this.programs={medium:program(gl),low:program(gl,true)};this.program=this.programs[quality==='low'?'low':'medium'];this.texture=createAtlas(gl);this.disposeArtwork=loadPosterTiles(gl,this.texture);this.materialQuality=quality;this.materialTextures=createMaterials(gl,quality);this.loisFaceTexture=createLoisFaceTexture(gl,quality);
+  this.gl=gl;this.postprocessing=new PostprocessingController(gl);this.programs={medium:program(gl),low:program(gl,true)};this.program=this.programs[quality==='low'?'low':'medium'];this.texture=createAtlas(gl);this.disposeArtwork=loadPosterTiles(gl,this.texture);this.materialQuality=quality;this.materialTextures=createMaterials(gl,quality);this.loisFaceTexture=createLoisFaceTexture(gl,quality);
   this.pursuerTexture=createPursuerTexture(gl);
   this.emyCoatTexture=createEmyCoatTexture(gl);
   this.mirrorSupported=gl.getContextAttributes().stencil;this.mirrorBuffers=Array.from({length:8},()=>gl.createBuffer());this.mirrorDrawn=false;
@@ -1003,6 +1004,13 @@ export class HouseRenderer {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   this.tvFrame=frame;
  }
+ restorePostprocessingState(){
+  const gl=this.gl;
+  gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.useProgram(this.program);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);gl.stencilMask(0xff);gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
+  this.bind(this.vbo,this.ibo);
+ }
  render(camera,flash,time,showHand=false,motion={}){
   this.pursuerFramePose=null;this.pursuerUploaded=null;this.pursuerPoseEvaluations=0;
   this.lastShowHand=showHand;
@@ -1021,6 +1029,8 @@ export class HouseRenderer {
   const light={x:camera.x+right[0]*.12+forward[0]*.06,y:camera.y+forward[1]*.06-.12,z:camera.z+right[2]*.12+forward[2]*.06};
   this.updatePursuerShadow(motion.pursuer,time,motion.reduced);
   this.updateShadows(camera,flash,light,{right,up,forward});
+  this.postprocessing.resize(this.canvas.width,this.canvas.height);
+  this.postprocessing.beginWorld();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
   gl.uniform1i(this.uniform.uFascia,5);gl.uniform1f(this.uniform.uFasciaReady,Number(this.pursuerTexture.ready));
@@ -1068,22 +1078,26 @@ export class HouseRenderer {
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
+  if(this.postprocessing.active){this.postprocessing.processWorld({camera,time,motion});this.postprocessing.bindWorld();this.restorePostprocessingState();}
   if(motion.scanOutline&&motion.pursuer?.active){
    this.drawScanOutline(motion.pursuer,motion.reduced);
    if(import.meta.env.DEV)this.scanFrame={sequence:(this.scanFrame?.sequence||0)+1,camera:{x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch},actor:{x:motion.pursuer.x,y:motion.pursuer.y,z:motion.pursuer.z}};
   }
   // Capture the actual world image before drawing the held phone/paws.
   // This avoids photographing the device itself or compositing HUD elements.
+  if(motion.onWorldFrame&&this.postprocessing.active){this.postprocessing.present();this.postprocessing.bindWorld();this.restorePostprocessingState();}
   motion.onWorldFrame?.(this.canvas);
   this.drawInteractionOutline(motion.interactionOutline,time,motion.reduced);
   gl.uniform1f(this.uniform.uHeld,1);
   if(motion.introHands)this.drawClimbingHands(motion.introHands);
   if(showHand)this.drawFirstPerson(camera,right,up,forward,time,flash,motion);
+  if(this.postprocessing.active){this.postprocessing.present();this.restorePostprocessingState();}
  }
  destroy({keepCanvas=false}={}){
   if(this.destroyed)return;
   this.destroyed=true;
   const gl=this.gl;
+  this.postprocessing.dispose();
   this.loisFaceTexture.destroy();this.pursuerTexture.destroy();this.emyCoatTexture.destroy();this.disposeArtwork();this.shadows.destroy();
   for(const buffer of [...this.mirrorBuffers,...this.shadowMeshes.map(mesh=>mesh.indices),
    this.pursuerShadowCaster?.vertices,this.vbo,this.ibo,this.dynamicVbo,this.dynamicIbo,this.noiseVbo,this.noiseIbo,this.handVbo,this.handIbo,this.pursuerVbo,this.pursuerIbo,this.tentacleVbo,this.tentacleIbo]){
