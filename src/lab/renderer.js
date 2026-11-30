@@ -788,7 +788,10 @@ export class HouseRenderer {
   for(const [name,size,start] of layout){const at=this.atrib[name];if(at<0)continue;gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,stride,start*4);}
  }
  drawFirstPerson(camera,right,up,forward,time,flash,motion={}){
-  drawViewModel(this,motion.equipment||'flashlight',{camera,right,up,forward,time,flash,motion});
+  const kind=motion.equipment||'flashlight',state={camera,right,up,forward,time,flash,motion};
+  drawViewModel(this,kind,state);
+  if(motion.carryingProp&&kind==='empty')drawViewModel(this,'prop-paw',state);
+  else if(motion.freeSwitchPaw&&kind!=='switch-paw'&&kind!=='empty')drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
  }
  drawClimbingHands(hands,basis=null){
   const gl=this.gl;gl.uniform1f(this.uniform.uFlash,0);
