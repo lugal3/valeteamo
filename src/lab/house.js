@@ -270,7 +270,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const cameraSettings=(()=>{try{return readCameraSettings(window.localStorage)}catch{return {...DEFAULT_CAMERA_SETTINGS}}})();
  const options={...cameraSettings,bob:cameraSettings.bob??!motionMedia.matches,quality:'medium',qualityMode:'fixed',difficulty:cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
  const reducedMotion={get matches(){return motionMedia.matches||options.motion===true;}};
- const haptics=createHaptics({vibrate:pattern=>navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
+ const haptics=createHaptics({vibrate:pattern=>padSession.mode==='gamepad'?padSession.rumble(pattern):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
  const points={ground:'Planta baja',upstairs:'Planta alta',sound:'Iluminación / sonido',interactions:'Interacciones',mirror:'Espejo del baño'};
  const say=(text,seconds=2.4)=>hudMessages.say(text,seconds);
@@ -1571,6 +1571,10 @@ function runAction(act,node){
   const emotesOpen=!$('house-emotes').hidden;
   if(modal||intro||emyMenuOpen||phone.open||phone.editing||$('lab-camera-settings').open||emotesOpen){
    const scope=modal||intro?dialog:emyMenuOpen?($('house-emy-map').hidden?$('house-emy-menu'):$('house-emy-map')):phone.editing?phone.host.querySelector(phone.preview?'.hud-preview-tools':'.hud-editor'):phone.open?phone.host.querySelector('.phone-screen'):emotesOpen?$('house-emotes'):$('lab-camera-settings');
+   if(modal==='Caja fuerte'&&activeSafe){
+    if(pad.pressed[2]){runAction('safe:back');return;}
+    if(pad.pressed[3]){runAction('safe:submit');return;}
+   }
    if(phone.open&&!modal&&!emyMenuOpen&&!phone.editing&&phone.app==='home'&&(pad.pressed[4]||pad.pressed[5])){phone.changePage((phone.homePage+(pad.pressed[4]?-1:1)+2)%2);houseMenu.clear();return;}
    if(scope===$('house-emy-map')){
     if(pad.pressed[4]||pad.pressed[5]){const floor=((emyMapFloor+1+(pad.pressed[4]?-1:1)+3)%3)-1;emyMapSelected='';mapPreview=null;runAction('emy:floor:'+floor);houseMenu.clear();return;}
@@ -1589,7 +1593,7 @@ function runAction(act,node){
     return;
    }
    const preferred=scope===$('house-emy-menu')?'.emy-card':scope===$('house-emy-map')?'[aria-selected=true]':phone.open&&!emyMenuOpen&&!modal?'main button,#lab-camera-settings input,#lab-camera-settings select':'';
-   if(houseMenu.step(scope,pad,{page,preferred}))play('click',null,.12);return;
+   if(houseMenu.step(scope,pad,{page,preferred})){play('click',null,.12);if(options.haptics!==false)padSession.rumble([18]);}return;
   }
   houseMenu.clear();
   if(cinematic){if(pad.pressed[9])runAction('pause');return;}
