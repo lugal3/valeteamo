@@ -30,11 +30,14 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert((await page.evaluate(()=>window.__rescueHouse.snapshot())).paused);
   await press(1);
   await page.waitForFunction(()=>!window.__rescueHouse.snapshot().paused).catch(async e=>{console.error('PAD_CLOSE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({mode:document.querySelector('#lab3d').dataset.inputMode,dialog:document.querySelector('#lab-dialog').innerText,seen:window.padSeen,epoch:window.padEpoch,snapshot:window.__rescueHouse.snapshot()}))));throw e;});
-  const strip=await page.evaluate(()=>{const e=document.querySelector('#lab-focus'),r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,text:e.textContent};});
-  assert(strip.text&&strip.top>innerHeightFallback()*.65&&strip.bottom<=390&&strip.height<60,'compact bottom strip '+JSON.stringify(strip));
-  function innerHeightFallback(){return 390;}
+  const hud=await page.evaluate(()=>{const root=document.querySelector('#lab3d'),strip=document.querySelector('#lab-focus'),hotbar=root.querySelector('.house-hotbar');return {mode:root.dataset.inputMode,stripHidden:!strip.textContent.trim(),hotbarHidden:getComputedStyle(hotbar).visibility==='hidden',canvasCount:root.querySelectorAll('canvas').length};});
+  assert.equal(hud.mode,'gamepad');
+  assert(hud.stripHidden&&hud.hotbarHidden,'controller idle HUD is immersive '+JSON.stringify(hud));
+  assert.equal(hud.canvasCount,1,'portrait allocates no canvas outside its dialog');
   await press(5);
   await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='phone');
+  await page.waitForFunction(()=>{const e=document.querySelector('.pad-equipment-carousel');return e&&getComputedStyle(e).display!=='none'&&e.querySelectorAll('.pad-equipment-item.active').length===1;});
+  await page.waitForFunction(()=>!document.querySelector('#lab3d').classList.contains('house-equipment-reveal'),null,{timeout:7000});
   await press(3);
   await page.waitForFunction(()=>window.__rescueHouse.story().phoneOpen&&!!document.querySelector('.phone-screen main [data-pad-selected=true]'));
   const first=await page.evaluate(()=>document.activeElement.getAttribute('data-app'));

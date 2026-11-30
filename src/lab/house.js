@@ -119,7 +119,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <div class="house-emy-wave" id="house-emy-wave" hidden aria-hidden="true"></div>
  <div id="house-emy-name" class="house-emy-name" aria-hidden="true" hidden>Emy ♡</div>
  <div class="house-emy-menu" id="house-emy-menu" hidden role="dialog" aria-modal="true" aria-label="Acciones de Emy">
-  <div class="pad-emy-portrait" aria-hidden="true"><canvas></canvas><small>Emy ♡</small></div><header><strong>Emy ♡</strong><span>Tu pequeña compañera</span><button data-act="emy:close" class="emy-close" aria-label="Cerrar acciones de Emy">✕</button></header>
+  <div class="pad-emy-portrait" aria-hidden="true"><small>Emy ♡</small></div><header><strong>Emy ♡</strong><span>Tu pequeña compañera</span><button data-act="emy:close" class="emy-close" aria-label="Cerrar acciones de Emy">✕</button></header>
   <button class="emy-card pet" data-act="emy:pet"><i aria-hidden="true">♡</i><b>Acariciar</b><span>Dale un poquito de cariño ♡</span></button>
   <button class="emy-card stay" id="house-emy-stay" data-act="emy:stay" aria-pressed="false"><i id="house-emy-stay-icon" aria-hidden="true">Ⅱ</i><b id="house-emy-stay-title">Quédate aquí</b><span id="house-emy-stay-copy">Emy esperará en este lugar</span></button>
   <button class="emy-card scan" data-act="emy:scan"><i aria-hidden="true">◎</i><b>Escaneo</b><span>Detecta amenazas cercanas</span><small id="house-emy-scan-cd" hidden></small></button>
@@ -624,12 +624,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(target.kind==='piano'&&world.pianoSheet.taken&&!target.scorePlaced)return 'paper';
  }
  let portraitViewer=null,portraitModel=null,portraitFailed=false,portraitLast=0;
- function disposePortrait(){portraitViewer?.destroy();portraitViewer=null;portraitModel=null;portraitFailed=false;const old=root.querySelector('.pad-emy-portrait canvas');if(old){const fresh=document.createElement('canvas');old.replaceWith(fresh);}}
+ function disposePortrait(){portraitViewer?.destroy();portraitViewer=null;portraitModel=null;portraitFailed=false;root.querySelector('.pad-emy-portrait canvas')?.remove();}
  function syncPortrait(now){
   const visible=padSession.mode==='gamepad'&&emyMenuOpen&&!$('house-emy-menu').hidden&&!manual.active&&!document.hidden&&hasFocus;
   if(!visible){if(portraitViewer||portraitFailed)disposePortrait();return;}
   if(portraitFailed)return;
-  if(!portraitViewer){try{portraitViewer=new EmyPreview(root.querySelector('.pad-emy-portrait canvas'),status=>{const node=root.querySelector('.pad-emy-portrait');if(node)node.dataset.loading=String(!!status);});portraitViewer.yaw=.28;portraitViewer.pitch=-.08;}catch{portraitFailed=true;return;}}
+  if(!portraitViewer){try{const host=root.querySelector('.pad-emy-portrait'),portrait=document.createElement('canvas');host.prepend(portrait);portraitViewer=new EmyPreview(portrait,status=>{const node=root.querySelector('.pad-emy-portrait');if(node)node.dataset.loading=String(!!status);});portraitViewer.yaw=.28;portraitViewer.pitch=-.08;}catch{portraitFailed=true;return;}}
   if(portraitModel!==selectedEmy.id){portraitModel=selectedEmy.id;void portraitViewer.select(portraitModel);}
   if(!reducedMotion.matches&&now-portraitLast>=80){portraitLast=now;portraitViewer.yaw=.28+Math.sin(now*.0013)*.12;portraitViewer.pitch=-.08+Math.sin(now*.0017)*.035;portraitViewer.request();}
  }
@@ -652,7 +652,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function closeEmyMenu(){
   const backToPhone=mapReadOnly;mapReadOnly=false;mapPreview=null;mapReveal=false;
-  emyMenuOpen=false;$('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;clearMiniatureInput();
+  emyMenuOpen=false;$('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;disposePortrait();clearMiniatureInput();
   resetInput();if(!isSuspended())sound.resume();
   if(backToPhone&&ready&&!isSuspended()&&!s.hidden&&equipment==='phone'){phone.show('home');return;}
   // Return focus to the game action instead of retaining a hidden dialog card.
