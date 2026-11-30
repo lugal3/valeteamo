@@ -51,7 +51,7 @@ function adjust(el,dir){
  return false;
 }
 export function createHouseMenu(){
- const repeat=createMenuRepeat();let previousScope=null,previousPage=null,selected=null,key=null;
+ const repeat=createMenuRepeat();let previousScope=null,previousPage=null,selected=null,key=null,neutralRequired=false;
  const clear=()=>{selected?.removeAttribute('data-pad-selected');selected=null;key=null;previousScope=null;previousPage=null;repeat.reset();};
  function focus(el){
   if(selected!==el){selected?.removeAttribute('data-pad-selected');selected=el;key=identity(el);el.setAttribute('data-pad-selected','true');}
@@ -60,19 +60,22 @@ export function createHouseMenu(){
  return {clear,step(scope,pad,{page='',preferred='',now=performance.now(),confirm=true}={}){
   if(!scope){clear();return false;}
   const changed=scope!==previousScope||page!==previousPage;
-  if(changed){clear();previousScope=scope;previousPage=page;}
+  if(changed){clear();previousScope=scope;previousPage=page;neutralRequired=!!menuDirection(pad);}
   const all=available(scope);const cards=scope.id==='house-emy-menu'?all.filter(el=>el.matches('.emy-card')):[];const items=cards.length?cards:all;if(!items.length){clear();return false;}
   const existing=items.includes(document.activeElement)?document.activeElement:null;
   const restored=items.find(el=>identity(el)===key);
   const preferredItem=preferred?items.find(el=>el.matches(preferred)):null;
   const current=(changed&&preferredItem)||restored||existing||preferredItem||items[0];
   focus(current);
+  if(neutralRequired){if(menuDirection(pad))return false;neutralRequired=false;}
   const dir=repeat.step(pad,now);
   if(dir&&!adjust(current,dir)){
    const rects=items.map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
-   focus(items[spatialNext(rects,items.indexOf(current),dir)]);
+   const index=items.indexOf(current);
+   const next=cards.length?(index+(['up','left'].includes(dir)?-1:1)+items.length)%items.length:spatialNext(rects,index,dir);
+   focus(items[next]);
   }
-  if(confirm&&pad.pressed?.[0]){
+  if(confirm&&!changed&&pad.pressed?.[0]){
    const el=selected;
    if(el.matches('input[type=range],select'))return true;
    el.click();return true;

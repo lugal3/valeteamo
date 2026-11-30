@@ -1535,7 +1535,7 @@ function runAction(act,node){
  }
  function pollHousePad(){
   const pad=padSession.poll();padState=EMPTY_PAD;
-  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){houseMenu.clear();snakePad.reset();return;}
+  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){houseMenu.clear();snakePad.reset();if(peekPointer===null)endPeek();return;}
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
@@ -1574,14 +1574,14 @@ function runAction(act,node){
   if(pad.pressed[9]){togglePause();return;}
   if(rc?.mode==='driving'){padState=pad;if(pad.pressed[0])runAction('rc:noise');if(pad.pressed[3]&&canTrapPursuer(pursuer,world.hatch,rcTrap.armed))runAction('rc:trap');if(pad.pressed[1])runAction('rc:stop');return;}
   padState=pad;
-  if(hidePeekSupported(s.hidden)){peekHeld=!!pad.buttons?.[6];}
-  if(pad.pressed[2]){if(!$('lois-talk').hidden)runAction('lois:talk');else runAction('interact');}
-  if(pad.pressed[1])runAction('crouch');
-  if(pad.pressed[0])runAction('hop');
-  if(pad.pressed[3])runAction('flash');
+  if(hidePeekSupported(s.hidden)){peekHeld=!!pad.buttons?.[6];}else if(peekPointer===null)endPeek();
+  if(pad.pressed[2]){if(!$('lois-talk').hidden)runAction('lois:talk');else runAction('interact');return;}
+  if(pad.pressed[1]){runAction('crouch');return;}
+  if(pad.pressed[0]){runAction('hop');return;}
+  if(pad.pressed[3]){runAction('flash');return;}
   if(pad.pressed[7])runAction('noise:throw');
-  if(pad.pressed[8])runAction('bag');
-  if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden)runAction('emotes');
+  if(pad.pressed[8]){runAction('bag');return;}
+  if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){
    const slots=Array.from(phone.visibleSlots()).filter(b=>!b.disabled);
    const i=slots.findIndex(b=>b.dataset.equip===equipment);

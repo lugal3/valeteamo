@@ -641,3 +641,9 @@
 #lab3d.house-gamepad #lois-talk:not([hidden])::after{content:'□ Hablar con Louis';font:500 12px system-ui}
 #lab3d.house-gamepad.pad-can-peek .lab-buttons::after{content:'L2 · Mantener para asomarse';position:absolute;bottom:44px;right:max(16px,env(safe-area-inset-right));color:#f0e6ed;font:500 11px system-ui;text-shadow:0 1px 3px #000}
 #lab3d.house-gamepad .phone-screen [data-pad-selected=true]{outline:2px solid #f5d6e9!important;outline-offset:2px;box-shadow:0 0 0 3px #5c3c5555!important}
+
+#lab3d.house-gamepad:is(.house-finale-shot,.house-finale-reunion,.house-finale-run,.lab-intro-active) .pad-equipment-carousel,#lab3d.house-gamepad:has(.lab-dialog:not(.lab-hidden)) .pad-equipment-carousel,#lab3d.house-gamepad:has(.house-emy-menu:not([hidden]),.house-emy-map:not([hidden])) .pad-equipment-carousel{display:none!important}
+#lab3d.house-gamepad .house-emy-menu .emy-close{display:none}
+#lab3d.house-gamepad .house-emy-menu::after{content:'✕ Elegir   ·   ○ Volver';font:500 10px system-ui;color:#d8c4d2;text-align:right;padding:5px 2px 0}
+#lab3d.house-gamepad .house-emy-menu .emy-card[data-pad-selected=true]{background:#493847}
+#lab3d.house-gamepad .pad-equipment-item svg{color:#f0dfe4}
