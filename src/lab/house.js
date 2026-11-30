@@ -190,6 +190,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <div class="lab-look" id="lab-look" aria-label="Arrastrar para mirar"></div>
  <div class="lab-buttons">
   <button data-act="interact" id="lab-interact" aria-keyshortcuts="E" hidden disabled><span class="house-action-icon" aria-hidden="true">${feedbackIcon("examine")}</span><kbd aria-hidden="true">E</kbd><small>Interactuar</small></button>
+  <button id="lab-charge-throw" aria-label="Mantener para cargar lanzamiento" hidden>↗<small>Cargar</small></button>
   <button data-act="noise:kick" id="lab-kick" aria-label="Patear objeto" hidden>↗<small>Patear</small></button>
   <button data-act="emotes" aria-label="Elegir emote" aria-controls="house-emotes" aria-expanded="false" hidden>☺<small>Emotes</small></button>
   
@@ -1474,6 +1475,7 @@ function runAction(act,node){
   const interactButton=$('lab-interact');
   const showAction=!isSuspended()&&!cinematic&&!emyShot&&!phone.open&&!remoteInUse()&&!finalCutscene&&!wakeShot()&&!['arrival','car-preview','safe','failed'].includes(events.phase);
   const throwing=!!heldNoise&&!s.hidden&&!s.lying;
+  $('lab-charge-throw').hidden=!showAction||!throwing||padSession.mode!=='touch';
   const charging=showAction&&throwing&&throwChargeStart!==null;
   $('throw-charge').hidden=!charging;
   if(charging)$('throw-charge-meter').value=Math.round(100*Math.min(1,(performance.now()-throwChargeStart)/850));
@@ -2748,6 +2750,22 @@ function runAction(act,node){
   }
   if(key==='mute')sound.set('muted',field.checked);
   root.querySelectorAll('[data-setting="'+key+'"]').forEach(el=>{if(el!==field){if(field.type==='checkbox')el.checked=field.checked;else el.value=field.value;}});
+ },{signal});
+ const chargeButton=$('lab-charge-throw');
+ let chargePointer=null;
+ chargeButton.addEventListener('pointerdown',e=>{
+  if(!heldNoise||!canLook()||chargePointer!==null)return;
+  e.preventDefault();e.stopPropagation();chargePointer=e.pointerId;
+  capture(chargeButton,e.pointerId);throwChargeStart=performance.now();throwChargeSource='touch';
+ },{signal});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])chargeButton.addEventListener(type,e=>{
+  if(e.pointerId!==chargePointer)return;
+  e.preventDefault();e.stopPropagation();chargePointer=null;
+  if(throwChargeSource!=='touch'||throwChargeStart===null)return;
+  const power=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);
+  throwChargeStart=null;throwChargeSource=null;
+  if(type==='pointerup'&&heldNoise&&canLook()){throwPower=power;runAction('noise:throw');}
+  throwPower=1;
  },{signal});
  window.addEventListener('keydown',e=>{
   if(!active||padSession.calibrating||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
