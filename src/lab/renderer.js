@@ -500,7 +500,7 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   for(let i=0;i<this.noiseProps.length;i++){
    const prop=this.noiseProps[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held)].join(',');
+   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken)].join(',');
    if(signature===this.noiseSignatures[i])continue;
    this.noiseSignatures[i]=signature;
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
@@ -513,7 +513,7 @@ export class HouseRenderer {
    };
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
-    const pos=rotate(dx,dy,dz);
+    const pos=prop.broken?rotate(dx*1.5,dy*.15,dz*1.5):rotate(dx,dy,dz);
     this.noiseVertices[k]=box.x+pos[0];
     this.noiseVertices[k+1]=box.y+pos[1];
     this.noiseVertices[k+2]=box.z+pos[2];
