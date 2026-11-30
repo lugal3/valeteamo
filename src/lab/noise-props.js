@@ -113,7 +113,7 @@ export function surfacePlacement(world,prop,camera){
   if(t<.25||t>1.6||t>=bestT)continue;
   const x=camera.x+dx*t,z=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
   if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-d/2)continue;
-  const at={x,y,z,pitch:prop.portableFrame?Math.PI/2:0,yaw:b.yaw||0};
+  const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
   if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
   if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.abs(x-p.x)<(p.box.w+w)/2+.012&&Math.abs(z-p.z)<(p.box.d+d)/2+.012&&Math.abs(y-p.y)<(p.box.h+h)/2+.012))continue;
   best=at;bestT=t;
@@ -303,7 +303,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:prop.portableFrame?Math.PI/2:0});syncFoodParts(prop);
+  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:prop.portableFrame?-Math.PI/2:0});syncFoodParts(prop);
  }
  return cues;
 }
