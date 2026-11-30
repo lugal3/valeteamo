@@ -9,7 +9,7 @@ const SPECS=[
  ['glass-kitchen','Vaso',13.60,1.10,2.64,0,'glass'],
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.14,0,'cup'],
- ['cup-reading','Taza',2.15,4.13,7.92,3.15,'cup'],
+ ['cup-reading','Taza',1.72,4.13,8.12,3.15,'cup'],
  ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
 ];
 // Fixed shelf slots have enough clearance for upright kitchen objects.
@@ -154,14 +154,19 @@ export function placeOnSurface(world,prop,camera){
 }
 export function installNoiseProps(world){
  const props=[];
- for(const [id,label,x,y,z,floor,form] of SPECS){
+ for(const [id,label,x,oldY,z,floor,form] of SPECS){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
-  const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'metal':'cream',solid:false,dynamic:true,
-   shape:form==='plate'?'round':'lathe',segments:12,color:form==='glass'?[.70,.87,.93]:[.94,.86,.79]};
+  const supportId=id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
+  const support=world.boxes.find(b=>b.id===supportId);
+  const y=support?support.y+support.h/2+size[1]/2+.006:oldY;
+  const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
+   shape:form==='plate'?'round':form==='metal'?'upright-cylinder':'upright-lathe',segments:12,color:form==='glass'?[.70,.87,.93]:form==='metal'?[.64,.69,.71]:[.94,.86,.79]};
+  if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
+  if(form==='cup')prop.parts=[foodPart(prop,'handle-top',[.080,.035,0],[.048,.016,.023],'rounded-box',box.color),foodPart(prop,'handle-bottom',[.080,-.035,0],[.048,.016,.023],'rounded-box',box.color),foodPart(prop,'handle-outer',[.102,0,0],[.017,.076,.024],'rounded-box',box.color)];
   world.objects.push(prop);props.push(prop);
  }
  if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){
