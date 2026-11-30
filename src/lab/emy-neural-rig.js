@@ -1,5 +1,5 @@
 import {rotateEmy} from './emy-surface.js';
-import {EMY_NEURAL} from './assets/emy/neural-bind.js';
+import {EMY_NEURAL,EMY_REST} from './assets/emy/neural-bind.js';
 import {EMY_SKIN_BONES, EMY_SKIN_REST, emyRetarget, emySegmentMatrix, emySkinFrames, emySkinMatrix, emySkinWeights, normalizeEmyWeights} from './emy-sculpt.js';
 
 const clamp = x => Math.max(0,Math.min(1,x));
@@ -11,7 +11,7 @@ const unit = [1,1,1];
 const headBone = EMY_SKIN_BONES.length, firstEar = headBone+1, firstTail = firstEar+2;
 // The sculpt looks over its shoulder. Keep its native shape and orient
 // facial attachments in that frame instead of twisting the skin at rest.
-export const EMY_FACE_YAW=1.40;
+export const EMY_FACE_YAW=EMY_REST.restFaceYaw;
 export const EMY_NEURAL_SCALE=1.13;
 const faceVector=v=>rotateEmy(v,0,EMY_FACE_YAW,0);
 const legacyHead = [0,.52,.26];
@@ -26,12 +26,12 @@ export const EMY_NEURAL_BIND = {
   'hind-1':{hip:[-.080,.268,-.103],knee:[-.086,.135,-.071],paw:[-.082,.027,-.075]},
   hind1:{hip:[.074,.274,-.072],knee:[.080,.141,-.019],paw:[.073,.027,.023]},
  },
- head:[.014,.427,.339],
- mouth:faceVector([-.004,-.023,.124]),
- tongue:faceVector([-.004,-.027,.121]),
+ head:EMY_REST.head,
+ mouth:faceVector(EMY_REST.mouthOffset),
+ tongue:faceVector(EMY_REST.tongueOffset),
 };
-const eyesInSource = [[.112,.463,.308],[.114,.466,.387]];
-const earBind = [[-.085,.062,.015],[.059,.065,.005]].map(offset=>
+const eyesInSource = EMY_REST.eyeCentersInScan;
+const earBind = EMY_REST.earOffsets.map(offset=>
  faceVector(offset).map((v,k)=>v+EMY_NEURAL_BIND.head[k]));
 const tailBind = [
  [-.021,.280,-.110],[-.019,.214,-.162],[-.011,.161,-.213],[-.006,.132,-.265],
@@ -44,6 +44,7 @@ export function emyNeuralSurface(){
  if(sharedMesh)return sharedMesh;
  const decoded = data => Uint8Array.from(atob(data),ch=>ch.charCodeAt(0)).buffer;
  const source=new Float32Array(decoded(EMY_NEURAL.attributes));
+ const reference=new Float32Array(decoded(EMY_NEURAL.skinReference));
  const indices=new Uint16Array(decoded(EMY_NEURAL.indices));
  const count=source.length/8;
  const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*2);
@@ -52,18 +53,19 @@ export function emyNeuralSurface(){
  for(let i=0;i<count;i++){
   const j=i*8;
   const p=[source[j],source[j+1],source[j+2]],n=[source[j+3],source[j+4],source[j+5]];
-  const [x,y,z]=p;
-  const fromHead=p.map((v,k)=>v-head[k]);
+  const original=[reference[i*3],reference[i*3+1],reference[i*3+2]];
+  const [x,y,z]=original;
+  const fromHead=original.map((v,k)=>v-head[k]);
   const radial=Math.hypot(fromHead[0],fromHead[2]);
   const vertical=smooth(.297,.404,y),neck=1-smooth(.167,.238,radial);
   const headWeight=vertical*neck;
-  const faceSide=fromHead[0]*Math.cos(EMY_FACE_YAW)-fromHead[2]*Math.sin(EMY_FACE_YAW);
+  const faceSide=fromHead[0]*Math.cos(EMY_REST.scanFaceYaw)-fromHead[2]*Math.sin(EMY_REST.scanFaceYaw);
   if(Math.hypot(...n)<1e-6)missingNormals.add(i);
   const tailWeight=smooth(.118,.243,-z)*(1-smooth(.246,.311,y));
   const tailAt=clamp((-.110-z)/.360)*tailSegments;
   const tailFrom=Math.floor(tailAt),tailTo=Math.min(tailSegments,tailFrom+1),tailMix=tailAt-tailFrom;
   const earWeight=headWeight*smooth(.485,.556,y)*smooth(.036,.066,Math.abs(faceSide));
-  const weights=emySkinWeights(p,EMY_NEURAL_BIND);
+  const weights=emySkinWeights(original,EMY_NEURAL_BIND);
   const influences=[];
   for(let k=0;k<8;k+=2)influences.push([weights[k],weights[k+1]*(1-headWeight)*(1-tailWeight)]);
   influences.push([headBone,headWeight-earWeight],

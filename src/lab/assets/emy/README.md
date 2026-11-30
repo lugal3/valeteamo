@@ -40,8 +40,11 @@ fuente. `node scripts/emy/export-neural-bind.mjs` regenera los atributos
 de la malla en el formato del motor. La calibración de articulaciones y
 la máscara de ojos corresponden a la forma y UV de este GLB.
 
-El GLB de juego ya contiene el rostro orientado al frente. La transición
-del cuello se ajustó en reposo, con el dorso y el rostro fijados. El atributo
-`_SKIN_REFERENCE` conserva las posiciones originales del escaneo para calcular
-los mismos pesos de piel y la misma máscara de párpados tras la exportación.
-El color del GLB coincide con el RGB de `neural-coat.png`.
+El GLB guarda el reposo de la superficie y sus anclajes en `asset.extras.emy`.
+Los ojos y los pesos se identifican en las posiciones históricas de
+`_SKIN_REFERENCE`; el hocico y las bisagras siguen el marco facial de reposo.
+El atlas RGBA integrado es opaco en glTF. La casa utiliza su alfa como
+máscara facial. El exportador copia el mismo PNG al juego y registra las
+huellas de las fuentes y productos en `neural-contract.json`.
+Ejecuta `node scripts/emy/export-neural-bind.mjs --check` para verificar
+la exportación sin escribir. El GLB es de reposo, la casa articula el bind.
