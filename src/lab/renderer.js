@@ -96,7 +96,7 @@ export function geometry(boxes){
  for(const box of boxes){
   const baseColor=box.color||colors[box.mat]||colors.cream;
   const color=box.ao?[baseColor[0]*box.ao,baseColor[1]*box.ao,baseColor[2]*box.ao]:baseColor;
-  const style=box.weatherPane?112:(box.atmosphere==='steam'?11:materialStyle(box))+(box.chibi?(box.emissive?96:64):(box.atmosphere?16:box.holidayBulb?48:box.glow?32:0)),first=vertices.length;
+  const style=box.liquidStyle|| (box.weatherPane?112:(box.atmosphere==='steam'?11:materialStyle(box))+(box.chibi?(box.emissive?96:64):(box.atmosphere?16:box.holidayBulb?48:box.glow?32:0))),first=vertices.length;
   const range={start:first,end:first,indexStart:indices.length,indexEnd:indices.length};ranges.push(range);
   const projectReference=()=>{
    if(!box.photoMapped)return;
@@ -479,8 +479,21 @@ export class HouseRenderer {
   const gl=this.gl;
   this.noiseVbo??=gl.createBuffer();
   this.noiseIbo??=gl.createBuffer();
-  this.noiseRenderParts=[...props,...props.flatMap(prop=>prop.shards||[])];
-  const mesh=geometry(this.noiseRenderParts.map(prop=>({...prop.box,yaw:0,pitch:0,roll:0})));
+  this.noiseRenderParts=[...props,...props.flatMap(prop=>prop.shards||[]),...(props.renderExtras||[])];
+  const mesh=geometry(this.noiseRenderParts.map(({box})=>{
+   // Existing lathe and cylinder primitives use Z as their longitudinal
+   // axis. Bake a vertical template once; physics keeps true world dimensions.
+   if(box.shape==='upright-lathe'||box.shape==='upright-cylinder')return {...box,shape:box.shape==='upright-lathe'?'lathe':'cylinder',h:box.d,d:box.h,yaw:0,pitch:-Math.PI/2,roll:0};
+   return {...box,yaw:0,pitch:0,roll:0};
+  }));
+  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const range=mesh.ranges[i],box=this.noiseRenderParts[i].box;
+   if(box.liquidStyle){this.noiseLiquidIndices.push(i);continue;}
+   const last=this.noiseOpaqueRuns[this.noiseOpaqueRuns.length-1];
+   if(last&&last.end===range.indexStart)last.end=range.indexEnd;
+   else this.noiseOpaqueRuns.push({start:range.indexStart,end:range.indexEnd});
+  }
   if(mesh.vertices.length/16>65530)throw Error('Demasiados objetos ruidosos para WebGL1');
   this.noiseTemplate=mesh.vertices;
   this.noiseVertices=new Float32Array(mesh.vertices);
@@ -501,7 +514,7 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const prop=this.noiseRenderParts[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken)].join(',');
+   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),box.scaleX??1,box.scaleY??1,box.scaleZ??1].join(',');
    if(signature===this.noiseSignatures[i])continue;
    this.noiseSignatures[i]=signature;
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
@@ -514,12 +527,12 @@ export class HouseRenderer {
    };
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
-    const pos=rotate(dx,dy,dz);
+    const pos=rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1));
     this.noiseVertices[k]=box.x+pos[0];
     this.noiseVertices[k+1]=(prop.broken?-100:box.y)+pos[1];
     this.noiseVertices[k+2]=box.z+pos[2];
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
-    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held?96:0);
+    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle?96:0);
     for(const offset of [6,13]){
      const norm=rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2]);
      for(let j=0;j<3;j++)this.noiseVertices[k+offset+j]=norm[j];
@@ -528,7 +541,23 @@ export class HouseRenderer {
    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));
   }
   this.bind(this.noiseVbo,this.noiseIbo);
-  gl.drawElements(gl.TRIANGLES,this.noiseCount,gl.UNSIGNED_SHORT,0);
+  for(const {start,end} of this.noiseOpaqueRuns)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+ }
+ drawNoiseLiquids(camera){
+  if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
+  const gl=this.gl;
+  const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&p.box.y>-50;});
+  indices.sort((a,b)=>{
+   const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
+   const d=p=>(p.x-camera.x)**2+(p.y-camera.y)**2+(p.z-camera.z)**2;
+   // Same-depth water goes before the glass shell that contains it.
+   return Math.abs(d(pb)-d(pa))<.03?(pa.liquidStyle-pb.liquidStyle):d(pb)-d(pa);
+  });
+  if(!indices.length)return;
+  this.bind(this.noiseVbo,this.noiseIbo);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  for(const i of indices){const {indexStart,indexEnd}=this.noiseRanges[i];gl.drawElements(gl.TRIANGLES,indexEnd-indexStart,gl.UNSIGNED_SHORT,indexStart*2);}
+  gl.depthMask(true);gl.disable(gl.BLEND);
  }
  updateVisibility(){
   // Pickups and the hatch lock already have vertex data. Remove only their
@@ -1086,6 +1115,7 @@ export class HouseRenderer {
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
+  this.drawNoiseLiquids(camera);
   const processingWorld=this.postprocessing.active;
   if(this.postprocessing.active){this.postprocessing.renderContactShadows(this,camera,basis,projection,motion.grasp?.032:.07);this.restorePostprocessingState();}
   if(this.postprocessing.active){this.postprocessing.renderVolumetrics(this,camera,basis,projection,motion.grasp?.032:.07,beamPower,this.postprocessing.visualTime??time);this.restorePostprocessingState();}
