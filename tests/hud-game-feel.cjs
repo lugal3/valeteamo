@@ -54,7 +54,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  const throwAction=house.indexOf("runAction('noise:throw');return;",throwDispatch);
  const interactionDebounce=house.indexOf('if(now-lastInteraction<260)return');
  assert(throwDispatch>0&&throwAction>throwDispatch&&interactionDebounce>throwAction,'A throw must not be swallowed by the previous pickup debounce');
- assert(house.includes('heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;'));
+ assert(house.includes('heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();handAction=1;'));
  assert(house.includes('interactButton.disabled=!canInteract'));
  assert(house.includes('id="lab-hop"'));
  assert(house.includes('phone.close();$(\'lab-camera-settings\').open=false;bag();return;'),'Inventory replaces rather than stacks the phone settings');

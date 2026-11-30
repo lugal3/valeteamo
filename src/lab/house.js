@@ -322,10 +322,13 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function releaseCapture(element,pointer){try{if(pointer!==null&&element?.hasPointerCapture(pointer))element.releasePointerCapture(pointer);}catch{}}
  function capture(element,pointer){try{element.setPointerCapture?.(pointer);}catch{}}
- function resetInput(){
+ function cancelThrowCharge(){
   const oldChargePointer=chargePointer;chargePointer=null;
   throwChargeStart=null;throwChargeSource=null;throwPower=1;
   releaseCapture($('lab-charge-throw'),oldChargePointer);
+ }
+ function resetInput(){
+  cancelThrowCharge();
   endPeek();
   keys.clear();joystick.x=joystick.z=0;joystick.sprint=false;velocity.forward=velocity.side=0;velocity.speed=KITTY_SPEED.walk;
   endLook({pointerId:lookPointer,type:'reset'});
@@ -1337,7 +1340,7 @@ function runAction(act,node){
      if(!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
     }
    if(stored||placed||onSurface)animatePropPlacement(prop,from,reducedMotion.matches);
-   heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
+   heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();handAction=1;
    play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
@@ -1644,7 +1647,7 @@ function runAction(act,node){
  let mapPadLast=0,viewerPadLast=0;
  function pollHousePad(){
   const pad=padSession.poll();padState=EMPTY_PAD;
-  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){houseMenu.clear();snakePad.reset();if(padPeekHeld)endPeek();return;}
+  if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){if(throwChargeSource==='pad')cancelThrowCharge();houseMenu.clear();snakePad.reset();if(padPeekHeld)endPeek();return;}
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
@@ -3010,7 +3013,25 @@ function runAction(act,node){
     wave:emyAbilities.wave,stay:emyCompanion?.stage==='stay',menu:emyMenuOpen,mapOpen:!$('house-emy-map').hidden,mapReadOnly,miniatureView:{...miniatureView},mapPointers:mapPointers.size,preview:mapPreview?{goal:{...mapPreview.goal},seconds:mapPreview.seconds,waypoints:mapPreview.waypoints.map(p=>({...p}))}:null,stage:emyCompanion?.stage,
     distraction:emyCompanion?.distraction?{remaining:emyCompanion.distraction.remaining,arrived:emyCompanion.distraction.arrived,
       goal:{...emyCompanion.distraction.goal}}:null}),
-   noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight})),
+   noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight,interactable:p.interactable!==false,concealed:!!p.concealed,hung:!!p.hung,mounted:!!p.mounted})),
+   environment:()=>({held:heldNoise?.id??null,charging:throwChargeSource,chargePointer,seat:s.seated?.phase??null,petAction,switchAction,fridge:world.objects.find(o=>o.id==='fridge')?.amount,taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:o.on,flow:o.flow?.amount})),curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:o.open,amount:o.amount})),frame:qaRenderedFrames}),
+   aimEnvironmentalPlacement:(kind)=>{
+    if(!heldNoise)throw Error('No held prop');
+    const targets=kind==='fridge'?world.objects.filter(o=>o.id==='fridge').map(o=>({x:13.29,y:.65,z:.55})):kind==='tap'?world.objects.filter(o=>o.id==='kitchen-tap').map(o=>({x:o.flow.origin.x,y:o.basinY+heldNoise.box.h/2,z:o.flow.origin.z})):[];
+    const valid=kind==='fridge'?fridgePlacement:faucetPlacement;
+    for(const t of targets)for(const radius of [.65,.8,1,1.25,1.45])for(let i=0;i<48;i++){
+     const a=i*Math.PI*2/48,x=t.x+Math.cos(a)*radius,z=t.z+Math.sin(a)*radius;
+     if(blocked(world.boxes,x,0,z,.2,1.7))continue;
+     for(const offset of [0,-.18,.18,-.36,.36]){
+      const yaw=Math.atan2(t.x-x,t.z-z)+offset,pitch=Math.max(-1.10,Math.atan2(t.y-1.63,radius));
+      const camera={x,y:1.63,z,yaw,pitch};
+      if(!valid(world,heldNoise,camera))continue;
+      Object.assign(s,{x,y:0,z,yaw,pitch,cameraGround:0,eye:1.63,crouched:false});resetInput();focus=null;
+      return {x,z,yaw,pitch};
+     }
+    }
+    throw Error('No safe placement pose: '+kind);
+   },
    greyCat:()=>({active:world.greyCat.active,x:world.greyCat.x,z:world.greyCat.z,called:world.greyCat.called}),
    // DEV-only placement for screenshotting the exact outline behind a wall.
    placeThreat:(pose)=>{
