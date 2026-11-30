@@ -1554,6 +1554,7 @@ function runAction(act,node){
   const emotesOpen=!$('house-emotes').hidden;
   if(modal||intro||emyMenuOpen||phone.open||phone.editing||$('lab-camera-settings').open||emotesOpen){
    const scope=modal||intro?dialog:emyMenuOpen?($('house-emy-map').hidden?$('house-emy-menu'):$('house-emy-map')):phone.editing?phone.host.querySelector(phone.preview?'.hud-preview-tools':'.hud-editor'):phone.open?phone.host.querySelector('.phone-screen'):emotesOpen?$('house-emotes'):$('lab-camera-settings');
+   if(phone.open&&!modal&&!emyMenuOpen&&!phone.editing&&phone.app==='home'&&(pad.pressed[4]||pad.pressed[5])){phone.changePage((phone.homePage+(pad.pressed[4]?-1:1)+2)%2);houseMenu.clear();return;}
    const page=modal||intro?String(modal||'intro'):emyMenuOpen?String(emyMapFloor):phone.editing?'editor':phone.open?phone.app+':'+phone.homePage:'';
    if(pad.pressed[1]){
     houseMenu.clear();
@@ -1579,7 +1580,7 @@ function runAction(act,node){
   if(pad.pressed[1]){runAction('crouch');return;}
   if(pad.pressed[0]){runAction('hop');return;}
   if(pad.pressed[3]){runAction('flash');return;}
-  if(pad.pressed[7])runAction('noise:throw');
+  if(pad.pressed[7]){runAction('noise:throw');return;}
   if(pad.pressed[8]){runAction('bag');return;}
   if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){

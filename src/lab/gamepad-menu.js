@@ -78,6 +78,7 @@ export function createHouseMenu(){
   if(confirm&&!changed&&pad.pressed?.[0]){
    const el=selected;
    if(el.matches('input[type=range],select'))return true;
+   if(el.matches('input[type=radio],input[type=checkbox]')){el.click();return true;}
    el.click();return true;
   }
   return false;

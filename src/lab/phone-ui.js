@@ -111,7 +111,7 @@ export class PhoneUI{
   if(!this.carousel){this.carousel=document.createElement('div');this.carousel.className='pad-equipment-carousel';this.carousel.setAttribute('aria-hidden','true');this.root.append(this.carousel);}
   this.carousel.replaceChildren();
   const track=document.createElement('div');track.className='pad-equipment-track';
-  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('span');if(icon)item.append(icon.cloneNode(true));track.append(item);}
+  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('svg')||source.querySelector('span');if(icon)item.append(icon.cloneNode(true));else item.textContent=(source.getAttribute('aria-label')||'?').slice(0,1);track.append(item);}
   const name=document.createElement('small');name.textContent=slots[i].title||slots[i].getAttribute('aria-label')||'';
   this.carousel.append(track,name);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
   if(this.motionAllowed())track.animate([{transform:'translateX('+dir*12+'px)',opacity:.55},{transform:'translateX(0)',opacity:1}],{duration:180,easing:'ease-out'});
