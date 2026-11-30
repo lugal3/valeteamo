@@ -63,7 +63,7 @@ import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,H
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
-import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,stepNoiseProps} from './noise-props.js';
+import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps} from './noise-props.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
@@ -1272,7 +1272,13 @@ function runAction(act,node){
    return;
   }
   if(emyMenuOpen&&act!=='exit')return;
-  if(act.startsWith('noise:')){
+  if(act==='noise:kick'){
+    if(heldNoise||!canLook()||s.hidden||s.lying||finalCutscene)return;
+    const target=closestObject(world,s,focus);
+    if(target?.kind==='noise-prop'&&Math.hypot(target.x-s.x,target.z-s.z)<1.35&&Math.abs(target.floor-s.y)<.3&&kickNoiseProp(target,cameraOf(s))){handAction=1;play('cloth',target,.35);}
+    return;
+   }
+   if(act.startsWith('noise:')){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
    if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',1))return;
@@ -1640,6 +1646,7 @@ function runAction(act,node){
   if(pad.pressed[0]){runAction('hop');return;}
   if(pad.pressed[3]){runAction('flash');return;}
   if(pad.pressed[7]){runAction('noise:throw');return;}
+   if(pad.pressed[11]){runAction('noise:kick');return;}
   if(pad.pressed[8]){runAction('bag');return;}
   if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){
@@ -2795,6 +2802,7 @@ function runAction(act,node){
    if(modal){if(intro||contextLost)return;paused=false;modalClose();}else togglePause();return;
   }
   if(e.key==='g'||e.key==='G')runAction('noise:throw');
+   if(!e.repeat&&(e.key==='k'||e.key==='K'))runAction('noise:kick');
   if(e.key==='e'||e.key==='E')runAction('interact');
   if(e.key==='f'||e.key==='F')runAction('flash');
   if(e.key==='c'||e.key==='C')runAction('crouch');
