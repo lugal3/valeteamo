@@ -117,7 +117,7 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
  // Smoothed actual speed and a small grip rotation settle naturally after a stop.
  const offset=viewModelOffsets(time,motion);
  if(kind==='switch-paw'){
-  const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.clickAction||0)));
+  const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.switchAction||0)));
   offset.x-=.16*reach;offset.y+=.29*reach;offset.z+=.30*reach;offset.pitch+=.24*reach;offset.roll-=.12*reach;
  }
  if(Number.isFinite(motion.keyTurn)&&!reduced){
