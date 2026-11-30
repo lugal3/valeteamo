@@ -65,6 +65,7 @@ import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface} from './noise-props.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
+import {installCurtains,toggleCurtain,advanceCurtains} from './house-curtains.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
@@ -432,7 +433,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installKitchenWater(world,noiseProps);
+  noiseProps=installNoiseProps(world);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -747,7 +748,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(o.open&&emyCompanion&&!emyCompanion.stage.startsWith('trunk')&&sendEmyToTrunk(emyCompanion))caption('Emy busca refugio en el estudio mientras Kitty baja.');
    if(reducedMotion.matches&&(!o.open||!emyOccupiesHatch(emyCompanion)))poseHatch(o,Number(o.open));
    play(o.open?'door-open':'door-close',o,.85);
-  }else if(o.kind==='tap'){
+  }else if(o.kind==='curtain'){
+    if(toggleCurtain(o,reducedMotion.matches)){play('cloth',o,.45);say(o.open?'Cortina abierta':'Cortina cerrada',2);}return;
+   }else if(o.kind==='tap'){
    o.on=!o.on;if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
   }else if(o.kind==='door'||o.kind==='cupboard'){
    if(o.id==='salon'&&!o.open&&emyCompanion?.stage==='waiting'&&beginEmyShot(o))return;
@@ -1579,6 +1582,7 @@ function runAction(act,node){
    case 'power-switch':return target.power.on?'Cortar corriente':'Restablecer corriente';
    case 'rug':return target.aside?'Volver a cubrir':'Apartar tapete';
    case 'hatch':return target.open?'Cerrar trampilla':target.locked?'Abrir candado':'Abrir trampilla';
+   case 'curtain':return target.open?'Cerrar cortina':'Abrir cortina';
    case 'tap':return target.on?'Cerrar llave':'Abrir llave';
    case 'cupboard':return target.open?'Cerrar mueble':'Abrir mueble';
    case 'safe':return mirrorSafe.opened?'Ver contenido':'Introducir código';
@@ -2137,6 +2141,7 @@ function runAction(act,node){
     else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);caption('Un objeto cayó e hizo ruido.');}
    }
    advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
+   advanceCurtains(world,shotDelta,reducedMotion.matches);
   }
   if(!isPaused()){
    const inside=roomAt(s.x,s.z,s.y)==='Sala de música';
