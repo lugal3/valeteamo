@@ -266,7 +266,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  if(typeof config.initialMuted==='boolean')sound.settings.muted=config.initialMuted;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
  let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
- let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwPower=1,lastInteraction=-Infinity,audioPreview=false;
+ let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,throwChargeStart=null,throwChargeSource=null,throwPower=1,lastInteraction=-Infinity,audioPreview=false;
  const handDrift={x:0,y:0,vx:0,vy:0};
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
@@ -314,7 +314,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function releaseCapture(element,pointer){try{if(pointer!==null&&element?.hasPointerCapture(pointer))element.releasePointerCapture(pointer);}catch{}}
  function capture(element,pointer){try{element.setPointerCapture?.(pointer);}catch{}}
  function resetInput(){
-  throwChargeStart=null;throwPower=1;
+  throwChargeStart=null;throwChargeSource=null;throwPower=1;
   endPeek();
   keys.clear();joystick.x=joystick.z=0;joystick.sprint=false;velocity.forward=velocity.side=0;velocity.speed=KITTY_SPEED.walk;
   endLook({pointerId:lookPointer,type:'reset'});
@@ -1285,7 +1285,7 @@ function runAction(act,node){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
    if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',throwPower))return;
-   heldNoise=null;throwChargeStart=null;throwPower=1;lastInteraction=performance.now();handAction=1;
+   heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
    play('cloth',prop,.5);say(act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
@@ -1654,9 +1654,9 @@ function runAction(act,node){
   if(pad.pressed[1]){runAction('crouch');return;}
   if(pad.pressed[0]){runAction('hop');return;}
   if(pad.pressed[3]){runAction('flash');return;}
-  if(heldNoise&&pad.pressed[7])throwChargeStart=performance.now();
-  if(throwChargeStart!==null){
-   if(!heldNoise){throwChargeStart=null;throwPower=1;}
+  if(heldNoise&&pad.pressed[7]){throwChargeStart=performance.now();throwChargeSource='pad';}
+  if(throwChargeStart!==null&&throwChargeSource==='pad'){
+   if(!heldNoise){throwChargeStart=null;throwChargeSource=null;throwPower=1;}
    else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;runAction('noise:throw');throwPower=1;return;}
   }
    if(pad.pressed[11]){runAction('noise:kick');return;}
@@ -2814,7 +2814,7 @@ function runAction(act,node){
    if($('lab-camera-settings').open){$('lab-camera-settings').open=false;resetInput();return;}
    if(modal){if(intro||contextLost)return;paused=false;modalClose();}else togglePause();return;
   }
-  if(e.key==='g'||e.key==='G')runAction('noise:throw');
+  if(e.key.toLowerCase()==='g'&&heldNoise&&!e.repeat&&canLook()){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
    if(!e.repeat&&(e.key==='k'||e.key==='K'))runAction('noise:kick');
   if(e.key==='e'||e.key==='E')runAction('interact');
   if(e.key==='f'||e.key==='F')runAction('flash');
@@ -2822,7 +2822,7 @@ function runAction(act,node){
   if(e.code==='Space'||e.key===' ')runAction('hop');
   if(e.key==='i'||e.key==='I')runAction('bag');
  },{signal});
- window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='v')endPeek();const key=movementKey(e);if(key)keys.delete(key);},{signal,capture:true});
+ window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='g'&&throwChargeSource==='keyboard'&&throwChargeStart!==null){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;throwChargeSource=null;runAction('noise:throw');throwPower=1;}if(e.key.toLowerCase()==='v')endPeek();const key=movementKey(e);if(key)keys.delete(key);},{signal,capture:true});
  window.addEventListener('blur',()=>{hasFocus=false;haptics.stop();clearMiniatureInput();releaseMouse();resetInput();suspendPianoClock();sound.pause();},{signal});
  window.addEventListener('focus',()=>{hasFocus=true;resetInput();last=performance.now();resumeHouseAudio();},{signal});
  window.addEventListener('pagehide',()=>{hasFocus=false;haptics.stop();clearMiniatureInput();releaseMouse();resetInput();suspendPianoClock();sound.pause();},{signal});
