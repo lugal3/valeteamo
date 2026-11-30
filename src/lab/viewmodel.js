@@ -123,8 +123,16 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
   Object.assign(offset,{x:.12*e,y:.09*e,z:-.22*e,pitch:-.28*e,roll:.22-.34*e});
  }
  if(kind==='switch-free-paw'){
-  const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.switchAction||0)));
+  if(motion.petAction>0&&motion.petTarget){
+   const t=1-motion.petAction,weight=Math.min(1,t*5,(1-t)*5),stroke=reduced?0:Math.sin(t*Math.PI*6);
+   const d=[motion.petTarget.x-camera.x,motion.petTarget.y-camera.y,motion.petTarget.z-camera.z];
+   const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   const bound=(n,a,b)=>Math.max(a,Math.min(b,n));
+   Object.assign(offset,{x:weight*bound(dot(right)+.32,-.35,.65),y:weight*bound(dot(up)+.58+.04*stroke,-.30,.65),z:weight*bound(dot(forward)-.68+.065*stroke,-.12,.60),pitch:weight*(-.32+.13*stroke),roll:weight*.18});
+   }else{
+   const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.switchAction||0)));
   Object.assign(offset,{x:.24*reach,y:.48*reach,z:.32*reach,pitch:.24*reach,roll:.16*reach});
+   }
  }
  if(kind==='switch-paw'){
   const reach=Math.sin(Math.PI*Math.max(0,Math.min(1,motion.switchAction||0)));
