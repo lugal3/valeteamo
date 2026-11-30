@@ -67,6 +67,7 @@ import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoise
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
 import {installCurtains,toggleCurtain,advanceCurtains} from './house-curtains.js';
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
+import {installPortableHoliday,holidayPlacement,beginHolidayMount,advancePortableHoliday,canOpenPortableGift} from './portable-holiday.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
@@ -434,7 +435,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);
+  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -680,7 +681,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(heldNoise&&!s.hidden&&!s.lying){
    const o=closestObject(world,s,focus),cam=cameraOf(s);
    if(heldNoise.form==='glass'&&o?.kind==='tap'&&o.flow){o.on=!o.on;handAction=1;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;}
-   if(framePlacement(world,heldNoise,cam)||fridgePlacement(world,heldNoise,cam)){runAction('noise:drop');return;}
+   if(framePlacement(world,heldNoise,cam)||holidayPlacement(world,heldNoise,cam)||fridgePlacement(world,heldNoise,cam)){runAction('noise:drop');return;}
    if(heldNoise.portableFrame){showModal(heldNoise.pictureLabel,`<p>${escapeHTML(heldNoise.text)}</p>`);return;}
    runAction('noise:throw');return;
   }
@@ -1297,13 +1298,13 @@ function runAction(act,node){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
    const camera=cameraOf(s);
-    const mounted=act==='noise:drop'&&beginFrameMount(world,prop,camera,reducedMotion.matches);
+    const mounted=act==='noise:drop'&&(beginFrameMount(world,prop,camera,reducedMotion.matches)||beginHolidayMount(world,prop,camera,reducedMotion.matches));
     const stored=act==='noise:drop'&&!mounted&&storeNoiseProp(world,prop,camera);
     const placed=act==='noise:drop'&&!mounted&&!stored&&placeGlassAtTap(world,prop,camera);
     const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera);
     if(!mounted&&!stored&&!placed&&!onSurface&&!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower))return;
    heldNoise=null;throwChargeStart=null;throwChargeSource=null;throwPower=1;lastInteraction=performance.now();handAction=1;
-   play('cloth',prop,.5);say(mounted?'Cuadro colocado':stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
+   play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
@@ -1416,16 +1417,21 @@ function runAction(act,node){
   if(act==='crouch')crouch();
   if(act==='hop'&&canHop()&&hopAge>=HOP_COOLDOWN){hopAge=0;hopCancelled=false;}
   if(act==='flash'&&heldNoise){runAction('noise:drop');return;}
+  if(act==='flash'&&canLook()&&!s.hidden&&!s.lying&&!finalCutscene&&events.phase!=='hide'){
+   const gift=closestObject(world,s,focus);
+   if(canOpenPortableGift(world,gift)){if(beginGift(world.holiday,reducedMotion.matches)){play('cloth',gift);handAction=1;}return;}
+  }
   if(act==='flash'||act==='phone')useEquipment();
  }
  // Keep the button and its text node stable while the renderer runs.
  // Avoid invalidating pointer hit targets and layout on every animation frame.
  function syncEquipmentControls(){
   const light=$('house-light'),use=$('house-use-phone');
-  const lightHidden=!heldNoise&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
-  const lightCaption=heldNoise?'Dejar':'Luz';
+  const giftAction=!heldNoise&&!s.hidden&&!s.lying&&events.phase!=='hide'&&canOpenPortableGift(world,focus);
+  const lightHidden=!heldNoise&&!giftAction&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
+  const lightCaption=heldNoise?'Dejar':giftAction?'Abrir regalo':'Luz';
   if(light.querySelector('small').textContent!==lightCaption)light.querySelector('small').textContent=lightCaption;
-  light.setAttribute('aria-label',heldNoise?'Dejar objeto':'Linterna');
+  light.setAttribute('aria-label',heldNoise?'Dejar objeto':giftAction?'Abrir regalo':'Linterna');
   const useHidden=!!heldNoise||!['phone','paper','rc'].includes(equipment)||notePresentation||!!noteLift||(equipment!=='phone'&&(!!s.hidden||!!s.lying));
   const label=equipment==='rc'?'Usar auto RC':equipment==='paper'?'Observar nota':'Usar teléfono';
   const caption=equipment==='paper'?'Observar':'Usar';
@@ -1507,12 +1513,14 @@ function runAction(act,node){
   const catAction=emyShot||vent.unlatched&&vent.coverAmount<1||['leap-in','crawl','leap-out'].includes(emyCompanion?.fetch?.phase);
   root.classList.toggle('house-emy-action',!!catAction&&!isSuspended()&&!phone.open);
   root.querySelector('.lab-cross').classList.toggle('lab-target',canInteract);
-  const canMount=throwing&&!!framePlacement(world,heldNoise,cameraOf(s));
+  const canMount=throwing&&(!!framePlacement(world,heldNoise,cameraOf(s))||!!holidayPlacement(world,heldNoise,cameraOf(s)));
+  const mountLabel=heldNoise?.portableFrame?'Colgar cuadro':heldNoise?.holidayMount?.kind==='gift'?'Guardar regalo':'Colgar adorno';
+  const giftAction=!throwing&&events.phase!=='hide'&&canOpenPortableGift(world,target);
   const canStore=throwing&&!canMount&&!!fridgePlacement(world,heldNoise,cameraOf(s));
   const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
   const canPlaceSurface=throwing&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
   const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow;
-  let action=throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?'Colgar cuadro':canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
+  let action=throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?mountLabel:canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
   else if(!throwing&&!s.hidden&&!s.lying&&(target?.motion||hatchMoving))action=target.state==='opening'||hatchMoving&&target.open?'Abriendo…':'Cerrando…';
   const actionLabel=interactButton.querySelector('small');
@@ -1523,7 +1531,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?(canMount?'Colgar cuadro':canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':'Dejar objeto'):equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':'Dejar objeto'):giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    padHints.hidden=!hintVisible||(!useLabel&&!canEmote&&!canKick);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
    if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
@@ -2147,6 +2155,7 @@ function runAction(act,node){
    advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
    advanceCurtains(world,shotDelta,reducedMotion.matches);
    advanceMovableFrames(world,noiseProps,shotDelta);
+   advancePortableHoliday(world,noiseProps,shotDelta);
   }
   if(!isPaused()){
    const inside=roomAt(s.x,s.z,s.y)==='Sala de música';
