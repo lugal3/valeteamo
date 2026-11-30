@@ -1,6 +1,6 @@
 // Lightweight, deterministic props. Their small render batch stays separate from the full WebGL1 dynamic scene.
 import {blocked,groundHeight,segmentHitsBox} from './world.js';
-import {impactResponse,surfaceMaterial,throwSpeed} from './noise-materials.js';
+import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
 const SPECS=[
  ['glass-living','Vaso',2.45,.995,8.79,0,'glass'],
  ['plate-living','Plato',2.48,.95,9.43,0,'plate'],
@@ -10,6 +10,42 @@ const SPECS=[
  ['cup-reading','Taza',2.15,4.13,7.92,3.15,'cup'],
  ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
 ];
+// Fixed shelf slots have enough clearance for upright kitchen objects.
+const FRIDGE_SLOTS=[.0665,.5315,.884].flatMap((surface,row)=>
+ [13.02,13.29,13.56].flatMap((x,col)=>[.43,.76].map((z,depth)=>({id:row+'-'+col+'-'+depth,x,z,surface,clearance:[.44,.30,.30][row]}))));
+const FOODS=[
+ ['apple','Manzana',6,'fruit',[.115,.106,.115],'round',[.77,.18,.22]],
+ ['orange','Naranja',8,'fruit',[.112,.11,.112],'round',[.94,.47,.13]],
+ ['bottle','Botella de agua',0,'plastic',[.095,.27,.095],'rounded-box',[.47,.72,.83]],
+ ['milk','Cartón de leche',2,'carton',[.105,.23,.085],'box',[.91,.91,.81]],
+ ['yogurt','Yogur',12,'plastic',[.095,.09,.095],'rounded-box',[.89,.46,.60]],
+ ['cheese','Queso',14,'food',[.16,.065,.11],'rounded-box',[.91,.72,.26]],
+ ['egg','Huevo',16,'egg',[.067,.09,.067],'round',[.96,.89,.73],1.8],
+ ['meal','Recipiente de comida',4,'plastic',[.19,.085,.135],'rounded-box',[.51,.73,.59]],
+ ['soda','Lata de bebida',10,'metal',[.08,.13,.08],'rounded-box',[.61,.31,.62]]
+];
+function fridgeDoor(world){return world.objects.find(o=>o.id==='fridge');}
+function fridgeOpen(world){const door=fridgeDoor(world);return !!door?.open&&door.amount>=.98&&!door.motion;}
+export function fridgePlacement(world,prop,camera){
+ if(!prop?.held||!fridgeOpen(world)||prop.box.w>.22||prop.box.d>.24)return null;
+ const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
+ if(dz>-.12)return null;
+ let best=null,score=Infinity;
+ for(const slot of FRIDGE_SLOTS){
+  if(prop.box.h>slot.clearance-.025||world.noiseProps.some(p=>p!==prop&&!p.broken&&
+   (p.fridgeSlot===slot.id||Math.abs(p.x-slot.x)<(p.box.w+prop.box.w)/2+.015&&Math.abs(p.z-slot.z)<(p.box.d+prop.box.d)/2+.015&&Math.abs(p.y-(slot.surface+prop.box.h/2))<(p.box.h+prop.box.h)/2+.025)))continue;
+  const t=(slot.z-camera.z)/dz;if(t<.28||t>1.9)continue;
+  const e=Math.hypot(camera.x+dx*t-slot.x,camera.y+dy*t-(slot.surface+prop.box.h/2));
+  if(e<.24&&e<score){best=slot;score=e;}
+ }
+ return best;
+}
+export function storeNoiseProp(world,prop,camera){
+ const slot=fridgePlacement(world,prop,camera);if(!slot)return false;
+ prop.held=false;prop.flight=null;prop.interactable=true;prop.fridgeSlot=slot.id;prop.floor=0;
+ Object.assign(prop,{x:slot.x,y:slot.surface+prop.box.h/2+.003,z:slot.z});
+ Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:0,pitch:0,yaw:0});return true;
+}
 export function installNoiseProps(world){
  const props=[];
  for(const [id,label,x,y,z,floor,form] of SPECS){
@@ -22,12 +58,19 @@ export function installNoiseProps(world){
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
   world.objects.push(prop);props.push(prop);
  }
+ if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){
+  const slot=FRIDGE_SLOTS[slotIndex],x=slot.x,y=slot.surface+size[1]/2+.003,z=slot.z;
+  const box={id:'noise-food-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='metal'?'torchmetal':'cream',shape,segments:10,rings:7,roundness:shape==='rounded-box'?.23:undefined,color,solid:false,dynamic:true};
+  const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false};
+  prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 
+  world.objects.push(prop);props.push(prop);
+ }
  world.noiseProps=props;
  return props;
 }
 export function grabNoiseProp(prop){
  if(!prop||prop.broken||prop.spent||prop.flight||prop.held)return false;
- prop.held=true;prop.interactable=false;return true;
+ prop.held=true;prop.fridgeSlot=null;prop.concealed=false;prop.interactable=false;return true;
 }
 export function holdNoiseProp(prop,camera,charge=0){
  if(!prop?.held)return;
@@ -43,7 +86,7 @@ export function holdNoiseProp(prop,camera,charge=0){
 export function releaseNoiseProp(prop,camera,throwing=true,power=1){
  if(!prop?.held)return false;
  prop.held=false;
- const speed=throwing?throwSpeed(power):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
+ const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
  prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
   vz:Math.cos(camera.yaw)*cp*speed,ttl:2.2};
@@ -56,8 +99,9 @@ export function kickNoiseProp(prop,camera){
  return true;
 }
 export function stepNoiseProps(props,dt,world,pursuer,emy){
- const cues=[];
+ const cues=[],open=fridgeOpen(world);
  for(const prop of props){
+  if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken;}
   for(const shard of prop.shards||[]){
    if(!shard.active)continue;
    const b=shard.box,d=Math.min(.055,Math.max(0,dt));shard.vy-=9.8*d;
@@ -99,18 +143,28 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   const base=groundHeight(prop.x,prop.z,prop.floor,world.hatch?.amount>.92);
   // Swept segment against solid furniture and walls: objects no longer pass
   // through tabletops or barriers simply because the floor is lower.
-  const struck=world.boxes.find(box=>box.solid&&
+  const half=prop.box.h/2,radius=Math.max(.025,Math.min(prop.box.w,prop.box.d)/2);
+  // A downward crossing of a solid top settles at the correct object height,
+  // rather than snapping from a counter or shelf down to the floor.
+  let support=null,supportTop=-Infinity;
+  if(f.vy<=0)for(const b of world.boxes){
+   if(!b.solid)continue;
+   const top=b.y+b.h/2,dx=prop.x-b.x,dz=prop.z-b.z,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
+   if(Math.abs(dx*c+dz*ss)>b.w/2+radius*.25||Math.abs(-dx*ss+dz*c)>b.d/2+radius*.25)continue;
+   if(prev.y-half>=top-.012&&prop.y-half<=top&&top>supportTop){support=b;supportTop=top;}
+  }
+  const struck=support||world.boxes.find(box=>box.solid&&
    Math.abs(box.x-(prev.x+prop.x)*.5)<box.w/2+.6&&
    Math.abs(box.z-(prev.z+prop.z)*.5)<box.d/2+.6&&
    Math.abs(box.y-(prev.y+prop.y)*.5)<box.h/2+.6&&
-   segmentHitsBox(prev,prop,box,.035));
+   segmentHitsBox(prev,prop,box,Math.min(radius,.06)));
   const hitSurface=Boolean(struck);
   // A wall impact wins over an enemy overlap behind the wall.
   hitEnemy=hitEnemy&&!hitSurface;
-  const landed=!Number.isFinite(base)||prop.y<=base+.055||hitSurface||f.ttl<=0||hitEnemy;
+  const landed=!Number.isFinite(base)||prop.y<=base+half||hitSurface||f.ttl<=0||hitEnemy;
   if(landed){
-   prop.x=hitSurface?prev.x:prop.x;prop.z=hitSurface?prev.z:prop.z;
-   prop.y=hitSurface?prev.y:Number.isFinite(base)?base+.055:prev.y;
+   prop.x=hitSurface&&!support?prev.x:prop.x;prop.z=hitSurface&&!support?prev.z:prop.z;
+   prop.y=support?supportTop+half+.003:hitSurface?prev.y:Number.isFinite(base)?Math.max(base+half,hitEnemy?prev.y:base+half):prev.y;
    const impactSpeed=Math.hypot(f.vx,f.vy,f.vz);
    const floorSurface=world.boxes.find(box=>!box.solid&&
     Math.abs(box.x-prop.x)<box.w/2&&Math.abs(box.z-prop.z)<box.d/2&&
@@ -129,18 +183,25 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     }
     prop.floor=floor;
    }
-   else if(hitSurface&&!hitEnemy&&f.ttl>0&&f.impacts<3){
+   else if(hitSurface&&!support&&!hitEnemy&&f.ttl>0&&f.impacts<3){
     prop.flight={vx:-f.vx*.20,vy:Math.min(0,f.vy)*.35,vz:-f.vz*.20,ttl:Math.min(.85,f.ttl),impacts:f.impacts+1,throwing:f.throwing,dodged:f.dodged};
     prop.interactable=false;
    }
-   if(!prop.flight&&Number.isFinite(base)){prop.floor=base;if(!breaks&&hitSurface)prop.y=base+.055;}
+   if(!prop.flight&&Number.isFinite(base)){
+    prop.floor=base;
+    if(!breaks&&!support&&hitSurface){
+     // Continue falling after a lateral collision, with horizontal motion stopped.
+     if(prop.y>base+half+.035&&!hitEnemy&&f.ttl>0){prop.flight={vx:0,vy:Math.min(0,f.vy),vz:0,ttl:f.ttl,impacts:4,throwing:f.throwing,dodged:f.dodged};prop.interactable=false;}
+     else prop.y=base+half;
+    }
+   }
    if(hitEnemy)pursuer.stun(2.0);
    else pursuer?.hearNoise({x:prop.x,y:Number.isFinite(base)?base:prop.floor,z:prop.z},response.alert);
    cues.push({kind:hitEnemy?'stun':'impact',
     at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},
     level:response.level,material:response.material,surface:response.surface,alert:response.alert});
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?prop.box.roll+step*9:1.2,pitch:prop.flight?prop.box.pitch+step*8:0});
+  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:0});
  }
  return cues;
 }
