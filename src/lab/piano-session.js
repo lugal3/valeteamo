@@ -1,5 +1,6 @@
 import {guidePiano,posePianoCompartment,posePianoReward} from './house-additions.js';
 import {ease} from './animations/pose-tools.js';
+import {qteButton,qteTiming,QTE_GLYPHS,QTE_LEAD} from './piano-qte.js';
 import {PIANO_PERFORMANCE} from './piano-performance.js';
 import {PIANO_INTRO,PIANO_INTRO_END,PIANO_SHOW_END,PIANO_REVEAL_SECONDS,PIANO_PRACTICE,
  PIANO_NOTES,PIANO_PAGE_SIZE,pianoWindow,pianoStaff,pianoPerformanceView,pianoStandingView} from './piano-recital.js';
@@ -15,8 +16,45 @@ export class PianoSession{
   this.result=dialog.querySelector('.piano-result');
   this.start(!object.scorePlaced?'free':object.solved?'practice':'intro');
  }
+ isQte(){return !!this.controllerMode&&['intro','practice'].includes(this.mode);}
+ setControllerMode(enabled){
+  if(!!this.controllerMode===enabled)return;
+  this.controllerMode=enabled;this.deadline=0;this.qteAnchor=null;this.qteSignature='';
+  this.dialog.classList.toggle('piano-qte-active',this.isQte());
+  if(this.isQte()){this.keys.forEach(key=>key.removeAttribute('data-pad-selected'));this.armQte();this.updateQte();}
+ }
+ armQte(){this.qteAnchor=this.now+QTE_LEAD-this.score[this.index][0];this.qteSignature='';}
+ qteState(){return qteTiming(this.score,this.index,this.qteAnchor,this.now);}
+ updateQte(){
+  if(!this.isQte())return;
+  if(this.qteAnchor==null)this.armQte();
+  let state=this.qteState();
+  if(state.late){this.reset('Fuera de ritmo · repite la frase');state=this.qteState();}
+  const panel=this.dialog.querySelector('.piano-qte');if(!panel)return;
+  const count=panel.querySelector('[data-qte-count]'),notes=panel.querySelector('[data-qte-notes]'),status=panel.querySelector('[data-qte-status]');
+  const signature=this.index+':'+this.score.length;
+  if(signature!==this.qteSignature){
+   this.qteSignature=signature;count.textContent=(this.index+1)+' / '+this.score.length;
+   notes.replaceChildren(...this.score.slice(this.index,this.index+5).map((_,i)=>{const el=document.createElement('span');el.className='piano-qte-note'+(i===0?' current':'');const button=qteButton(this.index+i);el.dataset.button=String(button);el.textContent=QTE_GLYPHS[button];return el;}));
+  }
+  panel.style.setProperty('--qte-progress',String(state.progress));panel.style.setProperty('--qte-start',String(state.windowStart));panel.style.setProperty('--qte-end',String(state.windowEnd));
+  panel.classList.toggle('on-beat',state.ready);
+  const label=state.ready?'¡Ahora!':'Prepárate';
+  if(status.textContent!==label)status.textContent=label;
+ }
+ pressQte(button,now){
+  if(!this.isQte())return;
+  this.tick(now);
+  if(this.qteAnchor==null)this.armQte();
+  const state=this.qteState();
+  if(button!==qteButton(this.index)||!state.ready){this.reset(button!==qteButton(this.index)?'Botón equivocado · repite la frase':'Fuera de ritmo · repite la frase');this.updateQte();return;}
+  const note=this.score[this.index][1];this.press(note,now,true);
+  this.updateQte();
+ }
+ inputWindow(){return pianoWindow(this.score,this.index);}
  stage(mode,label=''){
   this.dialog.dataset.pianoMode=mode;
+  this.dialog.classList.toggle('piano-qte-active',this.isQte());
   this.result.textContent=label;
  }
  start(mode){
@@ -44,6 +82,7 @@ export class PianoSession{
  reset(message){
   this.index=this.mode==='intro'?this.page*PIANO_PAGE_SIZE:0;this.deadline=0;
   this.result.textContent=message;
+  if(this.isQte())this.armQte();
   this.guide();
  }
  tick(now){
@@ -57,7 +96,8 @@ export class PianoSession{
   this.handNotes[hand]=note;
   this.keys[note].classList.add('pressed');
  }
- press(note,now){
+ press(note,now,fromQte=false){
+  if(this.isQte()&&!fromQte)return;
   if(!['intro','practice','free'].includes(this.mode)||!this.object.keys[note])return;
   this.tick(now);
   if(this.expire())return;
@@ -71,7 +111,8 @@ export class PianoSession{
   const next=this.score[++this.index];
   if(next){
    const turn=this.mode==='intro'&&this.index%PIANO_PAGE_SIZE===0;
-   this.deadline=turn?0:this.now+pianoWindow(this.score,this.index);
+   this.deadline=this.isQte()||turn?0:this.now+this.inputWindow();
+   if(turn&&this.isQte())this.armQte();
    this.result.textContent=turn?'Primera hoja completa · Sigue con la segunda':'';
    this.guide();return;
   }
@@ -85,7 +126,7 @@ export class PianoSession{
   this.stage('lead','Kitty enlaza la melodía…');
  }
  expire(){
-  if(!this.deadline||this.now<this.deadline)return false;
+  if(this.isQte()||!this.deadline||this.now<this.deadline)return false;
   this.reset('Se acabó el tiempo · vuelve a la primera nota');return true;
  }
  complete(label){
@@ -97,8 +138,8 @@ export class PianoSession{
   if(!running){this.last=null;return;}
   const dt=this.tick(now);
   if(this.mode==='intro'||this.mode==='practice'){
-   this.expire();
-   const remaining=this.deadline?clamp((this.deadline-this.now)/pianoWindow(this.score,this.index)):1;
+   if(this.isQte())this.updateQte();else this.expire();
+   const remaining=this.deadline?clamp((this.deadline-this.now)/this.inputWindow()):1;
    this.line.style.transform='scaleX('+remaining+')';
   }
   if(this.mode!=='performance')return;
@@ -168,6 +209,6 @@ export class PianoSession{
   guidePiano(this.object);
   if(!this.object.solved)posePianoCompartment(this.object,0);
   posePianoReward(this.object);
-  delete this.dialog.dataset.pianoMode;
+  delete this.dialog.dataset.pianoMode;this.dialog.classList.remove('piano-qte-active');
  }
 }

@@ -697,3 +697,76 @@
 #lab3d.house-gamepad .pad-pause-panel{animation:pad-panel-enter .16s ease-out}
 @keyframes pad-panel-enter{from{transform:translateX(-12px);opacity:.6}to{transform:translateX(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){#lab3d.house-gamepad .pad-pause-panel{animation:none}}
+
+/* Controller readability pass. Keep touch/keyboard, life and battery layouts intact. */
+#lab3d .pad-context-hints,#lab3d .piano-pad-help{display:none}
+#lab3d.house-gamepad:not(.house-hud-editing) .pad-equipment-carousel{font:500 13px/1.25 system-ui;gap:5px}
+#lab3d.house-gamepad .pad-equipment-track{gap:7px}
+#lab3d.house-gamepad .pad-equipment-item{width:34px;height:34px;box-sizing:border-box}
+#lab3d.house-gamepad .pad-equipment-item.active{width:47px;height:47px}
+#lab3d.house-gamepad .pad-equipment-item svg{width:23.4px;height:23.4px}
+#lab3d.house-gamepad .pad-equipment-carousel small{font:600 13px/1.25 system-ui;text-shadow:0 1px 4px #000}
+#lab3d.house-gamepad .pad-equipment-controls{font:500 11px/1.2 system-ui;color:#e6cddc;text-shadow:0 1px 4px #000}
+#lab3d.house-gamepad:not(.house-hud-editing) #lab-interact:not([hidden]){
+ display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;
+ width:max-content;max-width:min(34vw,340px);height:auto;min-height:0;padding:7px 9px;
+ box-sizing:border-box;background:#211b25db;border:1px solid #e2b9d16b;border-radius:7px;
+}
+#lab3d.house-gamepad #lab-interact kbd{
+ position:static;inset:auto;transform:none;margin:0;float:none;display:grid;place-items:center;
+ width:25px;height:25px;flex:0 0 25px;box-sizing:border-box;font:600 20px/1 system-ui;
+}
+#lab3d.house-gamepad #lab-interact small{
+ position:static;inset:auto;transform:none;margin:0;display:block;flex:1 1 auto;min-width:0;
+ font:600 15.6px/1.25 system-ui;white-space:normal;text-align:left;overflow-wrap:normal;
+}
+#lab3d.house-gamepad:not(.house-hud-editing) .pad-context-hints:not([hidden]){
+ position:absolute;z-index:23;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));
+ display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:30vw;pointer-events:none;
+}
+#lab3d.house-gamepad .pad-context-hints>div:not([hidden]){
+ display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;
+ background:#211b25db;border:1px solid #e2b9d14d;color:#f5e8f0;font:500 14px/1.25 system-ui;
+}
+#lab3d.house-gamepad :is(.pad-context-hints,.piano-pad-help) kbd{
+ position:static;inset:auto;transform:none;display:inline-grid;place-items:center;flex-shrink:0;
+ min-width:24px;height:24px;padding:0 3px;box-sizing:border-box;border:1px solid #e2b9d188;
+ border-radius:5px;color:#f2c6e1;background:#382b39;font:600 15px/1 system-ui;
+}
+#lab3d.house-gamepad:has(.lab-dialog:not(.lab-hidden),.field-overlay:not([hidden]),.house-emy-menu:not([hidden]),.house-emy-map:not([hidden]),.house-emotes:not([hidden])) .pad-context-hints,
+#lab3d.house-gamepad:is(.house-phone-open,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion) .pad-context-hints{display:none!important}
+#lab3d.house-gamepad .house-emotes:not([hidden]){bottom:max(70px,calc(env(safe-area-inset-bottom) + 60px));width:min(310px,55vw)}
+#lab3d.house-gamepad .house-emotes::after{content:'✕ Elegir · ○ Volver';width:100%;font:500 13px system-ui;color:#f0d8e7;text-align:right}
+#lab3d.house-gamepad .house-piano-dialog .lab-paper{width:min(740px,96%);max-height:95%;overflow:auto}
+#lab3d.house-gamepad .piano-keys{height:clamp(58px,17vh,88px)}
+#lab3d.house-gamepad .piano-keys button{font-size:14px}
+#lab3d.house-gamepad .piano-keys small{display:none}
+#lab3d.house-gamepad .piano-keys button[data-pad-selected=true]{outline:2px solid #f78ac5!important;outline-offset:-3px;box-shadow:inset 0 0 0 3px #8e426c!important}
+#lab3d.house-gamepad .piano-keys button[aria-current=step]{background:#ffce69;color:#332115}
+#lab3d.house-gamepad .piano-pad-help{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:5px 0;color:#fff1d6;font:500 12px/1.25 system-ui}
+#lab3d.house-gamepad .piano-pad-help span{display:flex;align-items:center;gap:4px}
+#lab3d.house-gamepad .piano-pad-help kbd{height:20px;min-width:20px;font-size:12px}
+#lab3d.house-gamepad .house-piano-dialog [data-act=close]::before{content:'○ ';color:#f9d8ed}
+@media(max-width:650px){
+ #lab3d.house-gamepad:not(.house-hud-editing) #lab-interact:not([hidden]){max-width:32vw;padding:6px}
+ #lab3d.house-gamepad #lab-interact small{font-size:14px}
+ #lab3d.house-gamepad .pad-context-hints>div:not([hidden]){font-size:12px;padding:4px 5px;gap:4px}
+}
+
+/* The four face buttons become rhythm inputs only while a score is active. */
+#lab3d .piano-qte{display:none}
+#lab3d.house-gamepad .piano-qte-active .piano-qte{display:grid;gap:7px;padding:8px 12px;background:#281e2b;color:#fff0f5;border:1px solid #d6a4c080;border-radius:8px;text-align:center;font:500 13px/1.25 system-ui}
+#lab3d.house-gamepad .piano-qte-active :is(.piano-pad-help,.piano-time,.piano-keys){display:none}
+#lab3d.house-gamepad .piano-qte-active [data-act=close]::before{content:'OPTIONS · '}
+#lab3d .piano-qte-top{display:flex;justify-content:space-between;align-items:center}
+#lab3d .piano-qte-notes{display:flex;align-items:center;justify-content:center;gap:9px;min-height:58px}
+#lab3d .piano-qte-note{display:grid;place-items:center;width:34px;height:34px;border:1px solid #9a8099;border-radius:9px;color:#e1c9db;font:600 24px/1 system-ui;opacity:.6}
+#lab3d .piano-qte-note.current{width:54px;height:54px;opacity:1;border:2px solid #f5cce7;background:#4b3549;font-size:35px}
+#lab3d .piano-qte-note[data-button="0"]{color:#a8c9fa}#lab3d .piano-qte-note[data-button="1"]{color:#ffaeb4}#lab3d .piano-qte-note[data-button="2"]{color:#f4b3e3}#lab3d .piano-qte-note[data-button="3"]{color:#a4e6c5}
+#lab3d .piano-qte.on-beat .piano-qte-note.current{box-shadow:0 0 0 3px #f3c2dd66;background:#67435b}
+#lab3d .piano-qte-timing{position:relative;height:12px;border-radius:8px;background:#17121d;border:1px solid #b08aab;overflow:hidden}
+#lab3d .piano-qte-timing i{position:absolute;left:calc(var(--qte-start, .7)*100%);right:0;top:0;bottom:0;background:#b76b9d}
+#lab3d .piano-qte-timing b{position:absolute;left:calc(var(--qte-progress, 0)*100%);top:0;bottom:0;width:3px;background:#fff3e6;transform:translateX(-50%)}
+#lab3d .piano-qte-status{min-height:17px;color:#f5cfe4;font-weight:700}
+#lab3d .piano-qte small{font-size:11px;color:#e7d2df}
+@media(max-height:420px){#lab3d.house-gamepad .piano-qte-active .piano-qte{padding:5px 8px;gap:4px}#lab3d .piano-qte-notes{min-height:44px}#lab3d .piano-qte-note.current{width:43px;height:43px;font-size:29px}}

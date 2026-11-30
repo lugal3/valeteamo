@@ -197,6 +197,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   <button data-act="hop" id="lab-hop" aria-label="Saltar" aria-keyshortcuts="Space" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5M5 21h14"/></svg><small>Saltar</small></button>
   <button data-act="crouch" id="lab-crouch" aria-label="Agacharse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m13 8-3 4 5 2-2 3h5m-8-5-4 5M7 21h10m-7-12-3 2"/></svg><small>Agachar</small></button>
  </div>
+ <div class="pad-context-hints" id="pad-context-hints" hidden><div id="pad-use-hint"><kbd>△</kbd><span></span></div><div id="pad-emote-hint" hidden><kbd>↑</kbd><span>Gestos frente al espejo</span></div></div>
  <div class="house-emotes" id="house-emotes" hidden role="group" aria-label="Emotes"><span>En el espejo · moverte cancela</span>${EMOTES.map(e=>`<button data-act="emote:${e.id}">${e.key} · ${e.label}</button>`).join('')}<button data-act="emote:stop">Detener</button></div>
  <div class="house-rc-hud" id="house-rc-hud" hidden role="group" aria-label="Tablet de control RC">
   <div class="house-rc-display"><strong>Kitty RC <span class="rc-live-dot" aria-hidden="true">●</span><span class="pad-rc-record" aria-hidden="true"><i></i> REC</span></strong><div class="pad-rc-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="house-rc-keys">W/S acelerar · A/D girar</span><output id="house-rc-status" aria-live="off">Señal conectada</output><small id="house-rc-hint" class="house-control-hint"></small></div>
@@ -245,7 +246,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let equipmentBeforeNote='empty',batterySwap=null;
  const canUseHotbar=()=>ready&&!heldNoise&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
  let selectedEmy=ORIGINAL_EMY;
- const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
+ const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{postprocessing:()=>renderer?.postprocessing,canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
  const danger=document.createElement('div');danger.className='house-danger';danger.hidden=true;danger.setAttribute('role','status');root.querySelector('#house-messages').append(danger);
  const enableSound=document.createElement('button');enableSound.className='house-enable-sound';enableSound.textContent='Activar sonido';enableSound.hidden=true;root.querySelector('.house-mixer').before(enableSound);
  enableSound.addEventListener('click',async()=>{
@@ -284,7 +285,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const torchMarker=$('torch-outline');
  const desktop=window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
  let padState=EMPTY_PAD;
- const houseMenu=createHouseMenu(),snakePad=createMenuRepeat();
+ const houseMenu=createHouseMenu(),snakePad=createMenuRepeat(),pianoPad=createMenuRepeat();
  const padSession=createInputSession(root,mode=>{houseMenu.clear();snakePad.reset();resetInput();if(mode!=='keyboard')releaseMouse();syncPointerMode();});
  const remoteInUse=()=>['driving','deploying'].includes(rc?.mode);
  const canLook=()=>!isPaused()&&!finalCutscene?.gardenView&&(!finalCutscene||finalCutscene.playable)&&(!phone.open||phone.canWalk)&&events.phase!=='arrival'&&!remoteInUse();
@@ -322,7 +323,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function closePiano(){
   if(!piano)return;
-  piano.close();piano=null;s.poseCamera=null;
+  pianoPad.reset();piano.close();piano=null;s.poseCamera=null;
   dialog.classList.remove('house-piano-dialog');
  }
  function closeInspection(){inspection?.dispose();inspection=null;dialog.classList.remove('house-inspection-dialog');}
@@ -889,7 +890,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   placePianoScore();
   showModal('Piano antiguo',`<div class="piano-sheet-ui"><div class="piano-title">${object.scorePlaced?'Mia &amp; Sebastian’s Theme':'Piano libre'} <span class="piano-page-label"></span></div>
    <div class="piano-score" role="img" aria-label="Partitura"></div><div class="piano-time" aria-hidden="true"><i></i></div>
-   <div class="piano-keys">${pianoKeyboard()}</div></div><output class="piano-result" aria-live="polite"></output>`,
+   <div class="piano-keys">${pianoKeyboard()}</div><div class="piano-qte" aria-label="Reto de ritmo"><div class="piano-qte-top"><strong>Sigue el ritmo</strong><span data-qte-count></span></div><div class="piano-qte-notes" data-qte-notes></div><div class="piano-qte-timing"><i data-qte-window></i><b data-qte-cursor></b></div><div class="piano-qte-status" data-qte-status></div><small>✕ ○ □ △ · Pulsa al entrar en la zona rosa · OPTIONS para levantarte</small></div><div class="piano-pad-help"><span><kbd>← →</kbd> Elegir nota</span><span><kbd>↑ ↓</kbd> Saltar 3 notas</span><span><kbd>L1 / R1</kbd> Cambiar nota</span><span><kbd>✕</kbd> Tocar</span><span><kbd>○</kbd> Levantarse</span></div></div><output class="piano-result" aria-live="polite"></output>`,
    [['Levantarse','close']]);
   piano=new PianoSession(object,dialog,sound,saveCheckpoint);
   sound.preparePiano();
@@ -897,7 +898,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function pianoRunning(){return !paused&&hasFocus&&!document.hidden&&!isPortrait()&&!contextLost&&!$('lab-camera-settings').open;}
  function playPiano(index){
-  if(piano&&pianoRunning())piano.press(index,performance.now());
+  if(piano&&pianoRunning()&&!piano.isQte())piano.press(index,performance.now());
  }
  function showMirrorNote(back='close'){
   showModal('Nota con escritura extraña',`<div class="house-note-sheet mirror-note-paper"><span class="mirror-note-writing" aria-hidden="true">${SAFE_CODE}</span><span class="mirror-note-description">Cuatro cifras escritas al revés.</span></div>${mirrorSafe.revealed?`<p class="mirror-note-reading">Lectura del espejo: <strong>${SAFE_CODE}</strong></p>`:'<p>Las marcas parecen tener sentido desde otro punto de vista.</p>'}`,[['Volver',back]]);
@@ -977,7 +978,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    rebuild();play('cloth');
    return;
   }
-  if(equipment==='phone'&&!noteLift){releaseMouse();cancelEmote();phone.show();resetInput();}
+  if(equipment==='phone'&&!noteLift){releaseMouse();cancelEmote();phone.show(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'postprocessing':'home');resetInput();}
   if(equipment==='paper'){const note=s.inventory.pendingNote??s.inventory.notes.at(-1);if(note?.id==='mirror-note')showMirrorNote();else if(note)showNote(note);}
   if(equipment==='flashlight')toggleFlash();
  }
@@ -1478,6 +1479,12 @@ function runAction(act,node){
   if(interactButton.dataset.icon!==actionIcon){interactButton.dataset.icon=actionIcon;interactButton.querySelector('.house-action-icon').innerHTML=feedbackIcon(actionIcon);}
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
+   const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
+   const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&!heldNoise&&$('house-emotes').hidden;
+   const useLabel=equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   padHints.hidden=!hintVisible||(!useLabel&&!canEmote);
+   useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
+   if(useHint.lastElementChild.textContent!==useLabel)useHint.lastElementChild.textContent=useLabel;
   const focusLabel='';
   if($('lab-focus').textContent!==focusLabel)$('lab-focus').textContent=focusLabel;
   const remote=rc?.mode==='driving';
@@ -1554,14 +1561,32 @@ function runAction(act,node){
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
-   if(pad.pressed[1]){houseMenu.clear();modalClose();return;}
-   houseMenu.step(dialog,pad,{page:'piano',preferred:'[data-act^="piano:"]',confirm:false});
-   if(pad.pressed[0]){const key=document.activeElement;if(key?.matches('[data-act^="piano:"]'))playPiano(Number(key.dataset.act.slice(6)));else if(dialog.contains(key))key.click();}return;
-  }
-  if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
+    houseMenu.clear();piano.setControllerMode(true);
+    if(piano.isQte()){
+     if(pad.pressed[9]){modalClose();return;}
+     const hits=[0,1,2,3].filter(i=>pad.pressed[i]);
+     if(hits.length)piano.pressQte(hits.length===1?hits[0]:-1,performance.now());return;
+    }
+    if(pad.pressed[1]||pad.pressed[9]){modalClose();return;}
+    if(!['free','intro','practice'].includes(piano.mode)){
+     pianoPad.reset();piano.keys.forEach(key=>key.removeAttribute('data-pad-selected'));
+     if(piano.mode==='complete'&&pad.pressed[0])modalClose();return;
+    }
+    if(piano.padNote==null)piano.padNote=piano.mode==='free'?0:piano.score[piano.index][1];
+    const dir=pianoPad.step(pad,performance.now());
+    const offset=pad.pressed[4]?-1:pad.pressed[5]?1:dir==='left'?-1:dir==='right'?1:dir==='up'?-3:dir==='down'?3:0;
+    piano.padNote=(piano.padNote+offset+piano.keys.length)%piano.keys.length;
+    const key=piano.keys[piano.padNote];
+    for(const candidate of piano.keys){if(candidate===key)candidate.setAttribute('data-pad-selected','true');else candidate.removeAttribute('data-pad-selected');}
+    if(document.activeElement!==key)key.focus({preventScroll:true});
+    if(pad.pressed[0])playPiano(piano.padNote);return;
+   }
+   pianoPad.reset();
+   if(phone.open&&phone.app==='emy'&&!modal&&!emyMenuOpen){
    if(phone.emyViewer){const now=performance.now(),ms=Math.min(65,Math.max(0,now-viewerPadLast));viewerPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08)phone.emyViewer.orbitBy(pad.aimX*ms*.0022,pad.aimY*ms*.0017);if(zoom)phone.emyViewer.adjustZoom(Math.exp(zoom*ms*.0015));}
    if(phone.emyFull){if(pad.pressed[1]){houseMenu.clear();phone.fullEmy(false);return;}if(pad.pressed[3])phone.emyViewer?.reset();houseMenu.step(phone.emyPanel,pad,{page:'emy-full',preferred:'[data-emy-preview=back]'});return;}
   }
+  if(phone.open&&phone.app==='postprocessing'&&renderer?.postprocessing){renderer.postprocessing.temporaryOriginal=document.activeElement?.id==='pp-hold-original'&&!!pad.buttons?.[0];}
   if(phone.open&&phone.app==='snake'&&!modal&&!emyMenuOpen){
    houseMenu.clear();
    const dir=snakePad.step(pad,performance.now());
@@ -1589,6 +1614,7 @@ function runAction(act,node){
     if(modal&&!intro&&events.phase!=='safe'&&events.phase!=='failed'){paused=false;modalClose();}
     else if(emyMenuOpen){if(!$('house-emy-map').hidden)runAction('emy:map:back');else closeEmyMenu();}
     else if(phone.editing)void phone.layoutAction('done');
+    else if(phone.open&&phone.app==='postprocessing'&&phone.postprocessingApp?.panel.querySelector('.pp-keyboard:not([hidden])')){phone.postprocessingApp.panel.querySelector('.pp-keyboard').hidden=true;phone.postprocessingApp.panel.querySelector('#pp-name')?.blur();resetInput();}
     else if(phone.open){if(phone.app==='home')phone.close();else if(phone.app==='photos'&&phone.selectedPhoto)phone.setApp('photos');else phone.setApp('home');resetInput();}
     else if(emotesOpen)runAction('emotes');
     else if($('lab-camera-settings').open){$('lab-camera-settings').open=false;resetInput();}
@@ -1613,9 +1639,9 @@ function runAction(act,node){
   if(pad.pressed[8]){runAction('bag');return;}
   if(pad.pressed[12]&&!root.querySelector('[data-act=emotes]').hidden){runAction('emotes');return;}
   if(pad.pressed[4]||pad.pressed[5]){
-   const slots=Array.from(phone.visibleSlots()).filter(b=>!b.disabled);
+   const slots=phone.padSlots();
    const i=slots.findIndex(b=>b.dataset.equip===equipment);
-   if(slots.length&&!remoteInUse()){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
+   if(canUseHotbar()&&!remoteInUse()&&!notePresentation){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
   }
  }
  function doorActors(){
@@ -1975,7 +2001,7 @@ function runAction(act,node){
   if(idle||isPaused()||phone.open||piano||finalCutscene||captureShot)visualBudget.pause();
   const limit=1000/targetFPS;
   if(now-lastPaint<limit-2)return;
-  const shotDelta=Math.min(.1,Math.max(0,(now-last)/1000||0)),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
+  const frameElapsed=Math.max(0,(now-last)/1000||0),shotDelta=Math.min(.1,frameElapsed),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
   if(!s||!renderer)return;
   pollHousePad();syncPortrait(now);
   if(recoveryFadeLeft>0&&!isSuspended())recoveryFadeLeft=Math.max(0,recoveryFadeLeft-shotDelta);
@@ -2011,7 +2037,8 @@ function runAction(act,node){
    if(!lifeNoticeLeft)$('house-lives').hidden=true;
   }
   // Let Kitty get her bearings after respawning before resuming the patrol.
-  if(!lifeNoticeLeft)updateStory(shotDelta);
+  // The ten-second hiding countdown follows elapsed active time, not render FPS.
+  if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
    advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
@@ -2472,6 +2499,7 @@ function runAction(act,node){
    const takingPhoto=capturePhoto&&cameraMode;capturePhoto=false;
    const emyMemory=!phone.emyMemory&&!world.emy.hidden&&!reducedMotion.matches&&((emyShot&&emyShot.elapsed>1.25&&emyShot.elapsed<2.6)||(pet.reaction>1&&pet.reaction<2.4&&!phone.open&&!isSuspended()));
    const cameraFlash=takingPhoto&&phone.flash;
+   renderer.postprocessing.setContext({reducedMotion:s.reduceBob||reducedMotion.matches,qualityActive:ready&&!isPaused()&&!phone.open&&!finalCutscene,threatProximity:pursuer.active?Math.max(0,1-Math.hypot(pursuer.x-s.x,pursuer.z-s.z)/10):0,chasing:pursuer.mode==='chase',hiding:!!s.hidden,lifeLossPulse:lifeNoticeLeft>0?1:0,flashlightLow:s.flashlight&&s.battery<FLASH_LOW,basement:s.y<-.5,cinematic:!!(cinematic||captureShot||emyShot||poseTransition),emyScan:emyAbilities.scan>0,escaping:!!finalCutscene,romanticScene:['follow','garden'].includes(loisDialogue.active?.context),memory:phone.open&&phone.app==='heart'},Math.min(.1,(now-(renderer.postprocessing.contextTime??now))/1000));renderer.postprocessing.contextTime=now;
    renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.active,bob:s.bob,action:handAction,clickAction,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
    if(handoff&&!handoffPainted){handoffPainted=true;handoff.classList.add('is-painted');root.dataset.campaignFrame='ready';}
   }catch(e){interruptGraphics('Error de renderizado',String(e.message||e));return;}
@@ -2600,6 +2628,7 @@ function runAction(act,node){
   root.classList.toggle('house-desktop',padSession.mode==='keyboard'&&desktop.matches);
   root.classList.toggle('house-keyboard',padSession.mode==='keyboard');
   root.classList.toggle('house-gamepad',padSession.mode==='gamepad');
+   if(padSession.mode!=='gamepad'&&piano){pianoPad.reset();piano.setControllerMode(false);piano.padNote=null;piano.keys.forEach(key=>key.removeAttribute('data-pad-selected'));}
   $('lab-interact').querySelector('kbd').textContent=padSession.mode==='gamepad'?'□':'E';
   $('house-lock-mouse').hidden=padSession.mode!=='keyboard'||!canvas.requestPointerLock;
   const locked=mouseLocked();
@@ -2737,7 +2766,7 @@ function runAction(act,node){
   }
   if(e.key.toLowerCase()==='r'&&!e.repeat&&canLook()){if(mouseLocked())releaseMouse();else lockMouse();return;}
   if(phone.open){
-   if(phone.app==='settings'&&e.key!=='Escape')return;
+   if(['settings','postprocessing'].includes(phone.app)&&e.key!=='Escape')return;
    if(e.key==='Escape'){e.preventDefault();if(phone.emyFull)phone.fullEmy(false);else phone.close();resetInput();}
    else if(phone.app==='snake'){phone.key(e.key);if(movementKey(e))e.preventDefault();}
    else if(e.key==='Tab'){const b=[...root.querySelectorAll('.phone-screen button')].filter(el=>el.getClientRects().length),first=b[0],last=b.at(-1);if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus();}}
@@ -2783,7 +2812,7 @@ function runAction(act,node){
   if(!active||!contextLost)return;
   try{
    renderer=new HouseRenderer(canvas,options.quality);renderer.adaptiveScale=visualBudget.state().scale;
-   rebuild();contextLost=false;paused=false;modalClose();
+   phone.last='';rebuild();contextLost=false;paused=false;modalClose();
    if(captureShot){captureLayer.hidden=false;resumeHouseAudio();}
    if(!ready)startHouse();
    last=performance.now();lastPaint=0;visualBudget.pause();clearFPS();perfSampler.pause();
@@ -2822,6 +2851,15 @@ function runAction(act,node){
  // non-blocked player poses without altering the production build or saved game.
  if(import.meta.env.DEV&&demo){
   window.__rescueHouse={
+   postprocessing:{
+    settings:()=>renderer.postprocessing.getSettings(),
+    capabilities:()=>renderer.postprocessing.getCapabilities(),
+    diagnostics:()=>renderer.postprocessing.getDiagnostics(),
+    apply:settings=>{renderer.postprocessing.importJSON(JSON.stringify(settings));return renderer.postprocessing.getSettings();},
+    reset:()=>renderer.postprocessing.resetAll(),
+    capture:()=>renderer.postprocessing.capture(),
+    setVisualTime:(time,seed=0)=>renderer.postprocessing.setVisualTime(time,seed)
+   },
    inspection:()=>inspection?.snapshot()??null,
    recovery:()=>({fade:recoveryFadeLeft,saveNotice:saveNoticeLeft}),
    arrival:()=>({car:world.car.progress,wardrobe:poseTransition?.walk?wardrobeWalk(poseTransition.elapsed,poseTransition.walk):null,rising:wakeShot()}),

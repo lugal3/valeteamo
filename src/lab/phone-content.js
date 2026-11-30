@@ -1,6 +1,7 @@
 import {deviceTime,formatPhoneTime} from './device-time.js';
 
 const paths={
+ postprocessing:'<path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-7 0v6"/>',
  emy:'<path d="M4 11 3 4l6 4a13 13 0 0 1 6 0l6-4-1 7a8 8 0 1 1-16 0Z"/><path d="M8 13h.1M16 13h.1m-6 4 2 1 2-1" stroke-width="2"/>',
  manual:'<path d="M12 5Q7 2 2 4v16q6-2 10 2 4-4 10-2V4q-5-2-10 1v17M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/>',
  music:'<path d="M10 18V5l10-2v13M10 9l10-2"/><ellipse cx="6.5" cy="18.5" rx="3.5" ry="2.5" fill="currentColor"/><ellipse cx="16.5" cy="16.5" rx="3.5" ry="2.5" fill="currentColor"/>',
@@ -30,7 +31,7 @@ export const gallerySprites=[
 const escape=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const PHONE_PAGES=Object.freeze([
  [['photos','Fotos'],['maps','Mapas'],['journal','Diario'],['progress','Progreso'],['clock','Reloj'],['snake','Snake'],['calendar','Calendario'],['contacts','Contactos']],
- [['weather','Tiempo'],['calculator','Calculadora'],['heart','Recuerdos'],['manual','Manual'],['emy','Emi']]
+ [['weather','Tiempo'],['calculator','Calculadora'],['heart','Recuerdos'],['manual','Manual'],['emy','Emi'],['postprocessing','Postprocesado']]
 ]);
 const appButton=([id,label],unread)=>`<button data-app="${id}" aria-label="${label}"><span class="phone-app-icon ${id}">${phoneIcon(id)}${id==='messages'&&unread?'<i aria-label="Mensaje sin leer"></i>':''}</span><span>${label}</span></button>`;
 export function phoneHome(unread,page=0){

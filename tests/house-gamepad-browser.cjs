@@ -69,6 +69,96 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await page.waitForFunction(()=>!window.__rescueHouse.story().phoneOpen);
   assert.equal(await page.locator('#lab3d canvas').count(),1,'viewer disposes its extra WebGL canvas');
   console.log('PASS gamepad Emy viewer open, orbit, zoom, reset, return and resource cleanup');
+  // Empty hand is a real equip state, reachable in both directions.
+  await press(5);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='empty'&&document.querySelector('.pad-equipment-carousel small')?.textContent==='Manos libres');
+  const carouselSize=await page.locator('.pad-equipment-item.active').evaluate(el=>el.getBoundingClientRect().width);
+  assert(carouselSize>=46,'controller carousel is enlarged');
+  await press(4);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='phone'&&document.querySelector('#pad-use-hint span').textContent==='Abrir teléfono');
+  // Contextual action geometry: the square glyph must not cover the label.
+  await page.evaluate(()=>window.__rescueHouse.interactWith('media-flashlight',false));
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='media-flashlight'&&!document.querySelector('#lab-interact').disabled);
+  const action=await page.locator('#lab-interact').evaluate(el=>{
+   const a=el.querySelector('kbd').getBoundingClientRect(),b=el.querySelector('small').getBoundingClientRect();
+   return {separated:a.right<=b.left,font:parseFloat(getComputedStyle(el.querySelector('small')).fontSize),glyph:a.width};
+  });
+  assert(action.separated&&action.font>=15&&action.glyph>=24,JSON.stringify(action));
+  await press(2);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='flashlight'&&document.querySelector('#pad-use-hint span').textContent==='Apagar linterna');
+  await press(3);
+  await page.waitForFunction(()=>!window.__rescueHouse.snapshot().flashlight&&document.querySelector('#pad-use-hint span').textContent==='Encender linterna');
+  await press(3);
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().flashlight);
+  await press(4);
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='empty');
+  // Bathroom hint and the actual D-pad emote menu.
+  await page.evaluate(()=>window.__rescueHouse.setPose({x:8.35,y:0,z:5.55,yaw:Math.PI/2,pitch:0}));
+  await page.locator('#pad-emote-hint').waitFor({state:'visible'});
+  await press(12);
+  await page.waitForFunction(()=>!document.querySelector('#house-emotes').hidden&&!!document.querySelector('#house-emotes [data-pad-selected=true]'));
+  await press(1);
+  await page.waitForFunction(()=>document.querySelector('#house-emotes').hidden);
+  // Play all chromatic notes through a linear controller selection, not
+  // spatial DOM guessing between the staggered white/black keys.
+  await page.evaluate(()=>window.__rescueHouse.interactWith('piano',false));
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='piano'&&!document.querySelector('#lab-interact').disabled);
+  await press(2);
+  await page.waitForFunction(()=>document.querySelector('[data-piano-mode=free]')&&document.querySelector('[data-act="piano:0"][data-pad-selected=true]'));
+  await page.locator('.piano-pad-help').waitFor({state:'visible'});
+  await press(15);
+  await page.waitForFunction(()=>document.querySelector('[data-act="piano:1"][data-pad-selected=true]'));
+  await page.evaluate(()=>{
+   const key=document.querySelector('[data-act="piano:1"]');window.padPianoPlayed=false;
+   const observer=new MutationObserver(records=>{if(records.some(r=>r.oldValue?.includes('pressed'))||key.classList.contains('pressed')){window.padPianoPlayed=true;observer.disconnect();}});
+   observer.observe(key,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+  });
+  await press(0);
+  await page.waitForFunction(()=>window.padPianoPlayed);
+  await press(4);await page.waitForFunction(()=>document.querySelector('[data-act="piano:0"][data-pad-selected=true]'));
+  await press(4);await page.waitForFunction(()=>document.querySelector('[data-act="piano:12"][data-pad-selected=true]'));
+  await press(1);
+  await page.waitForFunction(()=>!document.querySelector('.house-piano-dialog'));
+  console.log('PASS controller empty hands, HUD geometry, contextual triangle, bathroom emotes and chromatic piano');
+  // Exercise the real PianoSession with the authored score, real DOM and a
+  // deterministic time source. This avoids SwiftShader timing variability.
+  const qte=await page.evaluate(async()=>{
+   const {PianoSession}=await import('/src/lab/piano-session.js');
+   const {pianoKeyboard,PIANO_INTRO}=await import('/src/lab/piano-recital.js');
+   const {qteButton}=await import('/src/lab/piano-qte.js');
+   const dialog=document.createElement('section');
+   dialog.innerHTML='<div class="piano-score"></div><span class="piano-page-label"></span><div class="piano-time"><i></i></div><div class="piano-keys">'+pianoKeyboard()+'</div><output class="piano-result"></output><div class="piano-qte"><span data-qte-count></span><div data-qte-notes></div><span data-qte-status></span></div><button data-act="close">Close</button>';
+   document.body.append(dialog);
+   const object={scorePlaced:true,solved:false,keys:Array.from({length:13},()=>({y:0})),keyHeights:Array(13).fill(0),keyLights:Array.from({length:13},()=>({y:0})),scoreDots:Array.from({length:7},()=>({y:0,z:0})),scoreLight:{},floor:0};
+   const played=[];let segment=false;const sound={stopPiano(){},piano(note){played.push(note)},pianoSegment(){segment=true}};
+   try{
+    const session=new PianoSession(object,dialog,sound,()=>{});
+    session.tick(0);session.setControllerMode(true);
+    session.press(PIANO_INTRO[0][1],0);const blocked=session.index===0;
+    session.pressQte(qteButton(0),10);const early=session.index===0;
+    session.pressQte((qteButton(0)+1)%4,Math.round(session.qteState().target*1000));const wrong=session.index===0;
+    for(let i=0;i<PIANO_INTRO.length;i++){
+     const target=session.qteState().target;session.pressQte(qteButton(i),Math.round(target*1000));
+     if(i<PIANO_INTRO.length-1&&session.index!==i+1)throw Error('QTE did not advance at note '+i);
+    }
+    return {blocked,early,wrong,performed:session.mode==='performance'&&segment,played,expected:PIANO_INTRO.map(n=>n[1])};
+   }finally{dialog.remove();}
+  });
+  assert(qte.blocked&&qte.early&&qte.wrong&&qte.performed,JSON.stringify(qte));
+  assert.deepEqual(qte.played,qte.expected);
+  console.log('PASS score QTE rejects early/wrong/direct note input, plays original score and triggers recital');
+  const original=await page.evaluate(()=>window.__rescueHouse.postprocessing.settings());
+  assert.equal(original.presetId,'A00');assert.equal(original.enabled,false);
+  await page.evaluate(async()=>{
+   const {preset}=await import('/src/lab/postprocessing/presets.js');
+   window.__rescueHouse.postprocessing.apply(preset('A07'));
+  });
+  await page.waitForFunction(()=>{const d=window.__rescueHouse.postprocessing.diagnostics();return d.active&&d.passes>=2&&!d.error;},null,{timeout:60000});
+  const capture=await page.evaluate(()=>window.__rescueHouse.postprocessing.capture());
+  assert(capture.startsWith('data:image/png;base64,'));
+  await page.evaluate(()=>window.__rescueHouse.postprocessing.reset());
+  await page.waitForFunction(()=>{const d=window.__rescueHouse.postprocessing.diagnostics();return !d.active&&d.passes===0&&!d.error;});
+  console.log('PASS postprocessing Original, actual mobile preset rendering, capture and return to Original');
   // Verify spatial focus, disabled buttons, repeat timing, and restoration
   // after a real DOM reconstruction independently of frame/render timing.
   const results=await page.evaluate(async()=>{
