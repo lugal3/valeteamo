@@ -1,0 +1,54 @@
+// Optional environmental checkpoint data. No transient animation or input
+// state enters the narrative checkpoint. Held/in-flight props restore at
+// their last stable position instead of being attached to a respawned player.
+const finite=v=>Number.isFinite(v);
+const validPosition=p=>finite(p.x)&&finite(p.y)&&finite(p.z)&&p.x>=-10&&p.x<=26&&p.z>=-8&&p.z<=32&&p.y>=-8&&p.y<=7;
+const stable=p=>!p.held&&!p.flight&&!p.mountMotion&&!p.holidayMotion&&!p.placementMotion;
+function snapshot(p){
+ const b=p.box;
+ return {id:p.id,x:p.x,y:p.y,z:p.z,floor:p.floor,yaw:b.yaw||0,roll:b.roll||0,pitch:b.pitch||0,
+  broken:!!p.broken,fridgeSlot:p.fridgeSlot||null,hung:!!p.hung,mounted:!!p.mounted,
+  frameSecretOf:p.frameSecretOf||null,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),
+  shards:p.broken?(p.shards||[]).map(({box})=>({x:box.x,y:box.y,z:box.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0})).filter(validPosition):undefined};
+}
+export function rememberEnvironmentalProps(props){
+ for(const p of props)if(stable(p)&&validPosition(p))p.environmentRest=snapshot(p);
+}
+export function captureEnvironment(world,props){
+ rememberEnvironmentalProps(props);
+ return {version:1,props:props.map(p=>p.environmentRest).filter(Boolean),
+  curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:!!o.open})),
+  taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:!!o.on})),
+  fridge:world.objects.find(o=>o.id==='fridge')?.open===true};
+}
+export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtain}={}){
+ if(saved?.version!==1||!Array.isArray(saved.props))return false;
+ const records=new Map(saved.props.slice(0,128).filter(p=>p&&typeof p.id==='string'&&validPosition(p)).map(p=>[p.id,p]));
+ for(const p of props){
+  const record=records.get(p.id);if(!record)continue;
+  const {x,y,z}=record,home=p.frameHome||p.holidayMount;
+  const isHung=!!p.portableFrame&&record.hung===true,isMounted=!!p.holidayMount&&record.mounted===true;
+  const broken=!!p.fragile&&record.broken===true;
+  const at=(isHung||isMounted)&&home?home:{x,y,z};
+  const slot=typeof record.fridgeSlot==='string'&&/^[0-2]-[0-2]-[01]$/.test(record.fridgeSlot)&&x>12.85&&x<13.73&&z>.25&&z<1.02?record.fridgeSlot:null;
+  Object.assign(p,{x:at.x,y:at.y,z:at.z,floor:finite(record.floor)&&record.floor>=-8&&record.floor<=3.15?record.floor:p.floor,
+   held:false,flight:null,broken,spent:broken,interactable:!broken,hung:isHung,mounted:isMounted,fridgeSlot:slot});
+  Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw:finite(at.yaw)?at.yaw:finite(record.yaw)?record.yaw:0,roll:finite(record.roll)?record.roll:0,pitch:finite(record.pitch)?record.pitch:0});
+  if(p.frameSecretOf&&!record.frameSecretOf){p.frameSecretOf=null;p.concealed=false;}
+  if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
+  if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
+  if(p.form==='glass')p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));
+  if(broken&&Array.isArray(record.shards))for(const [i,shard] of p.shards.entries()){
+   const q=record.shards[i];if(q&&validPosition(q)){Object.assign(shard.box,{x:q.x,y:q.y,z:q.z,yaw:finite(q.yaw)?q.yaw:0,roll:finite(q.roll)?q.roll:0,pitch:finite(q.pitch)?q.pitch:0});shard.active=false;}
+  }
+ }
+ const curtains=new Map((Array.isArray(saved.curtains)?saved.curtains:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.open===true]));
+ const taps=new Map((Array.isArray(saved.taps)?saved.taps:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.on===true]));
+ for(const o of world.objects){
+  if(o.kind==='curtain'&&curtains.has(o.id)&&o.open!==curtains.get(o.id))toggleCurtain?.(o,true);
+  if(o.kind==='tap'&&taps.has(o.id))o.on=taps.get(o.id);
+  if(o.id==='fridge'&&poseFurniture){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
+ }
+ rememberEnvironmentalProps(props);
+ return true;
+}
