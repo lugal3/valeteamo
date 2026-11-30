@@ -94,6 +94,25 @@ export function fridgePlacement(world,prop,camera){
  }
  return best;
 }
+// Keep target occupied during the short put-down animation. The same
+// animation serves shelves, counters and the sink; mounts retain their own.
+export function animatePropPlacement(prop,from,reduced=false){
+ const to={x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0};
+ prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;
+ if(reduced)return;
+ prop.placementMotion={from,to,age:0};prop.interactable=false;
+ Object.assign(prop,{x:from.x,y:from.y,z:from.z});Object.assign(prop.box,from);
+}
+function advancePropPlacement(prop,dt){
+ const m=prop.placementMotion;if(!m)return false;
+ const t=Math.min(1,(m.age+=Math.max(0,dt))/.20),e=t*t*(3-2*t);
+ const at={};
+ for(const k of ['x','y','z','roll','pitch'])at[k]=m.from[k]+(m.to[k]-m.from[k])*e;
+ at.yaw=m.from.yaw+Math.atan2(Math.sin(m.to.yaw-m.from.yaw),Math.cos(m.to.yaw-m.from.yaw))*e;
+ Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);
+ if(t>=1){prop.placementMotion=null;prop.interactable=true;}
+ return true;
+}
 export function storeNoiseProp(world,prop,camera){
  const slot=fridgePlacement(world,prop,camera);if(!slot)return false;
  prop.held=false;prop.flight=null;prop.interactable=true;prop.pickupLift=null;prop.mountLift=null;prop.fridgeSlot=slot.id;prop.floor=0;
@@ -110,14 +129,19 @@ export function surfacePlacement(world,prop,camera){
  let best=null,bestT=Infinity;
  for(const b of world.boxes){
   if(!b.solid||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
-  if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top/.test(b.id))continue;
+  if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top|prep-top|drawer-top|bedside/.test(b.id))continue;
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
   if(t<.25||t>1.6||t>=bestT)continue;
   const x=camera.x+dx*t,z=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
   if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-d/2)continue;
   const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
   if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
-  if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.abs(x-p.x)<(p.box.w+w)/2+.012&&Math.abs(z-p.z)<(p.box.d+d)/2+.012&&Math.abs(y-p.y)<(p.box.h+h)/2+.012))continue;
+  if(world.noiseProps.some(p=>{
+   const at=p.placementMotion?.to||p;
+   return p!==prop&&!p.held&&!p.broken&&Math.abs(x-at.x)<(p.box.w+w)/2+.012&&Math.abs(z-at.z)<(p.box.d+d)/2+.012&&Math.abs(y-at.y)<(p.box.h+h)/2+.012;
+  }))continue;
+  // Leave story pickups and the controls of existing puzzles unobstructed.
+  if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;
   best=at;bestT=t;
  }
  return best;
@@ -152,7 +176,7 @@ export function installNoiseProps(world){
  return props;
 }
 export function grabNoiseProp(prop){
- if(!prop||prop.broken||prop.spent||prop.flight||prop.held)return false;
+ if(!prop||prop.broken||prop.spent||prop.flight||prop.held||prop.interactable===false||prop.placementMotion)return false;
  if(prop.portableFrame){
   prop.frameLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0},hung:!!prop.hung};
   prop.hung=false;prop.label='Recoger cuadro';
@@ -207,7 +231,7 @@ export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
  return true;
 }
 export function canKickNoiseProp(prop){
- if(!prop||prop.held||prop.flight||prop.broken||prop.spent||prop.fridgeSlot||prop.portableFrame||prop.hung||prop.holidayMotion||prop.mountMotion)return false;
+ if(!prop||prop.held||prop.flight||prop.placementMotion||prop.interactable===false||prop.broken||prop.spent||prop.fridgeSlot||prop.portableFrame||prop.hung||prop.holidayMotion||prop.mountMotion)return false;
  if(prop.holidayMount?.kind==='ornament'&&prop.mounted)return false;
  return Math.abs(prop.y-prop.floor)<=propExtent(prop).half+.055&&Math.max(prop.box.w,prop.box.h,prop.box.d)<.65;
 }
@@ -223,7 +247,8 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
  world.noiseStunCooldown=Math.max(0,(world.noiseStunCooldown||0)-Math.max(0,dt));
  if(door?.interiorLamp){door.interiorLamp.power??={on:false};door.interiorLamp.power.on=door.amount>.07&&world.lights?.power?.on!==false;}
  for(const prop of props){
-  if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken;}
+  advancePropPlacement(prop,dt);
+  if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken&&!prop.placementMotion;}
   for(const shard of prop.shards||[]){
    if(!shard.active)continue;
    const b=shard.box,d=Math.min(.055,Math.max(0,dt));shard.vy-=9.8*d;
