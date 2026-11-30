@@ -152,7 +152,7 @@ export class PhoneUI{
   this.open=true;this.root.classList.add('house-phone-open');this.app=app;if(app==='emy')this.emyDraft=this.emyModel;this.selectedPhoto=null;this.last='';this.previousFocus=document.activeElement;this.syncAppMode();
   this.host.querySelector('.phone-screen').hidden=false;
   if(this.events)this.update(this.events,0);
-  this.host.querySelector('[data-app=close]').focus();this.onPresentationChange();
+  this.host.querySelector('[data-app=close]').focus();if(app==='postprocessing'&&this.postprocessingFocus){this.root.querySelector('#'+this.postprocessingFocus)?.focus();this.postprocessingFocus=null;}this.onPresentationChange();
  }
  get canWalk(){return this.open&&!['settings','snake','emy','postprocessing'].includes(this.app);}
  syncAppMode(){this.root.classList.toggle('house-phone-walk',this.canWalk);this.host.querySelector('.phone-screen').setAttribute('aria-modal',String(!this.canWalk));this.root.classList.toggle('house-phone-camera',this.open&&this.app==='camera');this.onAppChange(this.open?this.app:null);}

@@ -1562,6 +1562,7 @@ function runAction(act,node){
    if(phone.emyViewer){const now=performance.now(),ms=Math.min(65,Math.max(0,now-viewerPadLast));viewerPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08)phone.emyViewer.orbitBy(pad.aimX*ms*.0022,pad.aimY*ms*.0017);if(zoom)phone.emyViewer.adjustZoom(Math.exp(zoom*ms*.0015));}
    if(phone.emyFull){if(pad.pressed[1]){houseMenu.clear();phone.fullEmy(false);return;}if(pad.pressed[3])phone.emyViewer?.reset();houseMenu.step(phone.emyPanel,pad,{page:'emy-full',preferred:'[data-emy-preview=back]'});return;}
   }
+  if(phone.open&&phone.app==='postprocessing'&&renderer?.postprocessing){renderer.postprocessing.temporaryOriginal=document.activeElement?.id==='pp-hold-original'&&!!pad.buttons?.[0];}
   if(phone.open&&phone.app==='snake'&&!modal&&!emyMenuOpen){
    houseMenu.clear();
    const dir=snakePad.step(pad,performance.now());
@@ -1589,6 +1590,7 @@ function runAction(act,node){
     if(modal&&!intro&&events.phase!=='safe'&&events.phase!=='failed'){paused=false;modalClose();}
     else if(emyMenuOpen){if(!$('house-emy-map').hidden)runAction('emy:map:back');else closeEmyMenu();}
     else if(phone.editing)void phone.layoutAction('done');
+    else if(phone.open&&phone.app==='postprocessing'&&phone.postprocessingApp?.panel.querySelector('.pp-keyboard:not([hidden])')){phone.postprocessingApp.panel.querySelector('.pp-keyboard').hidden=true;phone.postprocessingApp.panel.querySelector('#pp-name')?.blur();resetInput();}
     else if(phone.open){if(phone.app==='home')phone.close();else if(phone.app==='photos'&&phone.selectedPhoto)phone.setApp('photos');else phone.setApp('home');resetInput();}
     else if(emotesOpen)runAction('emotes');
     else if($('lab-camera-settings').open){$('lab-camera-settings').open=false;resetInput();}
@@ -2738,7 +2740,7 @@ function runAction(act,node){
   }
   if(e.key.toLowerCase()==='r'&&!e.repeat&&canLook()){if(mouseLocked())releaseMouse();else lockMouse();return;}
   if(phone.open){
-   if(phone.app==='settings'&&e.key!=='Escape')return;
+   if(['settings','postprocessing'].includes(phone.app)&&e.key!=='Escape')return;
    if(e.key==='Escape'){e.preventDefault();if(phone.emyFull)phone.fullEmy(false);else phone.close();resetInput();}
    else if(phone.app==='snake'){phone.key(e.key);if(movementKey(e))e.preventDefault();}
    else if(e.key==='Tab'){const b=[...root.querySelectorAll('.phone-screen button')].filter(el=>el.getClientRects().length),first=b[0],last=b.at(-1);if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus();}}
