@@ -700,7 +700,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    return;
   }else if(o.kind==='noise-prop'){
    if(batterySwap!==null){say('Termina de cambiar la pila antes de recoger el objeto.');return;}
-   if(grabNoiseProp(o)){heldNoise=o;previousToolTarget=null;autoUseTarget=null;cancelEmote({immediate:true});play('pickup',o);say(o.label.replace('Recoger','Recogiste')+'. '+throwableHint(padSession.mode==='touch'),3);tutorial('throw');}
+   if(grabNoiseProp(o)){heldNoise=o;previousToolTarget=null;autoUseTarget=null;cancelEmote({immediate:true});play('pickup',o);say(o.label.replace('Recoger','Recogiste')+'. '+throwableHint(padSession.mode),3);tutorial('throw');}
    return;
   }else if(o.kind==='holiday-switch'){
    if(!housePowered(world.lights.power)){say('Sin corriente · revisa el interruptor general');return;}
@@ -1273,11 +1273,11 @@ function runAction(act,node){
   }
   if(emyMenuOpen&&act!=='exit')return;
   if(act.startsWith('noise:')){
-   if(act!=='noise:throw'||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
+   if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    const prop=heldNoise;
-   if(!releaseNoiseProp(prop,cameraOf(s),true,1))return;
+   if(!releaseNoiseProp(prop,cameraOf(s),act==='noise:throw',1))return;
    heldNoise=null;lastInteraction=performance.now();handAction=1;
-   play('cloth',prop,.5);say('¡Objeto lanzado!',2);return;
+   play('cloth',prop,.5);say(act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
@@ -1389,13 +1389,17 @@ function runAction(act,node){
   if(act==='interact'&&!phone.open&&!finalCutscene){cancelEmote();interact();}
   if(act==='crouch')crouch();
   if(act==='hop'&&canHop()&&hopAge>=HOP_COOLDOWN){hopAge=0;hopCancelled=false;}
+  if(act==='flash'&&heldNoise){runAction('noise:drop');return;}
   if(act==='flash'||act==='phone')useEquipment();
  }
  // Keep the button and its text node stable while the renderer runs.
  // Avoid invalidating pointer hit targets and layout on every animation frame.
  function syncEquipmentControls(){
   const light=$('house-light'),use=$('house-use-phone');
-  const lightHidden=!!heldNoise||equipment!=='flashlight'||!!s.hidden||!!s.lying;
+  const lightHidden=!heldNoise&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
+  const lightCaption=heldNoise?'Dejar':'Luz';
+  if(light.querySelector('small').textContent!==lightCaption)light.querySelector('small').textContent=lightCaption;
+  light.setAttribute('aria-label',heldNoise?'Dejar objeto':'Linterna');
   const useHidden=!!heldNoise||!['phone','paper','rc'].includes(equipment)||notePresentation||!!noteLift||(equipment!=='phone'&&(!!s.hidden||!!s.lying));
   const label=equipment==='rc'?'Usar auto RC':equipment==='paper'?'Observar nota':'Usar teléfono';
   const caption=equipment==='paper'?'Observar':'Usar';
@@ -1480,7 +1484,7 @@ function runAction(act,node){
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
-   const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&!heldNoise&&$('house-emotes').hidden;
+   const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
    const useLabel=equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    padHints.hidden=!hintVisible||(!useLabel&&!canEmote);
    useHint.hidden=!useLabel;emoteHint.hidden=!canEmote;
