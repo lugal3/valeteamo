@@ -198,6 +198,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   <button data-act="hop" id="lab-hop" aria-label="Saltar" aria-keyshortcuts="Space" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-5 5 5-5 5 5M5 21h14"/></svg><small>Saltar</small></button>
   <button data-act="crouch" id="lab-crouch" aria-label="Agacharse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="m13 8-3 4 5 2-2 3h5m-8-5-4 5M7 21h10m-7-12-3 2"/></svg><small>Agachar</small></button>
  </div>
+ <div id="throw-charge" hidden style="position:absolute;left:50%;top:57%;transform:translateX(-50%);pointer-events:none;text-align:center;color:white;text-shadow:0 1px 3px #000"><small>Potencia</small><div><progress id="throw-charge-meter" max="100" value="0" aria-label="Potencia de lanzamiento"></progress></div></div>
  <div class="pad-context-hints" id="pad-context-hints" hidden><div id="pad-use-hint"><kbd>△</kbd><span></span></div><div id="pad-kick-hint" hidden><kbd>R3</kbd><span>Patear objeto</span></div><div id="pad-emote-hint" hidden><kbd>↑</kbd><span>Gestos frente al espejo</span></div></div>
  <div class="house-emotes" id="house-emotes" hidden role="group" aria-label="Emotes"><span>En el espejo · moverte cancela</span>${EMOTES.map(e=>`<button data-act="emote:${e.id}">${e.key} · ${e.label}</button>`).join('')}<button data-act="emote:stop">Detener</button></div>
  <div class="house-rc-hud" id="house-rc-hud" hidden role="group" aria-label="Tablet de control RC">
@@ -1473,6 +1474,9 @@ function runAction(act,node){
   const interactButton=$('lab-interact');
   const showAction=!isSuspended()&&!cinematic&&!emyShot&&!phone.open&&!remoteInUse()&&!finalCutscene&&!wakeShot()&&!['arrival','car-preview','safe','failed'].includes(events.phase);
   const throwing=!!heldNoise&&!s.hidden&&!s.lying;
+  const charging=showAction&&throwing&&throwChargeStart!==null;
+  $('throw-charge').hidden=!charging;
+  if(charging)$('throw-charge-meter').value=Math.round(100*Math.min(1,(performance.now()-throwChargeStart)/850));
   const canKick=showAction&&!poseTransition&&!heldNoise&&!s.hidden&&!s.lying&&target?.kind==='noise-prop'&&!target.broken&&!target.flight&&Math.abs(target.y-target.floor)<=.28&&Math.abs(target.floor-s.y)<.3&&Math.hypot(target.x-s.x,target.z-s.z)<1.35;
   $('lab-kick').hidden=!canKick||padSession.mode==='gamepad';
   $('pad-kick-hint').hidden=!canKick;
