@@ -822,7 +822,8 @@ export class HouseRenderer {
   const kind=motion.equipment||'flashlight',state={camera,right,up,forward,time,flash,motion};
   drawViewModel(this,kind,state);
   if(motion.carryingProp&&kind==='empty')drawViewModel(this,'prop-paw',state);
-  else if(motion.freeSwitchPaw&&kind!=='switch-paw'&&kind!=='empty')drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
+  else if(motion.petAction>0&&motion.petTarget)drawViewModel(this,'switch-free-paw',{...state,keepDepth:kind!=='empty'});
+   else if(motion.freeSwitchPaw&&kind!=='switch-paw'&&kind!=='empty')drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
  }
  drawClimbingHands(hands,basis=null){
   const gl=this.gl;gl.uniform1f(this.uniform.uFlash,0);
