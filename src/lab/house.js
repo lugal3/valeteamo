@@ -1,3 +1,4 @@
+import {seatApproach,beginSeat,leaveSeat,advanceSeat,seatCamera} from './seating.js';
 import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
@@ -85,12 +86,13 @@ const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const canStand=(state,world)=>!blocked(world.boxes,state.x,state.y,state.z,.2,1.69);
 function cameraOf(s){
  if(s.poseCamera)return s.poseCamera;
+ if(s.seated)return seatCamera(s);
  if(s.hidden){const o=s.hidden;return hiddenCamera(o,s.yaw,s.pitch,s.hidePeek||0,s.hideBreath||0,s.reduceBob);}
  const eye=s.lying?1.02:s.eye;
  return {x:s.x,y:(s.cameraGround??s.y)+eye+(!s.crouched&&!s.lying&&!s.reduceBob?Math.sin(s.bob)*.024*(s.walkWeight||0):0),z:s.z,yaw:s.yaw,pitch:s.pitch};
 }
 function closestObject(world,state,previous=null){
- if(state.hidden||state.lying||state.poseCamera)return null;
+ if(state.hidden||state.lying||state.poseCamera||state.seated)return null;
  return interactionTarget(world,cameraOf(state),previous);
 }
 const ctxRoom=state=>getStairDirection(state)==='Escaleras'?'Escaleras':roomAt(state.x,state.z,state.y);
@@ -296,7 +298,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const padSession=createInputSession(root,mode=>{houseMenu.clear();snakePad.reset();resetInput();if(mode!=='keyboard')releaseMouse();syncPointerMode();});
  const remoteInUse=()=>['driving','deploying'].includes(rc?.mode);
  const canLook=()=>!isPaused()&&!finalCutscene?.gardenView&&(!finalCutscene||finalCutscene.playable)&&(!phone.open||phone.canWalk)&&events.phase!=='arrival'&&!remoteInUse();
- const canHop=()=>canLook()&&!phone.open&&!finalCutscene&&!loisShotDirector&&!s.hidden&&!s.lying&&!s.crouched&&!animator.performing&&$('house-emotes').hidden&&
+ const canHop=()=>!s.seated&&canLook()&&!phone.open&&!finalCutscene&&!loisShotDirector&&!s.hidden&&!s.lying&&!s.crouched&&!animator.performing&&$('house-emotes').hidden&&
   !['safe','failed','rc-rescue','ending'].includes(events.phase)&&!isOnStairs(s,getStairDirection,inHatch)&&
   !(world.hatch.open&&inHatch(s.x,s.z,.14))&&!blocked(world.boxes,s.x,s.y,s.z,.2,1.83);
  const mouseLocked=()=>document.pointerLockElement===canvas;
@@ -557,7 +559,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   s.flashlight=!s.flashlight;play('light');say(s.flashlight?'Linterna encendida':'Linterna apagada');
   handAction=1;clickAction=1;
  }
- function crouch(){if(s.hidden||s.lying)return;
+ function crouch(){if(s.seated){leaveSeat(s.seated);return;}if(s.hidden||s.lying)return;
   cancelEmote({immediate:true});
   if(s.crouched&&!canStand(s,world)){say('No hay espacio suficiente para levantarte');return;}
   s.crouched=!s.crouched;play('click');say(s.crouched?'Agachada':'De pie');
@@ -677,7 +679,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function canPetEmy(target,requireFocus=true){
   const cat=world.emy;
-  return (!requireFocus||target?.kind==='emy-cat')&&canLook()&&!phone.open&&!heldNoise&&!s.hidden&&!s.lying&&!finalCutscene&&!poseTransition&&events.phase!=='hide'&&batterySwap===null&&!notePresentation&&!keyTurn&&!!cat&&!cat.hidden&&!cat.dodge&&!(cat.alarm>.55)&&!(emyAbilities.scan>0)&&(!emyCompanion||['following','stay'].includes(emyCompanion.stage))&&Math.abs(s.y-cat.y)<.45&&Math.hypot(s.x-cat.x,s.z-cat.z)<1.35;
+  return (!requireFocus||target?.kind==='emy-cat')&&canLook()&&!phone.open&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&!finalCutscene&&!poseTransition&&events.phase!=='hide'&&batterySwap===null&&!notePresentation&&!keyTurn&&!!cat&&!cat.hidden&&!cat.dodge&&!(cat.alarm>.55)&&!(emyAbilities.scan>0)&&(!emyCompanion||['following','stay'].includes(emyCompanion.stage))&&Math.abs(s.y-cat.y)<.45&&Math.hypot(s.x-cat.x,s.z-cat.z)<1.35;
  }
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
@@ -685,6 +687,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,.60);say('Emy ronronea ♡',3);return true;
  }
  function interact(){
+   if(s.seated){leaveSeat(s.seated);return;}
   // Throw is a distinct action from pickup: do not swallow an intentional
   // press of the newly enabled action button during the pickup debounce.
   if(heldNoise&&!s.hidden&&!s.lying){
@@ -714,7 +717,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(requestRibbonKey(emyCompanion,o,key)){o.interactable=false;play('cat',world.emy,.55);}
    return;
   }
-  if(o.kind==='emy-cat'){
+  if(o.kind==='seat'){
+    if(!canLook()||s.hidden||s.lying||heldNoise||phone.open||finalCutscene||cinematic||poseTransition||emyShot||events.phase==='hide'||batterySwap!==null||keyTurn||!seatApproach(world,s,o.seat)){say('Acércate al frente del sofá para sentarte.');return;}
+    if(pursuer.active&&(pursuer.mode==='chase'||Math.abs(pursuer.y-s.y)<.5&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<2.8)){say('No es seguro sentarse ahora.');return;}
+    cancelEmote({immediate:true});resetInput();s.seated=beginSeat(s,o.seat);play('cloth',o,.45);return;
+   }
+   if(o.kind==='emy-cat'){
    if(Math.hypot(s.x-o.x,s.z-o.z)>1.45||Math.abs(s.y-world.emy.y)>1.5){say('Acércate un poco a Emy');return;}
    emyMenuOpen=true;releaseMouse();resetInput();sound.pause();$('house-emy-menu').hidden=false;
    $('house-emy-map').hidden=true;$('house-emy-name').hidden=true;refreshEmyMenu();
@@ -1517,7 +1525,7 @@ function runAction(act,node){
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
-  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
+  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -1531,7 +1539,7 @@ function runAction(act,node){
   const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
   const canPlaceSurface=throwing&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
   const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow;
-  let action=throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?mountLabel:canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
+  let action=s.seated?'Levantarse':throwing?(heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?mountLabel:canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
   else if(!throwing&&!s.hidden&&!s.lying&&(target?.motion||hatchMoving))action=target.state==='opening'||hatchMoving&&target.open?'Abriendo…':'Cerrando…';
   const actionLabel=interactButton.querySelector('small');
@@ -1585,7 +1593,7 @@ function runAction(act,node){
  }
  function interactionLabel(target){
   if(s.hidden)return 'Salir del escondite';
-  if(s.lying)return 'Levantarse';
+  if(s.lying||s.seated)return 'Levantarse';
   if(!target)return 'Interactuar';
   if(target===world.pianoSheet)return 'Recoger partitura';
   switch(target.kind){
@@ -1772,11 +1780,18 @@ function runAction(act,node){
   let forward=Number(keys.has('w'))-Number(keys.has('s'))-joystick.z-padState.moveY;
   let side=Number(keys.has('d'))-Number(keys.has('a'))+joystick.x+padState.moveX;
   if(s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed'){forward=side=0;}
-  const length=Math.hypot(forward,side);if(length>1){forward/=length;side/=length;}
+  if(s.seated){
+    const seat=s.seated;
+    if(Math.hypot(forward,side)>.15||pursuer.active&&Math.abs(pursuer.y-s.y)<.5&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<2.8)leaveSeat(seat);
+    s.seated=advanceSeat(seat,s,dt,reducedMotion.matches);
+    if(seat.phase==='approach'){lookTarget.yaw=s.yaw;lookTarget.pitch=s.pitch;}
+    if(s.seated){forward=side=0;}
+   }
+   const length=Math.hypot(forward,side);if(length>1){forward/=length;side/=length;}
   if(stickPointer===null)drawStick(side,-forward);
   // Movement intent is analogue and frame-rate independent. The room geometry,
   // stairs and collision checks still run through the original swept navigator.
-  const movementLocked=!!(finalCutscene?.gardenView||s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed');
+  const movementLocked=!!(s.seated||finalCutscene?.gardenView||s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed');
   const intent=movementLocked?{forward:0,side:0}:advanceMoveIntent(velocity,forward,side,dt);
   velocity.forward=intent.forward;velocity.side=intent.side;
   const wantsSprint=!!padState.buttons[10]||joystick.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
@@ -1811,7 +1826,7 @@ function runAction(act,node){
    s.recoveryDelay=Math.max(0,s.recoveryDelay-dt);
    if(!s.recoveryDelay)s.stamina=Math.min(SPRINT_SECONDS,s.stamina+dt*.9);
   }
-  s.eye=advanceEye(s.eye,s.crouched,dt);
+  if(!s.seated)s.eye=advanceEye(s.eye,s.crouched,dt);
   if(moved>.0001)s.bob+=moved*(s.crouched?5:8);
   for(const cue of floorSounds.advance(dt,s,moved))play(cue.kind,cue.origin?{...cue.origin,y:cue.origin.y+.25}:null,cue.level);
  }
