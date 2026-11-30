@@ -14,6 +14,7 @@ const colors=[[.95,.50,.68],[.98,.82,.63],[.93,.84,.88],[.83,.30,.42]];
 const TAU=Math.PI*2;
 export function installHolidayTree(add,floor,holiday=null){
  const {x,z,yaw}=HOLIDAY_TREE;
+ if(holiday)holiday.portableSpecs=[];
  const piece=(id,px,y,pz,w,h,d,mat,solid=false,extra={})=>{
   const at=holidayTreePoint(px,pz);
   // The conical tiers retain axis-aligned collision bounds. Their geometry
@@ -33,7 +34,13 @@ export function installHolidayTree(add,floor,holiday=null){
   piece('tier-'+i,0,(bottom+top)/2,0,r*2,top-bottom,r*2,'foliage',true,{triangles,color:greens[i],facetTint:.09});
   for(let n=0;n<5;n++){
    const a=TAU*(n/5+i*.12),rad=r*.83;
-   piece('bauble-'+i+'-'+n,Math.cos(a)*rad,bottom+.25,Math.sin(a)*rad,.102,.102,.102,'pink',false,{shape:'round',smooth:true,segments:6,rings:3,color:colors[(n+i)%colors.length]});
+   const px=Math.cos(a)*rad,pz=Math.sin(a)*rad,color=colors[(n+i)%colors.length];
+   if(holiday&&[1,2].includes(n)){
+    const at=holidayTreePoint(px,pz);
+    holiday.portableSpecs.push({id:'holiday-bauble-'+i+'-'+n,kind:'ornament',x:at.x,y:floor+bottom+.25,z:at.z,floor,yaw,
+     size:[.102,.102,.102],color,fragile:(i+n)%2===0});
+   }else piece('bauble-'+i+'-'+n,px,bottom+.25,pz,.102,.102,.102,'pink',false,{shape:'round',smooth:true,segments:6,rings:3,color});
+
   }
   // Two subtle strings of gold ribbon and little pastel emissive bulbs.
   if(i<2)piece('garland-'+i,0,bottom+.15,0,r*1.92,.035,r*1.92,'brass',false,{shape:'torus',majorRadius:r*.96,tubeRadius:.014,segments:10,tubeSegments:3,color:[.91,.72,.39]});
@@ -54,6 +61,11 @@ export function installHolidayTree(add,floor,holiday=null){
  // A few hand-wrapped gifts, all tucked under the foliage rather than in the path.
  for(const [i,dx,dz,w,h,d] of [[0,HOLIDAY_GIFT_OFFSET.x,HOLIDAY_GIFT_OFFSET.z,.27,.22,.24],[1,.28,.25,.25,.28,.21],[2,.05,-.30,.29,.18,.24]]){
   const color=colors[i],ribbon=colors[(i+1)%4];
+  if(holiday){
+   const at=holidayTreePoint(dx,dz);
+   holiday.portableSpecs.push({id:'holiday-gift-'+i,kind:'gift',index:i,x:at.x,y:floor+h/2,z:at.z,floor,yaw,size:[w,h,d],color,ribbon,fragile:false});
+   continue;
+  }
   piece('gift-'+i,dx,h/2,dz,w,h,d,'paper',false,{color});
   const lid=piece('gift-lid-'+i,dx,h+.012,dz,w+.014,.034,d+.014,'paper',false,{color,dynamic:i===0&&!!holiday,castShadow:false});
   if(i===0&&holiday)holiday.gift.parts.push({box:lid,x:lid.x,y:lid.y,z:lid.z,roll:lid.roll||0});
