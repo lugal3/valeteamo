@@ -318,7 +318,7 @@ export function buildHouse(spawn='ground'){
  add('bath-tap',8.66,1.014,4.57,.056,.30,.056,'brass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:10});
  add('bath-tap-spout',8.66,1.14,4.69,.059,.047,.25,'brass',false,{shape:'rounded-box',roundness:.45,segments:8,rings:5});
  const water=add('bath-water',8.66,-100,4.795,.027,.211,.025,'glass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:9,dynamic:true,color:[.46,.66,.79]});
- obj('bath-tap','tap','Llave del lavamanos',8.66,1.15,4.81,{water,on:false});
+ obj('bath-tap','tap','Llave del lavamanos',8.66,1.15,4.815,{water,on:false,flowOrigin:{x:8.66,y:1.1165,z:4.815},basinY:.905});
  boxes.push({...BATH_MIRROR});
  for(const z of [4.77,6.33])add('mirror-frame-'+z,9.83,1.48,z,.07,1.96,.07,'brass',false);
  for(const y of [.52,2.44])add('mirror-frame-'+y,9.83,y,5.55,.07,.07,1.63,'brass',false);

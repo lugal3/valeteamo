@@ -484,6 +484,7 @@ export class HouseRenderer {
   const mesh=geometry(this.noiseRenderParts.map(({box})=>{
    // Existing lathe and cylinder primitives use Z as their longitudinal
    // axis. Bake a vertical template once; physics keeps true world dimensions.
+   if(box.shape==='upright-torus')return {...box,shape:'torus',yaw:0,pitch:Math.PI/2,roll:0};
    if(box.shape==='upright-lathe'||box.shape==='upright-cylinder')return {...box,shape:box.shape==='upright-lathe'?'lathe':'cylinder',h:box.d,d:box.h,yaw:0,pitch:-Math.PI/2,roll:0};
    return {...box,yaw:0,pitch:0,roll:0};
   }));

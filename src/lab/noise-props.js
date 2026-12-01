@@ -167,7 +167,7 @@ export function installNoiseProps(world){
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,liquidStyle:form==='glass'?114:undefined,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
-  if(form==='cup')prop.parts=[foodPart(prop,'handle',[.077,0,0],[.075,.087,.020],'torus',box.color,{majorRadius:.032,tubeRadius:.009,segments:16,tubeSegments:6,surface:'porcelain'})];
+  if(form==='cup')prop.parts=[foodPart(prop,'handle',[.077,0,0],[.082,.082,.018],'upright-torus',box.color,{majorRadius:.032,tubeRadius:.009,segments:16,tubeSegments:6,surface:'porcelain'})];
   world.objects.push(prop);props.push(prop);
  }
  if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){

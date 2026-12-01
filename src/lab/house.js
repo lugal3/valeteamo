@@ -3018,9 +3018,9 @@ function runAction(act,node){
       goal:{...emyCompanion.distraction.goal}}:null}),
    noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight,interactable:p.interactable!==false,concealed:!!p.concealed,hung:!!p.hung,mounted:!!p.mounted})),
    environment:()=>({held:heldNoise?.id??null,power:housePowered(world.lights.power),interactionAge:performance.now()-lastInteraction,lastInteractionTarget,charging:throwChargeSource,chargePointer,seat:s.seated?.phase??null,petAction,switchAction,fridge:world.objects.find(o=>o.id==='fridge')?.amount,taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:o.on,flow:o.flow?.amount})),curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:o.open,amount:o.amount})),frame:qaRenderedFrames}),
-   aimEnvironmentalPlacement:(kind)=>{
+   aimEnvironmentalPlacement:(kind,tapId='kitchen-tap')=>{
     if(!heldNoise)throw Error('No held prop');
-    const targets=kind==='fridge'?world.objects.filter(o=>o.id==='fridge').map(o=>({x:13.29,y:.65,z:.55})):kind==='tap'?world.objects.filter(o=>o.id==='kitchen-tap').map(o=>({x:o.flow.origin.x,y:o.basinY+heldNoise.box.h/2,z:o.flow.origin.z})):[];
+    const targets=kind==='fridge'?world.objects.filter(o=>o.id==='fridge').map(o=>({x:13.29,y:.65,z:.55})):kind==='tap'?world.objects.filter(o=>o.id===tapId).map(o=>({x:o.flow.origin.x,y:o.basinY+heldNoise.box.h/2,z:o.flow.origin.z})):[];
     const valid=kind==='fridge'?fridgePlacement:faucetPlacement;
     for(const t of targets)for(const eye of (kind==='fridge'?[1.03,1.63]:[1.63,1.03]))for(const radius of [.65,.8,1,1.25,1.45])for(let i=0;i<48;i++){
      const a=i*Math.PI*2/48,x=t.x+Math.cos(a)*radius,z=t.z+Math.sin(a)*radius;

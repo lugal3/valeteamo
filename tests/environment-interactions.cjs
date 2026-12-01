@@ -78,5 +78,28 @@ const assert=require('node:assert/strict');
  HouseRenderer.prototype.setNoiseProps.call(fake,all);
  assert(fake.noiseTemplate.length/16<=65530,'Separate 16-bit prop vertex budget');
  assert(fake.noiseTemplate.every(Number.isFinite),'All prop mesh vertices are finite');
+ // Both real fixtures must admit a reachable, unobstructed placement ray.
+ const {faucetPlacement}=await import('../src/lab/kitchen-water.js');
+ const {blocked}=await import('../src/lab/world.js');
+ const testGlass=all.find(p=>p.id==='noise-glass-kitchen');
+ assert(grabNoiseProp(testGlass));
+ for(const tapId of ['kitchen-tap','bath-tap']){
+  const tap=world.objects.find(o=>o.id===tapId),t=tap.flow.origin;
+  let camera=null;
+  for(const eye of [1.63,1.03])for(const radius of [.65,.8,1,1.25,1.45])for(let i=0;i<48&&!camera;i++){
+   const a=i*Math.PI*2/48,x=t.x+Math.cos(a)*radius,z=t.z+Math.sin(a)*radius;
+   if(blocked(world.boxes,x,0,z,.2,eye+.07))continue;
+   const pose={x,y:eye,z,yaw:Math.atan2(t.x-x,t.z-z),pitch:Math.max(-1.10,Math.atan2(tap.basinY+testGlass.box.h/2-eye,radius))};
+   if(faucetPlacement(world,testGlass,pose)===tap)camera=pose;
+  }
+  assert(camera,'Reachable faucet placement '+tapId);
+  assert(placeGlassAtTap(world,testGlass,camera));
+  testGlass.waterAmount=0;tap.on=true;
+  for(let i=0;i<150;i++)advanceKitchenWater(world,all,1/60);
+  assert(testGlass.waterAmount>.99,'Full glass at '+tapId);
+  assert(testGlass.meniscus.box.y>testGlass.waterVisual.box.y,'Readable upper water surface');
+  tap.on=false;assert(grabNoiseProp(testGlass));
+ }
+ console.log('PASS both real house faucets fill glass and meniscus follows level');
  console.log('PASS environmental real house integration and WebGL1 prop mesh budget');
 })().catch(e=>{console.error(e);process.exitCode=1});

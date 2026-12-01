@@ -39,7 +39,10 @@ export function installHolidayTree(add,floor,holiday=null){
     const at=holidayTreePoint(px,pz);
     holiday.portableSpecs.push({id:'holiday-bauble-'+i+'-'+n,kind:'ornament',x:at.x,y:floor+bottom+.25,z:at.z,floor,yaw,
      size:[.102,.102,.102],color,fragile:(i+n)%2===0});
-   }else piece('bauble-'+i+'-'+n,px,bottom+.25,pz,.102,.102,.102,'pink',false,{shape:'round',smooth:true,segments:6,rings:3,color});
+   }else{
+    piece('bauble-'+i+'-'+n,px,bottom+.25,pz,.102,.102,.102,'pink',false,{shape:'round',smooth:true,segments:8,rings:4,color});
+    piece('bauble-cap-'+i+'-'+n,px,bottom+.305,pz,.033,.023,.033,'brass',false,{shape:'cylinder',pitch:Math.PI/2,segments:6});
+   }
 
   }
   // Two subtle strings of gold ribbon and little pastel emissive bulbs.
@@ -59,7 +62,7 @@ export function installHolidayTree(add,floor,holiday=null){
  for(let i=0;i<10;i++){const a=pts[i],b=pts[(i+1)%10];tris.push([[...a,z-.025],[...b,z-.025],[...a,z+.025]],[[...a,z+.025],[...b,z-.025],[...b,z+.025]]);}
  piece('star',0,starY,0,.36,.36,.05,'brass',false,{triangles:tris,holidayBulb:true,dynamic:false,holidayPower:holiday?.tree,color:[1,.79,.36]});
  // A few hand-wrapped gifts, all tucked under the foliage rather than in the path.
- for(const [i,dx,dz,w,h,d] of [[0,HOLIDAY_GIFT_OFFSET.x,HOLIDAY_GIFT_OFFSET.z,.27,.22,.24],[1,.28,.25,.25,.28,.21],[2,.05,-.30,.29,.18,.24]]){
+ for(const [i,dx,dz,w,h,d] of [[0,HOLIDAY_GIFT_OFFSET.x,HOLIDAY_GIFT_OFFSET.z,.27,.22,.24],[1,.28,.25,.25,.28,.21],[2,.30,-.28,.29,.18,.24]]){
   const color=colors[i],ribbon=colors[(i+1)%4];
   if(holiday){
    const at=holidayTreePoint(dx,dz);
