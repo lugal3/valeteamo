@@ -64,8 +64,7 @@ export function rejoinEmyInPerson(companion,world,player){
 }
 // Curiosity stays local and visual: she may sniff a *stationary* prop, but
 // never pursues it, touches it, changes its physics, or interrupts a story task.
-// Scan at most twice per second; the nearby settled props are already tracked
-// by the environment system, so no additional scene queries or allocations per frame.
+// Scan settled props every 4.5 seconds; recheck only the chosen target while active.
 function curiosityReachable(p,cat,world,lookAt){
  if(!p||!p.box||p.held||p.broken||p.flight||p.placementMotion||p.concealed||p.interactable===false||p.form==='glass'&&p.waterAmount>.07)return false;
  const d=distance(p,cat),bottom=p.y-p.box.h/2;
@@ -108,7 +107,7 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world
  // Mood is an overlay, not a new task. It cannot interrupt story or movement.
  const sniff=quiet||watchful||reduced||alarm>.20?null:nearbyCuriosity(companion,world,lookAt);
  if(quiet||watchful||reduced||alarm>.20||cat.reaction>0)companion.curiosity=null;
- companion.mood=alarm>.28?'scared':quiet?'calm':sniff?'curious':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
+ companion.mood=alarm>.28?'scared':quiet||watchful?'calm':sniff?'curious':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
  let mode=quiet?'crouch':alarm>.28?'alert':sniff?'idle':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
  if(watchful&&!quiet&&alarm<=.28)mode='idle';
@@ -656,6 +655,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   return 'distract-done';
  }
  const hide=enteringHide||player?.hidden;
+ if(cat.reaction>0&&(hide||!player||player.lying||optionalBusy||companion.altarWait||cat.alarm>.28||Math.abs(cat.y-player.y)>.45||distance(cat,player)>1.65||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)))cat.reaction=0;
  if(updateDrink(companion,world,player,dt,reduced,threat,optionalBusy||!!hide))return null;
  if(companion.altarWait&&companion.stage==='following'&&!hide)player=ALTAR_THRESHOLD;
  // "hold" is a safe, quiet companion state, distinct from the story's
