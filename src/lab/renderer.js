@@ -504,10 +504,10 @@ export class HouseRenderer {
    if(box.shape==='upright-lathe'||box.shape==='upright-cylinder')return {...box,shape:box.shape==='upright-lathe'?'lathe':'cylinder',h:box.d,d:box.h,yaw:0,pitch:-Math.PI/2,roll:0};
    return {...box,yaw:0,pitch:0,roll:0};
   }));
-  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];this.noiseContactRuns=[];
+  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];this.noiseContactIndices=[];
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const range=mesh.ranges[i],box=this.noiseRenderParts[i].box;
-   if(box.liquidStyle===116){const last=this.noiseContactRuns.at(-1);if(last&&last.end===range.indexStart)last.end=range.indexEnd;else this.noiseContactRuns.push({start:range.indexStart,end:range.indexEnd});continue;}
+   if(box.liquidStyle===116){this.noiseContactIndices.push(i);continue;}
    if(box.liquidStyle){this.noiseLiquidIndices.push(i);continue;}
    const last=this.noiseOpaqueRuns[this.noiseOpaqueRuns.length-1];
    if(last&&last.end===range.indexStart)last.end=range.indexEnd;
@@ -520,6 +520,8 @@ export class HouseRenderer {
   this.noiseOrigins=this.noiseRenderParts.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
   this.noiseSignatures=new Float64Array(this.noiseRenderParts.length*13);this.noiseSignatures.fill(NaN);
   this.noiseSignatureScratch=new Float64Array(13);
+  this.noiseLiquidDistances=new Float64Array(this.noiseRenderParts.length);
+  this.noiseUploadViews=mesh.ranges.map(({start,end})=>this.noiseVertices.subarray(start,end));
   this.noiseCount=mesh.indices.length;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   gl.bufferData(gl.ARRAY_BUFFER,this.noiseVertices,gl.DYNAMIC_DRAW);
@@ -538,6 +540,9 @@ export class HouseRenderer {
    v[0]=box.x;v[1]=box.y;v[2]=box.z;v[3]=box.roll||0;v[4]=box.pitch||0;v[5]=box.yaw||0;
    v[6]=prop.held?1:0;v[7]=prop.broken?1:0;v[8]=prop.carryHidden?1:0;
    v[9]=box.scaleX??1;v[10]=box.scaleY??1;v[11]=box.scaleZ??1;v[12]=box.meshRevision||0;
+   // Hidden parts have no draw range submitted. Keep the last uploaded
+   // signature so a returning part is updated before it is drawn.
+   if(prop.broken||prop.carryHidden||box.y<=-50)continue;
    let changed=false;
    for(let j=0;j<13;j++)if(cache[base+j]!==v[j]){changed=true;break;}
    if(!changed)continue;
@@ -545,10 +550,10 @@ export class HouseRenderer {
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
    const roll=box.roll||0,pitch=box.pitch||0,yaw=box.yaw||0;
    const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
-   const rotate=(x,y,z)=>{
+   const rotate=(x,y,z,out,k)=>{
     const rx=x*cr-y*sr,ry=x*sr+y*cr;
-    const px=rx,py=ry*cp-z*sp,pz=ry*sp+z*cp;
-    return [px*cy-pz*sy,py,px*sy+pz*cy];
+    const py=ry*cp-z*sp,pz=ry*sp+z*cp;
+    out[k]=rx*cy-pz*sy;out[k+1]=py;out[k+2]=rx*sy+pz*cy;
    };
    if(box.shape==='liquid-clipped'){
     const mesh=box.liquidVertices||[];
@@ -560,22 +565,17 @@ export class HouseRenderer {
      this.noiseVertices[k+7]=mesh[j+4]??1;
      this.noiseVertices[k+8]=mesh[j+5]||0;
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));continue;
+    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);continue;
    }
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
-    const pos=rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1));
-    this.noiseVertices[k]=box.x+pos[0];
-    this.noiseVertices[k+1]=(prop.broken||prop.carryHidden?-100:box.y)+pos[1];
-    this.noiseVertices[k+2]=box.z+pos[2];
+    rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1),this.noiseVertices,k);
+    this.noiseVertices[k]+=box.x;this.noiseVertices[k+1]+=box.y;this.noiseVertices[k+2]+=box.z;
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
     this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle&&!box.noHeldFill?96:0);
-    for(const offset of [6,13]){
-     const norm=rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2]);
-     for(let j=0;j<3;j++)this.noiseVertices[k+offset+j]=norm[j];
-    }
+    for(let offset=6;offset<=13;offset+=7)rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2],this.noiseVertices,k+offset);
    }
-   gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));
+   gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);
   }
   this.bind(this.noiseVbo,this.noiseIbo);
   // Coalesce adjacent visible ranges; hidden pooled fragments and props
@@ -595,18 +595,18 @@ export class HouseRenderer {
   if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
   const gl=this.gl;
   const indices=this.noiseVisibleLiquids??=[];indices.length=0;
-  const distances=this.noiseLiquidDistances??=new Map();distances.clear();
+  const distances=this.noiseLiquidDistances;
   for(const i of this.noiseLiquidIndices){
    const p=this.noiseRenderParts[i],box=p.box;
    if(p.broken||p.carryHidden||box.y<=-50)continue;
    const group=box.liquidGroup?this.noisePropById.get(box.liquidGroup)?.box||box:box;
-   distances.set(i,(group.x-camera.x)**2+(group.y-camera.y)**2+(group.z-camera.z)**2);
+   distances[i]=(group.x-camera.x)**2+(group.y-camera.y)**2+(group.z-camera.z)**2;
    indices.push(i);
   }
   const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
   indices.sort((a,b)=>{
    const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
-   return distances.get(b)-distances.get(a)||order(pa)-order(pb)||a-b;
+   return distances[b]-distances[a]||order(pa)-order(pb)||a-b;
   });
   if(!indices.length)return;
   this.bind(this.noiseVbo,this.noiseIbo);
@@ -1169,9 +1169,11 @@ export class HouseRenderer {
   this.staticDrawCalls=runs.length;this.staticSubmitted=0;
   for(const [start,end] of runs){this.staticSubmitted+=end-start;gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);}
   this.drawNoiseProps();
-  if(this.noiseContactRuns?.length){
+  if(this.noiseCount&&this.noiseContactIndices?.length){
    this.bind(this.noiseVbo,this.noiseIbo);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-   for(const {start,end} of this.noiseContactRuns)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+   let start=-1,end=-1;
+   const flush=()=>{if(start>=0&&end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);start=end=-1;};
+   for(const i of this.noiseContactIndices){const p=this.noiseRenderParts[i],r=this.noiseRanges[i];if(p.box.y<=-50||p.broken||p.carryHidden){flush();continue;}if(end!==r.indexStart){flush();start=r.indexStart;}end=r.indexEnd;}flush();
    gl.depthMask(true);gl.disable(gl.BLEND);
   }
   if(motion.pursuer?.active){
