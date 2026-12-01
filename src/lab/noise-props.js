@@ -352,7 +352,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    const b=shard.box,d=Math.min(.055,Math.max(0,dt));shard.vy-=9.8*d;
    const from={x:b.x,y:b.y,z:b.z},to={x:b.x+shard.vx*d,y:b.y+shard.vy*d,z:b.z+shard.vz*d};
    const radius=Math.max(.004,Math.hypot(b.w,b.d)/2),half=Math.max(.002,b.h/2);
-   const hit=sweepProp(world.boxes,from,to,radius,half);
+   const hit=sweepProp(world.boxes,from,to,radius,half,true);
    if(hit){Object.assign(b,contactPosition(from,to,hit));if(hit.normal.y>.7){shard.active=false;b.roll=0;b.pitch=0;}else reflectVelocity(shard,hit.normal,.18,.45);}
    else Object.assign(b,to);
    if(shard.active){b.yaw+=shard.spin*d;b.roll+=shard.spin*d*.7;}
@@ -364,7 +364,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
   const {radius,half}=propExtent(prop),next={x:prop.x,y:prop.y,z:prop.z};
-  const wallHit=sweepProp(world.boxes,prev,next,radius,half);
+  const wallHit=sweepProp(world.boxes,prev,next,radius,half,true);
   const enemyHit=f.throwing&&pursuer?.active&&!f.hitActor?sweepActor(prev,next,pursuer,radius,half):null;
   const catHit=emy&&!emy.hidden&&!emy.dodge&&!f.dodged?sweepActor(prev,next,emy,radius+.10,half,{width:.65,bottom:0,height:.65}):null;
   let hitEnemy=!!enemyHit&&(!wallHit||enemyHit.t<wallHit.t);
@@ -416,7 +416,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    else if(hitEnemy){Object.assign(prop,contactPosition(prev,next,enemyHit));f.hitActor=true;}
    if(Number.isFinite(base))prop.floor=base;
    const n=hit?.normal||{x:0,y:hitEnemy?0:1,z:0};
-   const incoming=hitEnemy?Math.hypot(f.vx,f.vy,f.vz):Math.max(0,-(f.vx*n.x+f.vy*n.y+f.vz*n.z));
+   const incoming=hit?.penetration?0:hitEnemy?Math.hypot(f.vx,f.vy,f.vz):Math.max(0,-(f.vx*n.x+f.vy*n.y+f.vz*n.z));
    const floorPoint={x:prop.x,y:base,z:prop.z};
    const overlay=Number.isFinite(base)&&n.y>.7&&Math.abs(prop.y-half-base)<.12?floorOverlay(floorPoint,world):null;
    const surface=hitEnemy?'soft':surfaceMaterial(overlay?.mat||hit?.box?.mat||floorSurface(floorPoint,world));
@@ -439,7 +439,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    }else{
     f.impacts++;
     if(hitEnemy){f.vx*=.12;f.vz*=.12;f.vy=Math.min(f.vy,0);}
-    else if(hit)reflectVelocity(f,n,restitution,n.y>.7?.56:.76);
+    else if(hit)reflectVelocity(f,n,hit.penetration?0:restitution,n.y>.7?.56:.76);
     const horizontal=Math.hypot(f.vx,f.vz);
     // Settle only on an actual upward surface. Wall contacts and expiry
     // in mid-air cannot leave an object hovering or teleport it to a floor.
