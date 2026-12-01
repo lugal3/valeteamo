@@ -281,7 +281,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let resumed=false,lastSafeCheckpoint=null,captureShot=null,captureCount=0,lifeNoticeLeft=0;
  let emergencyEvidence=[];
  let equipmentBeforeNote='empty',batterySwap=null;
- const canUseHotbar=()=>ready&&matchaPunch<=0&&!matchaPrep&&!heldNoise&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
+ const canUseHotbar=()=>ready&&!heldNoise&&matchaPunch<=0&&!matchaPrep&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
  let selectedEmy=ORIGINAL_EMY;
  const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{postprocessing:()=>renderer?.postprocessing,canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&!manual.seen.includes('phone-chat')&&!phoneIntroPending&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
  const danger=document.createElement('div');danger.className='house-danger';danger.hidden=true;danger.setAttribute('role','status');root.querySelector('#house-messages').append(danger);
@@ -782,7 +782,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(action.kind==='matcha-scoop'||action.kind==='matcha-full'||action.kind==='matcha-milk'){
     cancelThrowCharge();const now=performance.now();if(lastInteractionTarget===action.target.id&&now-lastInteraction<420)return;
     lastInteraction=now;lastInteractionTarget=action.target.id;
-    if(action.kind==='matcha-full'){say('Kitty: Ya son tres cucharadas. Ahora toca el agua.');return;}
+    if(action.kind==='matcha-full'){say(heldNoise.waterAmount>=matchaWaterLimit(heldNoise)-.005?'Kitty: Ya son tres cucharadas. Ahora falta la leche.':'Kitty: Ya son tres cucharadas. Ahora toca el agua.');return;}
     matchaPrep=beginPreparation(action.kind,heldNoise,action.target);
     if(matchaPrep){handAction=1;play('cloth',action.target,.25);resetInput();}
     return;
@@ -1594,14 +1594,14 @@ function runAction(act,node){
  }
  // Keep the button and its text node stable while the renderer runs.
  // Avoid invalidating pointer hit targets and layout on every animation frame.
- function syncEquipmentControls(){
+ function syncEquipmentControls(heldAction=null){
   const light=$('house-light'),use=$('house-use-phone');
   const giftAction=!!s&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&canLook()&&!phone.open&&events.phase!=='hide'&&canOpenPortableGift(world,focus);
   const petAvailable=canPetEmy(focus);
-  const lightHidden=!heldNoise&&!giftAction&&!petAvailable&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
+  const lightHidden=heldNoise?heldAction?.kind==='place'||heldAction?.kind==='matcha-busy':!giftAction&&!petAvailable&&(equipment!=='flashlight'||!!s.hidden||!!s.lying);
   const lightCaption=heldNoise?'Dejar':petAvailable?'Acariciar':giftAction?'Abrir regalo':'Luz';
-  if(light.querySelector('small').textContent!==lightCaption)light.querySelector('small').textContent=lightCaption;
-  light.setAttribute('aria-label',heldNoise?'Dejar objeto':petAvailable?'Acariciar a Emy':giftAction?'Abrir regalo':'Linterna');
+  if(!heldNoise&&light.querySelector('small').textContent!==lightCaption)light.querySelector('small').textContent=lightCaption;
+  if(!heldNoise){const aria=petAvailable?'Acariciar a Emy':giftAction?'Abrir regalo':'Linterna';if(light.getAttribute('aria-label')!==aria)light.setAttribute('aria-label',aria);}
   const useHidden=!!heldNoise||!['phone','paper','rc'].includes(equipment)||notePresentation||!!noteLift||(equipment!=='phone'&&(!!s.hidden||!!s.lying));
   const label=equipment==='rc'?'Usar auto RC':equipment==='paper'?'Observar nota':'Usar teléfono';
   const caption=equipment==='paper'?'Observar':'Usar';
@@ -1628,7 +1628,8 @@ function runAction(act,node){
   }
   root.classList.toggle('house-carrying-noise',!!heldNoise);
   for(const button of phone.visibleSlots())if(button.disabled!==!!heldNoise)button.disabled=!!heldNoise;
-  syncEquipmentControls();
+  const heldAction=heldNoise&&!s.hidden&&!s.lying?currentHeldAction(target):null;
+  syncEquipmentControls(heldAction);
   const canEmote=!s.seated&&!heldNoise&&inBathroom()&&!notePresentation&&!noteLift;
   const emoteButton=root.querySelector('[data-act=emotes]');if(emoteButton.hidden===canEmote)emoteButton.hidden=!canEmote;
   if(!canEmote){if(!$('house-emotes').hidden)$('house-emotes').hidden=true;
@@ -1691,7 +1692,7 @@ function runAction(act,node){
   const canPlaceSurface=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s),hasRecipe(s)&&isDrinkVessel(heldNoise));
   const canPlaceFloor=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!canPlaceSurface&&!!floorGlassPlacement(world,heldNoise,cameraOf(s));
   if(throwing){const label=canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':canPlaceFloor?'Dejar vaso':'Dejar objeto';const light=$('house-light');if(light.getAttribute('aria-label')!==label)light.setAttribute('aria-label',label);const small=light.querySelector('small');const short=canMount?'Colgar':canStore?'Guardar':canPlaceGlass||canPlaceSurface?'Colocar':'Dejar';if(small.textContent!==short)small.textContent=short;}
-  const heldAction=throwing?currentHeldAction(target):null;
+  
   let action=s.seated?'Levantarse':throwing?(heldAction.kind==='switch'?interactionLabel(heldAction.target):heldAction.label):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
   else if(!throwing&&!s.hidden&&!s.lying&&(target?.motion||hatchMoving))action=target.state==='opening'||hatchMoving&&target.open?'Abriendo…':'Cerrando…';
@@ -1703,7 +1704,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?(heldAction?.kind==='place'?'':canPlaceGlass?'Apoyar recipiente':canPlaceFloor?'Dejar con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.unreadCount?'Leer mensajes':phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(['place','matcha-busy'].includes(heldAction?.kind)?'':canPlaceGlass?'Apoyar recipiente':canPlaceFloor?'Dejar con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.unreadCount?'Leer mensajes':phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    const messageHint=$('pad-message-hint'),unread=phone.unreadCount;
    const showMessageHint=unread>0&&canUseHotbar()&&!notePresentation&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide';
    messageHint.hidden=!showMessageHint;

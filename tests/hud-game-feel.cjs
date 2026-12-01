@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert(rcControlHint(false,0,true).includes('Pulsa T'));
  assert(throwableHint(true).includes('Toca'));
  assert(throwableHint('gamepad').includes('R2')&&throwableHint('gamepad').includes('△'));
- assert(throwableHint(false).includes('E o G: lanzar')&&!throwableHint(false).includes('V:'));
+ assert(throwableHint(false).includes('E: interactuar')&&throwableHint(false).includes('G: lanzar')&&!throwableHint(false).includes('V:'));
  assert(!throwableHint(true).includes('Suave'));
  assert.equal(hopOffset(0),0);
  assert.equal(hopOffset(HOP_DURATION),0);
@@ -58,7 +58,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert(house.includes('interactButton.disabled=!canInteract'));
  assert(house.includes('id="lab-hop"'));
  assert(house.includes('phone.close();$(\'lab-camera-settings\').open=false;bag();return;'),'Inventory replaces rather than stacks the phone settings');
- assert(house.includes('const canUseHotbar=()=>ready&&!heldNoise'),'Occupied hand cannot equip a second item');
+ assert(house.includes('const canUseHotbar=()=>ready&&!heldNoise&&matchaPunch<=0&&!matchaPrep'),'Occupied hand or matcha animation cannot equip a second item');
  assert(/(?:const|let) visualEquipment=[^;\n]*heldNoise\?'empty'/.test(house)&&house.includes('const normalEquip=!heldNoise'),'No floating second tool while throwing or transitioning');
 
  assert(house.includes('view={...view,y:view.y+hopOffset'));
