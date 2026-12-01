@@ -825,7 +825,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     if(!result.started)return;
     if(o.id==='dormitorio'&&opening&&o.locked){keyTurn={kind:'key',time:0};o.locked=false;s.inventory.key=false;if(equipment==='key')equip('empty');phone.setInventory(s.inventory);}
     if(demo&&o.id==='dormitorio'&&opening&&result.complete)puzzle=puzzleEvent(puzzle,'door');
-    play(o.kind==='cupboard'?'drawer':opening?'door-open':'door-close',o);
+    play(o.kind==='cupboard'?(opening?'fridge-open':'fridge-close'):opening?'door-open':'door-close',o);
     say(o.kind==='cupboard'?(opening?'Refrigerador abierto':'Refrigerador cerrado'):(opening?'Abriendo puerta…':'Cerrando puerta…'));
   }else if(o.kind==='drawer'){
    const keyDrawer=demo&&o.id==='drawer';
@@ -834,7 +834,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     if(keyDrawer&&opening){puzzle=puzzleEvent(puzzle,'drawer');world.objects.find(k=>k.id==='key').taken=puzzle.key;say(puzzle.key?'Ya guardaste la llave en la mochila.':emyCompanion?'Los arañazos llegan hasta la rejilla del conducto.':'Abriendo el cajón… una llave con un lazo.',3);}
     else if(o.id==='landing-cabinet'&&opening&&!s.inventory.torch)say('Hay una linterna sobre el mueble.');
     else say(opening?'Abriendo cajón…':'Cerrando cajón…');
-    play('drawer',o);
+    play(opening?'drawer-open':'drawer-close',o);
   }else if(o.kind==='battery'){o.taken=true;s.inventory.batteries++;renderer.updateVisibility();play('pickup',o);say('Pila guardada en la mochila');}
   else if(o.kind==='screwdriver'){o.taken=true;s.inventory.screwdriver=true;phone.setInventory(s.inventory);equip('screwdriver');renderer.updateVisibility();play('pickup',o);saveCheckpoint();return;}
   else if(o.kind==='flashlight'){o.taken=true;s.inventory.torch=true;s.flashlight=true;phone.setInventory(s.inventory);equip('flashlight');renderer.updateVisibility();play('pickup',o);say('Linterna guardada');}
@@ -988,7 +988,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(result==='opened'){
     if(demo)puzzle=puzzleEvent(puzzle,'symbol');
      world.pianoSheet.concealed=false;world.pianoSheet.interactable=true;renderer.updateVisibility();saveCheckpoint();
-    modalClose();uiSound('success');play('keys',object);say('Caja abierta · recoge la partitura',4);return;
+    modalClose();uiSound('success');play('keys',object);play('safe-open',object);say('Caja abierta · recoge la partitura',4);return;
    }
   }else{feedback.textContent='';if(action==='clear'){safeInput='';uiSound('erase');}else if(action==='back'){safeInput=safeInput.slice(0,-1);uiSound('erase');}else if(/^\d$/.test(action)&&safeInput.length<4){safeInput+=action;uiSound('digit',Number(action));}}
   $('safe-code').textContent=(safeInput+'····').slice(0,4).split('').join(' ');
