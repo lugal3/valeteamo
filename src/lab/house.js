@@ -69,7 +69,7 @@ import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} 
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundProfile} from './kitchen-water.js';
 import {installPropContactShadows,advancePropContactShadows} from './prop-contact-shadows.js';
-import {installCurtains,toggleCurtain,advanceCurtains} from './house-curtains.js';
+import {installCurtains,toggleCurtain,advanceCurtains,curtainPeek} from './house-curtains.js';
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
 import {installPortableHoliday,holidayPlacement,beginHolidayMount,advancePortableHoliday,canOpenPortableGift} from './portable-holiday.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
@@ -233,7 +233,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  // Real campaign and explicit LP entries share the same tutorial triggers.
  const tutorialEnabled=demo&&config.fieldTutorials===true;
  const pendingTutorials=[];
- let phoneIntroPending=false,phoneIntroAge=0;
+ let phoneIntroPending=false,phoneIntroAge=0,windowPeek=null;
  function queueTutorial(id){if(tutorialEnabled&&!manual.seen.includes(id)&&manual.active!==id&&!pendingTutorials.includes(id))pendingTutorials.push(id);}
  const manual=createFieldManual(root,{touch:()=>padSession.mode==='touch',gamepad:()=>padSession.mode==='gamepad',onSeen:()=>{if(phone.app==='manual')phone.last='';if(lastSafeCheckpoint){lastSafeCheckpoint={...lastSafeCheckpoint,tutorials:manual.seen};persistCheckpoint(lastSafeCheckpoint);}},onClose:()=>{resetInput();last=performance.now();if(!isSuspended())sound.resume();}});
  function tutorial(id,replay=false){if((!tutorialEnabled&&!replay)||(replay&&events.phase==='hide'))return false;if(!manual.show(id,replay))return false;releaseMouse();resetInput();sound.pause();return true;}
@@ -248,10 +248,13 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const endPeek=()=>{const p=peekPointer;peekPointer=null;peekHeld=false;padPeekHeld=false;if(p!==null)releaseCapture(peekButton,p);};
  peekButton.addEventListener('pointerdown',e=>{if(e.button!==0||peekButton.hidden||isPaused())return;e.preventDefault();peekPointer=e.pointerId;peekHeld=true;capture(peekButton,e.pointerId);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])peekButton.addEventListener(event,e=>{if(e.pointerId===peekPointer)endPeek();});
- let chatSaveStamp='';
+ let chatSaveStamp='',chatSaveCount=-1,chatSaveUnread=-1,chatSaveTyping=false;
  function persistPhoneChat(){
   if(!checkpointStore||!lastSafeCheckpoint||!ready)return;
-  const chat=phone.snapshotChat(events),stamp=JSON.stringify(chat.messages.map(m=>[m.from,m.text,m.read]));
+  const count=events.messages.length,unread=phone.unreadCount,typing=events.typing;
+  if(count===chatSaveCount&&unread===chatSaveUnread&&typing===chatSaveTyping)return;
+  chatSaveCount=count;chatSaveUnread=unread;chatSaveTyping=typing;
+  const chat=phone.snapshotChat(events),stamp=JSON.stringify(chat);
   if(stamp===chatSaveStamp)return;chatSaveStamp=stamp;
   lastSafeCheckpoint={...lastSafeCheckpoint,chat};checkpointStore.save(lastSafeCheckpoint);
  }
@@ -435,7 +438,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function reset(saved){
   cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
-  closeInspection();recoveryFadeLeft=0;recoveryVeil.hidden=true;saveNoticeLeft=0;saveNotice.hidden=true;endPeek();rcStaticLeft=0;pursuerCreakLeft=3.6;rcStatic.hidden=true;peekButton.hidden=true;manual.clear();manual.restore(saved?.tutorials,!!saved);pendingTutorials.length=0;phoneIntroPending=false;phoneIntroAge=0;countdown.hidden=true;for(const node of guides)node.hidden=true;
+  closeInspection();recoveryFadeLeft=0;recoveryVeil.hidden=true;saveNoticeLeft=0;saveNotice.hidden=true;endPeek();rcStaticLeft=0;pursuerCreakLeft=3.6;rcStatic.hidden=true;peekButton.hidden=true;manual.clear();manual.restore(saved?.tutorials,!!saved);pendingTutorials.length=0;phoneIntroPending=false;phoneIntroAge=0;windowPeek=null;countdown.hidden=true;for(const node of guides)node.hidden=true;
   perfSampler.reset();perfAt=0;clearFPS();visualBudget.pause();altarVisit=createAltarVisit();
   const seed=!saved&&scenario?.milestone;
   if(seed)saved=trialCheckpoint(seed);
@@ -554,7 +557,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint=restored?{...saved,emy}:captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy});
    lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.tutorials=manual.seen;
-  phone.restoreChat(events,saved?.chat);chatSaveStamp=JSON.stringify(phone.snapshotChat(events).messages.map(m=>[m.from,m.text,m.read]));
+  phone.restoreChat(events,saved?.chat);chatSaveStamp=JSON.stringify(phone.snapshotChat(events));chatSaveCount=events.messages.length;chatSaveUnread=phone.unreadCount;chatSaveTyping=events.typing;
+  if(tutorialEnabled&&!scenario&&events.phase==='explore'&&puzzle.key&&!puzzle.door&&events.notified&&!manual.seen.includes('phone-chat'))phoneIntroPending=true;
   lastSafeCheckpoint.chat=phone.snapshotChat(events);
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   phone.setInventory(s.inventory);phone.equip(equipment);
@@ -812,7 +816,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(reducedMotion.matches&&(!o.open||!emyOccupiesHatch(emyCompanion)))poseHatch(o,Number(o.open));
    play(o.open?'door-open':'door-close',o,.85);
   }else if(o.kind==='curtain'){
-    if(toggleCurtain(o,reducedMotion.matches)){play('cloth',o,.45);if(o.open)say('La ventana está tapiada con tablas.',2.2);else say('Cortina cerrada',1.2);}return;
+    if(toggleCurtain(o,reducedMotion.matches)){
+     switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};
+     play('cloth',o,.45);
+     windowPeek=o.open&&!reducedMotion.matches?{curtain:o,age:0,x:s.x,z:s.z,yaw:s.yaw,pitch:s.pitch}:null;
+     if(o.open)say('La ventana está tapiada con tablas.',2.2);else say('Cortina cerrada',1.2);
+    }return;
    }else if(o.kind==='tap'){
    o.on=!o.on;handAction=1;switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
   }else if(o.kind==='door'||o.kind==='cupboard'){
@@ -2537,6 +2546,11 @@ function runAction(act,node){
    thirdPerson=actorWalk;
    const camera=walk.camera,dx=actorWalk.x-camera.x,dz=actorWalk.z-camera.z;
    view={...camera,yaw:Math.atan2(dx,dz),pitch:Math.atan2(s.y+1.01-camera.y,Math.hypot(dx,dz))};torch=false;shotLight=.15;
+  }
+  if(windowPeek){
+   const p=windowPeek;
+   if(isPaused()||phone.open||remoteInUse()||thirdPerson||carShot||finalCutscene||s.hidden||pursuer.mode==='chase'||Math.hypot(s.x-p.x,s.z-p.z)>.035||Math.abs(Math.atan2(Math.sin(s.yaw-p.yaw),Math.cos(s.yaw-p.yaw)))>.12||Math.abs(s.pitch-p.pitch)>.12||reducedMotion.matches)windowPeek=null;
+   else {p.age+=shotDelta;if(p.age>=.82)windowPeek=null;else {const peek=curtainPeek(view,p.curtain.window,p.age);if(!lineBlocked(world.boxes,view,peek))view=peek;}}
   }
   // Render-only hop: the collision body, focus, AI and save coordinates are unchanged.
   if(hopAge<HOP_COOLDOWN&&!hopCancelled&&!thirdPerson&&!carShot&&canHop())view={...view,y:view.y+hopOffset(hopAge,reducedMotion.matches)};
