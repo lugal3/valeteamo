@@ -16,21 +16,21 @@ function component(p,name,local,size,shape,color,extra={}){
 function addParts(p,kind){
  const b=p.box,add=(...args)=>p.parts.push(component(p,...args));
  if(kind==='book'){
-  b.h*=1;add('pages',[0,0,.002],[b.w*.93,b.h*.66,b.d*.94],'box',[.91,.86,.73]);
-  for(const y of [-b.h*.43,b.h*.43])add('cover-'+y,[0,y,0],[b.w,.008,b.d],'box',b.color);
-  add('spine',[-b.w*.47,0,0],[.014,b.h,b.d],'rounded-box',b.color);
+  b.mat='paper';add('pages',[0,0,.002],[b.w*.93,b.h*.66,b.d*.94],'box',[.91,.86,.73],{mat:'paper'});
+  for(const y of [-b.h*.43,b.h*.43])add('cover-'+y,[0,y,0],[b.w,.008,b.d],'box',b.color,{mat:'paper'});
+  add('spine',[-b.w*.47,0,0],[.014,b.h,b.d],'rounded-box',b.color,{mat:'paper'});
   b.color=[.91,.86,.73];
  }else if(kind==='case'||kind==='tin'){
-  add('lid',[0,b.h*.43,0],[b.w*1.02,.012,b.d*1.02],'rounded-box',b.color.map(v=>Math.min(1,v*1.15)));
-  add('clasp',[0,0,b.d*.51],[.035,.022,.009],'rounded-box',[.70,.65,.51]);
+  add('lid',[0,b.h*.43,0],[b.w*1.02,.012,b.d*1.02],'rounded-box',b.color.map(v=>Math.min(1,v*1.15)),{mat:b.mat,surface:kind==='case'&&p.form==='plastic'?'paint':undefined});
+  add('clasp',[0,0,b.d*.51],[.035,.022,.009],'rounded-box',[.70,.65,.51],{mat:'brass'});
  }else if(kind==='spoon'){
   b.w=.033;b.d=.18;
   add('handle',[0,0,-.05],[.017,.014,.13],'rounded-box',[.71,.74,.77],{mat:'torchmetal'});
   add('bowl',[0,0,.048],[.043,.016,.065],'round',[.74,.77,.80],{mat:'torchmetal'});
  }else if(kind==='jar'){
   b.profile=[[-.5,0],[-.5,.90],[-.42,1],[.30,1],[.42,.81],[.5,.81],[.5,0]];b.liquidStyle=114;b.liquidGroup=p.id;b.segments=20;b.mat='glass';b.color=[.76,.88,.79];
-  add('lid',[0,b.h*.49,0],[.078,.024,.078],'upright-cylinder',[.66,.43,.31]);
-  add('label',[0,0,b.d*.48],[.054,.045,.009],'rounded-box',[.92,.86,.71]);
+  add('lid',[0,b.h*.49,0],[.078,.024,.078],'upright-cylinder',[.66,.43,.31],{mat:'torchmetal'});
+  add('label',[0,0,b.d*.48],[.054,.045,.009],'rounded-box',[.92,.86,.71],{mat:'paper'});
  }else if(kind==='toy'){
   for(const side of [-1,1])add('ear-'+side,[side*.031,.044,0],[.040,.045,.034],'round',[.90,.62,.38]);
   for(const side of [-1,1])add('eye-'+side,[side*.021,.009,.046],[.012,.015,.009],'round',[.19,.14,.12]);
@@ -47,7 +47,7 @@ export function installRoomProps(world,props){
   const y=base.y+base.h/2+h/2+.0015;
   const floor=support.y>2?3.15:0,fragile=form==='glass-jar';
   const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,spawnSupport:supportId,parts:[],shards:[],
-   box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':'cream',segments:10,rings:5,dynamic:true,solid:false}};
+   box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':form==='paper'?'paper':'cream',surface:form==='plastic'?'paint':undefined,segments:10,rings:5,dynamic:true,solid:false}};
   addParts(p,kind);
   if(fragile)p.shards=Array.from({length:7},(_,i)=>({active:false,box:{id:id+'-shard-'+i,x:0,y:-100,z:0,w:.02+(i%3)*.008,h:.006,d:.035,mat:'glass',color,solid:false,dynamic:true}}));
   world.objects.push(p);props.push(p);
