@@ -2,7 +2,7 @@ import {blocked,groundHeight,lineBlocked,HEIGHT,HOUSE} from './world.js';
 import {navigate} from './navigation.js';
 import {difficultyProfile} from './difficulty.js';
 import {indexNavigationColliders} from './navigation-collision.js';
-import {sampleMatchaFall,MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
+import {sampleMatchaFall,MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
 import {BED_EXIT,RISE_SECONDS} from './pursuer-model.js';
 import {canHearNoise,searchAroundLastSeen,TRAIL_SEARCH_SECONDS} from './pursuer-perception.js';
 
@@ -266,7 +266,7 @@ export class Pursuer{
    const old=this.matchaAge;this.matchaAge+=dt;this.age+=dt;this.speed=0;
    if(old<MATCHA_HIT&&this.matchaAge>=MATCHA_HIT)cues.push('matcha-hit');
    const boxes=old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT?koColliders(this.world,this,Math.max(2.5,this.matchaSlideLimit-this.matchaSlide+.5)):null;
-   if(this.matchaAge>=MATCHA_HIT&&old<MATCHA_HIT+.42){
+   if(this.matchaAge>=MATCHA_HIT&&old<MATCHA_CONTACT){
     const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/.42));
     const slide=Math.max(0,this.matchaSlideLimit*(1-Math.pow(1-flight,2))-this.matchaSlide);
     if(slide>0){
@@ -275,20 +275,20 @@ export class Pursuer{
      if(actual<slide-1e-5){this.matchaWall=koWallAhead(this,boxes);this.matchaSlideLimit=this.matchaSlide;}
     }
    }
-   if(old<MATCHA_HIT+.42&&this.matchaAge>=MATCHA_HIT+.42){
+   if(old<MATCHA_CONTACT&&this.matchaAge>=MATCHA_CONTACT){
     this.matchaWall=this.matchaWall&&koWallAhead(this,boxes);
     if(this.matchaWall){this.matchaWallCue=true;cues.push('matcha-wall');}
    }
-   if(this.matchaWallCue&&old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT+.42){
-    const t=clamp((this.matchaAge-MATCHA_HIT-.42)/(MATCHA_LAND-MATCHA_HIT-.42),0,1),desired=Math.min(.72,this.matchaSlide*.8)*t*t*(3-2*t),delta=Math.max(0,desired-this.matchaRebound);
+   if(this.matchaWallCue&&old<MATCHA_LAND&&this.matchaAge>=MATCHA_CONTACT){
+    const t=clamp((this.matchaAge-MATCHA_CONTACT)/(MATCHA_LAND-MATCHA_CONTACT),0,1),desired=Math.min(.72,this.matchaSlide*.8)*t*t*(3-2*t),delta=Math.max(0,desired-this.matchaRebound);
     if(delta>0)this.matchaRebound+=koSweep(this,boxes,this.matchaFallYaw,delta,p);
    }
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT)this.matchaFallLimit=koBodyClearance(this,boxes);
-   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit).fall;
+   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit,false,this.matchaWallCue).fall;
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_LAND)cues.push('matcha-ground');
    if(this.matchaAge>=MATCHA_LAND+.6&&this.matchaAge<MATCHA_WAKE&&Math.floor((old-MATCHA_LAND-.6)/2.8)!==Math.floor((this.matchaAge-MATCHA_LAND-.6)/2.8))cues.push('matcha-snore');
    if(old<MATCHA_WAKE&&this.matchaAge>=MATCHA_WAKE)cues.push('matcha-stir');
-   if(this.matchaAge>=MATCHA_STAND){this.beginMatchaRetreat(p);cues.push('matcha-wake');}
+   if(this.matchaAge>=MATCHA_STAND){this.yaw=this.facing=this.matchaFallYaw;this.beginMatchaRetreat(p);cues.push('matcha-wake');}
    return cues;
   }
   if(this.mode==='matcha-retreat'){
@@ -466,5 +466,5 @@ export class Pursuer{
   this.facing+=angle*(1-Math.exp(-9*dt));
   return cues;
  }
- snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaWall:this.matchaWall,matchaRetreatFloor:this.matchaRetreatFloor,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
+ snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaRetreatFloor:this.matchaRetreatFloor,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
 }
