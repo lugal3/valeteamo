@@ -16,6 +16,7 @@ import {STUDY_SIGN} from './artwork.js';
 import {HATCH,floorAroundHatch,installBasement} from './basement.js';
 import {decorateKitchen,installPiano,installKitchenBar,installExtraHides,PIANO_SHEET_ID} from './house-additions.js';
 import {installArrivalCar} from './arrival-car.js';
+import {installUpstairsReading} from './upstairs-reading.js';
 // V5: generous landings and an independent, open stairwell. Dimensions in metres.
 export const HEIGHT=3.15;
 export const HOUSE=Object.freeze({width:14,depth:12});
@@ -435,6 +436,7 @@ export function buildHouse(spawn='ground'){
  const landingTorch=obj('media-flashlight','flashlight','Linterna',landingCabinet.x,HEIGHT+.90,landingCabinet.z+.06,{dynamic:true});
  add('reading-rug',1.92,HEIGHT+.012,8.0,2.9,.024,4,'carpet',false,{ao:.88});add('upper-bench',4.95,HEIGHT+.43,11.65,1.15,.18,.48,'velvet');for(const x of [4.55,5.35])add('bench-leg-'+x,x,HEIGHT+.20,11.65,.08,.4,.35,'wood');plant('landing-plant',8.3,HEIGHT,11.54);frame('landing',8.0,HEIGHT+1.85,11.83,'north',0);
  const piano=installPiano(add,obj,{x:4.84,z:10.40,floor:HEIGHT});
+ installUpstairsReading(add,obj,HEIGHT);
  const pianoSheet=objects.find(item=>item.id===PIANO_SHEET_ID);
  add('living-folded-throw',.81,.6575,9.18,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
  add('living-magazine',1.98,.9365,9.19,.19,.025,.23,'paper',false,{color:[.68,.51,.42],yaw:-.23});
