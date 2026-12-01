@@ -192,8 +192,9 @@ export class HouseSound {
   const enabled=ctx?.state==='running'&&!this.paused&&!this.settings.muted&&level>.002&&this.atmosphere?.noise;
   if(!enabled){
    const voice=this.faucetVoice;if(!voice)return;
-   this.faucetVoice=null;voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.035);
-   try{voice.source.stop(ctx.currentTime+.18);}catch{}
+   this.faucetVoice=null;
+   if(ctx){voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.035);try{voice.source.stop(ctx.currentTime+(this.paused?0:.18));}catch{}}
+   else{try{voice.source.stop();}catch{}}
    return;
   }
   if(!this.faucetVoice){
@@ -330,7 +331,8 @@ export class HouseSound {
   const distance=origin?Math.hypot(origin.x-listener.x,origin.y-listener.y,origin.z-listener.z):0;
   const atten=origin?1/(1+.15*distance*distance):1;
   const floorMask=origin&&Math.abs(origin.y-listener.y)>1.85?.55:1;
-  const gain=.20*atten*floorMask*(occluded?.38:1)*Math.max(0,Math.min(1.5,level));
+  const safeLevel=Number.isFinite(level)?Math.max(0,Math.min(1.5,level)):0;
+  const gain=.20*atten*floorMask*(occluded?.38:1)*safeLevel;
   if(gain<.0007)return;
   const yaw=listener.yaw||0,dx=origin?origin.x-listener.x:0,dz=origin?origin.z-listener.z:0;
   const stereo=Math.max(-.85,Math.min(.85,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,distance)));
@@ -401,8 +403,11 @@ export class HouseSound {
    // PROVISIONAL crash for falling glass/ceramic: sharp attack, low impact
    // and two bright rattles. No samples/downloads or unbounded timers.
    // It must be audible through nearby walls, without becoming global.
-   const impact=Math.min(.8,.60/(1+.06*distance*distance)*
-    (occluded?.68:1)*(floorMask*.75+.25)*Math.max(0,Math.min(1.5,level))*softness);
+   const activeVoices=this.impactVoices?.size||0;
+   const headroom=1/Math.sqrt(1+activeVoices*.35);
+   const impact=Math.min(.42,.48/(1+.09*distance*distance)*
+    (occluded?.48:1)*(floorMask*.75+.25)*safeLevel*softness)*headroom;
+   if(impact<.001)return;
    const now=ctx.currentTime;
    const profiles={
     glass:{tones:[240,2650,3820,5170],tail:.19,spacing:.023},
