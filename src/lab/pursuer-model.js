@@ -190,6 +190,14 @@ export function pursuerPose(actor,reduced=false){
     y:(SHOULDER-ELBOW)*(1-Math.cos(pitch))-drop,z:-(SHOULDER-ELBOW)*Math.sin(pitch)-.043*jaw};
   }
   pursuerFacePose(joints,actor.captureFace);
+ }else if(actor.mode==='matcha-ko'){
+  const age=actor.matchaAge||0,fall=actor.matchaFall||0,flail=age>.54&&age<1.2&&!reduced?Math.sin(age*24)*(1-fall):0;
+  const reach=age<.54?Math.sin(Math.PI*clamp(age/.65,0,1)):0;
+  joints.chest.pitch=-.20*fall+.15*reach;joints.head.pitch=.20*fall-.16*reach;
+  for(const side of [-1,1]){
+   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+side*.28*flail,roll:side*(.12+.70*fall)};
+   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.25*fall-side*.20*flail};
+  }
  }else if(actor.mode==='stunned'){
   // Short, readable impact recoil. This animates existing bones only and
   // does not change pursuit position, collision capsules or face geometry.
@@ -298,11 +306,14 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const inBed=['sleeping','lying-down','rising'].includes(actor.mode);
  const bedTime=actor.mode==='rising'?actor.bedTime:actor.mode==='lying-down'?RISE_SECONDS-actor.bedTime:0;
  const t=inBed?bedTime/RISE_SECONDS:1,sit=ease(t/.46),turn=ease((t-.32)/.36),stand=ease((t-.62)/.38);
- const facing=inBed?turn*BED_EXIT.yaw:actor.facing??actor.yaw,c=Math.cos(facing),s=Math.sin(facing);
- const pitchRoot=inBed?-(1-sit)*Math.PI/2:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
+ const ko=actor.mode==='matcha-ko',fall=ko?clamp(actor.matchaFall||0,0,1):0;
+ const normalFacing=actor.facing??actor.yaw;
+ const koYaw=(actor.matchaFallYaw??normalFacing)+Math.PI;
+ const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*fall:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
+ const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?-Math.PI*.5*fall:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
  const breath=actor.mode==='sleeping'&&!reduced?Math.sin(actor.age*2)*.009:0;
  const originX=inBed?1.76+.53*turn+.40*stand:actor.x;
- const originY=inBed?HEIGHT+.98-.10*stand+breath:actor.y;
+ const originY=inBed?HEIGHT+.98-.10*stand+breath:actor.y+(ko?.24*fall:0);
  const originZ=inBed?1.27+.45*turn:actor.z;
  // Compose fixed capture pieces once per joint instead of rotating
  // every position, normal and tangent through two matrices.

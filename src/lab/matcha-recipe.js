@@ -8,7 +8,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function scoopsOf(p){return clamp(Math.floor(Number(p?.matchaScoops)||0),0,MAX_SCOOPS);}
 export function matchaWaterLimit(p){return scoopsOf(p)>0&&!p.matchaMilk?MATCHA_WATER:1;}
 export function hasRecipe(s){return !!s?.inventory?.notes?.some(n=>n.id===MATCHA_NOTE_ID);}
-export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;}}
+export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaSipped=0;}}
 export function matchaReady(p){return !!p&&!p.broken&&scoopsOf(p)===3&&p.matchaMilk===true&&p.waterAmount>=.30;}
 export function canMilk(p){return !!p&&!p.broken&&!p.held&&!p.flight&&!p.placementMotion&&!p.concealed&&!p.matchaMilk&&scoopsOf(p)>0&&p.waterAmount>=.20;}
 export function addScoop(p){if(!p?.held||p.broken||!['cup','glass'].includes(p.form)||p.matchaMilk||scoopsOf(p)>=MAX_SCOOPS)return false;p.matchaScoops=scoopsOf(p)+1;p.appliedLiquidFill=null;return true;}

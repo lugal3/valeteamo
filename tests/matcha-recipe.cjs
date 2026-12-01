@@ -17,5 +17,11 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<4;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),0);
  for(let i=0;i<10;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),1);
  assert.equal(a.advancePreparation(anim,.1).success,true);assert.equal(m.scoopsOf(p2),1);
- console.log('PASS physical matcha recipe, contextual guidance and preparation timing');
+ const power=await import('../src/lab/matcha-power.js');
+ const state=power.createMatchaPower();assert(power.activateMatchaPower(state));assert.equal(power.matchaClock(state.remaining),'07:00');
+ assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
+ for(let i=0;i<419;i++)assert(!power.advanceMatchaPower(state,1,true));assert(power.advanceMatchaPower(state,1,true));assert.equal(state.remaining,0);assert(!power.activateMatchaPower(state));
+ assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
+ assert.equal(power.snapshotMatchaPower({used:true,remaining:420}).remaining,415);
+ console.log('PASS physical matcha recipe, preparation and single-use active-play power');
 })().catch(e=>{console.error(e);process.exitCode=1});
