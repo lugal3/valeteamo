@@ -75,7 +75,7 @@ function syncFoodParts(prop){
  for(const part of prop.parts){
   const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
-  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;part.concealed=!!prop.concealed;
  }
 }
 const FOODS=[
