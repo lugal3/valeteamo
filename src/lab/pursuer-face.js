@@ -250,7 +250,7 @@ export function pursuerShell(parts,capture){
   return {...part,faceMaterial:id.startsWith('hair')?HAIR:SKIN};
  });
  if(capture)return pieces;
- return pieces.map(piece=>piece.joint.startsWith('face-')?{...piece,joint:'head'}:piece);
+ return pieces.map(piece=>{const id=piece.id;const side=id.endsWith('-1')?-1:1;const joint=id.startsWith('human-upper-lid')?'ko-lid'+side:id.startsWith('eye-white')?'ko-eye'+side:id.startsWith('capture-brow')?'ko-brow'+side:piece.joint.startsWith('face-')?'head':piece.joint;return {...piece,joint};});
 }
 
 function woundDetails(pieces){
