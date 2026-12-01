@@ -4,8 +4,17 @@
 const EPS=.001;
 export function propExtent(prop){
  const b=prop.box;
- return {radius:Math.max(.018,Math.max(b.w,prop.portableFrame?b.h:b.d)/2),
-  half:Math.max(.005,(prop.portableFrame?b.d:b.h)/2)};
+ if(prop.portableFrame){
+  // Project the eight corners onto the vertical axis. Opposite corners
+  // have the same absolute height and horizontal radius, so four suffice.
+  const r=b.roll||0,p=b.pitch||0,cp=Math.cos(p);
+  const u=Math.sin(r)*cp*b.w/2,v=Math.cos(r)*cp*b.h/2,w=-Math.sin(p)*b.d/2;
+  const a=Math.abs(u+v+w),d=Math.abs(u+v-w),e=Math.abs(u-v+w),f=Math.abs(u-v-w);
+  const high=Math.max(a,d,e,f),low=Math.min(a,d,e,f);
+  const diagonal=(b.w*b.w+b.h*b.h+b.d*b.d)/4;
+  return {radius:Math.max(.018,Math.sqrt(Math.max(0,diagonal-low*low))),half:Math.max(.005,high)};
+ }
+ return {radius:Math.max(.018,Math.max(b.w,b.d)/2),half:Math.max(.005,b.h/2)};
 }
 function sweepBox(from,to,b,r,h){
  const a=b.yaw||0,c=Math.cos(a),s=Math.sin(a);
