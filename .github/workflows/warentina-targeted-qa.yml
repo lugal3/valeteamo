@@ -1,0 +1,45 @@
+name: Warentina - revalidar muebles y RC
+on:
+  push:
+    branches: [warentina]
+    paths: ['.github/workflows/warentina-targeted-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: warentina-targeted-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  retry:
+    if: github.ref == 'refs/heads/warentina'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: ${{ matrix.scenario }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: furniture
+            script: tests/house-furniture-browser.cjs
+          - scenario: rc-finale
+            script: tests/rc-browser.cjs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - name: Run independent browser scenario
+        env:
+          HOUSE_QA_DIR: artifacts/targeted/furniture
+          RC_QA_DIR: artifacts/targeted/rc
+        run: node ${{ matrix.script }}
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-${{ matrix.scenario }}
+          path: artifacts/targeted/
+          if-no-files-found: ignore
