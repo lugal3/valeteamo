@@ -45,6 +45,12 @@ const {chromium}=require('playwright');
   assert((await snapshot()).view.y>4,'The piano seat is upstairs');
   for(const letter of ['w','t','y','h','y','t','s','j','j','h','y','h','y','t'])await page.keyboard.press(letter);
   await page.getByRole('dialog',{name:'Piano antiguo'}).waitFor({state:'hidden'});await shot('piano');
+  // The piano auto-equips the score. Re-equip the lamp via the real hotbar
+  // before expecting battery drain, and verify its beam is enabled.
+  if(await page.evaluate(()=>window.__rescueHouse.story().equipment!=='flashlight'))await require('./helpers/press-slot.cjs')(page,'flashlight');
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='flashlight');
+  if(!(await snapshot()).flashlight)await page.keyboard.press('f');
+  assert((await snapshot()).flashlight,'Battery scenario requires the active flashlight');
   const spares=(await amenities()).battery.spares;
   await page.evaluate(()=>{
    const {position,camera}=window.__rescueHouse.snapshot();
@@ -74,6 +80,9 @@ const {chromium}=require('playwright');
   await use('house-power');assert.equal((await amenities()).power,true);assert((await amenities()).lights.includes('recibidor'));
   await pose(6.05,1.35,Math.PI,.19);
   const {clock}=await amenities();
+  // The LP gate uses a fixed calendar date. Advance the actual Date source
+  // explicitly here so the real clock and its tick cue can be exercised.
+  await page.clock.setFixedTime(new Date((clock.second+2)*1000));
   await page.waitForFunction(second=>window.__rescueHouse.amenities().clock.second>second,clock.second);
   assert.notDeepEqual((await amenities()).clock.hands,clock.hands);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'clock-tick');await shot('reloj-del-pasillo');
