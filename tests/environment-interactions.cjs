@@ -59,6 +59,18 @@ const assert=require('node:assert/strict');
  const aimEdge={x:2.48,y:1.6,z:2.5,yaw:0,pitch:-Math.atan2(.597,.5)};
  const aligned=surfacePlacement({boxes:[support],objects:[],noiseProps:[]},placingGlass,aimEdge);assert(aligned&&aligned.x<=2.45,'Small edge error is corrected to supported footprint');
  assert(!surfacePlacement({boxes:[support],objects:[],noiseProps:[]},placingGlass,{...aimEdge,x:2.65}));
+ // A long object may reach an upright that lies outside its center and narrow side.
+ const longBook={held:true,box:{w:.60,h:.08,d:.10}};
+ const aimCenter={x:2,y:1.6,z:2.5,yaw:0,pitch:-Math.atan2(.607,.5)};
+ const upright={id:'cabinet-post',x:2.26,y:1.05,z:3,w:.04,h:.2,d:.08,solid:true};
+ const shelfWorld={boxes:[support],objects:[],noiseProps:[]};
+ assert(surfacePlacement(shelfWorld,longBook,aimCenter),'Long object fits when the shelf is clear');
+ const resting=surfacePlacement(shelfWorld,longBook,aimCenter);
+ shelfWorld.noiseProps.push({flight:{},box:placingGlass.box,environmentRest:resting});
+ assert.equal(surfacePlacement(shelfWorld,longBook,aimCenter),null,'An airborne object keeps its checkpoint landing space');
+ shelfWorld.noiseProps.length=0;
+ shelfWorld.boxes.push(upright);
+ assert.equal(surfacePlacement(shelfWorld,longBook,aimCenter),null,'Full width must clear the cabinet post');
  const clutter={id:'v3-toaster',x:1,y:1,z:1,w:.3,h:.2,d:.2,solid:false};
  assert(placementOccupied({boxes:[clutter]},frame,{x:1,y:1,z:1,yaw:0,pitch:0,roll:0}),'Static decor reserves placement without blocking player movement');
  assert(!placementOccupied({boxes:[clutter]},frame,{x:3,y:1,z:1,yaw:0,pitch:0,roll:0}));

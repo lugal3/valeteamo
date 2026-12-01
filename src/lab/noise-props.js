@@ -71,7 +71,12 @@ function decorateFood(prop,id){
 }
 function syncFoodParts(prop){
  if(!prop.parts?.length)return;
- const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0,cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+ const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0;
+ const last=prop.partsPose??={};
+ if(last.x===b.x&&last.y===b.y&&last.z===b.z&&last.roll===r&&last.pitch===p&&last.yaw===y&&
+    last.held===prop.held&&last.broken===prop.broken&&last.hidden===prop.carryHidden&&last.concealed===prop.concealed)return;
+ Object.assign(last,{x:b.x,y:b.y,z:b.z,roll:r,pitch:p,yaw:y,held:prop.held,broken:prop.broken,hidden:prop.carryHidden,concealed:prop.concealed});
+ const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
  for(const part of prop.parts){
   const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
@@ -165,8 +170,10 @@ export function placementOccupied(world,prop,pose,supportId=''){
   obstacles.push({...b,solid:true});
  }
  for(const p of world.noiseProps||[]){
-  if(p===prop||p.held||p.broken||p.concealed||p.flight)continue;
-  const pos=p.placementMotion?.to||p.box;
+  if(p===prop||p.held||p.broken||p.concealed)continue;
+  // An airborne prop returns to its last support on reload. Keep that space free until it lands.
+  const pos=p.flight?p.environmentRest:p.placementMotion?.to||p.box;
+  if(!pos)continue;
   if(Math.abs(pos.x-pose.x)>1.3||Math.abs(pos.z-pose.z)>1.3||Math.abs(pos.y-pose.y)>1.3)continue;
   obstacles.push({...p.box,...pos,solid:true});
  }
@@ -193,7 +200,7 @@ export function surfacePlacement(world,prop,camera){
   if(Math.hypot(localX-fitX,localZ-fitZ)>.065)continue;
   const x=b.x+fitX*c-fitZ*ss,z=b.z+fitX*ss+fitZ*c;
   const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
-  if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
+  if(lineBlocked(world.boxes,camera,at,b.id)||propPoseBlocked(world.boxes,prop,at,b))continue;
   if(placementOccupied(world,prop,{...at,roll:0},b.id))continue;
   // Leave story pickups and the controls of existing puzzles unobstructed.
   if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;

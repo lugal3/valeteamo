@@ -82,10 +82,12 @@ function projectedExtent(prop,pose,b){
  const vectors=[[cr*cy-sr*sp*sy,sr*cp,cr*sy+sr*sp*cy],[-sr*cy-cr*sp*sy,cr*cp,-sr*sy+cr*sp*cy],[-cp*sy,-sp,cp*cy]];
  return [0,1,2].map(k=>Math.abs(vectors[0][k])*box.w/2+Math.abs(vectors[1][k])*box.h/2+Math.abs(vectors[2][k])*box.d/2);
 }
-export function propPoseBlocked(boxes,prop,pose){
+export function propPoseBlocked(boxes,prop,pose,support=null){
  const range=Math.hypot(prop.box.w,prop.box.h,prop.box.d)/2;
  for(const b of boxes){
-  if(!b.solid||Math.abs(b.x-pose.x)>Math.hypot(b.w,b.d)/2+range||Math.abs(b.z-pose.z)>Math.hypot(b.w,b.d)/2+range||Math.abs(b.y-pose.y)>b.h/2+range)continue;
+  if(b===support||!b.solid||Math.abs(b.y-pose.y)>b.h/2+range+.003)continue;
+  const reach=Math.hypot(b.w,b.d)/2+range+.005;
+  if(Math.abs(b.x-pose.x)>reach||Math.abs(b.z-pose.z)>reach)continue;
   const c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0),dx=pose.x-b.x,dz=pose.z-b.z;
   const [w,h,d]=projectedExtent(prop,pose,b);
   if(Math.abs(dx*c+dz*s)<b.w/2+w+.003&&Math.abs(pose.y-b.y)<b.h/2+h+.003&&Math.abs(-dx*s+dz*c)<b.d/2+d+.003)return true;
