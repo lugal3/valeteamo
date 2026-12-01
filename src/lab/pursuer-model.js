@@ -1,6 +1,6 @@
 import {HEIGHT,STAIR} from './house-layout.js';
 import {ease} from './animations/pose-tools.js';
-import {sampleMatchaFall} from './matcha-knockout.js';
+import {sampleMatchaFall,MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
 import {FACE_PARENTS,pursuerFacePose,pursuerShell} from './pursuer-face.js';
 
 const HIP=.88,KNEE=.47,ANKLE=.06,SEGMENT=HIP-KNEE,SHOULDER=1.40,ELBOW=1.10;
@@ -198,17 +198,19 @@ export function pursuerPose(actor,reduced=false){
   const surprise=reach+splat*.7,closed=motion.asleep?1:fall;
   for(const side of [-1,1]){joints['ko-lid'+side]={y:.008*surprise-.017*closed};joints['ko-eye'+side]={z:-.038*closed};joints['ko-brow'+side]={y:.019*surprise-.006*closed,roll:side*.09*surprise,py:1.75};}
   const limp=fall,wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
-  joints.chest.pitch=-.12*fall+.15*reach+.26*recovering-.20*splat;joints.chest.y+=breathing;joints.chest.roll=.10*limp+.13*wobble;
-  joints.head.pitch=.20*fall-.16*reach+.23*recovering;joints.head.roll=.12*fall+.24*headLag+ .27*splat+.12*wobble;
+  // Local joint rotations. These are composed as a separate KO skeleton
+  // below, so elbows/knees remain attached even at exaggerated angles.
+  joints.hips={py:HIP,pitch:.12*fall-.12*splat,roll:.06*limp};
+  joints.chest={py:1.07,pitch:-.15*fall+.15*reach+.26*recovering-.23*splat,y:breathing,roll:.10*limp+.13*wobble};
+  joints.head={py:1.52,pitch:.20*fall-.16*reach+.23*recovering,roll:.12*fall+.24*headLag+.27*splat+.12*wobble,yaw:.16*recovering};
   for(const side of [-1,1]){
-   const lag=armLag*(side===1?1.05:-.68);
-   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering-.65*splat+(side===1?-.38:.24)*limp,roll:side*(.12+(.66-compact*.43)*fall+.95*splat)+lag*.27};
-   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.28*fall-lag*.4-.55*splat-(side===1?1.25:0)*recovering+(side===1?-.48:.16)*limp};
-   const thigh=-fall*(.14+compact*.78)+recovering*.27-.42*splat+(side===1?-.36:.08)*limp+legLag*(side===1?.43:-.28);
-   const kneeY=HIP-Math.cos(thigh)*SEGMENT,kneeZ=Math.sin(-thigh)*SEGMENT;
-   joints['thigh'+side]={py:HIP,pitch:thigh,roll:side*(.07*fall+.30*splat)};
-   joints['shin'+side]={py:KNEE,y:kneeY-KNEE,z:kneeZ,pitch:thigh+.24*fall+compact*.36*fall+(side===1?.45:.09)*limp};
-   joints['foot'+side]={py:ANKLE,y:kneeY-KNEE,z:kneeZ,pitch:.14*fall};
+   const lag=armLag*(side===1?1.05:-.68),x=side*.321,leg=side*.136;
+   joints['arm'+side]={px:x,py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering-.65*splat+(side===1?-.38:.24)*limp,roll:side*(.12+(.66-compact*.52)*fall+.72*splat)+lag*.27};
+   joints['forearm'+side]={px:x,py:ELBOW,pitch:-.45*reach-.24*fall-lag*.3-.65*splat-(side===1?.95:0)*recovering-(side===1?.48:.16)*limp,roll:side*.10*splat};
+   const thigh=-fall*(.14+compact*.90)+recovering*.30-.42*splat+(side===1?-.36:.08)*limp+legLag*(side===1?.43:-.28);
+   joints['thigh'+side]={px:leg,py:HIP,pitch:thigh,roll:side*(.07*fall+.20*splat)*(1-compact*.7)};
+   joints['shin'+side]={px:leg,py:KNEE,pitch:.24*fall+compact*.65*fall+(side===1?.45:.09)*limp+.38*splat};
+   joints['foot'+side]={px:leg,py:ANKLE,pz:.02,pitch:-.18*fall+.12*splat};
   }
   }else if(actor.mode==='stunned'){
   // Short, readable impact recoil. This animates existing bones only and
@@ -347,11 +349,21 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const matrices=new Map();
  function matrixFor(joint){
   if(!matrices.has(joint)){
-   const local=jointMatrix(pose[joint]),parent=joint.startsWith('ko-')?'head':FACE_PARENTS[joint];
+   const local=jointMatrix(pose[joint]);
+   let parent=joint.startsWith('ko-')?'head':FACE_PARENTS[joint];
+   if(ko){
+    if(joint==='chest')parent='hips';
+    else if(joint==='head'||/^arm-?1$/.test(joint))parent='chest';
+    else if(/^forearm-?1$/.test(joint))parent=joint.replace('forearm','arm');
+    else if(/^thigh-?1$/.test(joint))parent='hips';
+    else if(/^shin-?1$/.test(joint))parent=joint.replace('shin','thigh');
+    else if(/^foot-?1$/.test(joint))parent=joint.replace('foot','shin');
+   }
    matrices.set(joint,parent?attachJoint(matrixFor(parent),local):local);
   }
   return matrices.get(joint);
  }
+ let lowest=Infinity;
  for(const {joint,start,end,flex,strain} of groups){
   const matrix=matrixFor(joint);
   const cheekPressure=strain?(actor.captureFace?.pressure||0)*(1-.74*(actor.captureFace?.left||0))*.015:0;
@@ -392,7 +404,15 @@ export function posePursuer(base,out,groups,actor,reduced=false){
     out[at]=lx*c+zRot*s+(position?originX:0);
     out[at+1]=ly*cpRoot-lz*spRoot+(position?originY:0);
     out[at+2]=-lx*s+zRot*c+(position?originZ:0);
+    if(ko&&position)lowest=Math.min(lowest,out[at+1]);
    }
   }
+ }
+ if(ko&&Number.isFinite(lowest)){
+  // Resolve ground contact from the articulated geometry, not from a
+  // fixed root height. Use the same model function for the shadow caster.
+  const age=actor.matchaAge||0,settle=ease((age-(MATCHA_LAND-.28))/.28)*(1-ease((age-MATCHA_WAKE)/(MATCHA_STAND-MATCHA_WAKE)));
+  const gap=actor.y+.006-lowest,offset=gap>0?gap:gap*settle;
+  if(Math.abs(offset)>1e-5)for(const {start,end} of groups)for(let i=start*16;i<end*16;i+=16)out[i+1]+=offset;
  }
 }
