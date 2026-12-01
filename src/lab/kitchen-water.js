@@ -77,7 +77,7 @@ function spill(prop,amount,world){
  Object.assign(p,{x:prop.x,y,z:prop.z,scaleX:.30+Math.sqrt(prop.spillVolume)*1.45,scaleZ:.25+Math.sqrt(prop.spillVolume)*1.25});prop.spillTime=8;
 }
 export function advanceKitchenWater(world,props,dt,reduced=false){
- const d=clamp(dt,0,.055),taps=world.objects.filter(o=>o.kind==='tap'&&o.flow);
+ const d=Number.isFinite(dt)?clamp(dt,0,.055):0,taps=world.objects.filter(o=>o.kind==='tap'&&o.flow);
  const glasses=props.filter(p=>p.form==='glass');
  for(const tap of taps){
   const f=tap.flow,o=f.origin;f.amount+=(Number(tap.on)-f.amount)*Math.min(1,d*10);f.time+=d;
@@ -85,21 +85,21 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   f.handleAmount=reduced?Number(tap.on):f.handleAmount+(Number(tap.on)-f.handleAmount)*Math.min(1,d*13);
   if(f.handle){const home=f.handleHome,a=f.handleAmount*Math.PI*.47;Object.assign(f.handle.box,{x:tap.x+(home.x-tap.x)*Math.cos(a)-(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.sin(a),z:(tap.id==='kitchen-tap'?.215:4.57)+(home.x-tap.x)*Math.sin(a)+(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.cos(a),y:home.y,yaw:a});}
   const cup=glasses.find(p=>underTap(p,tap));f.impact=cup?'glass':'basin';
-  const bottom=cup?cup.y+(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*cup.waterAmount)):basin(tap),length=Math.max(.01,o.y-bottom);
-  Object.assign(f.stream.box,{y:f.amount>.012?o.y-length*f.amount/2:hidden,scaleY:length*f.amount,scaleX:reduced?1:.85+.15*Math.sin(f.time*12),scaleZ:1});
+  const bottom=cup?cup.y+(cup.waterAmount>.004?(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*cup.waterAmount)):-cup.box.h*.355):basin(tap),length=Math.max(.01,o.y-bottom);
+  Object.assign(f.stream.box,{y:f.amount>.012?o.y-length*f.amount/2:hidden,scaleY:length*f.amount,scaleX:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.sin(f.time*12)),scaleZ:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.cos(f.time*11))});
   for(const [i,drop] of f.drops.entries()){
    const a=(i*2.399+f.time*2),phase=(f.time*2.1+i*.21)%1;
    Object.assign(drop.box,{x:o.x+Math.sin(a)*phase*(cup?.028:.065),z:o.z+Math.cos(a)*phase*(cup?.028:.065),y:f.amount>.2&&!reduced?bottom+Math.sin(phase*Math.PI)*(cup?.017:.035):hidden});
   }
-  if(cup&&tap.on)cup.waterAmount=clamp(cup.waterAmount+d*.46,0,1);
+  if(cup&&f.amount>.012)cup.waterAmount=clamp(cup.waterAmount+d*.46*f.amount,0,1);
  }
  for(const prop of glasses){
   const box=prop.box,amount=prop.waterAmount;
   const slosh=prop.waterSlosh??={x:0,z:0,vx:0,vz:0};
   const previous=prop.waterPrevious;
   if(d>0&&previous&&prop.held&&!reduced&&!prop.placementMotion){
-   const vx=(prop.x-previous.x)/d,vz=(prop.z-previous.z)/d;
-   for(const [axis,v] of [['x',vx],['z',vz]]){const k='v'+axis,acc=clamp((v-slosh[k])/Math.max(d,.016),-12,12);slosh[axis]=clamp(slosh[axis]*Math.exp(-d*5)+acc*d*.045,-.06,.06);slosh[k]+=(v-slosh[k])*Math.min(1,d*12);}
+   const vx=clamp((prop.x-previous.x)/d,-4,4),vz=clamp((prop.z-previous.z)/d,-4,4);
+   for(const [axis,v] of [['x',vx],['z',vz]]){const k='v'+axis,acc=clamp((v-slosh[k])/Math.max(d,.016),-12,12);slosh[axis]=clamp(slosh[axis]*Math.exp(-d*4.5)+acc*d*.065,-.085,.085);slosh[k]+=(v-slosh[k])*Math.min(1,d*12);}
   }else {slosh.x*=Math.exp(-d*10);slosh.z*=Math.exp(-d*10);slosh.vx=slosh.vz=0;}
   if(reduced){slosh.x=slosh.z=0;}
   prop.waterPrevious={x:prop.x,z:prop.z};
@@ -120,7 +120,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    else if(prop.spillTime<3){const scale=Math.sqrt(prop.spillTime/3);b.scaleX=(.30+Math.sqrt(prop.spillVolume)*1.45)*scale;b.scaleZ=(.25+Math.sqrt(prop.spillVolume)*1.25)*scale;}
   }
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
-  if(!visible||!fill||prop.waterAmount<.004){w.y=m.y=hidden;continue;}
+  if(!visible||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=-box.h*.355;continue;}
   prop.liquidLevel=fill.level/Math.max(.99,fill.normal[1]);
   const center=fill.level-.025;
   Object.assign(w,{x:prop.x,y:prop.y+center,z:prop.z,roll:0,pitch:0,yaw:0});
