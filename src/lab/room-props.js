@@ -49,7 +49,7 @@ export function installRoomProps(world,props){
   const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,spawnSupport:supportId,parts:[],shards:[],
    box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':form==='paper'?'paper':'cream',surface:form==='plastic'?'paint':undefined,segments:10,rings:5,dynamic:true,solid:false}};
   addParts(p,kind);
-  if(fragile)p.shards=Array.from({length:7},(_,i)=>({active:false,box:{id:id+'-shard-'+i,x:0,y:-100,z:0,w:.02+(i%3)*.008,h:.006,d:.035,mat:'glass',color,solid:false,dynamic:true}}));
+  if(fragile)p.shards=Array.from({length:7},(_,i)=>({active:false,box:{id:id+'-shard-'+i,x:0,y:-100,z:0,w:.02+(i%3)*.008,h:.006,d:.035,mat:'glass',color:[.84+i%3*.035,.92,.97],shape:'gable',liquidStyle:114,yaw:0,roll:0,pitch:0,solid:false,dynamic:true}}));
   world.objects.push(p);props.push(p);
  }
  // Reuse the two existing sofa cushions rather than duplicate the decoration.
