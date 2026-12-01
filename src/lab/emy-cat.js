@@ -43,7 +43,8 @@ function stridePhase(travel,front,side){
 export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,travel=phase*.55){
  const sit=['sit','groom','purr'].includes(mode),sleep=mode==='sleep',stretch=mode==='stretch',groom=mode==='groom',jump=mode==='jump',crouch=mode==='crouch',alert=mode==='alert';
  const motion=reduced?0:Math.sin(phase*8),bob=walking?Math.abs(motion)*.006:0;
- const breath=reduced?0:Math.round(Math.sin(Math.floor(phase*12)/12*2.25)*4)/1000;
+ const breathPhase=phase*(sleep?1.65:2.25);
+ const breath=reduced?0:Math.round(Math.sin(Math.floor(breathPhase*8)/8)*(sleep?6:4))/1000;
  const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[0,.31+bob+breath,-.12];
  const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[0,.52+bob,.26];
  const lick=reduced?0:.5+.5*Math.sin(phase*6.4),wash=reduced?0:.5+.5*Math.sin(phase*2.1);
@@ -79,7 +80,7 @@ export function poseEmy(cat,options={}){
   const elapsed=Number.isFinite(previousAge)?Math.max(0,Math.min(.1,cat.age-previousAge)):0;
   return cat.emyVariant.model.poseEmy(cat,{...options,dt:options.dt===undefined?(elapsed||null):options.dt});
  }
- let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,drink=null}=options;
+ let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,drink=null,sniff=0}=options;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
@@ -143,6 +144,19 @@ export function poseEmy(cat,options={}){
  // A continuous relief gesture without switching meshes or sit presets.
  const relief=Math.min(1,Math.max(0,reunion));
  if(relief){l.head[1]+=.045*relief;l.headRot[0]-=.12*relief;l.headRot[2]+=.09*relief;}
+ // Ambient gestures stay within the neck's existing range and preserve paw contacts.
+ const sniffWeight=!walking&&!leap&&!drink&&!reduced&&mode==='idle'?Math.max(0,Math.min(1,sniff)):0;
+ if(sniffWeight){
+  const pulse=.5+.5*Math.sin(phase*11);
+  l.head[1]-=sniffWeight*(.020+.008*pulse);
+  l.head[2]+=sniffWeight*(.012+.008*pulse);
+  l.headRot[0]+=sniffWeight*(.065+.025*pulse);
+ }
+ if(mode==='purr'&&!walking&&!reduced&&!leap){
+  const comfort=Math.sin(phase*2.8);
+  l.head[1]+=.007*comfort;
+  l.headRot[2]+=.025*comfort;
+ }
  const fear=cat.alarm||0;
  l.head[1]+=.035*fear;l.head[2]-=.060*fear;
  l.body[1]+=.075*fear;
