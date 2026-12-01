@@ -15,6 +15,48 @@ const ENTRY_APPROACH={x:5.8,y:0,z:11};
 const QUIET_ROUTE_END=4;
 const CHASE_SECONDS=5.5,COOLDOWN_SECONDS=5;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+const KO_RADIUS=.36,KO_HEIGHT=2.24,KO_STEP=.04;
+function koWall(b){return b.solid&&b.h>1.5&&(/^wall/.test(b.mat||'')||/^tunnel-(earth|shoulder|end)/.test(b.id));}
+function koColliders(world){
+ // Normal walking intentionally ignores fully open door leaves. A launched
+ // body must still respect the physical leaf at its current pose.
+ const leaves=(world.objects||[]).filter(o=>o.kind==='door'&&o.box&&!o.box.solid).map(o=>({...o.box,solid:true}));
+ return leaves.length?world.boxes.concat(leaves):world.boxes;
+}
+function koClear(world,boxes,x,z,floor,radius=KO_RADIUS,height=KO_HEIGHT){
+ const y=groundHeight(x,z,floor,world.hatch?.amount===1);
+ return Number.isFinite(y)&&Math.abs(y-floor)<=.065&&!blocked(boxes,x,floor,z,radius,height);
+}
+function koSweep(actor,boxes,yaw,distance,player=null){
+ const floor=actor.matchaFloor,dx=Math.sin(yaw),dz=Math.cos(yaw);let moved=0;
+ for(let left=distance;left>1e-6;){
+  const step=Math.min(KO_STEP,left),x=actor.x+dx*step,z=actor.z+dz*step;
+  if(player&&Math.abs(player.y-floor)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
+  if(!koClear(actor.world,boxes,x,z,floor))break;
+  actor.x=x;actor.z=z;actor.y=floor;moved+=step;left-=step;
+ }
+ return moved;
+}
+function koWallAhead(actor,boxes){
+ const dx=Math.sin(actor.matchaFlightYaw),dz=Math.cos(actor.matchaFlightYaw),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
+ for(let d=.02;d<=.17;d+=.02){
+  const x=actor.x+dx*d,z=actor.z+dz*d;
+  if(blocked(other,x,actor.matchaFloor,z,KO_RADIUS,KO_HEIGHT))return false;
+  if(blocked(walls,x,actor.matchaFloor,z,KO_RADIUS,KO_HEIGHT))return true;
+ }
+ return false;
+}
+function koBodyClearance(actor,boxes){
+ const dx=Math.sin(actor.matchaFallYaw),dz=Math.cos(actor.matchaFallYaw);let clear=0;
+ // Body extends behind its feet. Reserve a low, broad corridor for the
+ // torso/head and keep the folded pose in tight corners.
+ for(let d=.18;d<=1.85;d+=.08){
+  const x=actor.x+dx*d,z=actor.z+dz*d;
+  if(!koClear(actor.world,boxes,x,z,actor.matchaFloor,.38,.68))break;
+  clear=d;
+ }
+ return clamp(clear/1.80,0,1);
+}
 export class Pursuer{
  constructor(world,navigationProfile=null){this.world=world;this.navigationProfile=navigationProfile;this.difficulty=difficultyProfile('normal',false);this.reset();}
  setDifficulty(profile){this.difficulty=profile||difficultyProfile('normal',false);}
@@ -72,16 +114,18 @@ export class Pursuer{
   // Find a reachable wall, preferring the shortest unobstructed flight.
   // Sample only on this floor; furniture/doorways and stairs stop the sweep.
   let best=null,fallback={yaw:away,distance:0};
-  const walls=this.world.boxes.filter(b=>b.solid&&/^wall/.test(b.mat||'')&&b.h>1.5&&Math.abs(b.y-(this.y+1.4))<1);
+  this.matchaFloor=this.y;
+  const boxes=koColliders(this.world),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
   for(let k=0;k<32;k++){
    const yaw=away+k*Math.PI/16,dx=Math.sin(yaw),dz=Math.cos(yaw);let clear=0;
-   for(let d=.10;d<=5.01;d+=.10){
+   for(let d=.08;d<=5.01;d+=.08){
     const x=this.x+dx*d,z=this.z+dz*d;
-    if(Math.abs(groundHeight(x,z,this.y,this.world.hatch?.amount>.92)-this.y)>.10)break;
+    const floor=groundHeight(x,z,this.matchaFloor,this.world.hatch?.amount===1);
+    if(!Number.isFinite(floor)||Math.abs(floor-this.matchaFloor)>.065)break;
     if(Math.abs(player.y-this.y)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
-    if(blocked(this.world.boxes,x,this.y,z,.36,1.72)){
-     const wall=blocked(walls,x,this.y,z,.36,1.72);
-     if(wall&&clear>=.15&&(!best||clear<best.distance))best={yaw,distance:clear};
+    if(blocked(boxes,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)){
+     const wall=blocked(walls,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)&&!blocked(other,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT);
+     if(wall&&clear>=.08&&(!best||clear<best.distance))best={yaw,distance:clear};
      break;
     }
     clear=d;
@@ -90,7 +134,7 @@ export class Pursuer{
   }
   const route=best||fallback;
   this.matchaFlightYaw=route.yaw;this.matchaFallYaw=route.yaw+Math.PI;this.matchaWall=!!best;
-  this.matchaFallLimit=1;this.matchaSlide=0;this.matchaSlideLimit=Math.min(best?5:1.5,route.distance);
+  this.matchaFallLimit=koBodyClearance(this,boxes);this.matchaSlide=0;this.matchaSlideLimit=Math.min(best?5:1.5,route.distance);
   this.matchaWallCue=false;this.matchaRebound=0;this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
  }
@@ -220,17 +264,26 @@ export class Pursuer{
   if(this.mode==='matcha-ko'){
    const old=this.matchaAge;this.matchaAge+=dt;this.age+=dt;this.speed=0;
    if(old<MATCHA_HIT&&this.matchaAge>=MATCHA_HIT)cues.push('matcha-hit');
-   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit).fall;
-   if(this.matchaAge>=MATCHA_HIT&&this.matchaAge<MATCHA_LAND){
+   const boxes=koColliders(this.world);
+   if(this.matchaAge>=MATCHA_HIT&&old<MATCHA_HIT+.42){
     const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/.42));
     const slide=Math.max(0,this.matchaSlideLimit*(1-Math.pow(1-flight,2))-this.matchaSlide);
-    if(slide>0){const x=this.x,z=this.z;navigate(this,this.world,Math.sin(this.matchaFlightYaw)*slide,Math.cos(this.matchaFlightYaw)*slide,1.72);const actual=Math.max(0,(this.x-x)*Math.sin(this.matchaFlightYaw)+(this.z-z)*Math.cos(this.matchaFlightYaw));this.matchaSlide+=actual;if(actual<slide*.5){if(this.matchaSlideLimit-this.matchaSlide>.25)this.matchaWall=false;this.matchaSlideLimit=this.matchaSlide;}}
+    if(slide>0){
+     const actual=koSweep(this,boxes,this.matchaFlightYaw,slide,p);
+     this.matchaSlide+=actual;
+     if(actual<slide-1e-5){this.matchaWall=koWallAhead(this,boxes);this.matchaSlideLimit=this.matchaSlide;}
+    }
    }
-   if(this.matchaWall&&!this.matchaWallCue&&this.matchaAge>=MATCHA_HIT+.42){this.matchaWallCue=true;cues.push('matcha-wall');}
-   if(this.matchaWallCue&&this.matchaAge<MATCHA_LAND){
+   if(old<MATCHA_HIT+.42&&this.matchaAge>=MATCHA_HIT+.42){
+    this.matchaWall=this.matchaWall&&koWallAhead(this,boxes);
+    if(this.matchaWall){this.matchaWallCue=true;cues.push('matcha-wall');}
+   }
+   if(this.matchaWallCue&&old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT+.42){
     const t=clamp((this.matchaAge-MATCHA_HIT-.42)/(MATCHA_LAND-MATCHA_HIT-.42),0,1),desired=Math.min(.72,this.matchaSlide*.8)*t*t*(3-2*t),delta=Math.max(0,desired-this.matchaRebound);
-    if(delta>0){const x=this.x,z=this.z;navigate(this,this.world,-Math.sin(this.matchaFlightYaw)*delta,-Math.cos(this.matchaFlightYaw)*delta,1.72);this.matchaRebound+=Math.hypot(this.x-x,this.z-z);}
+    if(delta>0)this.matchaRebound+=koSweep(this,boxes,this.matchaFallYaw,delta,p);
    }
+   if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT)this.matchaFallLimit=koBodyClearance(this,boxes);
+   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit).fall;
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_LAND)cues.push('matcha-ground');
    if(this.matchaAge>=MATCHA_LAND+.6&&this.matchaAge<MATCHA_WAKE&&Math.floor((old-MATCHA_LAND-.6)/2.8)!==Math.floor((this.matchaAge-MATCHA_LAND-.6)/2.8))cues.push('matcha-snore');
    if(old<MATCHA_WAKE&&this.matchaAge>=MATCHA_WAKE)cues.push('matcha-stir');
