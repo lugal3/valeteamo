@@ -74,6 +74,46 @@ const assert=require('node:assert/strict');
  assert(restored);assert(rescued.snapshot().active);usable(rescued);assert.equal(rescued.matchaAge,1.56);
  rescued=new Pursuer(safeWorld,{radius:.12,height:.45});Object.assign(rescued,{mode:'matcha-retreat',x:NaN});assert.equal(rescued.recoveryTick(1,safeKitty),null);
  rescued=safeActor();rescued.mode='trapped';rescued.x=NaN;assert.equal(rescued.recoveryTick(1,safeKitty),null);
+ // Articulated body, hierarchy and shadow regression. These probes share
+ // the exact matrix hierarchy with the rendered rig, not a second animation.
+ const {visitMatchaBody,posePursuer}=await import('../src/lab/pursuer-model.js');
+ const {shadowNeedsUpdate}=await import('../src/lab/pursuer-shadow.js');
+ const {MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND}=await import('../src/lab/matcha-knockout.js');
+ const sideWall={id:'side-fixture',x:6.62,y:1.5,z:6,w:.20,h:3,d:1.1,mat:'wallpaper',solid:true};
+ for(const obstacles of [[wall],[wall,sideWall],[{...wall,yaw:.65}],[]]){
+  const body=new Pursuer({boxes:obstacles,objects:[]});Object.assign(body,{mode:'chase',x:6,y:0,z:6});
+  const kitty={x:6,y:0,z:5.4};assert(body.beginMatchaKnockout(kitty));let asleep=false;
+  for(let i=0;i<362;i++){
+   body.update(.05,kitty);if(body.mode!=='matcha-ko')break;if(body.matchaAge<MATCHA_HIT)continue;
+   const snap=body.snapshot();for(const reduced of [false,true])visitMatchaBody(snap,(x,y,z,r,joint)=>{
+    assert([x,y,z,r].every(Number.isFinite),'Articulated probe must remain finite: '+joint);
+    if(!reduced)assert(!blocked(obstacles,x,Math.max(0,y-r),z,r,Math.max(.02,y+r-Math.max(0,y-r))), 'Body volume enters fixture: '+joint);
+    return true;
+   },reduced);
+   if(body.matchaAge>3&&body.matchaAge<MATCHA_WAKE){asleep=true;assert(body.matchaFallLimit>.65,'Open side must permit a lying pose, not a standing KO');}
+  }
+  assert(asleep);assert.equal(body.recoveryCount,0,'Ordinary impact never invokes emergency recovery');
+ }
+ // Parent-child pivots must coincide for every flight/landing/recovery sample.
+ const pivotPairs=[['arm1','forearm1',[.321,1.10,0]],['thigh-1','shin-1',[-.136,.47,0]],['shin-1','foot-1',[-.136,.06,.02]],['chest','head',[0,1.52,0]]];
+ for(const age of [0,.35,.7,MATCHA_CONTACT,1.24,MATCHA_LAND,6,MATCHA_WAKE+.3,MATCHA_WAKE+1.04,MATCHA_STAND])for(const clearance of [0,.4,1])for(const space of [0,.45,1]){
+  const groups=[],base=new Float32Array(pivotPairs.length*2*16);
+  for(const [a,b,point] of pivotPairs)for(const joint of [a,b]){const k=groups.length;base.set(point,k*16);groups.push({joint,start:k,end:k+1});}
+  const out=new Float32Array(base.length);
+  posePursuer(base,out,groups,{mode:'matcha-ko',matchaAge:age,age,matchaFallLimit:clearance,matchaPoseSpace:space,matchaBodyYaw:.7,matchaFallYaw:0,matchaTravel:2,matchaWallCue:true,x:6,y:0,z:6,yaw:0,facing:0,walk:0,speed:0},false);
+  assert(out.every(Number.isFinite));for(let k=0;k<groups.length;k+=2)assert(Math.hypot(out[k*16]-out[(k+1)*16],out[k*16+1]-out[(k+1)*16+1],out[k*16+2]-out[(k+1)*16+2])<1e-5,'Joint pivot detaches');
+ }
+ const shadow={active:true,mode:'matcha-ko',x:6,y:0,z:6,facing:0,yaw:0,walk:0,bedTime:0,matchaAge:6,matchaPoseSpace:1,matchaFallLimit:1,matchaBodyYaw:0,matchaWallCue:true,recoveryCount:0,time:10};
+ assert(!shadowNeedsUpdate(shadow,{...shadow,matchaAge:6.1},10.1));
+ assert(shadowNeedsUpdate(shadow,{...shadow,matchaAge:6.5},10.5));
+ assert(!shadowNeedsUpdate(shadow,{...shadow,matchaAge:6.5},10.5,true));
+ assert(shadowNeedsUpdate(shadow,{...shadow,matchaAge:6.8},10.8,true));
+ assert(shadowNeedsUpdate(shadow,{...shadow,recoveryCount:1},10.01));
+ assert(shadowNeedsUpdate(shadow,{...shadow,matchaPoseSpace:.2},10.01));
+ assert(shadowNeedsUpdate(shadow,{...shadow,matchaFallLimit:.4},10.01));
+ assert(shadowNeedsUpdate(shadow,{...shadow,active:false},10.01));
+ assert(shadowNeedsUpdate({...shadow,matchaAge:MATCHA_CONTACT-.01},{...shadow,matchaAge:MATCHA_CONTACT+.01},10.01));
+ assert(shadowNeedsUpdate({...shadow,matchaAge:MATCHA_WAKE-.01},{...shadow,matchaAge:MATCHA_WAKE+.01},10.01));
  assert(!p.hearNoise({x:6,y:0,z:11}),'Asleep or dormant pursuer ignores loud objects');
  p.mode='search';Object.assign(p,{x:6,y:3.15,z:2.8,yaw:-Math.PI/2,facing:-Math.PI/2});
  const visible={x:5.4,y:3.15,z:2.8,hidden:false,crouched:false,flashlight:false};
