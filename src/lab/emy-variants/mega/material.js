@@ -24,7 +24,11 @@ export const megaEmiMaterial=`
   // vColor.g is signed distance from the moving upper lid in eye space.
   float lid=smoothstep(-.08,.09,vColor.g);
   vec3 albedo=megaAlbedo(coat,vColor,eye);
-  vec3 diffuse=albedo*(lighting/(1.0+.18*lighting)+vec3(sheen));
+  // Compress only bright diffuse exposure, preserving pigment ratios and darkness.
+  vec3 gain=lighting/(1.0+.18*lighting)+vec3(sheen);
+  float peak=max(max(gain.r,gain.g),gain.b);
+  if(peak>.85)gain*=(.85+.17*(1.0-exp(-(peak-.85)/.17)))/peak;
+  vec3 diffuse=albedo*gain;
   float exposed=eye*(1.0-lid);
   float glint=0.0;
   if(exposed>.002){

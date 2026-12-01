@@ -122,7 +122,9 @@ float lampLight(vec4 lamp,vec3 world,vec3 normal,vec3 surfaceNormal){
  vec3 direction=delta*inversesqrt(max(.02,d2));
  float facing=max(0.0,dot(normal,direction));
  float falloff=(1.0-smoothstep(36.0,64.0,d2))/(1.0+.23*d2);
- return bounce+2.1*strength*falloff*coverage*(.22+.78*facing)*
+ // Mega Emi has dense sculpted fur; retain directional shading without crushing the muzzle.
+ float response=neuralEmy()&&vArt>20.4?.45+.55*facing:.22+.78*facing;
+ return bounce+2.1*strength*falloff*coverage*response*
   visibility(floor(lamp.w),projected*.5+.5,depth,${LAMP_REACH.toFixed(1)},max(0.0,dot(surfaceNormal,direction)));
 }
 void main(){
