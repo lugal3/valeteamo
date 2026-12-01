@@ -30,36 +30,16 @@ export async function decodeCoatPNG(buffer){
  return {width,height,data:rgba};
 }
 
-// Work in the native atlas grid. The four-neighbour detail term is bounded
-// at pigment boundaries. Hidden iris RGB and aperture alpha pass through.
+// Atlas pixels already carry their final pigment. Typed-array uploads require
+// a single explicit row flip and preserve the RGB beneath the eye mask.
 export async function prepareMegaCoat(_image,url){
  const response=await fetch(url);
  if(!response.ok)throw Error('No se pudo leer el atlas de Mega Emi');
  const {width,height,data}=await decodeCoatPNG(await response.arrayBuffer());
- const pixels=new Uint8ClampedArray(data.length),row=width*4;
- const luma=i=>data[i]*.299+data[i+1]*.587+data[i+2]*.114;
+ const pixels=new Uint8Array(data.length),stride=width*4;
  for(let y=0;y<height;y++){
-  for(let x=0;x<width;x++){
-   const src=y*row+x*4,dst=(height-1-y)*row+x*4;
-   let lift=0;
-   if(data[src+3]===255){
-    const Y=luma(src);
-    if(x>0&&x<width-1&&y>0&&y<height-1){
-     let detail=0;
-     for(let k=0;k<4;k++){
-      const j=src+(k===0?-4:k===1?4:k===2?-row:row);
-      const delta=Y-luma(j);
-      if(data[j+3]===255&&Math.abs(delta)<24)detail+=delta*(1-Math.abs(delta)/24);
-     }
-     lift=.07*detail;
-    }
-    // Slightly lift midtones. Leave deep tabby markings and white tips anchored.
-    const mid=Math.max(0,1-Math.abs(Y-132)/104);
-    lift+=3*mid*mid;
-   }
-   pixels[dst]=data[src]+lift;pixels[dst+1]=data[src+1]+lift;
-   pixels[dst+2]=data[src+2]+lift;pixels[dst+3]=data[src+3];
-  }
+  const start=y*stride;
+  pixels.set(data.subarray(start,start+stride),(height-1-y)*stride);
  }
- return {width,height,pixels:new Uint8Array(pixels.buffer)};
+ return {width,height,pixels};
 }
