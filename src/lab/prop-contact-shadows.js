@@ -23,7 +23,8 @@ export function advancePropContactShadows(world,props){
   if(p.held||p.flight||p.broken||p.concealed||p.hung||p.mounted||p.placementMotion||p.mountMotion||p.holidayMotion||!Number.isFinite(p.y)){
    shadow.y=hidden;continue;
   }
-  const bottom=p.y-b.h/2,key=[p.x,p.y,p.z,b.yaw||0,b.pitch||0,b.roll||0].join(',');
+  const flatFrame=p.portableFrame&&Math.abs(Math.sin(b.pitch||0))>.9;
+  const bottom=p.y-(flatFrame?b.d:b.h)/2,key=[p.x,p.y,p.z,b.yaw||0,b.pitch||0,b.roll||0].join(',');
   if(p.contactShadowKey!==key){
    p.contactShadowKey=key;
    let best=null;
@@ -39,7 +40,10 @@ export function advancePropContactShadows(world,props){
   // Shrink at edges to prevent a shadow decal floating over a shelf edge.
   const b0=hit.support,c=Math.cos(b0.yaw||0),s=Math.sin(b0.yaw||0),dx=p.x-b0.x,dz=p.z-b0.z;
   const edge=Math.min(b0.w/2-Math.abs(dx*c+dz*s),b0.d/2-Math.abs(-dx*s+dz*c));
-  const scale=Math.max(.15,Math.min(1,edge/Math.max(shadow.w/2,shadow.d/2)));
-  Object.assign(shadow,{x:p.x,y:hit.top+.0025,z:p.z,yaw:b.yaw||0,scaleX:scale,scaleZ:scale});
+  const depth=flatFrame?Math.min(.48,b.h*1.12+.02):Math.min(.48,b.d*1.12+.02);
+  const ratio=depth/shadow.d;
+  const scale=Math.min(1,Math.max(0,edge)/Math.max(shadow.w/2,depth/2));
+  if(scale<.08){shadow.y=hidden;continue;}
+  Object.assign(shadow,{x:p.x,y:hit.top+.0025,z:p.z,yaw:b.yaw||0,scaleX:scale,scaleZ:scale*ratio});
  }
 }
