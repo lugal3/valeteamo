@@ -2291,7 +2291,7 @@ function runAction(act,node){
      }
     }
    }
-   if(pursuer.mode!==previousMode&&pursuer.mode==='patrol-rest')saveCheckpoint();
+   if(pursuer.mode!==previousMode&&(pursuer.mode==='patrol-rest'||previousMode==='matcha-retreat'&&pursuer.mode==='cooldown'))saveCheckpoint();
   }
   // Do not let the scripted patrol/rest transition overwrite the KO or retreat.
   if(['matcha-ko','matcha-retreat'].includes(pursuer.mode))return;
@@ -2372,7 +2372,9 @@ function runAction(act,node){
    
    const powerHud=$('matcha-power'),burst=$('matcha-burst');powerHud.hidden=matchaPower.remaining<=0||!matchaActiveTime||phone.open;burst.hidden=matchaPower.burst<=0||!matchaActiveTime;
    if(!powerHud.hidden){const clock=matchaClock(matchaPower.remaining);if(powerHud.lastElementChild.textContent!==clock)powerHud.lastElementChild.textContent=clock;const low=String(matchaPower.remaining<=15);if(powerHud.dataset.low!==low)powerHud.dataset.low=low;const fill=Math.ceil(matchaPower.remaining/MATCHA_SECONDS*100)+'%';if(powerHud.style.getPropertyValue('--matcha-left')!==fill)powerHud.style.setProperty('--matcha-left',fill);}
-   if(matchaPower.used&&lastSafeCheckpoint){const bucket=Math.ceil(matchaPower.remaining/5);if(bucket!==matchaSaveBucket){matchaSaveBucket=bucket;lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower)};checkpointStore?.save(lastSafeCheckpoint);}}
+   if(matchaPower.used&&lastSafeCheckpoint){const bucket=Math.ceil(matchaPower.remaining/5);if(bucket!==matchaSaveBucket){matchaSaveBucket=bucket;const pursuit=lastSafeCheckpoint.pursuit;
+     const stableKO=pursuer.available&&pursuer.mode==='matcha-ko'&&pursuer.matchaAge>=MATCHA_LAND;
+     lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower),...(stableKO&&pursuit?.phase===events.phase?{pursuit:{...pursuit,actor:pursuer.checkpoint()}}:{})};checkpointStore?.save(lastSafeCheckpoint);}}
    if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
   matchaPunch=matchaPunchRemaining(pursuer);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
