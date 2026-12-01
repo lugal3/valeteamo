@@ -12,9 +12,16 @@ export const CREAK_ZONES=Object.freeze([
 ]);
 // Use actual walking overlays when a world is supplied. Thin rugs and tile
 // surfaces are deliberately non-solid and must not be lost to collision queries.
+const overlayCache=new WeakMap();
+function floorOverlays(world){
+ if(!world?.boxes)return [];
+ const prior=overlayCache.get(world);if(prior?.count===world.boxes.length)return prior.boxes;
+ const boxes=world.boxes.filter(b=>(b.walkSurface||b.id==='bath-floor'||['carpet','velvet'].includes(b.mat))&&['carpet','velvet','tile'].includes(b.mat)&&b.h<=.15);
+ overlayCache.set(world,{count:world.boxes.length,boxes});return boxes;
+}
 export function floorOverlay(p,world){
  let best=null,bestTop=-Infinity;
- for(const b of world?.boxes||[]){
+ for(const b of floorOverlays(world)){
   if(!b.walkSurface&&!['carpet','velvet'].includes(b.mat)&&b.id!=='bath-floor')continue;
   if(!['carpet','velvet','tile'].includes(b.mat)||b.h>.15||b.hiddenGeometry)continue;
   const top=b.y+b.h/2;

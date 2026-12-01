@@ -65,6 +65,15 @@ const assert=require('node:assert/strict');
  const {createHouse}=await import('../src/lab/world.js');
  const {HouseRenderer}=await import('../src/lab/renderer.js');
  const world=createHouse(),all=installNoiseProps(world);
+ const {floorSurface,FloorSounds}=await import('../src/lab/floor-sounds.js');
+ for(const [point,expected] of [[{x:2.05,y:0,z:9.12},'carpet'],[{x:4.08,y:0,z:11.2},'wood'],[{x:8.75,y:0,z:5.9},'tile'],[{x:11.8,y:0,z:1.8},'tile'],[{x:2,y:3.15,z:8},'carpet']]){
+  assert.equal(floorSurface(point,world),expected,'Physical walking surface at '+JSON.stringify(point));
+  assert.equal(new FloorSounds().advance(.5,point,.9,world)[0].kind,expected);
+ }
+ const {surfaceMaterial,impactResponse}=await import('../src/lab/noise-materials.js');
+ assert.equal(surfaceMaterial('floor'),'wood');assert.equal(surfaceMaterial('carpet'),'soft');assert.equal(surfaceMaterial('tile'),'hard');
+ assert(impactResponse('glass','soft',4).alert<impactResponse('glass','hard',4).alert,'Carpet dampens AI noise');
+ console.log('PASS physical floor overlays, distinct footsteps and impact materials');
  installMovableFrames(world,all);installPortableHoliday(world,all);installKitchenWater(world,all);installCurtains(world,all);
  assert(all.every(p=>!world.boxes.includes(p.box)),'No prop enters the main dynamic batch');
  assert.equal(new Set(all.map(p=>p.id)).size,all.length);
