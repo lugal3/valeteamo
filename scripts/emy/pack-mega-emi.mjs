@@ -96,14 +96,18 @@ const eyeRight=[eyeLine[0]/eyeWidth,eyeLine[2]/eyeWidth];
   const iris=eyesInSource[Number(rightEye)];
   const lateral=(x-iris[0])*eyeRight[0]+(z-iris[2])*eyeRight[1];
   const height=(y-iris[1])/.014;
-  const taper=Math.sqrt(Math.max(.21,1-height*height));
-  const horizontal=Math.max(-2,Math.min(3,.5+lateral/(.038*taper)));
+  // A low frequency mask follows the anatomy. The original atlas still
+  // supplies every marking, including dark ear edges and the chin pattern.
+  const chest=smooth(.21,.30,z)*(1-smooth(.33,.43,y))*smooth(.15,.24,y);
+  const ear=smooth(.494,.554,y)*smooth(.032,.075,Math.abs(faceSide));
+  const jaw=smooth(.025,.087,facing)*smooth(.318,.37,y)*(1-smooth(.392,.44,y));
+  const silver=Math.max(.55*chest,ear,.82*jaw);
   // Store scan-space aperture coordinates beside the bind; split UV seams agree.
   const depth=(x-iris[0])*(-eyeRight[1])+(z-iris[2])*eyeRight[0];
   const radius=Math.hypot(lateral/.029,(y-iris[1])/.021,depth/.033);
   const influence=1-smooth(.42,1.22,radius);
 
-  // All eight source floats except the unit normal remain full precision.
+  // Keep source positions and UVs at full float precision.
   for(let k=0;k<3;k++){
    out.setFloat32(at+4*k,source[j+k],true);
    out.setInt16(at+12+2*k,Math.round(clamp(source[j+3+k],-1,1)*32767),true);
@@ -117,7 +121,7 @@ const eyeRight=[eyeLine[0]/eyeWidth,eyeLine[2]/eyeWidth];
    units-=w;out.setUint8(at+28+k,skin[2*k]);out.setUint16(at+32+2*k,w,true);
   }
   out.setInt16(at+40,Math.round(clamp(height,-2,2)*8192),true);
-  out.setInt16(at+42,Math.round(horizontal*8192),true);
+  out.setInt16(at+42,Math.round(silver*8192),true);
   // Project a directed coat flow instead of a uniform world-space tangent.
   const down=smooth(.09,.24,y)*(1-smooth(.44,.53,y));
   const fx=.16*Math.tanh((source[j]-.01)*10),fy=-.48-.45*down,fz=-.70+.48*down;

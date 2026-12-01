@@ -45,7 +45,7 @@ export function writeEmySurface(out,start,box){
  }
  // The upper lid closes toward the lower lid while preserving a thin seam.
  const closure=box.emyClosed??0;
- const lidEdge=1.45*(box.emyOpen??1)-3.25*closure;
+ const lidEdge=1.45*(box.emyOpen??1)*(1-closure)-2.20*closure;
  const gaze=(box.megaGaze??0)*.0019;
  const floor=box.emyOnTreads?-.38:.0005;
  const s=p.scale||[1,1,1],a=rotateEmy([1,0,0],...p.rot),b=rotateEmy([0,1,0],...p.rot),c=rotateEmy([0,0,1],...p.rot);
@@ -100,7 +100,7 @@ export function writeEmySurface(out,start,box){
   const at=start+i,x=px*s[0],y=py*s[1],z=pz*s[2];
   // Copy only unchanged material attributes; normal and tangent slots
   // are fully written by the exact original transforms below.
-  out[at+3]=v[i+3];out[at+4]=mesh.eye?mesh.eye[eyeAt+1]-lidEdge:v[i+4];out[at+5]=box.emySpec.neural?(box.emyGlow??0):v[i+5];
+  out[at+3]=v[i+3];out[at+4]=mesh.eye?mesh.eye[eyeAt+1]-lidEdge:v[i+4];out[at+5]=mesh.eye?mesh.eye[eyeAt]*(1+(box.emyGlow??0)):v[i+5];
   out[at+9]=v[i+9];out[at+10]=v[i+10];out[at+11]=v[i+11];out[at+12]=v[i+12];
   if(box.emissive)out[at+12]=96;
   out[at]=p.pos[0]+a[0]*x+b[0]*y+c[0]*z;out[at+1]=p.pos[1]+a[1]*x+b[1]*y+c[1]*z;out[at+2]=p.pos[2]+a[2]*x+b[2]*y+c[2]*z;

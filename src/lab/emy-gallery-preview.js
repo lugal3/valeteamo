@@ -1,3 +1,4 @@
+import {megaEmiPigment} from './emy-variants/mega/material.js';
 import {geometry} from './renderer.js';
 import {installEmyModel,poseEmy} from './emy-cat.js';
 import {loadEmyVariant} from './emy-model-selector.js';
@@ -17,7 +18,8 @@ varying vec3 C,N;varying vec2 UV;varying float A;
 vec3 rotate(vec3 v){float a=orbit.x,b=orbit.y;v=vec3(cos(a)*v.x+sin(a)*v.z,v.y,-sin(a)*v.x+cos(a)*v.z);return vec3(v.x,cos(b)*v.y-sin(b)*v.z,sin(b)*v.y+cos(b)*v.z);}
 void main(){vec3 q=rotate(p-center)*fit;gl_Position=vec4(q.xy*scale,-q.z*.25,1.);C=c;N=rotate(n);UV=uv;A=art;}`;
 const fragment=`precision mediump float;varying vec3 C,N;varying vec2 UV;varying float A;uniform sampler2D coat;
-void main(){vec3 col=C;if(A>19.5&&A<20.1){vec3 t=texture2D(coat,UV).rgb;col*=mix(vec3(dot(t,vec3(.30,.59,.11))),t,.18);}else if(A>20.1&&A<20.5){col=texture2D(coat,UV).rgb;}else if(A>20.5&&A<21.5){float r=length((UV-.5)*2.);col=mix(vec3(.05),C,smoothstep(.12,.25,r));}
+${megaEmiPigment}
+void main(){vec3 col=C;if(A>19.5&&A<20.1){vec3 t=texture2D(coat,UV).rgb;col*=mix(vec3(dot(t,vec3(.30,.59,.11))),t,.18);}else if(A>20.4&&A<20.5){vec4 t=texture2D(coat,UV);col=megaAlbedo(t,C,megaEye(t,C));}else if(A>20.1&&A<20.5){col=texture2D(coat,UV).rgb;}else if(A>20.5&&A<21.5){float r=length((UV-.5)*2.);col=mix(vec3(.05),C,smoothstep(.12,.25,r));}
 float light=.65+.55*max(0.,dot(normalize(N),normalize(vec3(-.4,.8,.7))));gl_FragColor=vec4(clamp(col*light,0.,1.),1.);}`;
 export class EmyPreview{
  constructor(canvas,onStatus){

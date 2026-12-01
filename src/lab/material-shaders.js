@@ -1,4 +1,4 @@
-import {megaEmiMaterial} from './emy-variants/mega/material.js';
+import {megaEmiMaterial,megaEmiPigment} from './emy-variants/mega/material.js';
 import {FLASH_REACH,FLASH_SPREAD,LAMP_REACH,LAMP_SPREAD,SHADOW_ATLAS,SHADOW_GRID,SHADOW_TILE,VISIBLE_LAMPS} from './lighting.js';
 import {ATLAS_SIZE,TILE_SIZE,GUTTER,INNER} from './materials.js';
 import {MIRROR_PLANE} from './mirror.js';
@@ -88,6 +88,7 @@ vec3 captureEye(vec2 uv,vec3 irisTint,vec3 normal,vec3 viewDir,vec3 key,float ex
 float shadowTap(vec2 pixel,vec2 corner,float reach,float depth){
  return 1.0-smoothstep(0.0,.035,depth-depthAt(pixel,corner,reach));
 }
+${megaEmiPigment}
 bool neuralEmy(){return vArt>20.1&&vArt<20.5;}
 float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  if(uHasShadows<.5)return 1.0;
