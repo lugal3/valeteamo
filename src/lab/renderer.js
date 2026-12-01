@@ -848,7 +848,17 @@ export class HouseRenderer {
    this.shadowMeshes.push(this.pursuerShadowCaster);
   }
   const caster=this.pursuerShadowCaster;
-  posePursuer(caster.mesh.vertices,caster.posed,caster.mesh.groups,actor,reduced);
+  // The shadow proxy has different extents from the visible mesh. Ground
+   // both with the visible pose's exact offset; reuse that pose when drawn.
+   let groundOffset=null;
+   if(actor.mode==='matcha-ko'&&!actor.captureFace){
+    const prepared=this.preparePursuerMesh('patrol'),{mesh,posed,shell}=prepared,groups=shell.groups;
+    groundOffset=posePursuer(mesh.vertices,posed,groups,actor,reduced);
+    this.pursuerFramePose={actor,reduced,groups,prepared};
+    this.pursuerPoseEvaluations=(this.pursuerPoseEvaluations||0)+1;
+    this.pursuerUploaded=null;
+   }
+   posePursuer(caster.mesh.vertices,caster.posed,caster.mesh.groups,actor,reduced,groundOffset);
   gl.bindBuffer(gl.ARRAY_BUFFER,caster.vertices);
   gl.bufferData(gl.ARRAY_BUFFER,caster.posed,gl.DYNAMIC_DRAW);
   caster.count=caster.mesh.indices.length;
