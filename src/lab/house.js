@@ -1481,9 +1481,10 @@ function runAction(act,node){
    cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
    if(heldNoise?.environmentRest){
     rememberEnvironmentalProps([heldNoise]);
-    restoreEnvironment({version:1,props:[heldNoise.environmentRest]},world,[heldNoise]);
+    restoreEnvironment({version:1,props:[heldNoise.environmentRest]},world,[heldNoise],{partial:true});
     heldNoise=null;
    }
+   cancelPreparation(matchaPrep);matchaPrep=null;hidePreparationVisuals(matchaVisuals);
    propRelease=null;switchAction=0;switchTarget=null;handAction=0;
    advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);
    paused=false;modalClose();Object.assign(s,encounterCheckpoint);s.hidden=null;s.lying=false;s.seated=null;s.crouched=false;s.eye=1.63;s.poseCamera=null;poseTransition=null;petAction=0;
