@@ -312,6 +312,7 @@ export function buildHouse(spawn='ground'){
  add('matcha-tin-lid',11.29,1.13,.42,.15,.025,.15,'cream',false,{shape:'upright-cylinder',segments:16,color:[.24,.37,.15]});
  add('matcha-tin-label',11.29,1.042,.495,.101,.075,.009,'paper',false,{color:[.85,.88,.62]});
  obj('matcha-tin','inspect','Matcha en polvo',11.29,1.055,.42,{interactable:false,text:'Matcha en polvo.'});
+ obj('matcha-board','inspect','Tabla de preparación',11.83,1.0,.60,{interactable:false,text:'Tabla de madera.'});
  decorateKitchen(add);
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
  const rug=[add('hatch-rug',8.55,.120,rugZ,1.48,.030,1.81,'carpet',false,{dynamic:true,color:[.62,.17,.30]})];

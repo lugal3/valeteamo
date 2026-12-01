@@ -7,5 +7,10 @@ const assert=require('node:assert/strict');(async()=>{
  const q={form:'glass',held:true,waterAmount:.4};assert(m.addScoop(q));q.held=false;assert(m.addMilk(q));assert(!m.matchaReady(q));
  m.clearMatcha(p);assert(!m.matchaReady(p));assert.equal(m.scoopsOf(p),0);
  assert(m.hasRecipe({inventory:{notes:[{id:m.MATCHA_NOTE_ID}]}}));assert(!m.hasRecipe({inventory:{notes:[]}}));
- console.log('PASS physical matcha recipe');
+ const tin={id:'matcha-tin'},cup={id:'noise-cup-kitchen',form:'cup',waterAmount:0,held:false},board={id:'matcha-board'};
+ const world={objects:[tin,board],noiseProps:[cup]};
+ assert.equal(m.matchaGuidance(world,null,'Cocina').target,cup);
+ assert.equal(m.matchaGuidance(world,null,'Estudio'),null);
+ cup.held=true;assert.equal(m.matchaGuidance(world,cup,'Cocina').target,tin);
+ console.log('PASS physical matcha recipe and contextual guidance');
 })().catch(e=>{console.error(e);process.exitCode=1});

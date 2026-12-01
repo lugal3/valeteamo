@@ -780,3 +780,13 @@
 #lab3d.house-gamepad .pad-context-hints>div:not([hidden]){max-width:100%;box-sizing:border-box}
 #lab3d.house-gamepad .pad-context-hints>div span{min-width:0;overflow-wrap:anywhere}
 #lab3d.house-gamepad .pad-equipment-item .phone-badge{right:-4px;top:-5px}
+
+/* Subtle environmental sparkle and Kitty's bottom-center dialogue. */
+#lab3d .matcha-glint{position:absolute;z-index:18;transform:translate(-50%,-50%);font:600 20px/1 system-ui;color:#fff1b5;text-shadow:0 0 7px #e2eab0,0 0 13px #9fc65a;pointer-events:none;animation:matcha-glint 2.4s ease-in-out infinite}
+#lab3d .matcha-glint[hidden],#lab3d .kitty-dialog[hidden]{display:none}
+@keyframes matcha-glint{0%,100%{opacity:.30;transform:translate(-50%,-50%) scale(.80)}40%,60%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}}
+#lab3d .kitty-dialog{position:absolute;z-index:24;left:50%;bottom:calc(max(10px,var(--house-safe-bottom,0px)) + 66px);transform:translateX(-50%);max-width:min(440px,52vw);width:max-content;box-sizing:border-box;display:grid;gap:3px;text-align:center;padding:7px 15px 9px;border-radius:12px;background:#1a1824b8;border:1px solid #f2d2e65c;box-shadow:0 4px 16px #0d0b1e46;pointer-events:none;color:#fff5f9;font:500 clamp(12px,1.6vw,15px)/1.3 system-ui}
+#lab3d .kitty-dialog strong{color:#f8b9d8;font:700 11px/1.1 system-ui;letter-spacing:.08em}
+#lab3d.house-gamepad .kitty-dialog{bottom:calc(max(10px,var(--house-safe-bottom,0px)) + 27px)}
+@media(max-height:430px){#lab3d .kitty-dialog{bottom:calc(max(6px,var(--house-safe-bottom,0px)) + 52px);padding:5px 11px 6px}#lab3d.house-gamepad .kitty-dialog{bottom:calc(max(6px,var(--house-safe-bottom,0px)) + 21px)}}
+@media(prefers-reduced-motion:reduce){#lab3d .matcha-glint{animation:none;opacity:.75}}

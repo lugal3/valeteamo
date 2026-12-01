@@ -36,3 +36,23 @@ export function matchaAction(world,prop,camera,unlocked){
  }
  return null;
 }
+
+// One stage at a time. Hints point at actual physical ingredients.
+export function matchaGuidance(world,held,room){
+ const get=id=>world.objects.find(o=>o.id===id);
+ const vessels=(world.noiseProps||[]).filter(p=>['cup','glass'].includes(p.form)&&!p.broken&&!p.concealed&&!p.flight);
+ const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||scoopsOf(b)-scoopsOf(a)||b.waterAmount-a.waterAmount)[0];
+ const vessel=['cup','glass'].includes(held?.form)?held:staged;
+ if(room!=='Cocina'&&!(room==='Baño'&&vessel&&vessel===held&&scoopsOf(vessel)>0&&!vessel.matchaMilk))return null;
+ const hint=(key,text,target=null)=>({key,text,target});
+ if(!vessel)return hint('cup','Necesito una taza. Creo que vi una junto al matcha.',vessels.find(p=>p.id==='noise-cup-kitchen')||vessels.find(p=>p.id==='noise-glass-kitchen'));
+ if(vessel.matchaMilk)return vessel===held?hint('drink','Si inclino la cabeza hacia arriba podré beberlo.'):hint('ready','¡Ya está listo! Voy a recogerlo.',vessel);
+ if(held?.id==='noise-food-milk'&&canMilk(vessel))return hint('milk-pour','Un chorrito de leche y estará listo.',vessel);
+ if(vessel===held&&scoopsOf(vessel)<3&&room==='Cocina')return hint('scoop-'+scoopsOf(vessel),scoopsOf(vessel)?'Una cucharada más…':'Tengo que ponerle matcha en polvo.',get('matcha-tin'));
+ if(vessel.waterAmount<.70&&vessel===held)return hint('water','Ahora necesito agua. Voy a acercarme al grifo.',get(room==='Baño'?'bath-tap':'kitchen-tap'));
+ if(vessel===held)return hint('board','Dejaré la taza con cuidado antes de buscar la leche.',get('matcha-board'));
+ if(canMilk(vessel)){
+  const milk=get('noise-food-milk');return hint('milk','Falta algo que está en el refrigerador…',milk&&!milk.concealed?milk:get('fridge'));
+ }
+ return hint('retrieve','Necesito seguir preparando mi taza.',vessel);
+}
