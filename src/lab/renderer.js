@@ -528,7 +528,7 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const prop=this.noiseRenderParts[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),box.scaleX??1,box.scaleY??1,box.scaleZ??1].join(',');
+   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),Number(prop.carryHidden),box.scaleX??1,box.scaleY??1,box.scaleZ??1].join(',');
    if(signature===this.noiseSignatures[i])continue;
    this.noiseSignatures[i]=signature;
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
@@ -543,7 +543,7 @@ export class HouseRenderer {
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
     const pos=rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1));
     this.noiseVertices[k]=box.x+pos[0];
-    this.noiseVertices[k+1]=(prop.broken?-100:box.y)+pos[1];
+    this.noiseVertices[k+1]=(prop.broken||prop.carryHidden?-100:box.y)+pos[1];
     this.noiseVertices[k+2]=box.z+pos[2];
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
     this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle&&!box.noHeldFill?96:0);
@@ -560,7 +560,7 @@ export class HouseRenderer {
  drawNoiseLiquids(camera){
   if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
   const gl=this.gl;
-  const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&p.box.y>-50;});
+  const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&!p.carryHidden&&p.box.y>-50;});
   indices.sort((a,b)=>{
    const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
    const group=p=>p.liquidGroup?this.noisePropById.get(p.liquidGroup)?.box||p:p;
@@ -836,7 +836,7 @@ export class HouseRenderer {
  drawFirstPerson(camera,right,up,forward,time,flash,motion={}){
   const kind=motion.equipment||'flashlight',state={camera,right,up,forward,time,flash,motion};
   drawViewModel(this,kind,state);
-  if(motion.carryingProp&&kind==='empty'){
+  if(motion.carryingProp&&kind==='empty'&&!motion.heldProp?.carryHidden){
    const b=motion.heldProp?.box;
    drawViewModel(this,'prop-paw',{...state,keepDepth:true});
    if(b&&propGrip(motion.heldProp).wide)drawViewModel(this,'prop-paw-left',{...state,keepDepth:true});

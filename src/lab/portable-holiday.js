@@ -16,7 +16,7 @@ function poseParts(prop){
   }
   const rx=x*cr-dy*sr,ry=x*sr+dy*cr,py=ry*cp-dz*sp,pz=ry*sp+dz*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,yaw:y,roll:r+(part.baseRoll||0),pitch:p+localPitch});
-  part.held=prop.held;part.broken=prop.broken;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;
  }
 }
 export function installPortableHoliday(world,props){
@@ -67,7 +67,7 @@ export function holidayPlacement(world,prop,camera){
 }
 export function beginHolidayMount(world,prop,camera,reduced=false){
  if(!holidayPlacement(world,prop,camera))return false;
- prop.held=false;prop.flight=null;prop.interactable=false;prop.mountLift=null;
+ prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.flight=null;prop.interactable=false;prop.mountLift=null;
  prop.holidayMotion={age:reduced?.36:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
  return true;
 }

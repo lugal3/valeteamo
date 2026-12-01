@@ -67,7 +67,7 @@ function syncFoodParts(prop){
  for(const part of prop.parts){
   const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
-  part.held=prop.held;part.broken=prop.broken;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;
  }
 }
 const FOODS=[
@@ -101,6 +101,7 @@ export function fridgePlacement(world,prop,camera){
 // animation serves shelves, counters and the sink; mounts retain their own.
 export function animatePropPlacement(prop,from,reduced=false){
  const to={x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0};
+ prop.carryHidden=false;prop.carryObstructed=false;
  prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;
  if(reduced)return;
  prop.placementMotion={from,to,age:0};prop.interactable=false;
@@ -125,6 +126,24 @@ export function storeNoiseProp(world,prop,camera){
 }
 // Contextual support placement for a controlled drop onto real furniture.
 // No snapping through furniture, overlapping props, or reusing occupied fridge slots.
+// Non-solid decorative meshes still occupy space for a placement preview.
+// They must not become player or AI collision geometry.
+export function placementOccupied(world,prop,pose,supportId=''){
+ const obstacles=[];
+ for(const b of world.boxes){
+  if(b.id===supportId||b.hiddenGeometry||b.dynamic||b.solid)continue;
+  if(!/^(v2-|v3-|living-magazine|cup-coffee|cup-saucer|study-papers|study-lamp|reading-light|bedroom-writing-book|prep-recipe|island-towel|island-fruit-dish|island-fruit-rim|record-deck|record-player|record-arm|pantry-jar|pantry-lid)/.test(b.id))continue;
+  if(Math.abs(b.x-pose.x)>1||Math.abs(b.z-pose.z)>1||Math.abs(b.y-pose.y)>1)continue;
+  obstacles.push({...b,solid:true});
+ }
+ for(const p of world.noiseProps||[]){
+  if(p===prop||p.held||p.broken||p.concealed||p.flight)continue;
+  const pos=p.placementMotion?.to||p.box;
+  if(Math.abs(pos.x-pose.x)>1.3||Math.abs(pos.z-pose.z)>1.3||Math.abs(pos.y-pose.y)>1.3)continue;
+  obstacles.push({...p.box,...pos,solid:true});
+ }
+ return propPoseBlocked(obstacles,prop,pose);
+}
 export function surfacePlacement(world,prop,camera){
  if(!prop?.held)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
@@ -140,10 +159,7 @@ export function surfacePlacement(world,prop,camera){
   if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-d/2)continue;
   const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
   if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
-  if(world.noiseProps.some(p=>{
-   const at=p.placementMotion?.to||p;
-   return p!==prop&&!p.held&&!p.broken&&!p.concealed&&Math.abs(x-at.x)<(p.box.w+w)/2+.012&&Math.abs(z-at.z)<(p.box.d+d)/2+.012&&Math.abs(y-at.y)<(p.box.h+h)/2+.012;
-  }))continue;
+  if(placementOccupied(world,prop,{...at,roll:0},b.id))continue;
   // Leave story pickups and the controls of existing puzzles unobstructed.
   if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;
   best=at;bestT=t;
@@ -163,7 +179,7 @@ export function floorGlassPlacement(world,prop,camera){
  const ground=groundHeight(x,z,floor,world.hatch?.amount>.92);
  if(!Number.isFinite(ground)||Math.abs(ground-floor)>.035||Math.hypot(x-camera.x,z-camera.z)<.35)return null;
  if(blocked(world.boxes,x,y-half,z,r+.025,prop.box.h)||lineBlocked(world.boxes,camera,{x,y,z}))return null;
- if((world.noiseProps||[]).some(p=>p!==prop&&!p.held&&!p.broken&&!p.concealed&&Math.abs(p.y-y)<(p.box.h+prop.box.h)/2+.025&&Math.hypot(p.x-x,p.z-z)<Math.max(p.box.w,p.box.d)/2+r+.03))return null;
+ if(placementOccupied(world,prop,{x,y,z,yaw:camera.yaw,pitch:0,roll:0}))return null;
  return {x,y,z,floor,yaw:camera.yaw,roll:0,pitch:0};
 }
 export function placeGlassOnFloor(world,prop,camera){
@@ -227,7 +243,7 @@ export function grabNoiseProp(prop){
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
  if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
- prop.held=true;prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
+ prop.held=true;prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carryHidden=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5;
@@ -241,6 +257,7 @@ function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  prop.carryCamera={x:camera.x,y:camera.y,z:camera.z};
  const fitted=fitCarriedPose(world,prop,camera,goal);
  prop.carryObstructed=!fitted;
+ prop.carryHidden=!fitted&&!!world&&(Math.hypot(prop.x-camera.x,prop.y-camera.y,prop.z-camera.z)>1.35||propPoseBlocked(world.boxes,prop,prop.box)||lineBlocked(world.boxes,camera,prop));
  if(fitted){Object.assign(prop,{x:fitted.x,y:fitted.y,z:fitted.z});Object.assign(prop.box,fitted);}
  syncFoodParts(prop);
 }
@@ -279,7 +296,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
  if(!prop?.held)return false;
  if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
- prop.held=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
+ prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
  prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,

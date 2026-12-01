@@ -89,6 +89,13 @@ export function fitCarriedPose(world,prop,camera,goal){
   const pose={...at(.32),x:from.x+Math.cos(camera.yaw||0)*side,z:from.z-Math.sin(camera.yaw||0)*side,y:from.y-down};
   if(!propPoseBlocked(world.boxes,prop,pose)&&!sweepProp(world.boxes,from,pose,.004,.004))return pose;
  }
+ // A broad frame can be carried edge-on in a narrow corridor.
+ if(prop.portableFrame){
+  for(const t of [.65,.48,.32]){
+   const pose={...at(limit*t),yaw:(goal.yaw||0)+Math.PI/2};
+   if(!propPoseBlocked(world.boxes,prop,pose))return pose;
+  }
+ }
  return null;
 }
 // Swept character volume, compared with the first wall contact by caller.
@@ -97,10 +104,8 @@ export function sweepActor(from,to,actor,r,h,{width=.80,bottom=.20,height=1.80}=
  return sweepBox(from,to,{x:actor.x,y:actor.y+bottom+height/2,z:actor.z,w:width,h:height,d:width,yaw:actor.yaw||0},r,h);
 }
 export function safeReleaseOrigin(world,prop,camera){
- const {radius,half}=propExtent(prop);
  // Sweep from the player's eye to the held object; never release it on
  // the far side of a wall that the view-model visually overlaps.
- const from={x:camera.x,y:camera.y-.10,z:camera.z};
  const to={x:prop.x,y:prop.y,z:prop.z};
  return fitCarriedPose(world,prop,camera,{...to,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0});
 }

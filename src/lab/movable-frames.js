@@ -38,7 +38,7 @@ export function framePlacement(world,prop,camera){
 }
 export function beginFrameMount(world,prop,camera,reduced=false){
  if(!framePlacement(world,prop,camera))return false;
- prop.held=false;prop.flight=null;prop.interactable=false;
+ prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.flight=null;prop.interactable=false;
  prop.mountMotion={age:reduced?.46:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
  return true;
 }
@@ -47,7 +47,7 @@ function sync(prop){
  for(const part of prop.parts||[]){
   const [x,yy,z]=part.local,rx=x*Math.cos(r)-yy*Math.sin(r),ry=x*Math.sin(r)+yy*Math.cos(r),py=ry*Math.cos(p)-z*Math.sin(p),pz=ry*Math.sin(p)+z*Math.cos(p);
   Object.assign(part.box,{x:b.x+rx*Math.cos(y)-pz*Math.sin(y),y:b.y+py,z:b.z+rx*Math.sin(y)+pz*Math.cos(y),yaw:y,roll:r,pitch:p});
-  part.held=prop.held;part.broken=prop.broken;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;
  }
 }
 export function advanceMovableFrames(world,props,dt){

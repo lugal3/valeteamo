@@ -101,7 +101,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const w=prop.waterVisual.box,amount=prop.waterAmount,roll=prop.box.roll||0,pitch=prop.box.pitch||0,yaw=prop.box.yaw||0;
   const offset=-prop.box.h*.38+w.h*amount/2;
   const lx=-offset*Math.sin(roll),ly=offset*Math.cos(roll)*Math.cos(pitch),lz=offset*Math.cos(roll)*Math.sin(pitch);
-  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||prop.concealed||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw,scaleX:.96+.17*amount,scaleZ:.96+.17*amount});
+  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||prop.concealed||prop.carryHidden||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw,scaleX:.96+.17*amount,scaleZ:.96+.17*amount});
   const meniscus=prop.meniscus.box,top=offset+w.h*amount/2,dx=-top*Math.sin(roll),dy=top*Math.cos(roll)*Math.cos(pitch),dz=top*Math.cos(roll)*Math.sin(pitch);
   Object.assign(meniscus,{x:prop.x+dx*Math.cos(yaw)-dz*Math.sin(yaw),y:w.y===hidden?hidden:prop.y+dy+.0008,z:prop.z+dx*Math.sin(yaw)+dz*Math.cos(yaw),roll,pitch,yaw,scaleX:.96+.17*amount,scaleZ:.96+.17*amount});
  }
