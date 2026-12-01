@@ -41,7 +41,8 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
    held:false,flight:null,placementMotion:null,mountMotion:null,holidayMotion:null,frameLift:null,pickupLift:null,mountLift:null,
    carryHidden:false,carryObstructed:false,carryLag:null,carryCamera:null,broken,spent:broken,interactable:!broken,hung:isHung,mounted:isMounted,fridgeSlot:slot});
   Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw:finite(at.yaw)?at.yaw:finite(record.yaw)?record.yaw:0,roll:isHung||isMounted?0:finite(record.roll)?record.roll:0,pitch:isHung||isMounted?0:finite(record.pitch)?record.pitch:0});
-  if(p.frameSecretOf&&!record.frameSecretOf){p.frameSecretOf=null;p.concealed=false;}
+  const secretHome=p.frameSecretHome||p.frameSecretOf;
+  if(secretHome)p.frameSecretOf=record.frameSecretOf===secretHome?secretHome:null;
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
@@ -58,7 +59,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
  for(const o of world.objects){
   if(o.kind==='curtain'&&curtains.has(o.id)&&o.open!==curtains.get(o.id))toggleCurtain?.(o,true);
   if(o.kind==='tap'&&taps.has(o.id))o.on=taps.get(o.id);
-  if(o.id==='fridge'&&poseFurniture){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
+  if(o.id==='fridge'&&poseFurniture&&typeof saved.fridge==='boolean'){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
  }
  rememberEnvironmentalProps(props);
  return true;
