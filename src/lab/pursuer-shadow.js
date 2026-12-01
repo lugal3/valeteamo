@@ -1,3 +1,4 @@
+import {MATCHA_LAND,MATCHA_WAKE} from './matcha-knockout.js';
 // Cheap articulated caster for the existing depth atlas. The visual actor,
 // its rig, collision and detection are not replaced. No extra visible mesh.
 export function pursuerShadowPieces(){
@@ -25,5 +26,8 @@ export function shadowNeedsUpdate(old,actor,time,low=false){
  if(!old)return true;
  const movement=Math.hypot(actor.x-old.x,actor.y-old.y,actor.z-old.z);
  const angle=Math.abs(Math.atan2(Math.sin((actor.facing??actor.yaw)-old.yaw),Math.cos((actor.facing??actor.yaw)-old.yaw)));
- return actor.mode!==old.mode||movement>1.2||(actor.mode==='matcha-ko'&&time-old.time>=(low?.12:.06)&&Math.abs((actor.matchaAge||0)-(old.matchaAge||0))>.04)||(time-old.time>=(low?.22:.12)&&(movement>.035||angle>.08||Math.abs((actor.walk||0)-old.walk)>.11||Math.abs((actor.bedTime||0)-old.bedTime)>.1));
+ const asleep=actor.mode==='matcha-ko'&&(actor.matchaAge||0)>=MATCHA_LAND+.28&&(actor.matchaAge||0)<MATCHA_WAKE;
+ const koInterval=asleep?(low?.65:.40):(low?.12:.06);
+ const koBoundary=actor.mode==='matcha-ko'&&((old.matchaAge<MATCHA_LAND&&actor.matchaAge>=MATCHA_LAND)||(old.matchaAge<MATCHA_WAKE&&actor.matchaAge>=MATCHA_WAKE));
+ return actor.mode!==old.mode||movement>1.2||koBoundary||(actor.mode==='matcha-ko'&&time-old.time>=koInterval&&Math.abs((actor.matchaAge||0)-(old.matchaAge||0))>.04)||(time-old.time>=(low?.22:.12)&&(movement>.035||angle>.08||Math.abs((actor.walk||0)-old.walk)>.11||Math.abs((actor.bedTime||0)-old.bedTime)>.1));
 }
