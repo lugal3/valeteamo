@@ -29,7 +29,7 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   // The real non-reduced window entrance uses the same WebGL renderer as
   // the RC route. Exercise it in a fresh desktop context, then close it
   // before the long mobile RC scenario to release GPU resources.
-  const intro=await browser.newPage({viewport:{width:960,height:540},reducedMotion:'no-preference'});
+  const intro=await browser.newPage({viewport:{width:844,height:390},reducedMotion:'no-preference'});
   const introErrors=[];intro.on('pageerror',e=>introErrors.push(e.message));
   try{
    await intro.goto('http://127.0.0.1:'+port+'/__rc?intro');
@@ -40,16 +40,20 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
    },null,{timeout:60000,polling:100});
    const opening=await intro.evaluate(()=>window.__rescueHouse.windowIntro());
    assert(opening.view.x>2.7&&opening.view.z>12.8,'Camera waits outside the swinging window');
-   if(!process.env.RC_QA_NO_SHOTS)try{
-    await intro.screenshot({path:path.join(folder,'intro-window-opening.png'),timeout:7000});
-   }catch(error){if(error.name!=='TimeoutError')throw error;console.warn('INTRO_SCREENSHOT_TIMEOUT: continuing real scene validation');}
-   await intro.waitForFunction(()=>!window.__rescueHouse.windowIntro()&&!window.__rescueHouse.snapshot().paused,null,{timeout:90000,polling:100});
+   // Observe the real timeline without blocking software WebGL on a screenshot.
+   console.log('INTRO opening',JSON.stringify(opening));
+   await intro.waitForFunction(()=>{const s=window.__rescueHouse.windowIntro();return !s||s.elapsed>=7;},null,{timeout:180000,polling:250});
+   console.log('INTRO climb',JSON.stringify(await intro.evaluate(()=>window.__rescueHouse.windowIntro())));
+   await intro.waitForFunction(()=>!window.__rescueHouse.windowIntro()&&!window.__rescueHouse.snapshot().paused,null,{timeout:180000,polling:250});
    const landed=await intro.evaluate(()=>window.__rescueHouse.snapshot());
    assert(Math.abs(landed.position.x-2.2)<.05&&Math.abs(landed.position.z-11)<.05,'Actual intro lands inside the house');
    assert.equal(await intro.locator('#lab-canvas').evaluate(canvas=>canvas.getContext('webgl').getError()),0);
    assert.deepEqual(introErrors,[],'No runtime errors in real window entrance');
    await intro.evaluate(()=>window.stopHouse());
    console.log('PASS real window entrance: moving sash, exterior camera, interior landing and WebGL');
+  }catch(error){
+   console.error('INTRO_QA_FAILURE',JSON.stringify(await intro.evaluate(()=>({intro:window.__rescueHouse?.windowIntro(),snapshot:window.__rescueHouse?.snapshot(),dialog:document.querySelector('#lab-dialog')?.innerText,visibility:document.visibilityState,focus:document.hasFocus()})).catch(()=>null)),introErrors);
+   throw error;
   }finally{await intro.context().close();}
   page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   page.setDefaultTimeout(60000);
@@ -63,7 +67,12 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   const story=()=>page.evaluate(()=>window.__rescueHouse.story());
   assert.equal((await story()).pursuer.active,true,'The same pursuer is already patrolling before the lure');
   const louis=()=>page.evaluate(()=>window.__rescueHouse.louis());
-  const shot=async name=>{if(!process.env.RC_QA_NO_SHOTS)await page.screenshot({path:path.join(folder,name+'.png')});};
+  const shot=async name=>{
+   if(process.env.RC_QA_NO_SHOTS)return;
+   const session=await page.context().newCDPSession(page);
+   try{const {data}=await session.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});fs.writeFileSync(path.join(folder,name+'.png'),Buffer.from(data,'base64'));}
+   finally{await session.detach();}
+  };
 
   console.log('RC browser: collectible, pink tablet, third-person camera and controls');
   // The red key now comes from the already-solved piano compartment.
