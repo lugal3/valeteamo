@@ -1385,6 +1385,10 @@ function runAction(act,node){
   if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
    if(scenario?.events==='wake'){ready=false;intro=true;reset();showTrialStart();return;}
+   cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
+   if(heldNoise?.environmentRest){restoreEnvironment({version:1,props:[heldNoise.environmentRest]},world,[heldNoise]);heldNoise=null;}
+   propRelease=null;switchAction=0;switchTarget=null;handAction=0;
+   advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);
    paused=false;modalClose();Object.assign(s,encounterCheckpoint);s.hidden=null;s.lying=false;s.seated=null;s.crouched=false;s.eye=1.63;s.poseCamera=null;poseTransition=null;petAction=0;
    pursuer.reset();poseFurniture(world.objects.find(o=>o.id==='wardrobe'),0);
    if(world.objects.find(o=>o.id==='entrada').sealed){
