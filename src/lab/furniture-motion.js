@@ -23,23 +23,34 @@ export function doorClosingClear(object,actors=[]){
  return !actors.some(actor=>actor&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(leaf,actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64)));
 }
 
-export function sweepClear(object,from,to,player){
- if(!player)return true;
- if(object.kind==='door')return to>from||to!==0||doorClosingClear(object,[player]);
- const start=object.amount||0,steps=Math.max(1,Math.ceil(Math.abs(to-from)*Math.abs(object.slideDistance||1)/.035));
+function furnitureBoxes(object){
+ return object.wardrobeLeaves?object.wardrobeLeaves.flatMap(leaf=>leaf.parts.map(p=>p.box)):[object.box,...(object.parts||[]).map(p=>p.box)];
+}
+function actorOverlaps(box,actor){
+ return actor&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(box,actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64));
+}
+export function sweepClear(object,from,to,player,actors=[]){
+ const occupants=[player,...actors].filter(Boolean);
+ if(!occupants.length)return true;
+ if(object.kind==='door')return to>from||to!==0||doorClosingClear(object,occupants);
+ const start=object.amount||0,boxes=furnitureBoxes(object);
+ const travel=object.wardrobeLeaves?2:object.hinge?Math.abs(object.swingAngle||0)*Math.max(object.box.w,object.box.d):Math.abs(object.slideDistance||1);
+ const steps=Math.max(1,Math.ceil(Math.abs(to-from)*travel/.035));
  let clear=true;
- for(let i=0;i<=steps;i++){
-  poseFurniture(object,from+(to-from)*i/steps);
-  if([object.box,...(object.parts||[]).map(p=>p.box)].some(box=>overlaps(box,player.x,player.y,player.z,.18,player.crouched?1.04:1.64))){clear=false;break;}
- }
- poseFurniture(object,start);return clear;
+ try{
+  for(let i=0;i<=steps;i++){
+   poseFurniture(object,from+(to-from)*i/steps);
+   if(boxes.some(box=>occupants.some(actor=>actorOverlaps(box,actor)))){clear=false;break;}
+  }
+ }finally{poseFurniture(object,start);}
+ return clear;
 }
 
 export function animateFurniture(object,open,{player=null,reducedMotion=false,actors=[]}={}){
  if(object.motion)return {started:false,reason:'moving'};
  const target=open?1:0,from=object.amount||0;
  if(from===target)return {started:false,reason:'settled'};
- if(object.kind==='door'?!open&&!doorClosingClear(object,[player,...actors]):!sweepClear(object,from,target,player))return {started:false,reason:'blocked'};
+ if(object.kind==='door'?!open&&!doorClosingClear(object,[player,...actors]):!sweepClear(object,from,target,player,actors))return {started:false,reason:'blocked'};
  if(reducedMotion){
   poseFurniture(object,target);
   object.open=open;
@@ -54,7 +65,7 @@ export function animateFurniture(object,open,{player=null,reducedMotion=false,ac
 
 export function updateFurniture(objects,delta,player=null,actors=[]){
  let changed=false;
- const dt=Math.max(0,Math.min(.1,delta));
+ const dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
  for(const object of objects){
   const motion=object.motion;if(!motion)continue;
   const elapsed=Math.min(FURNITURE_SECONDS,motion.elapsed+dt);
@@ -65,7 +76,17 @@ export function updateFurniture(objects,delta,player=null,actors=[]){
    if(motion.target===0&&elapsed>=FURNITURE_SECONDS&&!doorClosingClear(object,[player,...actors])){
     object.motion={from:object.amount,target:1,elapsed:0,speed:0};object.state='opening';object.open=true;object.box.solid=false;continue;
    }
-  }else if(!sweepClear(object,object.amount,amount,player))continue;
+   }else if(!sweepClear(object,object.amount,amount,player,actors)){
+   motion.speed=0;motion.blockedFor=(motion.blockedFor||0)+dt;
+   // Return to the original endpoint only if that entire path is clear.
+   const fallback=motion.target===1?0:1;
+   if(motion.blockedFor>=.65&&sweepClear(object,object.amount,fallback,player,actors)){
+    object.motion={from:object.amount,target:fallback,elapsed:0,speed:0};
+    object.state=fallback?'opening':'closing';
+   }
+   continue;
+  }
+  motion.blockedFor=0;
   const prevAmount=object.amount||0;
   motion.speed=dt>0?Math.abs(amount-prevAmount)/dt:0;
   motion.elapsed=elapsed;
