@@ -2212,7 +2212,7 @@ function runAction(act,node){
     // Optional companion foley never feeds the pursuer's hearing system.
     const cat=world.emy,job=emyCompanion.drink;
     if(job&&cat.phase==='drink'&&!cat.hidden&&!s.hidden&&!enteringHide&&cat.alarm<.20&&!finalCutscene&&!isPaused()){
-     const lap=Math.floor((job.time||0)*2);
+     const lap=job.completedLaps||0;
      if(lap!==job.audioLap){job.audioLap=lap;if(lap>0)play('cat-lap',{x:cat.x,y:cat.y+.18,z:cat.z},.24);}
     }
     if(emyCompanion.stage==='closet-entry'&&emyCompanion.closetEntry.shared&&s.hidden?.objectId==='wardrobe'&&!poseTransition){
@@ -2257,7 +2257,8 @@ function runAction(act,node){
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}
     else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);caption('Un objeto cayó e hizo ruido.');}
    }
-   advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
+   const spillCues=advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
+   if(spillCues)for(const cue of spillCues)play('water-spill',cue,cue.level);
    advanceCurtains(world,shotDelta,reducedMotion.matches);
    advanceMovableFrames(world,noiseProps,shotDelta);
    advancePortableHoliday(world,noiseProps,shotDelta);
