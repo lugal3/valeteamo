@@ -310,10 +310,11 @@ export function buildHouse(spawn='ground'){
  add('matcha-board-counter',11.03,1.115,2.65,.49,.035,.43,'wood',true,{color:[.66,.43,.25],surface:'wood'});
  add('matcha-tin-body',11.03,1.18,2.19,.17,.16,.17,'cream',false,{shape:'upright-lathe',segments:24,profile:[[-.5,0],[-.5,.94],[-.42,1],[.5,1],[.5,.85],[-.30,.85],[-.30,0]],color:[.28,.43,.20]});
  add('matcha-tin-powder',11.03,1.231,2.19,.138,.018,.138,'cream',false,{shape:'upright-cylinder',segments:24,color:[.47,.65,.19]});
- const matchaLid=add('matcha-tin-lid',11.03,1.272,2.19,.182,.025,.182,'cream',false,{dynamic:true,shape:'upright-cylinder',segments:32,color:[.24,.37,.15]});
+ const matchaLid=add('matcha-tin-lid',11.03,1.272,2.19,.182,.025,.182,'cream',false,{dynamic:true,shape:'upright-lathe',segments:32,profile:[[-.5,0],[-.5,.86],[-.44,.97],[-.18,1],[.32,1],[.5,.90],[.5,0]],color:[.24,.37,.15]});
  const matchaLidRim=add('matcha-tin-lid-rim',11.03,1.284,2.19,.174,.006,.174,'cream',false,{dynamic:true,shape:'upright-cylinder',segments:32,color:[.39,.52,.25]});
  add('matcha-tin-rim',11.03,1.259,2.19,.17,.008,.17,'cream',false,{shape:'torus',majorRadius:.078,tubeRadius:.004,segments:32,tubeSegments:6,color:[.60,.68,.39]});
- add('matcha-tin-label',10.943,1.18,2.19,.009,.075,.105,'paper',false,{color:[.85,.88,.62]});
+ add('matcha-tin-label',11.03,1.18,2.19,.172,.075,.172,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.85,.88,.62]});
+ add('matcha-tin-label-band',11.03,1.156,2.19,.173,.009,.173,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.39,.53,.25]});
  obj('matcha-tin','inspect','Matcha en polvo',11.03,1.22,2.19,{interactable:false,text:'Matcha en polvo.',lid:matchaLid,lidRim:matchaLidRim,opened:false});
  obj('matcha-board','inspect','Tabla de preparación',11.03,1.15,2.65,{interactable:false,text:'Tabla de madera.'});
  decorateKitchen(add);
