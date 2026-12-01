@@ -66,6 +66,17 @@ export function rejoinEmyInPerson(companion,world,player){
 // never pursues it, touches it, changes its physics, or interrupts a story task.
 // Scan at most twice per second; the nearby settled props are already tracked
 // by the environment system, so no additional scene queries or allocations per frame.
+function curiosityReachable(p,cat,world,lookAt){
+ if(!p||!p.box||p.held||p.broken||p.flight||p.placementMotion||p.concealed||p.interactable===false||p.form==='glass'&&p.waterAmount>.07)return false;
+ const d=distance(p,cat),bottom=p.y-p.box.h/2;
+ if(!Number.isFinite(bottom)||Math.abs((p.floor??p.y)-cat.y)>.20||bottom<cat.y-.08||bottom>cat.y+.12||d<.35||d>1.05)return false;
+ const bearing=deltaAngle(cat.yaw,Math.atan2(p.x-cat.x,p.z-cat.z));
+ if(Math.abs(bearing)>.85||lookAt&&distance(p,lookAt)<.35)return false;
+ // Stop just outside the prop's collision volume rather than testing its centre.
+ const edge=Math.min(d*.75,Math.hypot(p.box.w||0,p.box.d||0)*.5+.025);
+ const u=(d-edge)/d;
+ return !lineBlocked(world.boxes,{x:cat.x,y:cat.y+.28,z:cat.z},{x:cat.x+(p.x-cat.x)*u,y:cat.y+.28,z:cat.z+(p.z-cat.z)*u});
+}
 function nearbyCuriosity(companion,world,lookAt){
  const cat=companion.cat;
  if(companion.stage!=='following'||cat.hidden||cat.reaction>0||cat.alarm>.20||!world?.noiseProps?.length){
@@ -74,37 +85,33 @@ function nearbyCuriosity(companion,world,lookAt){
  const active=companion.curiosity;
  if(active&&companion.age<active.until){
   const p=active.prop;
-  if(p&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&
-   Math.abs((p.floor??p.y)-cat.y)<.20&&distance(p,cat)<1.15)return p;
+  if(curiosityReachable(p,cat,world,lookAt)&&Math.hypot(p.x-active.x,p.z-active.z)<.035)return p;
  }
  companion.curiosity=null;
  if(companion.age<(companion.nextCuriosityAt||0))return null;
  companion.nextCuriosityAt=companion.age+4.5;
  let nearest=null,score=Infinity;
  for(const p of world.noiseProps){
-  if(!p||p.held||p.broken||p.flight||p.placementMotion||p.concealed||p.interactable===false||p.form==='glass'&&p.waterAmount>.07)continue;
-  if(Math.abs((p.floor??p.y)-cat.y)>.20)continue;
+  if(!curiosityReachable(p,cat,world,lookAt))continue;
   const d=distance(p,cat);
-  if(d<.35||d>1.05||d>=score)continue;
-  if(lookAt&&distance(p,lookAt)<.35)continue;
-  if(lineBlocked(world.boxes,{x:cat.x,y:cat.y+.28,z:cat.z},{x:p.x,y:cat.y+.28,z:p.z}))continue;
-  nearest=p;score=d;
+  if(d<score){nearest=p;score=d;}
  }
- if(nearest){companion.curiosity={prop:nearest,until:companion.age+2.3};return nearest;}
+ if(nearest){companion.curiosity={prop:nearest,x:nearest.x,z:nearest.z,start:companion.age,until:companion.age+2.3};return nearest;}
  return null;
 }
 // Uses the existing rig; no extra meshes or animation systems.
-function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world=null}={}){
+function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world=null,watchful=false}={}){
  const cat=companion.cat;
  companion.idleAge=(companion.idleAge||0)+dt;
  const t=companion.idleAge%33;
  const alarm=cat.alarm||0;
  // Mood is an overlay, not a new task. It cannot interrupt story or movement.
- const sniff=quiet||reduced||alarm>.20?null:nearbyCuriosity(companion,world,lookAt);
- if(quiet||reduced||alarm>.20||cat.reaction>0)companion.curiosity=null;
+ const sniff=quiet||watchful||reduced||alarm>.20?null:nearbyCuriosity(companion,world,lookAt);
+ if(quiet||watchful||reduced||alarm>.20||cat.reaction>0)companion.curiosity=null;
  companion.mood=alarm>.28?'scared':quiet?'calm':sniff?'curious':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
  let mode=quiet?'crouch':alarm>.28?'alert':sniff?'idle':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
+ if(watchful&&!quiet&&alarm<=.28)mode='idle';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
  let headYaw=0;
  const target=alarm>.28?cat.senseTarget:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||lookAt);
@@ -113,7 +120,9 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world
  }
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,blend:1-Math.exp(-dt*6)});
+ const sniffAge=sniff?companion.age-companion.curiosity.start:0;
+ const sniffAmount=sniff?smooth(sniffAge/.35)*smooth((2.3-sniffAge)/.45):0;
+ poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,sniff:sniffAmount,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
@@ -578,7 +587,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='stay'){
   // Explicit hold persists across floor changes and hiding; no movement/noises.
   companion.route=[];companion.trail=[];
-  if(enteringHide||player?.hidden||cat.alarm>.28||cat.dodge)cat.reaction=0;
+  if(enteringHide||!player||player.hidden||player.lying||cat.alarm>.28||cat.dodge||optionalBusy||Math.abs(player.y-cat.y)>.45||distance(cat,player)>1.65||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2))cat.reaction=0;
   if(cat.reaction>0){
    // A stationary Emy can still enjoy petting: the hold command must not
    // overwrite the purr on the very next frame.
@@ -589,7 +598,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    }
    cat.reaction=Math.max(0,cat.reaction-dt);
    cat.phase='purr';poseEmy(cat,{mode:'purr',phase:cat.age,reduced,blend:1-Math.exp(-dt*10)});
-  }else companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden),world});
+  }else companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden),world,watchful:!!(optionalBusy||threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)});
   return null;
  }
  if(companion.stage==='distract'){
@@ -815,7 +824,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  const mode=cat.reaction>0?'purr':walking?'walk':cat.alarm>.28?'alert':companion.restTime<.65?'idle':'sit';
  if(cat.reaction>0)cat.reaction=Math.max(0,cat.reaction-dt);
  if(!walking&&cat.reaction<=0&&companion.restTime>=.65){
-  companionIdle(companion,dt,{reduced,lookAt:player,world:optionalBusy||companion.altarWait||hide||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)?null:world,quiet:!!hide});
+  companionIdle(companion,dt,{reduced,lookAt:player,world,watchful:!!(optionalBusy||companion.altarWait||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)),quiet:!!hide});
  }else{
   companion.idleAge=0;
   cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,blend:1-Math.exp(-dt*10)});
