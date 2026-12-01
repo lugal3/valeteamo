@@ -321,7 +321,7 @@ function poseRigidRange(base,out,start,end,{r,t}){
  }
 }
 
-export function posePursuer(base,out,groups,actor,reduced=false){
+export function posePursuer(base,out,groups,actor,reduced=false,groundOffset=null){
  out.set(base);
  const inBed=['sleeping','lying-down','rising'].includes(actor.mode);
  const bedTime=actor.mode==='rising'?actor.bedTime:actor.mode==='lying-down'?RISE_SECONDS-actor.bedTime:0;
@@ -418,7 +418,9 @@ export function posePursuer(base,out,groups,actor,reduced=false){
   // Resolve ground contact from the articulated geometry, not from a
   // fixed root height. Use the same model function for the shadow caster.
   const age=actor.matchaAge||0,settle=ease((age-(MATCHA_LAND-.28))/.28)*(1-ease((age-MATCHA_WAKE)/(MATCHA_STAND-MATCHA_WAKE)));
-  const gap=actor.y+.006-lowest,offset=gap>0?gap:gap*settle;
+  const gap=actor.y+.006-lowest,offset=Number.isFinite(groundOffset)?groundOffset:gap>0?gap:gap*settle;
   if(Math.abs(offset)>1e-5)for(const {start,end} of groups)for(let i=start*16;i<end*16;i+=16)out[i+1]+=offset;
+  return offset;
  }
+ return 0;
 }
