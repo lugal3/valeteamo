@@ -84,7 +84,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   if(!tap.on&&f.amount<.005)f.amount=0;
   f.handleAmount=reduced?Number(tap.on):f.handleAmount+(Number(tap.on)-f.handleAmount)*Math.min(1,d*13);
   if(f.handle){const home=f.handleHome,a=f.handleAmount*Math.PI*.47;Object.assign(f.handle.box,{x:tap.x+(home.x-tap.x)*Math.cos(a)-(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.sin(a),z:(tap.id==='kitchen-tap'?.215:4.57)+(home.x-tap.x)*Math.sin(a)+(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.cos(a),y:home.y,yaw:a});}
-  const cup=glasses.find(p=>underTap(p,tap));f.impact=cup?'glass':'basin';
+  const cup=glasses.find(p=>underTap(p,tap));f.impact=cup?'glass':'basin';f.fill=cup?clamp(cup.waterAmount||0,0,1):0;
   const bottom=cup?cup.y+(cup.waterAmount>.004?(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*cup.waterAmount)):-cup.box.h*.355):basin(tap),length=Math.max(.01,o.y-bottom);
   Object.assign(f.stream.box,{y:f.amount>.012?o.y-length*f.amount/2:hidden,scaleY:length*f.amount,scaleX:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.sin(f.time*12)),scaleZ:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.cos(f.time*11))});
   for(const [i,drop] of f.drops.entries()){
@@ -134,13 +134,13 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
  }
 }
 export function faucetSoundProfile(world,camera){
- let level=0,impact='basin';
+ let level=0,impact='basin',fill=0,pan=0;
  for(const tap of world.objects.filter(o=>o.kind==='tap'&&o.flow)){
   const o=tap.flow.origin,d=Math.hypot(camera.x-o.x,camera.y-o.y,camera.z-o.z);
   const gain=tap.flow.amount*Math.max(0,1-d/4.2)*(lineBlocked(world.boxes,camera,o)?.48:1);
-  if(gain>level){level=gain;impact=tap.flow.impact;}
+  if(gain>level){level=gain;impact=tap.flow.impact;fill=tap.flow.fill||0;const yaw=camera.yaw||0;pan=clamp(((o.x-camera.x)*Math.cos(yaw)-(o.z-camera.z)*Math.sin(yaw))/Math.max(1,d),-.85,.85);}
  }
- return {level,impact};
+ return {level,impact,fill,pan};
 }
 export function faucetSoundLevel(world,camera){return faucetSoundProfile(world,camera).level;}
 
