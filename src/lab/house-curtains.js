@@ -19,25 +19,27 @@ export function installCurtains(world,props){
  props.renderExtras??=[];
  for(const curtain of world.objects.filter(o=>o.kind==='curtain')){
   const {x,y,z,vertical,width,height,inside,color}=curtain.window;
-  curtain.open=true;curtain.amount=1;curtain.pleats=[];
+  curtain.open=false;curtain.amount=0;curtain.pleats=[];
   const cx=x+(vertical?inside:0),cz=z+(vertical?0:inside),rodY=y+height/2+.11;
-  const rod=mesh(curtain.id+'-rod',cx,rodY,cz,.035,.035,width+.38,[.46,.36,.31],'cylinder');
+  const rod=mesh(curtain.id+'-rod',cx,rodY,cz,.035,.035,width+.38,[.46,.36,.31],'box');
   rod.box.yaw=vertical?0:Math.PI/2;rod.box.mat='wood';props.renderExtras.push(rod);
   for(const sign of [-1,1]){
    const offset=sign*(width+.38)/2;
-   props.renderExtras.push(mesh(curtain.id+'-rod-cap-'+sign,cx+(vertical?0:offset),rodY,cz+(vertical?offset:0),.075,.075,.075,[.67,.49,.36],'round'));
+   props.renderExtras.push(mesh(curtain.id+'-rod-cap-'+sign,cx+(vertical?0:offset),rodY,cz+(vertical?offset:0),.075,.075,.075,[.67,.49,.36],'box'));
    for(let i=0;i<5;i++){
     const tint=color.map(v=>v*(i%2?.86:1));
-    const part=mesh(curtain.id+'-fold-'+sign+'-'+i,cx,y,cz,(width+.20)/10+.014,height+.12,.071,tint);
+    // A low-cost overlapping cloth panel preserves the full opaque coverage.
+    // The alternating depth and tint retain pleats without rounding every mesh.
+    const part=mesh(curtain.id+'-fold-'+sign+'-'+i,cx,y,cz,(width+.20)/10+.026,height+.12,.071,tint,'box');
     part.side=sign;part.index=i;curtain.pleats.push(part);props.renderExtras.push(part);
    }
   }
-  pose(curtain);
+  curtain.label='Apartar cortina';pose(curtain);
  }
 }
 export function toggleCurtain(curtain,reduced=false){
  if(curtain?.kind!=='curtain')return false;
- curtain.open=!curtain.open;
+ curtain.open=!curtain.open;curtain.label=curtain.open?'Cerrar cortina':'Apartar cortina';
  if(reduced){curtain.amount=Number(curtain.open);pose(curtain);}
  return true;
 }
