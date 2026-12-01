@@ -195,6 +195,8 @@ export function pursuerPose(actor,reduced=false){
   const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced),{fall,flail,reach,recovering,compact,armLag,legLag,headLag}=motion;
   const wallPhase=Math.max(0,1-Math.abs((actor.matchaAge||0)-1.02)/.19),splat=actor.matchaWall?wallPhase:0;
   const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
+  const surprise=reach+splat*.7,closed=motion.asleep?1:fall*(1-recovering);
+  for(const side of [-1,1]){joints['ko-lid'+side]={y:.008*surprise-.017*closed};joints['ko-eye'+side]={z:-.038*closed};joints['ko-brow'+side]={y:.019*surprise-.006*closed,roll:side*.09*surprise,py:1.75};}
   const limp=fall*(1-recovering),wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
   joints.chest.pitch=-.12*fall+.15*reach+.26*recovering-.20*splat;joints.chest.y+=breathing;joints.chest.roll=.10*limp+.13*wobble;
   joints.head.pitch=.20*fall-.16*reach+.23*recovering;joints.head.roll=.12*fall+.24*headLag+ .27*splat+.12*wobble;
@@ -345,7 +347,7 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const matrices=new Map();
  function matrixFor(joint){
   if(!matrices.has(joint)){
-   const local=jointMatrix(pose[joint]),parent=FACE_PARENTS[joint];
+   const local=jointMatrix(pose[joint]),parent=joint.startsWith('ko-')?'head':FACE_PARENTS[joint];
    matrices.set(joint,parent?attachJoint(matrixFor(parent),local):local);
   }
   return matrices.get(joint);
