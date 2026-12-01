@@ -408,7 +408,10 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   }
   hitEnemy=hitEnemy&&(!hit||enemyHit.t<hit.t);
   if(hitEnemy)hit=null;
-  if(hit||hitEnemy||f.ttl<=0){
+  // Expiring flight time is not a physical impact. Slow an expired
+  // projectile, then let gravity carry it to a real support.
+  if(f.ttl<=0&&!hit&&!hitEnemy){f.vx=0;f.vz=0;f.vy=Math.min(f.vy,-.1);f.ttl=.25;}
+  if(hit||hitEnemy){
    if(hit)Object.assign(prop,contactPosition(prev,next,hit));
    else if(hitEnemy){Object.assign(prop,contactPosition(prev,next,enemyHit));f.hitActor=true;}
    if(Number.isFinite(base))prop.floor=base;
@@ -444,7 +447,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     if(settle){prop.flight=null;prop.interactable=true;prop.carryLag=null;}
     else{
      if(f.ttl<=0||f.impacts>=8){f.vx=0;f.vz=0;f.vy=Math.min(f.vy,-.1);f.ttl=.25;}
-     if(!hit&&!hitEnemy&&Number.isFinite(base)&&prop.y-half<base){prop.y=base+half+.003;prop.flight=null;prop.interactable=true;}
+
     }
    }
    const energy=.5*profile.mass*incoming*incoming;
@@ -454,6 +457,11 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     if(!stunned)pursuer?.hearNoise({x:prop.x,y:prop.floor,z:prop.z},response.alert);
     cues.push({kind:stunned?'stun':'impact',at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface,breaking:breaks},level:response.level,material:response.material,surface:response.surface,alert:response.alert});
    }
+  }
+  // A collider can move onto a flying prop, or a stair transition can
+  // leave it below the floor. Resolve genuine floor penetration quietly.
+  if(prop.flight&&!hit&&!hitEnemy&&Number.isFinite(base)&&prop.y-half<base&&f.vy<0){
+   prop.y=base+half+.003;prop.floor=base;prop.flight=null;prop.interactable=true;
   }
   if(prop.portableFrame&&!prop.flight&&!prop.broken){
    // Preserve the contact height when the tumbling picture settles flat.
