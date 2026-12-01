@@ -134,7 +134,7 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
    Object.assign(offset,{x:weight*bound(dot(right)+.32,-.35,.65),y:weight*bound(dot(up)+.58+.04*stroke,-.30,.65),z:weight*bound(dot(forward)-.68+.065*stroke,-.12,.60),pitch:weight*(-.32+.13*stroke),roll:weight*.18});
  }else if(kind==='switch-free-paw'||kind==='switch-paw'){
   const left=kind==='switch-free-paw',t=1-Math.max(0,Math.min(1,motion.switchAction||0));
-  const reach=ease(t/.38)*ease((1-t)/.44);
+  const reach=Number.isFinite(motion.switchTarget?.reach)?Math.max(0,Math.min(1,motion.switchTarget.reach)):ease(t/.38)*ease((1-t)/.44);
   const base=left?[-.32,-.58,.68]:[.26,-.34,.72];
   const target=motion.switchTarget;
   const bound=(n,a,b)=>Math.max(a,Math.min(b,n));

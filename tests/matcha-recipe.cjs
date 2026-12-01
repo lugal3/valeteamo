@@ -26,6 +26,8 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<4;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),0);
  for(let i=0;i<10;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),1);
  assert.equal(a.advancePreparation(anim,.1).success,true);assert.equal(m.scoopsOf(p2),1);
+ assert.deepEqual(a.advancePreparation(anim,.1).cues,[],'Preparation sounds do not retrigger');
+ const visuals=a.installPreparationVisuals([]);assert.equal(visuals.grains.length,5);a.hidePreparationVisuals(visuals);assert(visuals.grains.every(g=>g.box.y===-100));
  const milk={id:'noise-food-milk',held:true},bowl={form:'cup',held:false,matchaScoops:3,waterAmount:.72};
  const pour=a.beginPreparation('matcha-milk',milk,bowl);assert(pour);
  for(let j=0;j<7;j++)a.advancePreparation(pour,.1);

@@ -431,6 +431,14 @@ export class HouseSound {
    this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
    source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
+  if(['matcha-scoop','matcha-dust','matcha-pour','matcha-drip','matcha-sip'].includes(kind)){
+   if(!this.atmosphere?.noise||this.sequenceNodes.size>=36)return;
+   const spec=({'matcha-scoop':[.16,2100,.65],'matcha-dust':[.11,3600,.35],'matcha-pour':[.72,1250,.7],'matcha-drip':[.10,1900,.45],'matcha-sip':[.15,820,.5]})[kind];
+   const [duration,hz,volume]=spec,at=ctx.currentTime,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.setValueAtTime(hz,at);filter.frequency.exponentialRampToValueAtTime(hz*.67,at+duration);filter.Q.value=.9;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*volume),at+.025);amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   if(kind==='cat-lap'||kind==='water-spill'){
    if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
    const spill=kind==='water-spill',soft=spill&&/fabric|carpet|rug|velvet/.test(origin?.surface||''),duration=spill?.20:.075;

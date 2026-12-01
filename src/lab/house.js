@@ -2425,6 +2425,7 @@ function runAction(act,node){
     const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
     const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
     if(sip?.started){say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
+     if(sip?.gulp)play('matcha-sip',null,.38);
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;
     if(sip?.finished){const magic=prop.matchaSipped>=.30&&hasRecipe(s);clearMatcha(prop);
      if(magic&&activateMatchaPower(matchaPower)){say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.sequence('notification');haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
@@ -2436,6 +2437,7 @@ function runAction(act,node){
    if(matchaPrep){
      const a=matchaPrep,progress=advancePreparation(a,shotDelta),paw=samplePreparationVisuals(matchaVisuals,a,cameraOf(s),reducedMotion.matches);
      if(paw){switchAction=.7;switchTarget=paw;}
+      for(const cue of progress.cues||[])play(cue,a.target,.45);
      if(progress.done){matchaPrep=null;hidePreparationVisuals(matchaVisuals);switchAction=0;switchTarget=null;
       if(progress.success){say(a.kind==='matcha-scoop'?'Kitty: '+scoopsOf(a.held)+'/3 cucharadas.':'Kitty: ¡Ya está! Ahora a probarlo.');play('cloth',a.target,.25);saveCheckpoint();}
        else if(a.kind==='matcha-milk'&&a.target.matchaMilkFraction>0){say('Kitty: Me falta un poco de leche.');saveCheckpoint();}
