@@ -14,7 +14,10 @@ export function beginPreparation(kind,held,target){
  return null;
 }
 export function advancePreparation(a,dt){
- if(!a.held.held||a.held.broken||a.target.broken||a.kind==='matcha-milk'&&(a.target.held||a.target.flight||a.target.placementMotion||a.target.concealed))return {done:true,success:false};
+ if(!a.held.held||a.held.broken||a.target.broken||a.kind==='matcha-milk'&&(a.target.held||a.target.flight||a.target.placementMotion||a.target.concealed)){
+  if(a.kind==='matcha-scoop'&&a.opening&&a.target.lid){const lid=a.target.lid,opened=!!a.target.opened;Object.assign(lid,{x:a.target.x+(opened?.24:0),y:opened?1.1125:1.272,z:a.target.z});if(a.target.lidRim)Object.assign(a.target.lidRim,{x:lid.x,y:lid.y+.012,z:lid.z});}
+  return {done:true,success:false};
+ }
  if(a.opening&&a.openAge<a.opening){a.openAge=Math.min(a.opening,a.openAge+Math.max(0,Math.min(.1,dt||0)));if(a.openAge>=a.opening)a.target.opened=true;return {done:false,success:false,cues:[]};}
  a.age=Math.min(a.duration,a.age+Math.max(0,Math.min(.1,dt||0)));
  const t=a.age/a.duration;
