@@ -78,8 +78,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   await key('f');await held(null);assert.equal((await env()).chargePointer,null);
   console.log('PASS environmental touch charge cancellation');
   // Curtain through contextual interaction.
-  const curtain=(await env()).curtains[0];await aim(curtain.id);await key('e');
-  await wait(c=>window.__rescueHouse.environment().curtains.find(x=>x.id===c.id).open!==c.open,curtain);await capture('03-curtain');
+  const curtains=(await env()).curtains;
+  assert.equal(curtains.length,15);assert(curtains.every(c=>!c.open&&c.amount===0));
+  const curtain=curtains[0];await aim(curtain.id);await capture('03-curtain-closed');
+  await key('e');
+  await wait(id=>window.__rescueHouse.environment().curtains.find(x=>x.id===id).amount===1,curtain.id);await capture('04-window-boards-revealed');
+  await aim(curtain.id);await key('e');
+  await wait(id=>window.__rescueHouse.environment().curtains.find(x=>x.id===id).amount===0,curtain.id);await capture('05-curtain-closed-again');
+  console.log('PASS closed curtains, contextual reveal and repeatable closure');
   assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>window.__rescueHouse.snapshot().graphicsError),null);
   console.log('PASS environmental browser playthrough');
  }catch(e){if(page){console.error('ENVIRONMENT_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({environment:window.__rescueHouse?.environment(),props:window.__rescueHouse?.noiseProps(),snapshot:window.__rescueHouse?.snapshot(),dialog:document.querySelector('#lab-dialog')?.innerText})).catch(()=>null)),errors);await page.screenshot({path:dir+'/failure.png'}).catch(()=>{});}throw e;}
