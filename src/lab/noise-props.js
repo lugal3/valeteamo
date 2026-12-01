@@ -89,8 +89,14 @@ export function fridgePlacement(world,prop,camera){
  if(dz>-.12)return null;
  let best=null,score=Infinity;
  for(const slot of FRIDGE_SLOTS){
-  if(prop.box.h>slot.clearance-.025||world.noiseProps.some(p=>p!==prop&&!p.broken&&
-   (p.fridgeSlot===slot.id||Math.abs(p.x-slot.x)<(p.box.w+prop.box.w)/2+.015&&Math.abs(p.z-slot.z)<(p.box.d+prop.box.d)/2+.015&&Math.abs(p.y-(slot.surface+prop.box.h/2))<(p.box.h+prop.box.h)/2+.025)))continue;
+  if(prop.box.h>slot.clearance-.025||(world.noiseProps||[]).some(p=>{
+   if(p===prop||p.broken||p.held)return false;
+   const at=p.placementMotion?.to||p;
+   return p.fridgeSlot===slot.id||
+    Math.abs(at.x-slot.x)<(p.box.w+prop.box.w)/2+.015&&
+    Math.abs(at.z-slot.z)<(p.box.d+prop.box.d)/2+.015&&
+    Math.abs(at.y-(slot.surface+prop.box.h/2+.003))<(p.box.h+prop.box.h)/2+.025;
+  }))continue;
   const t=(slot.z-camera.z)/dz;if(t<.28||t>1.9)continue;
   const e=Math.hypot(camera.x+dx*t-slot.x,camera.y+dy*t-(slot.surface+prop.box.h/2));
   if(e<.24&&e<score&&!lineBlocked(world.boxes,camera,{x:slot.x,y:slot.surface+prop.box.h/2+.003,z:slot.z})){best=slot;score=e;}
@@ -103,7 +109,8 @@ export function animatePropPlacement(prop,from,reduced=false){
  const to={x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0};
  prop.carryHidden=false;prop.carryObstructed=false;
  prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;
- if(reduced)return;
+ if(reduced){prop.placementMotion=null;return;}
+ from={...to,...Object.fromEntries(Object.entries(from).filter(([,v])=>Number.isFinite(v)))};
  prop.placementMotion={from,to,age:0};prop.interactable=false;
  Object.assign(prop,{x:from.x,y:from.y,z:from.z});Object.assign(prop.box,from);
 }
@@ -321,7 +328,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
  if(door?.interiorLamp){door.interiorLamp.power??={on:false};door.interiorLamp.power.on=door.amount>.07&&world.lights?.power?.on!==false;}
  for(const prop of props){
   advancePropPlacement(prop,dt);
-  if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=!open;prop.interactable=open&&!prop.broken&&!prop.placementMotion;}
+  if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=(door?.amount??0)<.07;prop.interactable=open&&!prop.broken&&!prop.placementMotion;}
   for(const shard of prop.shards||[]){
    if(!shard.active)continue;
    const b=shard.box,d=Math.min(.055,Math.max(0,dt));shard.vy-=9.8*d;
