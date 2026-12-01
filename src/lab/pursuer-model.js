@@ -193,23 +193,22 @@ export function pursuerPose(actor,reduced=false){
   }
   pursuerFacePose(joints,actor.captureFace);
  }else if(actor.mode==='matcha-ko'){
-  const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced),{fall,flail,reach,recovering,compact,armLag,legLag,headLag}=motion;
-  const wallPhase=Math.max(0,1-Math.abs((actor.matchaAge||0)-1.02)/.19),splat=actor.matchaWall?wallPhase:0;
+  const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue),{fall,flail,reach,recovering,compact,armLag,legLag,headLag,splat,rise}=motion;
   const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
-  const surprise=reach+splat*.7,closed=motion.asleep?1:fall;
+  const surprise=reach+splat*.7,closed=motion.asleep?1:fall*(1-rise),confused=recovering;
   for(const side of [-1,1]){
    joints['ko-lid'+side]={y:.008*surprise-.017*closed};
    joints['ko-lower-lid'+side]={y:.004*closed};
    joints['ko-eye'+side]={px:side*.074,py:1.714,pz:.123,scaleY:Math.max(.08,1-.92*closed)};
    joints['ko-cover'+side]={px:side*.074,py:1.730,pz:.140,scaleY:closed,z:-.04*(1-closed)};
-   joints['ko-brow'+side]={px:side*.071,y:.019*surprise-.006*closed,roll:side*.09*surprise,py:1.75};
+   joints['ko-brow'+side]={px:side*.071,y:.019*surprise-.006*closed+.009*confused*(side===1?1:.35),roll:side*.09*surprise+.16*confused*(side===1?1:-.4),py:1.75};
   }
   const limp=fall,wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
   // Local joint rotations. These are composed as a separate KO skeleton
   // below, so elbows/knees remain attached even at exaggerated angles.
   joints.hips={py:HIP,pitch:.12*fall-.12*splat,roll:.06*limp};
-  joints.chest={py:1.07,pitch:-.15*fall+.15*reach+.26*recovering-.23*splat,y:breathing,roll:.10*limp+.13*wobble};
-  joints.head={py:1.52,pitch:.20*fall-.16*reach+.23*recovering,roll:.12*fall+.24*headLag+.27*splat+.12*wobble,yaw:.16*recovering};
+  joints.chest={py:1.07,pitch:-.15*fall+.15*reach+.32*recovering-.16*splat,y:breathing,roll:.10*limp+.13*wobble};
+  joints.head={py:1.52,pitch:.20*fall-.16*reach+.23*recovering,roll:.12*fall+.24*headLag+.27*splat+.12*wobble,yaw:.16*recovering+(reduced?0:Math.sin((actor.matchaAge||0)*7)*.22*recovering)};
   for(const side of [-1,1]){
    const lag=armLag*(side===1?1.05:-.68),x=side*.321,leg=side*.136;
    joints['arm'+side]={px:x,py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering-.65*splat+(side===1?-.38:.24)*limp,roll:side*(.12+(.66-compact*.52)*fall+.72*splat)+lag*.27};
@@ -327,11 +326,11 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const inBed=['sleeping','lying-down','rising'].includes(actor.mode);
  const bedTime=actor.mode==='rising'?actor.bedTime:actor.mode==='lying-down'?RISE_SECONDS-actor.bedTime:0;
  const t=inBed?bedTime/RISE_SECONDS:1,sit=ease(t/.46),turn=ease((t-.32)/.36),stand=ease((t-.62)/.38);
- const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced):null,fall=knockout?.fall||0;
+ const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue):null;
  const normalFacing=actor.facing??actor.yaw;
- const koYaw=(actor.matchaFallYaw??normalFacing)+Math.PI;
- const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*fall:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
- const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?-knockout.angle:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
+ const koYaw=actor.matchaFallYaw??normalFacing;
+ const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*knockout.faceTurn:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
+ const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?knockout.angle:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
  const breath=actor.mode==='sleeping'&&!reduced?Math.sin(actor.age*2)*.009:0;
  const originX=inBed?1.76+.53*turn+.40*stand:actor.x;
  const originY=inBed?HEIGHT+.98-.10*stand+breath:actor.y+(knockout?.drop||0);
