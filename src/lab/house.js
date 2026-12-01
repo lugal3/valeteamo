@@ -2259,12 +2259,14 @@ function runAction(act,node){
       play('house-creak',pursuer,.42);pursuerCreakLeft=5.2+(pursuer.visited%3)*.7;
      }
     }
-    if(signal==='matcha-hit'){play('matcha-punch',pursuer,1);caption('¡PUM!');haptics.pulse('puzzle');}
-     if(signal==='matcha-wall'){play('matcha-thud',pursuer,1);caption('¡PLOF!');haptics.pulse('puzzle');}
-     if(signal==='matcha-ground'){play('matcha-thud',pursuer,.85);caption('El secuestrador quedó fuera de combate');}
+    if(signal==='matcha-hit'){play('matcha-punch',pursuer,1);caption('¡PUM!');haptics.pulse('matcha-hit');}
+     if(signal==='matcha-flight')play('matcha-flight',pursuer,.58);
+     if(signal==='matcha-wall'){play('matcha-wall',pursuer,.95);caption('¡PLOF!');haptics.pulse('matcha-wall');}
+     if(signal==='matcha-rebound')play('matcha-rebound',pursuer,.52);
+     if(signal==='matcha-ground'){play('matcha-ground',pursuer,.82);haptics.pulse('matcha-ground');caption('El secuestrador quedó fuera de combate');}
      if(signal==='matcha-snore')play('matcha-snore',{x:pursuer.x+Math.sin(pursuer.matchaFallYaw)*.8,y:pursuer.y+.35,z:pursuer.z+Math.cos(pursuer.matchaFallYaw)*.8},.65);
      if(signal==='matcha-stir')play('cloth',pursuer,.48);
-     if(signal==='matcha-wake')say('Kitty: Parece que ha decidido irse…',2.5);
+     if(signal==='matcha-wake'){play('matcha-wake',pursuer,.36);say('Kitty: Parece que ha decidido irse…',2.5);}
      if(signal==='stood')play('wood',pursuer,.9);
     if(signal==='rc-hit'){
      rcStaticLeft=.85;play('rc-signal-loss',null,.85);play('rc-damage',null,.70);
