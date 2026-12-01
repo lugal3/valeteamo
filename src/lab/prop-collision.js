@@ -54,12 +54,53 @@ export function reflectVelocity(f,n,restitution,friction=.82){
  f.vy=(f.vy-dot*n.y)*friction-dot*n.y*restitution;
  f.vz=(f.vz-dot*n.z)*friction-dot*n.z*restitution;
 }
+// Project the real oriented box onto the local axes of each collider.
+function projectedExtent(prop,pose,b){
+ const box=prop.box,r=pose.roll||0,p=pose.pitch||0,y=(pose.yaw||0)-(b.yaw||0);
+ const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+ const vectors=[[cr*cy-sr*sp*sy,sr*cp,cr*sy+sr*sp*cy],[-sr*cy-cr*sp*sy,cr*cp,-sr*sy+cr*sp*cy],[-cp*sy,-sp,cp*cy]];
+ return [0,1,2].map(k=>Math.abs(vectors[0][k])*box.w/2+Math.abs(vectors[1][k])*box.h/2+Math.abs(vectors[2][k])*box.d/2);
+}
+export function propPoseBlocked(boxes,prop,pose){
+ const range=Math.hypot(prop.box.w,prop.box.h,prop.box.d)/2;
+ for(const b of boxes){
+  if(!b.solid||Math.abs(b.x-pose.x)>Math.hypot(b.w,b.d)/2+range||Math.abs(b.z-pose.z)>Math.hypot(b.w,b.d)/2+range||Math.abs(b.y-pose.y)>b.h/2+range)continue;
+  const c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0),dx=pose.x-b.x,dz=pose.z-b.z;
+  const [w,h,d]=projectedExtent(prop,pose,b);
+  if(Math.abs(dx*c+dz*s)<b.w/2+w+.003&&Math.abs(pose.y-b.y)<b.h/2+h+.003&&Math.abs(-dx*s+dz*c)<b.d/2+d+.003)return true;
+ }
+ return false;
+}
+export function fitCarriedPose(world,prop,camera,goal){
+ if(!world?.boxes)return goal;
+ const from={x:camera.x,y:camera.y-.10,z:camera.z};
+ // Never move the object across a wall to reach the desired grip.
+ const ray=sweepProp(world.boxes,from,goal,.004,.004);
+ const limit=ray?Math.max(0,ray.t-.025):1;
+ const at=t=>({...goal,x:from.x+(goal.x-from.x)*t,y:from.y+(goal.y-from.y)*t,z:from.z+(goal.z-from.z)*t});
+ for(let i=0;i<=12;i++){
+  const t=limit*(1-i/12),pose=at(t);
+  if(t<.22)break;
+  if(!propPoseBlocked(world.boxes,prop,pose))return pose;
+ }
+ // In cramped spaces try a lower or more central carry pose without changing
+ // the object's orientation. If none fits, keep the last reachable safe pose.
+ for(const side of [0,.15,-.15])for(const down of [0,.12,.24]){
+  const pose={...at(.32),x:from.x+Math.cos(camera.yaw||0)*side,z:from.z-Math.sin(camera.yaw||0)*side,y:from.y-down};
+  if(!propPoseBlocked(world.boxes,prop,pose)&&!sweepProp(world.boxes,from,pose,.004,.004))return pose;
+ }
+ return null;
+}
+// Swept character volume, compared with the first wall contact by caller.
+export function sweepActor(from,to,actor,r,h,{width=.80,bottom=.20,height=1.80}={}){
+ if(!actor||!Number.isFinite(actor.y))return null;
+ return sweepBox(from,to,{x:actor.x,y:actor.y+bottom+height/2,z:actor.z,w:width,h:height,d:width,yaw:actor.yaw||0},r,h);
+}
 export function safeReleaseOrigin(world,prop,camera){
  const {radius,half}=propExtent(prop);
  // Sweep from the player's eye to the held object; never release it on
  // the far side of a wall that the view-model visually overlaps.
  const from={x:camera.x,y:camera.y-.10,z:camera.z};
  const to={x:prop.x,y:prop.y,z:prop.z};
- const hit=sweepProp(world.boxes,from,to,Math.min(radius,.18),Math.min(half,.18));
- return hit?contactPosition(from,to,hit):to;
+ return fitCarriedPose(world,prop,camera,{...to,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0});
 }

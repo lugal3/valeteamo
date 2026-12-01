@@ -1354,8 +1354,8 @@ function runAction(act,node){
     const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera);
     const onFloor=act==='noise:drop'&&!mounted&&!stored&&!placed&&!onSurface&&placeGlassOnFloor(world,prop,camera);
     if(!mounted&&!stored&&!placed&&!onSurface&&!onFloor){
-     if(prop.pickupLift||prop.frameLift||prop.mountLift)holdNoiseProp(prop,camera,0,0,true);
-     if(!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world))return;
+     if(prop.pickupLift||prop.frameLift||prop.mountLift)holdNoiseProp(prop,camera,0,0,true,world);
+     if(!releaseNoiseProp(prop,camera,act==='noise:throw',throwPower,world)){say('Necesitas un poco más de espacio',1.5);return;}
     }
    if(stored||placed||onSurface||onFloor)animatePropPlacement(prop,from,reducedMotion.matches);
    propRelease=reducedMotion.matches?null:{prop,box:{...from,w:prop.box.w,h:prop.box.h,d:prop.box.d},age:0,placing:!!(mounted||stored||placed||onSurface||onFloor)};
@@ -2215,7 +2215,7 @@ function runAction(act,node){
 
   if(!isPaused()){
    advanceEmyAbilities(emyAbilities,shotDelta);
-   if(heldNoise){heldNoise.floor=s.y;holdNoiseProp(heldNoise,cameraOf(s),reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),shotDelta,reducedMotion.matches);}
+   if(heldNoise){heldNoise.floor=s.y;holdNoiseProp(heldNoise,cameraOf(s),reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),shotDelta,reducedMotion.matches,world);}
    for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){
     if(noiseCue.kind==='stun'){play('clatter',noiseCue.at,noiseCue.level);say('¡Impacto! El secuestrador quedó aturdido unos segundos.',3);}
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}

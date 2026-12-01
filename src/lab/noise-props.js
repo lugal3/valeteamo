@@ -5,7 +5,7 @@ import {floorOverlay,floorSurface} from './floor-sounds.js';
 import {settleInitialProps} from './prop-settlement.js';
 import {propGrip} from './prop-grip.js';
 import {installRoomProps} from './room-props.js';
-import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
+import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin,fitCarriedPose,propPoseBlocked,sweepActor} from './prop-collision.js';
 const SPECS=[
  ['glass-living','Vaso',2.29,.995,8.81,0,'glass'],
  ['plate-living','Plato',2.20,.95,9.43,0,'plate'],
@@ -227,9 +227,24 @@ export function grabNoiseProp(prop){
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
  if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
- prop.held=true;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
+ prop.held=true;prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
-export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
+function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
+ const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5;
+ const prev=prop.carryCamera;
+ if(prev&&!lifting&&!reduced&&dt>0){
+  const k=1-Math.exp(-dt*12),limit=v=>Math.max(-.065,Math.min(.065,v));
+  prop.carryLag??={x:0,y:0,z:0};
+  for(const axis of ['x','y','z'])prop.carryLag[axis]+=(limit((prev[axis]-camera[axis])*(2+mass))-prop.carryLag[axis])*k;
+  for(const axis of ['x','y','z'])goal[axis]+=prop.carryLag[axis];
+ }else prop.carryLag={x:0,y:0,z:0};
+ prop.carryCamera={x:camera.x,y:camera.y,z:camera.z};
+ const fitted=fitCarriedPose(world,prop,camera,goal);
+ prop.carryObstructed=!fitted;
+ if(fitted){Object.assign(prop,{x:fitted.x,y:fitted.y,z:fitted.z});Object.assign(prop.box,fitted);}
+ syncFoodParts(prop);
+}
+export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null){
  if(!prop?.held)return;
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
@@ -247,7 +262,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
    goal.yaw=lift.from.yaw+Math.atan2(Math.sin(goal.yaw-lift.from.yaw),Math.cos(goal.yaw-lift.from.yaw))*e;
    if(t>=1)prop.frameLift=null;
   }
-  Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
+  applyCarry(prop,camera,goal,dt,reduced,world,!!lift);return;
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-grip.drop+.09*ease;
  const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
@@ -259,11 +274,11 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   goal.yaw=m.from.yaw+Math.atan2(Math.sin(goal.yaw-m.from.yaw),Math.cos(goal.yaw-m.from.yaw))*e;
   if(t>=1){prop.mountLift=null;prop.pickupLift=null;}
  }
- Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);
+ applyCarry(prop,camera,goal,dt,reduced,world,!!(prop.mountLift||prop.pickupLift));
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
  if(!prop?.held)return false;
- if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);Object.assign(prop,at);Object.assign(prop.box,at);}
+ if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  prop.held=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
@@ -305,9 +320,12 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.impacts??=0;f.ttl-=step;
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
-  let hitEnemy=f.throwing&&pursuer?.active&&Math.abs(pursuer.x-prop.x)<.5&&Math.abs(pursuer.z-prop.z)<.5&&
-   prop.y>pursuer.y+.2&&prop.y<pursuer.y+2;
-  const nearCat=emy&&!emy.hidden&&!emy.dodge&&!f.dodged&&Math.abs(emy.x-prop.x)<.48&&Math.abs(emy.z-prop.z)<.48&&Math.abs(emy.y+.35-prop.y)<.60;
+  const {radius,half}=propExtent(prop),next={x:prop.x,y:prop.y,z:prop.z};
+  const wallHit=sweepProp(world.boxes,prev,next,radius,half);
+  const enemyHit=f.throwing&&pursuer?.active&&!f.hitActor?sweepActor(prev,next,pursuer,radius,half):null;
+  const catHit=emy&&!emy.hidden&&!emy.dodge&&!f.dodged?sweepActor(prev,next,emy,radius+.10,half,{width:.65,bottom:0,height:.65}):null;
+  let hitEnemy=!!enemyHit&&(!wallHit||enemyHit.t<wallHit.t);
+  const nearCat=!!catHit&&(!wallHit||catHit.t<wallHit.t)&&(!hitEnemy||catHit.t<enemyHit.t);
   if(nearCat){
    // Real sideways dodge to an unblocked spot; projectile keeps flying.
    const lateral=Math.atan2(f.vx,f.vz)+Math.PI/2;
@@ -331,13 +349,11 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     }
    }
   }
-  const {radius,half}=propExtent(prop);
-  const next={x:prop.x,y:prop.y,z:prop.z};
   let base=groundHeight(next.x,next.z,prop.floor,world.hatch?.amount>.92);
   const previousBase=groundHeight(prev.x,prev.z,prop.floor,world.hatch?.amount>.92);
   // A true first contact wins over whichever collider happened to be
   // installed first in the room. Treat world bounds as a soft return wall.
-  let hit=sweepProp(world.boxes,prev,next,radius,half);
+  let hit=wallHit;
   if(!Number.isFinite(base)&&!hit){
    const dx=next.x-prev.x,dz=next.z-prev.z,len=Math.hypot(dx,dz)||1;
    hit={t:0,normal:{x:-dx/len,y:0,z:-dz/len},box:null};
@@ -347,10 +363,11 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    const t=Math.max(0,Math.min(1,(prev.y-half-base)/(prev.y-next.y||1)));
    if(!hit||t<hit.t)hit={t,normal:{x:0,y:1,z:0},box:null};
   }
-  hitEnemy=hitEnemy&&!hit;
+  hitEnemy=hitEnemy&&(!hit||enemyHit.t<hit.t);
+  if(hitEnemy)hit=null;
   if(hit||hitEnemy||f.ttl<=0){
    if(hit)Object.assign(prop,contactPosition(prev,next,hit));
-   else if(hitEnemy)Object.assign(prop,prev);
+   else if(hitEnemy){Object.assign(prop,contactPosition(prev,next,enemyHit));f.hitActor=true;}
    if(Number.isFinite(base))prop.floor=base;
    const n=hit?.normal||{x:0,y:hitEnemy?0:1,z:0};
    const incoming=hitEnemy?Math.hypot(f.vx,f.vy,f.vz):Math.max(0,-(f.vx*n.x+f.vy*n.y+f.vz*n.z));
@@ -377,7 +394,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     // Settle only on an actual upward surface. Wall contacts and expiry
     // in mid-air cannot leave an object hovering or teleport it to a floor.
     const settle=hit&&n.y>.7&&(f.vy<.38&&horizontal<.55||f.impacts>=5||!f.throwing);
-    if(settle){prop.flight=null;prop.interactable=true;}
+    if(settle){prop.flight=null;prop.interactable=true;prop.carryLag=null;}
     else{
      if(f.ttl<=0||f.impacts>=8){f.vx=0;f.vz=0;f.vy=Math.min(f.vy,-.1);f.ttl=.25;}
      if(!hit&&!hitEnemy&&Number.isFinite(base)&&prop.y-half<base){prop.y=base+half+.003;prop.flight=null;prop.interactable=true;}
