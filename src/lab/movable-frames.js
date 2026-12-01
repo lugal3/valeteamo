@@ -29,7 +29,7 @@ export function installMovableFrames(world,props){
  advanceMovableFrames(world,props,0);
 }
 export function framePlacement(world,prop,camera){
- if(!prop?.held||!prop.portableFrame||!prop.frameHome)return false;
+ if(!prop?.held||!prop.portableFrame||!prop.frameHome||prop.carryHidden||prop.carryObstructed)return false;
  const h=prop.frameHome,dx=h.x-camera.x,dy=h.y-camera.y,dz=h.z-camera.z;
  const d=Math.hypot(dx,dy,dz),forward=dx*Math.sin(camera.yaw)*Math.cos(camera.pitch)+dy*Math.sin(camera.pitch)+dz*Math.cos(camera.yaw)*Math.cos(camera.pitch);
  if(d<.3||d>1.85||forward<=0||Math.sqrt(Math.max(0,d*d-forward*forward))>.40)return false;
@@ -39,6 +39,7 @@ export function framePlacement(world,prop,camera){
 export function beginFrameMount(world,prop,camera,reduced=false){
  if(!framePlacement(world,prop,camera))return false;
  prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.flight=null;prop.interactable=false;
+ prop.frameLift=null;prop.pickupLift=null;prop.mountLift=null;prop.carryLag=null;
  prop.mountMotion={age:reduced?.46:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
  return true;
 }
@@ -55,9 +56,12 @@ export function advanceMovableFrames(world,props,dt){
   if(!p.portableFrame)continue;
   if(p.mountMotion){
    const m=p.mountMotion,h=p.frameHome;m.age+=dt;
-   const t=clamp(m.age/.46,0,1),e=t*t*(3-2*t),mix=(a,b)=>a+(b-a)*e;
+   const t=clamp(m.age/.46,0,1),smooth=v=>v*v*(3-2*v);
+   const e=smooth(Math.min(1,t/.72)),seat=smooth(clamp((t-.72)/.28,0,1));
+   const mix=(a,b)=>a+(b-a)*e;
    const yaw=m.from.yaw+Math.atan2(Math.sin(h.yaw-m.from.yaw),Math.cos(h.yaw-m.from.yaw))*e;
-   Object.assign(p,{x:mix(m.from.x,h.x),y:mix(m.from.y,h.y)+Math.sin(t*Math.PI)*.10,z:mix(m.from.z,h.z)});
+   // Align the picture in front of its hook, then seat it against the wall.
+   Object.assign(p,{x:mix(m.from.x,h.x+h.n.x*.10)-h.n.x*.10*seat,y:mix(m.from.y,h.y+.035)-.035*seat,z:mix(m.from.z,h.z+h.n.z*.10)-h.n.z*.10*seat});
    Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw,roll:mix(m.from.roll,0),pitch:mix(m.from.pitch,0)});
    if(t>=1){p.hung=true;p.interactable=true;p.label='Descolgar cuadro';p.mountMotion=null;}
   }
@@ -66,8 +70,8 @@ export function advanceMovableFrames(world,props,dt){
  for(const secret of props){
   if(!secret.frameSecretOf)continue;
   const frame=props.find(p=>p.id===secret.frameSecretOf);
-  const hide=!!frame?.hung||!!frame?.mountMotion;
-  secret.concealed=hide;secret.interactable=!hide&&!secret.held&&!secret.flight;
+  const hide=!!frame?.hung||!!frame?.mountMotion&&frame.mountMotion.age>=.46*.72;
+  secret.concealed=hide;secret.interactable=!hide&&!frame?.mountMotion&&!secret.held&&!secret.flight&&!secret.broken&&!secret.spent&&!secret.placementMotion;
   secret.box.y=hide?-100:secret.y;
  }
 }
