@@ -594,14 +594,19 @@ export class HouseRenderer {
  drawNoiseLiquids(camera){
   if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
   const gl=this.gl;
-  const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&!p.carryHidden&&p.box.y>-50;});
+  const indices=this.noiseVisibleLiquids??=[];indices.length=0;
+  const distances=this.noiseLiquidDistances??=new Map();distances.clear();
+  for(const i of this.noiseLiquidIndices){
+   const p=this.noiseRenderParts[i],box=p.box;
+   if(p.broken||p.carryHidden||box.y<=-50)continue;
+   const group=box.liquidGroup?this.noisePropById.get(box.liquidGroup)?.box||box:box;
+   distances.set(i,(group.x-camera.x)**2+(group.y-camera.y)**2+(group.z-camera.z)**2);
+   indices.push(i);
+  }
+  const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
   indices.sort((a,b)=>{
    const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
-   const group=p=>p.liquidGroup?this.noisePropById.get(p.liquidGroup)?.box||p:p;
-   const d=p=>{const b=group(p);return (b.x-camera.x)**2+(b.y-camera.y)**2+(b.z-camera.z)**2;};
-   const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
-   // Keep each glass, its water volume and meniscus together when sorting.
-   return pa.liquidGroup&&pa.liquidGroup===pb.liquidGroup?order(pa)-order(pb):d(pb)-d(pa);
+   return distances.get(b)-distances.get(a)||order(pa)-order(pb)||a-b;
   });
   if(!indices.length)return;
   this.bind(this.noiseVbo,this.noiseIbo);
