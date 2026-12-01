@@ -573,7 +573,17 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='stay'){
   // Explicit hold persists across floor changes and hiding; no movement/noises.
   companion.route=[];companion.trail=[];
-  companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden),world});
+  if(cat.reaction>0){
+   // A stationary Emy can still enjoy petting: the hold command must not
+   // overwrite the purr on the very next frame.
+   companion.curiosity=null;
+   if(player&&Math.abs(player.y-cat.y)<.45){
+    const facing=Math.atan2(player.x-cat.x,player.z-cat.z);
+    cat.yaw+=deltaAngle(cat.yaw,facing)*(1-Math.exp(-6*dt));
+   }
+   cat.reaction=Math.max(0,cat.reaction-dt);
+   cat.phase='purr';poseEmy(cat,{mode:'purr',phase:cat.age,reduced,blend:1-Math.exp(-dt*10)});
+  }else companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden),world});
   return null;
  }
  if(companion.stage==='distract'){
