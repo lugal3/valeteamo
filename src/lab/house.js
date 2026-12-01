@@ -248,6 +248,13 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const endPeek=()=>{const p=peekPointer;peekPointer=null;peekHeld=false;padPeekHeld=false;if(p!==null)releaseCapture(peekButton,p);};
  peekButton.addEventListener('pointerdown',e=>{if(e.button!==0||peekButton.hidden||isPaused())return;e.preventDefault();peekPointer=e.pointerId;peekHeld=true;capture(peekButton,e.pointerId);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])peekButton.addEventListener(event,e=>{if(e.pointerId===peekPointer)endPeek();});
+ let chatSaveStamp='';
+ function persistPhoneChat(){
+  if(!checkpointStore||!lastSafeCheckpoint||!ready)return;
+  const chat=phone.snapshotChat(events),stamp=JSON.stringify(chat.messages.map(m=>[m.from,m.text,m.read]));
+  if(stamp===chatSaveStamp)return;chatSaveStamp=stamp;
+  lastSafeCheckpoint={...lastSafeCheckpoint,chat};checkpointStore.save(lastSafeCheckpoint);
+ }
  function persistCheckpoint(value){if(!checkpointStore)return false;const result=checkpointStore.save(value);if(result===true&&value){saveNoticeLeft=1.65;}return result===true;}
  const guides=['wardrobe','underbed','mirror-note','mirror-safe','dormitorio'].map(id=>{const n=document.createElement('div');n.className='field-guide';n.hidden=true;n.dataset.target=id;n.innerHTML='<i>✧</i><span></span>';root.append(n);return n;});
  const loisDialogue=createLoisDialogue();
@@ -387,7 +394,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(!demo||emyShot||pursuer.caught||events.phase==='failed'||events.phase==='hide'||finalCutscene)return;
   lastSafeCheckpoint=captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy:emyCompanion&&snapshotEmyCompanion(emyCompanion)});
   lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
-  lastSafeCheckpoint.tutorials=manual.seen;
+  lastSafeCheckpoint.tutorials=manual.seen;lastSafeCheckpoint.chat=phone.snapshotChat(events);
   if(lastSafeCheckpoint.hide&&lastSafeCheckpoint.hide===pursuer.witnessed)lastSafeCheckpoint.hide=undefined;
   persistCheckpoint(lastSafeCheckpoint);
  }
@@ -547,6 +554,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint=restored?{...saved,emy}:captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy});
    lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.tutorials=manual.seen;
+  phone.restoreChat(events,saved?.chat);chatSaveStamp=JSON.stringify(phone.snapshotChat(events).messages.map(m=>[m.from,m.text,m.read]));
+  lastSafeCheckpoint.chat=phone.snapshotChat(events);
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   phone.setInventory(s.inventory);phone.equip(equipment);
   focus=null;lookTarget={yaw:s.yaw,pitch:s.pitch};modalClose();keys.clear();rebuild();
@@ -2010,11 +2019,11 @@ function runAction(act,node){
    }
   }catch(error){interruptGraphics('Error en el rescate de Emy',String(error.message||error));return;}
   if(t<B.end)return;
-  const restore=shot.loss.checkpoint,messages=events.messages;
+  const restore=shot.loss.checkpoint,chat=phone.snapshotChat(events);
   captureShot=null;captureLayer.hidden=true;$('capture-loss').hidden=true;
   root.classList.remove('house-capture-active');
   sound.setCaptureQuiet(false);
-  reset(restore);events.messages=messages;
+  reset(restore);phone.restoreChat(events,chat);
   if(pursuer.active)pursuer.cooldown();
   saveCheckpoint();showLives(shot.loss.lives);startRecoveryFade();queueTutorial('lives');
   say(shot.loss.easy?'¡Emy te ha salvado! Conservas tus vidas.':'¡Emy te ha salvado! Te regaló una última oportunidad. Escapa con Louis.',6);
@@ -2037,8 +2046,8 @@ function runAction(act,node){
    captureShot=null;captureLayer.hidden=true;defeat.hidden=true;root.classList.remove('house-capture-active');
    sound.setCaptureQuiet(false);
    if(lives){
-    const messages=events.messages;
-    reset(restore);events.messages=messages;
+    const chat=phone.snapshotChat(events);
+    reset(restore);phone.restoreChat(events,chat);
     if(['patrol','hunt'].includes(events.phase))pursuer.cooldown();
     saveCheckpoint();showLives(lives);startRecoveryFade();queueTutorial('lives');
    }else{
@@ -2575,7 +2584,7 @@ function runAction(act,node){
   const cameraMode=phone.open&&phone.app==='camera'&&!isPaused()&&!s.hidden;
   const turnTarget=Number(cameraMode);
   phoneTurn=reducedMotion.matches?turnTarget:phoneTurn+(turnTarget-phoneTurn)*Math.min(1,shotDelta*9);
-  phone.update(events,isSuspended()?0:shotDelta);enableSound.hidden=!sound.settings.muted&&!!sound.context&&(sound.paused||sound.context.state==='running');
+  phone.update(events,isSuspended()?0:shotDelta);persistPhoneChat();enableSound.hidden=!sound.settings.muted&&!!sound.context&&(sound.paused||sound.context.state==='running');
   const mirrorLit=torch||circuitPowered(bathCircuit);
   if(!isPaused()){
    if(noteHold>0)noteHold=Math.max(0,noteHold-dt);
