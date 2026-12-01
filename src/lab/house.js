@@ -1621,8 +1621,9 @@ function runAction(act,node){
   const giftAction=!throwing&&events.phase!=='hide'&&canOpenPortableGift(world,target);
   const canStore=throwing&&!canMount&&!!fridgePlacement(world,heldNoise,cameraOf(s));
   const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
-  const canPlaceSurface=throwing&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
-  const canPlaceFloor=throwing&&!canStore&&!canPlaceGlass&&!canPlaceSurface&&!!floorGlassPlacement(world,heldNoise,cameraOf(s));
+  const canPlaceSurface=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
+  const canPlaceFloor=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!canPlaceSurface&&!!floorGlassPlacement(world,heldNoise,cameraOf(s));
+  if(throwing){const label=canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':canPlaceFloor?'Dejar vaso':'Dejar objeto';const light=$('house-light');if(light.getAttribute('aria-label')!==label)light.setAttribute('aria-label',label);const small=light.querySelector('small');const short=canMount?'Colgar':canStore?'Guardar':canPlaceGlass||canPlaceSurface?'Colocar':'Dejar';if(small.textContent!==short)small.textContent=short;}
   const heldSwitch=throwing&&canUseFreePaw(heldNoise)&&['light-switch','power-switch'].includes(target?.kind)&&events.phase!=='hide';
   const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow&&events.phase!=='hide';
   let action=s.seated?'Levantarse':throwing?(heldSwitch?interactionLabel(target):heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?mountLabel:canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
@@ -1636,9 +1637,9 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?(canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceFloor?'Dejar vaso con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceFloor?'Dejar vaso con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.unreadCount?'Leer mensajes':phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    const messageHint=$('pad-message-hint'),unread=phone.unreadCount;
-   const showMessageHint=unread>0&&canUseHotbar()&&!notePresentation&&events.phase!=='hide';
+   const showMessageHint=unread>0&&canUseHotbar()&&!notePresentation&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide';
    messageHint.hidden=!showMessageHint;
    const messageLabel=unread+' '+(unread===1?'mensaje':'mensajes')+' de Amigos :)';
    if(messageHint.lastElementChild.textContent!==messageLabel)messageHint.lastElementChild.textContent=messageLabel;
@@ -1704,7 +1705,7 @@ function runAction(act,node){
    case 'power-switch':return target.power.on?'Cortar corriente':'Restablecer corriente';
    case 'rug':return target.aside?'Volver a cubrir':'Apartar tapete';
    case 'hatch':return target.open?'Cerrar trampilla':target.locked?'Abrir candado':'Abrir trampilla';
-   case 'curtain':return target.open?'Cerrar cortina':'Apartar cortina · mirar ventana';
+   case 'curtain':return target.open?'Cerrar cortina':'Apartar cortina';
    case 'tap':return target.on?'Cerrar llave':'Abrir llave';
    case 'cupboard':return target.open?'Cerrar mueble':'Abrir mueble';
    case 'safe':return mirrorSafe.opened?'Ver contenido':'Introducir código';
@@ -1795,7 +1796,7 @@ function runAction(act,node){
   if(pad.pressed[13]&&!$('lois-talk').hidden){runAction('lois:talk');return;}
   if(pad.pressed[1]){runAction('crouch');return;}
   if(pad.pressed[0]){runAction('hop');return;}
-  if(pad.pressed[15]&&phone.unreadCount&&canUseHotbar()&&!notePresentation&&!s.hidden&&!s.lying&&events.phase!=='hide'){
+  if(pad.pressed[15]&&phone.unreadCount&&canUseHotbar()&&!notePresentation&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide'){
    releaseMouse();equip('phone',false);phone.show('messages');resetInput();return;
   }
   if(pad.pressed[3]){runAction('flash');return;}
