@@ -59,9 +59,19 @@ export function placeGlassAtTap(world,prop,camera){
  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:0,pitch:0,yaw:0});return true;
 }
 function underTap(prop,tap){
- const o=tap.flow.origin,top=prop.y+prop.box.h*.5;
- return !prop.broken&&!prop.flight&&!prop.placementMotion&&!prop.concealed&&Math.abs(prop.box.roll||0)<.45&&Math.abs(prop.box.pitch||0)<.45&&
- Math.hypot(prop.x-o.x,prop.z-o.z)<prop.box.w*.55&&top<o.y+.012&&top>basin(tap)+.045;
+ if(prop.broken||prop.flight||prop.placementMotion||prop.concealed||prop.carryHidden)return false;
+ const o=tap.flow.origin,b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0;
+ const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+ // Same rotation order and inner rim dimensions as liquidGeometry.
+ const nx=-sr*cy-cr*sp*sy,ny=cr*cp,nz=-sr*sy+cr*sp*cy;
+ if(ny<.75)return false;
+ const rim=b.h*.448,dx=o.x-prop.x-rim*nx,dz=o.z-prop.z-rim*nz;
+ const top=prop.y+rim*ny-(nx*dx+nz*dz)/ny;
+ if(top>o.y+.012||top<basin(tap)+.045)return false;
+ const dy=top-prop.y-rim*ny;
+ const localX=dx*(cr*cy-sr*sp*sy)+dy*sr*cp+dz*(cr*sy+sr*sp*cy);
+ const localZ=dx*(-cp*sy)-dy*sp+dz*cp*cy;
+ return (localX/(b.w*.428))**2+(localZ/(b.d*.428))**2<=1;
 }
 function spill(prop,amount,world){
  if(amount<=0)return;
