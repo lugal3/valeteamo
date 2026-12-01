@@ -388,6 +388,16 @@ export class HouseSound {
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
+  if(kind==='curtain-slide'||kind==='window-board'){
+   if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
+   const cloth=kind==='curtain-slide',duration=cloth?.62:.17,at=ctx.currentTime;
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.setValueAtTime(cloth?920:240,at);filter.frequency.exponentialRampToValueAtTime(cloth?420:135,at+duration);filter.Q.value=cloth?.55:2.2;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(cloth?.6:.55)),at+(cloth?.09:.008));amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);
+   this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
+   source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   if(kind==='cat-lap'||kind==='water-spill'){
    if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
    const spill=kind==='water-spill',soft=spill&&/fabric|carpet|rug|velvet/.test(origin?.surface||''),duration=spill?.20:.075;
