@@ -41,7 +41,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   await shot('03-water');
   await aim('place','matcha-board');await action.getByText('Dejar taza con cuidado',{exact:true}).waitFor();await action.tap();
   await wait(id=>{const m=window.__rescueHouse.matcha();return !m.held&&!m.vessels.find(p=>p.id===id)?.placing;},cup);
-  await use('fridge');await use('noise-food-milk');await wait(()=>window.__rescueHouse.matcha().held==='noise-food-milk');
+  await use('fridge');
+  // Opening is settled before the next render tick exposes shelf contents.
+  await wait(()=>{const h=window.__rescueHouse;return h.environment().fridge>=.98&&h.noiseProps().some(p=>p.id==='noise-food-milk'&&p.interactable&&!p.concealed);});
+  await use('noise-food-milk');await wait(()=>window.__rescueHouse.matcha().held==='noise-food-milk');
   await aim('matcha-milk',cup);await action.getByText('Echar leche',{exact:true}).waitFor();await page.keyboard.press('e');
   await wait(id=>{const m=window.__rescueHouse.matcha();return !m.preparing&&m.vessels.find(p=>p.id===id)?.milk;},cup);await shot('04-milk');
   await page.keyboard.press('f');await wait(()=>!window.__rescueHouse.matcha().held);

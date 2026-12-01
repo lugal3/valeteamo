@@ -70,7 +70,14 @@ const {chromium}=require('playwright');
   await use('hide-trunk');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='trunk');
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
 
-  await use('television',false);await page.getByRole('button',{name:'Encender tele',exact:true}).tap({timeout:90000});
+  await use('television',false);
+  const tvButton=page.getByRole('button',{name:'Encender tele',exact:true});
+  await tvButton.waitFor({state:'visible'});
+  // Inject real touchscreen events, as in the sprint test below. Playwright's
+  // tap completion can stall behind the busy software WebGL compositor.
+  const tvRect=await tvButton.boundingBox();assert(tvRect&&tvRect.width>0&&tvRect.height>0,'Visible contextual TV control');
+  const tvTouch=await page.context().newCDPSession(page);
+  try{await tvTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tvRect.x+tvRect.width/2,y:tvRect.y+tvRect.height/2}]});await tvTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await tvTouch.detach();}
   await page.waitForFunction(()=>{const tv=window.__rescueHouse.amenities().television;return tv.on&&tv.duration===2&&tv.frame>1;});
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'tv-static');
   assert.equal(await page.locator('iframe').count(),0);
