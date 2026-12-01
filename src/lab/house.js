@@ -71,7 +71,7 @@ import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoise
 import {MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
-import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals} from './matcha-preparation.js';
+import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals,cancelPreparation} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundProfile,heldFaucetTarget,heldFaucetPose} from './kitchen-water.js';
 import {installPropContactShadows,advancePropContactShadows} from './prop-contact-shadows.js';
@@ -478,7 +478,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   louis=null;loisShotDirector=null;rcTrap={armed:false,closed:false};finalCutscene=null;
   mapReadOnly=false;mapPreview=null;mapReveal=false;emyMenuOpen=false;emyAbilities=createEmyAbilities();emyNameCue=createEmyNameCue();$('house-emy-name').hidden=true;heldNoise=null;propRelease=null;petAction=0;hopAge=HOP_COOLDOWN;hopCancelled=false;previousEquipment=null;lastHapticThreat=false;lastHapticPhase='';haptics.stop();clearMiniatureInput();
   $('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;$('house-emy-wave').hidden=true;
-  releaseMouse();events.reset();mirrorSafe.reset();hudMessages.reset();kittyLine=null;lastMatchaHint='';matchaPrep=null;hidePreparationVisuals(matchaVisuals);$('kitty-dialog').hidden=true;$('matcha-glint').hidden=true;phone.close();sound.setPhoneMusic(false);phone.musicPlaying=false;phone.hint='';phoneTurn=0;encounterCheckpoint=null;danger.hidden=true;
+  releaseMouse();events.reset();mirrorSafe.reset();hudMessages.reset();kittyLine=null;lastMatchaHint='';cancelPreparation(matchaPrep);matchaPrep=null;hidePreparationVisuals(matchaVisuals);$('kitty-dialog').hidden=true;$('matcha-glint').hidden=true;phone.close();sound.setPhoneMusic(false);phone.musicPlaying=false;phone.hint='';phoneTurn=0;encounterCheckpoint=null;danger.hidden=true;
    root.querySelector('[data-act=emotes]').setAttribute('aria-expanded','false');
   batterySwap=null;equipmentBeforeNote='empty';
   animator.reset();sound.stopEmote();floorSounds.reset();if(phone.editing)void phone.layoutAction('done');$('house-emotes').hidden=true;cinematic=null;emyShot=null;poseTransition=null;paused=false;lastInteraction=-Infinity;lastInteractionTarget=null;handAction=0;clickAction=0;switchAction=0;switchTarget=null;noteLift=0;noteHold=0;capturePhoto=false;
@@ -760,7 +760,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function currentHeldAction(target,cam=cameraOf(s)){
  const prop=heldNoise;if(!prop)return null;
  if(matchaPrep)return {kind:'matcha-busy',label:matchaPrep.kind==='matcha-scoop'?'Añadiendo matcha…':'Echando leche…'};
- if(prop.drinking)return {kind:'matcha-busy',label:'Bebiendo…'};
+ if(prop.drinking||prop.drinkLower>0)return {kind:'matcha-busy',label:'Bebiendo…'};
  if(events.phase!=='hide'&&prop.portableFrame&&target?.id===MATCHA_NOTE_ID&&!target.taken&&!target.concealed&&target.interactable)return {kind:'matcha-note',target,label:'Leer receta secreta'};
   const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
  const boardAssist=hasRecipe(s)&&isDrinkVessel(prop),at=surfacePlacement(world,prop,cam,boardAssist),board=world.boxes.find(b=>b.id==='matcha-board-counter');
@@ -1454,7 +1454,7 @@ function runAction(act,node){
     return;
    }
    if(act.startsWith('noise:')){
-   if(matchaPrep||heldNoise?.drinking||!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
+   if(matchaPrep||heldNoise?.drinking||heldNoise?.drinkLower>0||!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    if(switchAction>0){switchAction=0;switchTarget=null;handAction=0;}
    if(petAction>0)petAction=0;
    const prop=heldNoise;
@@ -1686,7 +1686,7 @@ function runAction(act,node){
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
-  const canInteract=showAction&&!poseTransition&&matchaPunch<=0&&!matchaPrep&&!heldNoise?.drinking&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
+  const canInteract=showAction&&!poseTransition&&matchaPunch<=0&&!matchaPrep&&!heldNoise?.drinking&&!(heldNoise?.drinkLower>0)&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -1876,7 +1876,7 @@ function runAction(act,node){
    releaseMouse();equip('phone',false);phone.show('messages');resetInput();return;
   }
   if(pad.pressed[3]){runAction('flash');return;}
-  if(heldNoise&&pad.pressed[7]&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='pad';}
+  if(heldNoise&&!matchaPrep&&!heldNoise.drinking&&!heldNoise.drinkLower&&pad.pressed[7]&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='pad';}
   if(throwChargeStart!==null&&throwChargeSource==='pad'){
    if(!heldNoise){throwChargeStart=null;throwChargeSource=null;throwPower=1;}
    else if(!pad.buttons?.[7]){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;throwChargeSource=null;runAction('noise:throw');throwPower=1;return;}
@@ -2051,7 +2051,7 @@ function runAction(act,node){
  }
  function beginMatchaCounter(){
   if(matchaPower.remaining<=0||!pursuer.beginMatchaKnockout(s))return false;
-  matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();resetDrinkGesture(heldNoise);switchAction=0;switchTarget=null;
+  cancelPreparation(matchaPrep);matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();resetDrinkGesture(heldNoise);switchAction=0;switchTarget=null;
   phone.close();
   if(rc?.mode==='driving'&&stopRC(rc)){equipment='rc';equipmentAge=0;phone.equip('rc');}
   resetInput();matchaPunch=MATCHA_PUNCH_SECONDS;handAction=1;
@@ -2427,7 +2427,8 @@ function runAction(act,node){
    if(heldNoise){
     const prop=heldNoise,cam=cameraOf(s),allowed=canLook()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide'&&throwChargeStart===null;
     prop.floor=s.y;
-    const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
+    const drinking=prop.drinking||prop.drinkLower>0;
+    const tap=allowed&&!matchaPrep&&!drinking&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
     const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
     if(sip?.started){lookTarget.pitch=0;say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
      if(sip?.gulp)play('matcha-sip',null,.38);
@@ -2443,7 +2444,7 @@ function runAction(act,node){
      const a=matchaPrep,progress=advancePreparation(a,shotDelta),paw=samplePreparationVisuals(matchaVisuals,a,cameraOf(s),reducedMotion.matches);
      if(paw){switchAction=.7;switchTarget=paw;}
       for(const cue of progress.cues||[])play(cue,a.target,.45);
-     if(progress.done){matchaPrep=null;hidePreparationVisuals(matchaVisuals);switchAction=0;switchTarget=null;
+     if(progress.done){cancelPreparation(a);matchaPrep=null;hidePreparationVisuals(matchaVisuals);switchAction=0;switchTarget=null;
       if(progress.success){say(a.kind==='matcha-scoop'?'Kitty: '+scoopsOf(a.held)+'/3 cucharadas.':'Kitty: ¡Ya está! Ahora a probarlo.');play('cloth',a.target,.25);saveCheckpoint();}
        else if(a.kind==='matcha-milk'&&a.target.matchaMilkFraction>0){say('Kitty: Me falta un poco de leche.');saveCheckpoint();}
      }
@@ -3127,7 +3128,7 @@ function runAction(act,node){
  },{signal});
  const chargeButton=$('lab-charge-throw');
  chargeButton.addEventListener('pointerdown',e=>{
-  if(!heldNoise||!canLook()||chargePointer!==null||throwChargeStart!==null||e.button!==0)return;
+  if(!heldNoise||heldNoise.drinking||heldNoise.drinkLower>0||!canLook()||chargePointer!==null||throwChargeStart!==null||e.button!==0)return;
   e.preventDefault();e.stopPropagation();chargePointer=e.pointerId;
   capture(chargeButton,e.pointerId);throwChargeStart=performance.now();throwChargeSource='touch';
  },{signal});
@@ -3207,7 +3208,7 @@ function runAction(act,node){
    if($('lab-camera-settings').open){$('lab-camera-settings').open=false;resetInput();return;}
    if(modal){if(intro||contextLost)return;paused=false;modalClose();}else togglePause();return;
   }
-  if(e.key.toLowerCase()==='g'&&heldNoise&&!e.repeat&&canLook()&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
+  if(e.key.toLowerCase()==='g'&&heldNoise&&!heldNoise.drinking&&!heldNoise.drinkLower&&!e.repeat&&canLook()&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
    if(!e.repeat&&(e.key==='k'||e.key==='K'))runAction('noise:kick');
   if(!e.repeat&&(e.key==='e'||e.key==='E'))runAction('interact');
   if(e.key==='f'||e.key==='F')runAction('flash');
