@@ -28,11 +28,14 @@ function decorateFood(prop,id){
  const add=(...args)=>parts.push(foodPart(prop,...args));
  const upright=(profile)=>{p.shape='upright-lathe';p.profile=profile;};
  if(id==='apple'||id==='pear'){
-  upright(id==='pear'?[[-.5,0],[-.46,.48],[-.24,.96],[.02,1],[.22,.72],[.43,.38],[.5,.18],[.5,0]]:[[-.5,0],[-.46,.55],[-.27,.91],[.04,1],[.32,.94],[.48,.57],[.43,.24],[.43,0]]);
-  add('stem',[0,.054,0],[.016,.026,.014],'rounded-box',[.36,.23,.17],{mat:'stem'});
-  add('leaf',[.020,.059,0],[.044,.010,.025],'round',[.23,.54,.29],{mat:'foliage'});
+  // Close the top with a gently recessed crown rather than a reversed
+  // profile segment; scale accessories to each actual fruit.
+  upright(id==='pear'?[[-.5,0],[-.46,.48],[-.24,.96],[.02,1],[.22,.72],[.43,.38],[.5,.18],[.5,0]]:[[-.5,0],[-.46,.55],[-.27,.91],[.04,1],[.32,.94],[.48,.57],[.49,.24],[.49,0]]);
+  const top=p.h*(id==='pear'?.5:.49),stemH=p.h*.24;
+  add('stem',[0,top+stemH*.35,0],[p.w*.14,stemH,p.d*.12],'rounded-box',[.36,.23,.17],{mat:'stem'});
+  add('leaf',[p.w*.17,top+stemH*.55,0],[p.w*.38,p.h*.09,p.d*.22],'round',[.23,.54,.29],{mat:'foliage'});
  }else if(id==='orange'){
-  add('calyx',[0,.055,0],[.023,.008,.023],'round',[.34,.46,.24]);
+  add('calyx',[0,p.h*.49,0],[p.w*.20,p.h*.07,p.d*.20],'round',[.34,.46,.24]);
  }else if(id==='bottle'){
   p.surface='paint';
   upright([[-.5,0],[-.5,.85],[-.44,1],[.17,1],[.35,.45],[.45,.42],[.5,.42],[.5,0]]);
