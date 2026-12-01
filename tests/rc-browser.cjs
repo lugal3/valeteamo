@@ -193,21 +193,19 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   await page.evaluate(()=>window.__rescueHouse.placeRC({x:8.55,y:-3.55,z:12.4,yaw:0}));
   await page.locator('[data-act="rc:noise"]').click();
   await page.waitForFunction(()=>window.__rescueHouse.rc().pursuer.mode==='rc-chase',null,{timeout:15000});
-  // The toy emits a short beep, not an infinite signal. Keep calling it every few
-  // seconds while the pursuer follows the full physical path and opens real doors.
-  let descended=false;
-  for(let attempt=0;attempt<18;attempt++){
-   const state=await rc();
+  // Maintain the real lure using simulation time rather than a fixed count
+  // of wall-clock waits (software WebGL may render below 7 FPS).
+  // A bounded game-time budget still fails a genuinely stuck pursuer.
+  const began=(await story()).pursuer.age,deadline=Date.now()+480000;
+  let descended=false,lastLog=-Infinity;
+  while(Date.now()<deadline){
+   const state=await rc(),enemy=(await story()).pursuer;
    if(state.pursuer.y<-.55&&state.pursuer.z>4.35){descended=true;break;}
-   assert.equal(state.mode,'driving','RC must remain controllable while luring the pursuer: '+JSON.stringify(state));
-   if(attempt)await page.locator('[data-act="rc:noise"]').click({timeout:3500});
-   try{
-    await page.waitForFunction(()=>{
-     const r=window.__rescueHouse.rc();
-     return r.pursuer.y<-.55&&r.pursuer.z>4.35;
-    },null,{timeout:4400});
-    descended=true;break;
-   }catch(error){if(error.name!=='TimeoutError')throw error;}
+   assert.equal(state.mode,'driving','RC must remain controllable while luring: '+JSON.stringify(state));
+   assert(enemy.age-began<55,'Pursuer exceeded simulation-time budget: '+JSON.stringify(enemy));
+   if(enemy.age-lastLog>=5){console.log('RC lure progress',JSON.stringify({age:enemy.age-began,x:enemy.x,y:enemy.y,z:enemy.z,mode:enemy.mode}));lastLog=enemy.age;}
+   if(state.noise<3)await page.locator('[data-act="rc:noise"]').click({timeout:15000});
+   await new Promise(resolve=>setTimeout(resolve,500));
   }
   assert(descended,'Pursuer must physically enter the basement');
   await page.locator('[data-act="rc:trap"]').click();
