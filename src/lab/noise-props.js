@@ -109,6 +109,9 @@ export function fridgePlacement(world,prop,camera){
  for(const slot of FRIDGE_SLOTS){
   if(prop.box.h>slot.clearance-.025||(world.noiseProps||[]).some(p=>{
    if(p===prop||p.broken||p.held)return false;
+   // A flying object may need its last stable slot if a checkpoint is
+   // captured before landing. Do not reserve it after the flight ends.
+   if(p.flight&&p.environmentRest?.fridgeSlot===slot.id)return true;
    const at=p.placementMotion?.to||p;
    return p.fridgeSlot===slot.id||
     Math.abs(at.x-slot.x)<(p.box.w+prop.box.w)/2+.015&&
@@ -340,6 +343,28 @@ export function kickNoiseProp(prop,camera){
  prop.flight={vx:Math.sin(camera.yaw)*speed,vy:.65,vz:Math.cos(camera.yaw)*speed,ttl:1.4,throwing:true,impacts:0};
  return true;
 }
+// Rare recovery only: a stuck projectile searches for a real, clear floor
+// on its current level. Never recreate a broken prop or send it through a wall.
+export function recoverNoiseProp(world,prop){
+ if(!prop.flight||prop.broken)return false;
+ const home=prop.environmentRest;
+ const yaw=Number.isFinite(prop.box.yaw)?prop.box.yaw:0,pitch=prop.portableFrame?-Math.PI/2:0;
+ const half=prop.portableFrame?prop.box.d/2:prop.box.h/2;
+ const centers=[prop,home].filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z));
+ for(const center of centers)for(const radius of [0,.18,.35,.60,.9,1.3])for(let i=0;i<(radius?12:1);i++){
+  const a=i*Math.PI/6,x=center.x+Math.cos(a)*radius,z=center.z+Math.sin(a)*radius;
+  const floor=groundHeight(x,z,center.floor??prop.floor,world.hatch?.amount>.92);
+  if(!Number.isFinite(floor)||Math.abs(floor-(center.floor??prop.floor))>.35)continue;
+  const overlay=floorOverlay({x,y:floor,z},world),top=Math.max(floor,overlay?overlay.y+overlay.h/2:floor);
+  if(top-floor>.04)continue;
+  const pose={x,y:top+Math.max(.005,half)+.008,z,yaw,roll:0,pitch};
+  if(propPoseBlocked(world.boxes,prop,pose)||placementOccupied(world,prop,pose))continue;
+  if(radius&&lineBlocked(world.boxes,{x:center.x,y:floor+.15,z:center.z},{x,y:floor+.15,z}))continue;
+  Object.assign(prop,{x,y:pose.y,z,floor,flight:null,interactable:true,carryLag:null,carefulWater:false});
+  Object.assign(prop.box,pose);syncFoodParts(prop);return true;
+ }
+ return false;
+}
 export function stepNoiseProps(props,dt,world,pursuer,emy){
  const cues=[],open=fridgeOpen(world),door=fridgeDoor(world);
  world.noiseStunCooldown=Math.max(0,(world.noiseStunCooldown||0)-Math.max(0,dt));
@@ -360,11 +385,14 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   }
   syncFoodParts(prop);
   if(!prop.flight)continue;
-  const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.impacts??=0;f.ttl-=step;
+  const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.impacts??=0;f.ttl-=step;f.age=(f.age||0)+step;
+  if(f.age>=6&&(f.recoveryAt??0)<=f.age){f.recoveryAt=f.age+.5;if(recoverNoiseProp(world,prop))continue;}
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
   const {radius,half}=propExtent(prop),next={x:prop.x,y:prop.y,z:prop.z};
   const wallHit=sweepProp(world.boxes,prev,next,radius,half,true);
+  f.overlaps=wallHit?.penetration?(f.overlaps||0)+1:0;
+  if(f.overlaps>=8&&recoverNoiseProp(world,prop))continue;
   const enemyHit=f.throwing&&pursuer?.active&&!f.hitActor?sweepActor(prev,next,pursuer,radius,half):null;
   const catHit=emy&&!emy.hidden&&!emy.dodge&&!f.dodged?sweepActor(prev,next,emy,radius+.10,half,{width:.65,bottom:0,height:.65}):null;
   let hitEnemy=!!enemyHit&&(!wallHit||enemyHit.t<wallHit.t);
