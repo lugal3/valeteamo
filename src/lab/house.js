@@ -2260,6 +2260,7 @@ function runAction(act,node){
      }
     }
     if(signal==='matcha-hit'){play('matcha-punch',pursuer,1);caption('¡PUM!');haptics.pulse('puzzle');}
+     if(signal==='matcha-wall'){play('matcha-thud',pursuer,1);caption('¡PLOF!');haptics.pulse('puzzle');}
      if(signal==='matcha-ground'){play('matcha-thud',pursuer,.85);caption('El secuestrador quedó fuera de combate');}
      if(signal==='matcha-snore')play('matcha-snore',{x:pursuer.x+Math.sin(pursuer.matchaFallYaw)*.8,y:pursuer.y+.35,z:pursuer.z+Math.cos(pursuer.matchaFallYaw)*.8},.65);
      if(signal==='matcha-stir')play('cloth',pursuer,.48);
