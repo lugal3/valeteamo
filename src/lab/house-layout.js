@@ -306,6 +306,12 @@ export function buildHouse(spawn='ground'){
  add('tap-lever',10.13,1.065,.214,.105,.027,.028,'torchmetal',false);
  obj('kitchen-tap','tap','Llave de la cocina',10.05,1.15,.447,{on:false,flowOrigin:{x:10.05,y:1.189,z:.447},basinY:.905});
  installKitchenBar(add,obj);
+ // Matcha station, using the existing static counter and normal prop batch.
+ add('matcha-board-counter',11.83,.979,.60,.39,.025,.30,'wood',true,{color:[.66,.43,.25],surface:'wood'});
+ add('matcha-tin-body',11.29,1.043,.42,.14,.16,.14,'cream',false,{shape:'upright-cylinder',segments:16,color:[.36,.53,.23]});
+ add('matcha-tin-lid',11.29,1.13,.42,.15,.025,.15,'cream',false,{shape:'upright-cylinder',segments:16,color:[.24,.37,.15]});
+ add('matcha-tin-label',11.29,1.042,.495,.101,.075,.009,'paper',false,{color:[.85,.88,.62]});
+ obj('matcha-tin','inspect','Matcha en polvo',11.29,1.055,.42,{interactable:false,text:'Matcha en polvo.'});
  decorateKitchen(add);
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
  const rug=[add('hatch-rug',8.55,.120,rugZ,1.48,.030,1.81,'carpet',false,{dynamic:true,color:[.62,.17,.30]})];

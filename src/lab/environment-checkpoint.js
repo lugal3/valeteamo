@@ -7,7 +7,7 @@ const stable=p=>!p.held&&!p.flight&&!p.mountMotion&&!p.holidayMotion&&!p.placeme
 function snapshot(p,pose=p.box){
  return {id:p.id,x:pose.x,y:pose.y,z:pose.z,floor:p.floor,yaw:pose.yaw||0,roll:pose.roll||0,pitch:pose.pitch||0,
   broken:!!p.broken,fridgeSlot:p.fridgeSlot||null,hung:!!p.hung,mounted:!!p.mounted,
-  frameSecretOf:p.frameSecretOf||null,carefulWater:!!p.carefulWater,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),
+  frameSecretOf:p.frameSecretOf||null,carefulWater:!!p.carefulWater,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),matchaScoops:Math.max(0,Math.min(3,Math.floor(p.matchaScoops||0))),matchaMilk:p.matchaMilk===true,
   shards:p.broken?(p.shards||[]).map(({box,active})=>!active&&validPosition(box)?({x:box.x,y:box.y,z:box.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0}):null):undefined};
 }
 export function rememberEnvironmentalProps(props){
@@ -18,10 +18,10 @@ export function rememberEnvironmentalProps(props){
   if(p.mountMotion&&validPosition(p.frameHome)){p.environmentRest={...snapshot(p,p.frameHome),hung:true,roll:0,pitch:0};continue;}
   if(p.holidayMotion&&validPosition(p.holidayMount)){p.environmentRest={...snapshot(p,p.holidayMount),mounted:true,roll:0,pitch:0};continue;}
   if(stable(p)&&validPosition(p))p.environmentRest=snapshot(p,{...p.box,x:p.x,y:p.y,z:p.z});
-  else if(p.form==='glass'&&(p.held||p.flight)&&p.environmentRest){
+  else if(['glass','cup'].includes(p.form)&&(p.held||p.flight)&&p.environmentRest){
    // Return the vessel to its last support, with the water still inside it at save time.
    const waterAmount=finite(p.waterAmount)?Math.max(0,Math.min(1,p.waterAmount)):0;
-   p.environmentRest={...p.environmentRest,waterAmount};
+   p.environmentRest={...p.environmentRest,waterAmount,matchaScoops:Math.max(0,Math.min(3,Math.floor(p.matchaScoops||0))),matchaMilk:p.matchaMilk===true};
   }
  }
 }
@@ -51,7 +51,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
-  if(p.form==='glass'){p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;p.overflowLoss=0;for(const puddle of p.spillPool||[p.spillVisual])if(puddle){puddle.box.y=-100;puddle.life=0;puddle.volume=0;}p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
+  if(['glass','cup'].includes(p.form)){p.drinking=false;p.drinkLook=0;p.matchaScoops=broken?0:Math.max(0,Math.min(3,Math.floor(Number(record.matchaScoops)||0)));p.matchaMilk=!broken&&record.matchaMilk===true;p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;p.overflowLoss=0;for(const puddle of p.spillPool||[p.spillVisual])if(puddle){puddle.box.y=-100;puddle.life=0;puddle.volume=0;}p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
   for(const [i,shard] of (p.shards||[]).entries()){
    const q=broken&&Array.isArray(record.shards)?record.shards[i]:null;shard.active=false;
    // Keep indices stable; airborne debris is transient and must not freeze in midair.

@@ -1,10 +1,12 @@
+import {matchaWaterLimit,scoopsOf} from './matcha-recipe.js';
 // Contextual held-object actions shared by HUD, keyboard, touch and controller.
-export function resolveHeldAction({prop,target,freePaw=false,allowed=true,tap=null,mount=false,store=false,surface=false,floor=false}){
+export function resolveHeldAction({prop,target,freePaw=false,allowed=true,tap=null,mount=false,store=false,surface=false,floor=false,board=false}){
  if(!prop)return null;
  if(allowed&&freePaw&&['light-switch','power-switch'].includes(target?.kind))return {kind:'switch',target};
- if(allowed&&tap)return {kind:'tap',target:tap,label:!tap.on?'Abrir grifo':prop.waterAmount>=.995?'Cerrar grifo':'Llenar '+(prop.form==='cup'?'taza':'vaso')};
+ if(allowed&&tap)return {kind:'tap',target:tap,label:scoopsOf(prop)>0&&!prop.matchaMilk&&prop.waterAmount<matchaWaterLimit(prop)-.005?'Añadir agua':!tap.on?'Abrir grifo':prop.waterAmount>=matchaWaterLimit(prop)-.005?'Cerrar grifo':'Llenar '+(prop.form==='cup'?'taza':'vaso')};
  if(mount)return {kind:'place',label:prop.portableFrame?'Colgar cuadro':prop.holidayMount?.kind==='gift'?'Guardar regalo':'Colgar adorno'};
  if(store)return {kind:'place',label:'Guardar objeto'};
+ if(board)return {kind:'place',label:'Dejar taza con cuidado'};
  if(surface)return {kind:'place',label:'Colocar '+(prop.form==='cup'?'taza':prop.form==='glass'?'vaso':'objeto')};
  if(floor)return {kind:'place',label:'Dejar vaso con cuidado'};
  if(prop.portableFrame)return {kind:'examine',label:'Examinar cuadro'};

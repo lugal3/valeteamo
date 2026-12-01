@@ -14,7 +14,8 @@ const SPECS=[
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.04,0,'cup'],
  ['cup-reading','Taza',1.72,4.13,8.11,3.15,'cup'],
- ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
+ ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal'],
+ ['cup-kitchen','Taza',11.83,1.052,.60,0,'cup']
 ];
 // Fixed shelf slots have enough clearance for upright kitchen objects.
 const FRIDGE_SLOTS=[.0665,.5315,.884].flatMap((surface,row)=>
@@ -240,7 +241,7 @@ export function installNoiseProps(world){
  const props=[];
  for(const [id,label,x,oldY,z,floor,form] of SPECS){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
-  const supportId=id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
+  const supportId=id==='cup-kitchen'?'matcha-board-counter':id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
   const support=world.boxes.find(b=>b.id===supportId);
   const runner=id.endsWith('-living')?world.boxes.find(b=>b.id==='table-runner'):null;
   const base=runner&&Math.abs(x-runner.x)+size[0]/2<=runner.w/2&&Math.abs(z-runner.z)+size[2]/2<=runner.d/2?runner:support;
