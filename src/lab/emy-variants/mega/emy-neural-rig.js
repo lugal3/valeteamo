@@ -54,7 +54,15 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
    knee:emyRetarget(leg.knee,rest.knee,bind.knee),
    paw:emyRetarget(leg.paw,rest.paw,bind.paw),
   };
-  if(key.startsWith('hind')&&(pose.sit||pose.sleep)){
+  if(pose.sleep){
+   // Fold around the actual short, staggered Mega bind rather than moving
+   // the old long-legged skeleton through the chest and across opposite paws.
+   const front=key.startsWith('front'),{hip,knee,paw}=posed;
+   hip[0]=bind.hip[0]*.92;hip[1]=front?.158:.137;hip[2]=bind.hip[2]+(front?-.015:.018);
+   paw[0]=bind.paw[0]*.92;paw[1]=bind.paw[1];paw[2]=hip[2]+(front?.070:.045);
+   knee[0]=(hip[0]+paw[0])*.5;knee[1]=.080;knee[2]=(hip[2]+paw[2])*.5+(front?-.065:.065);
+  }
+  if(key.startsWith('hind')&&pose.sit&&!pose.sleep){
    // The sculpt already has staggered hind feet. Fold each paw beneath
    // its own hip and keep the hock-to-pad length of the source animal.
    const {hip,knee,paw}=posed;
@@ -70,7 +78,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
  if(pose.sleep){
   // Keep the ruff resting in front of the folded forelegs in the curled pose.
-  head[2]+=.022;head[1]+=.016;
+  head[2]+=.018;head[1]+=.020;
  }
  // Copy the authored paw-to-mouth relationship when Emy licks her paw.
  // The generic stance offset would carry the staggered front paw past it.

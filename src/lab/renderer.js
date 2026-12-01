@@ -1,4 +1,5 @@
 import {PostprocessingController} from './postprocessing/controller.js';
+import {MEGA_LAB_DEFAULT,MEGA_MODES} from './mega-lab.js';
 import {interactionOutlineMatcher} from './interaction-outline.js';
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
 import {createEmyCoatTexture} from './emy-texture.js';
@@ -416,13 +417,13 @@ export class HouseRenderer {
   const gl=canvas.getContext('webgl',{alpha:false,stencil:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)throw Error('El navegador no permite WebGL. Activa aceleración gráfica o prueba otro navegador.');
   // Opt-in device diagnosis: never changes saved effects or the default game.
-  this.megaDiagMode=0;this.megaLab=null;this.megaActive=false;this.megaPostActive=false;
+  this.megaDiagMode=MEGA_LAB_DEFAULT.mode;this.megaLab=null;this.megaActive=false;this.megaPostActive=false;
   if(new URLSearchParams(window.location.search).get('megaDiag')==='1'){
    const panel=this.megaDiagPanel=document.createElement('button');
    panel.type='button';panel.style.cssText='position:fixed;left:8px;top:8px;z-index:99999;max-width:90vw;padding:8px;background:#161616;color:white;border:1px solid #ddd;border-radius:6px;font:12px monospace;text-align:left;touch-action:none';
    panel.textContent='Mega diagnóstico: normal';
    for(const type of ['pointerdown','pointerup','touchstart','touchend'])panel.addEventListener(type,e=>e.stopPropagation());
-   panel.addEventListener('click',e=>{e.stopPropagation();this.megaDiagMode=(this.megaDiagMode+1)%6;});
+   panel.addEventListener('click',e=>{e.stopPropagation();this.megaDiagMode=((this.megaLab?.mode??this.megaDiagMode)+1)%MEGA_MODES.length;this.setMegaLab({...MEGA_LAB_DEFAULT,...this.megaLab,mode:this.megaDiagMode});});
    document.body.append(panel);
   }
   this.gl=gl;this.postprocessing=new PostprocessingController(gl);this.programs={medium:program(gl),low:program(gl,true)};this.program=this.programs[quality==='low'?'low':'medium'];this.texture=createAtlas(gl);this.disposeArtwork=loadPosterTiles(gl,this.texture);this.materialQuality=quality;this.materialTextures=createMaterials(gl,quality);this.loisFaceTexture=createLoisFaceTexture(gl,quality);
@@ -1150,7 +1151,7 @@ export class HouseRenderer {
   this.updatePursuerShadow(motion.pursuer,time,motion.reduced);
   this.updateShadows(camera,flash,light,{right,up,forward});
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
-  const lab=this.megaActive?this.megaLab:null,mode=this.megaActive?(lab?.mode??this.megaDiagMode):0;
+  const lab=this.megaActive?(this.megaLab??MEGA_LAB_DEFAULT):null,mode=lab?.mode??0;
   this.emyCoatTexture.setFilter(lab?.filter??0);
   const oldOriginal=this.postprocessing.temporaryOriginal;
   if(mode>0)this.postprocessing.temporaryOriginal=true;
@@ -1166,9 +1167,9 @@ export class HouseRenderer {
   gl.uniform1i(this.uniform.uEmyCoat,7);
   gl.uniform1f(this.uniform.uMegaDiag,mode);gl.uniform4f(this.uniform.uMegaTune,lab?.exposure??1,lab?.flash??.65,lab?.lamp??.45,lab?.sheen??1);
   if(this.megaDiagPanel){
-   const coat=this.emyCoatTexture,names=['Normal','Normal sin post','RGB puro','Mate','Mate sin recibir sombra','Normal sin recibir sombra'];
+   const coat=this.emyCoatTexture,names=MEGA_MODES;
    const actual=coat.uploaded,atlas=actual?.url?.split('/').pop()??'sin atlas';
-   const info=names[this.megaDiagMode]+' | '+(coat.failed?'ERROR '+(coat.error??''):coat.ready?'GPU OK':'cargando')+' | '+atlas+' '+(actual?actual.width+'x'+actual.height:'')+' | '+this.canvas.width+'x'+this.canvas.height+' '+quality+' | post '+(processing?'ON':'OFF');
+   const info=names[mode]+' | '+(coat.failed?'ERROR '+(coat.error??''):coat.ready?'GPU OK':'cargando')+' | '+atlas+' '+(actual?actual.width+'x'+actual.height:'')+' | '+this.canvas.width+'x'+this.canvas.height+' '+quality+' | post '+(processing?'ON':'OFF');
    if(this.megaDiagPanel.textContent!==info)this.megaDiagPanel.textContent=info;
   }
   this.updateTelevision(motion.television);

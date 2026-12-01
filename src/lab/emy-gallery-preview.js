@@ -1,4 +1,5 @@
 import {megaEmiPigment} from './emy-variants/mega/material.js';
+import {MEGA_LAB_DEFAULT} from './mega-lab.js';
 import {geometry} from './renderer.js';
 import {installEmyModel,poseEmy} from './emy-cat.js';
 import {loadEmyVariant} from './emy-model-selector.js';
@@ -19,11 +20,11 @@ vec3 rotate(vec3 v){float a=orbit.x,b=orbit.y;v=vec3(cos(a)*v.x+sin(a)*v.z,v.y,-
 void main(){vec3 q=rotate(p-center)*fit;gl_Position=vec4(q.xy*scale,-q.z*.25,1.);C=c;N=rotate(n);UV=uv;A=art;}`;
 const fragment=`precision mediump float;varying vec3 C,N;varying vec2 UV;varying float A;uniform sampler2D coat;uniform float megaMode,megaExposure;
 ${megaEmiPigment}
-void main(){vec3 col=C;if(A>19.5&&A<20.1){vec3 t=texture2D(coat,UV).rgb;col*=mix(vec3(dot(t,vec3(.30,.59,.11))),t,.18);}else if(A>20.4&&A<20.5){vec4 t=texture2D(coat,UV);if(megaMode>1.5&&megaMode<2.5){gl_FragColor=vec4(t.rgb,1.);return;}if(megaMode>5.5&&megaMode<6.5){gl_FragColor=vec4(normalize(N)*.5+.5,1.);return;}if(megaMode>6.5){gl_FragColor=vec4(UV,0.,1.);return;}col=megaMode>2.5&&megaMode<4.5?vec3(.72):megaAlbedo(t,C,megaEye(t,C));}else if(A>20.1&&A<20.5){col=texture2D(coat,UV).rgb;}else if(A>20.5&&A<21.5){float r=length((UV-.5)*2.);col=mix(vec3(.05),C,smoothstep(.12,.25,r));}
+void main(){vec3 col=C;if(A>19.5&&A<20.1){vec3 t=texture2D(coat,UV).rgb;col*=mix(vec3(dot(t,vec3(.30,.59,.11))),t,.18);}else if(A>20.4&&A<20.5){vec4 t=texture2D(coat,UV);if(megaMode>1.5&&megaMode<2.5){gl_FragColor=vec4(t.rgb,1.);return;}if(megaMode>5.5&&megaMode<6.5){gl_FragColor=vec4(normalize(N)*.5+.5,1.);return;}if(megaMode>7.5){gl_FragColor=vec4(megaApprovedRGB(t,C),1.);return;}if(megaMode>6.5){gl_FragColor=vec4(UV,0.,1.);return;}col=megaMode>2.5&&megaMode<4.5?vec3(.72):megaAlbedo(t,C,megaEye(t,C));}else if(A>20.1&&A<20.5){col=texture2D(coat,UV).rgb;}else if(A>20.5&&A<21.5){float r=length((UV-.5)*2.);col=mix(vec3(.05),C,smoothstep(.12,.25,r));}
 float light=.65+.55*max(0.,dot(normalize(N),normalize(vec3(-.4,.8,.7))));if(A>20.4&&A<20.5)light*=megaExposure;gl_FragColor=vec4(clamp(col*light,0.,1.),1.);}`;
 export class EmyPreview{
  constructor(canvas,onStatus){
-  this.canvas=canvas;this.onStatus=onStatus;this.megaLab={mode:0,filter:0,exposure:1};this.generation=0;this.yaw=.65;this.pitch=-.12;this.zoom=1;this.points=new Map();
+  this.canvas=canvas;this.onStatus=onStatus;this.megaLab={...MEGA_LAB_DEFAULT};this.generation=0;this.yaw=.65;this.pitch=-.12;this.zoom=1;this.points=new Map();
   const gl=this.gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false});if(!gl)throw Error('WebGL no disponible');
   const shader=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e);}return s;};
   const vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment),program=this.program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));

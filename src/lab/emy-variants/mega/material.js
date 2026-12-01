@@ -9,6 +9,15 @@ vec3 megaAlbedo(vec4 coat,vec3 channels,float eye){
  float seam=1.0-smoothstep(.02,.18,abs(channels.g));
  vec3 lidColor=mix(vec3(.514,.459,.431),vec3(.710,.647,.608),Y);
  return mix(coat.rgb,lidColor,eye*lid)*(1.0-.10*seam*eye);
+}
+// Approved unlit atlas appearance, with only the actual moving lid overlaid.
+// No fur recolouring or room light multiplier; open eye pigments remain intact.
+vec3 megaApprovedRGB(vec4 coat,vec3 channels){
+ float eye=megaEye(coat,channels);
+ float lid=eye*smoothstep(-.08,.09,channels.g);
+ float Y=dot(coat.rgb,vec3(.299,.587,.114));
+ vec3 lidColor=mix(vec3(.514,.459,.431),vec3(.710,.647,.608),Y);
+ return mix(coat.rgb,lidColor,lid);
 }`;
 // Art 20.45 is emitted only by Mega Emi. All light terms use room coordinates.
 export const megaEmiMaterial=`
@@ -16,6 +25,7 @@ export const megaEmiMaterial=`
   vec4 coat=texture2D(uEmyCoat,vUV);
   if(uMegaDiag>1.5&&uMegaDiag<2.5){gl_FragColor=vec4(coat.rgb,1.0);return;}
   if(uMegaDiag>5.5&&uMegaDiag<6.5){gl_FragColor=vec4(normalize(vNormal)*.5+.5,1.0);return;}
+  if(uMegaDiag>7.5){gl_FragColor=vec4(megaApprovedRGB(coat,vColor),1.0);return;}
   if(uMegaDiag>6.5){gl_FragColor=vec4(vUV,0.0,1.0);return;}
   bool diagnosticMate=uMegaDiag>2.5&&uMegaDiag<4.5;
   float eye=diagnosticMate?0.0:megaEye(coat,vColor);

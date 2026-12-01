@@ -3,7 +3,8 @@ export {prepareMegaMesh} from './mesh.js';
 import {blendFrame} from './joints.js';
 import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget} from './emy-sculpt.js';
 import {rotateEmy,tailPoint} from './emy-surface.js';
-import {emyBlink,smoothEmy} from './emy-motion.js';
+import {emyBlink,smoothEmy,emyStairPose} from './emy-motion.js';
+import {STAIR,HEIGHT} from '../../house-layout.js';
 import {framePivots,EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks} from './emy-neural-rig.js';
 export const EMY_COLORS=Object.freeze({fur:[.45,.46,.47],dark:[.25,.26,.27],silver:[.60,.61,.60],ruff:[.64,.65,.62],ear:[.62,.43,.42],eye:[.61,.68,.35],nose:[.68,.42,.35]});
 export function installEmyModel(add,{prefix='emy',hidden=false}={}){
@@ -47,10 +48,10 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  const bob=!walking||reduced?0:visual?.neural ? .006*stepWave*stepWave*visual.gait:Math.abs(motion)*.006;
  const breathPhase=phase*(sleep?1.65:2.25);
  const breath=reduced?0:visual?.neural ? (sleep?.006:.004)*Math.sin(breathPhase):Math.round(Math.sin(Math.floor(breathPhase*8)/8)*(sleep?6:4))/1000;
- const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[.009*transfer,.31+bob+breath,-.12];
- const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[.003*transfer,.52+bob*.34,.26];
+ const body=sleep?[0,.195+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[.009*transfer,.31+bob+breath,-.12];
+ const head=sleep?[.085,.245+breath,.17]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[.003*transfer,.52+bob*.34,.26];
  const lick=reduced?0:.5+.5*Math.sin(phase*6.4),wash=reduced?0:.5+.5*Math.sin(phase*2.1);
- const headRot=sleep?[.10,-.75,-.35]:crouch?[.10,0,0]:alert?[-.12,0,0]:stretch?[.22+motion*.024,0,0]:groom?[.35+.24*lick,-.20-.20*wash,-.13-.12*wash]:mode==='purr'?[-.16,0,.17]:[0,0,0];
+ const headRot=sleep?[.08,-.48,-.22]:crouch?[.10,0,0]:alert?[-.12,0,0]:stretch?[.22+motion*.024,0,0]:groom?[.35+.24*lick,-.20-.20*wash,-.13-.12*wash]:mode==='purr'?[-.16,0,.17]:[0,0,0];
  const legs={};
  for(const front of [true,false])for(const side of [-1,1]){
   const key=(front?'front':'hind')+side;
@@ -69,7 +70,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
   if(sit){hip=[side*(front?.095:.115),front?.40:.17,front?.07:-.24];paw=[side*(front?.09:.14),.030,front?.20:-.20];}
   if(stretch){hip=[side*.10,front?.20:.37,front?.21:-.34];paw=[side*.12,.030,front?.48:-.43];}
   if(jump){hip=[side*.10,front?.37:.30,front?.12:-.30];paw=[side*.12,front?.18:.16,front?.42:-.22];}
-  if(sleep){hip=[side*.08,.14,front?.07:-.28];paw=[side*.09,.030,front?.25:-.08];}
+  if(sleep){hip=[side*.09,front?.205:.17,front?.09:-.27];paw=[side*.095,.030,front?.21:-.27];}
   if(crouch){hip=[side*.10,front?.24:.22,front?.11:-.28];paw=[side*.12,.030,front?.25:-.32];}
   if(groom&&front&&side===-1)paw=[-.065-.045*wash,.40+.14*wash,.24+.07*lick];
   if(mode==='purr'&&front&&side===1)paw=[.125,.13+Math.max(0,motion)*.015,.28];
@@ -82,27 +83,36 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
+ // The gameplay caller does not pass a stair rig. Derive support from the
+ // same house dimensions after navigation has updated the actor position.
+ if(live&&!stair)stair=emyStairPose(cat,STAIR,HEIGHT);
+ if(!live)stair=null;
+ // A companion stopping mid-flight of stairs must not curl up across treads.
+ if(stair&&stair.onRun>.55&&!walking&&['sleep','stretch','groom','sit'].includes(mode))mode='idle';
  if(!live)cat.footTakeoffs=null;
  cat.walkAge=live&&walking?(cat.walkAge||0)+dt:0;
  const walkBlend=live?smoothEmy(cat.walkAge/.22):1;
  const previous=cat.lastFootRoot;
  const distance=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  const yawDelta=cat.megaLastYaw===undefined?0:Math.atan2(Math.sin(cat.yaw-cat.megaLastYaw),Math.cos(cat.yaw-cat.megaLastYaw));
- const resetContacts=!live||distance>.45||Math.abs(yawDelta)>1.25||cat.megaMode!==mode;
+ const verticalJump=Number.isFinite(previous?.y)&&Math.abs(cat.y-previous.y)>.32;
+ const changedTreads=cat.megaOnStair!==undefined&&cat.megaOnStair!==!!stair;
+ const resetContacts=!live||distance>.45||verticalJump||changedTreads||Math.abs(yawDelta)>1.25||cat.megaMode!==mode;
+ cat.megaOnStair=!!stair;
  if(resetContacts){cat.footContacts=null;cat.footTakeoffs=null;}
  const moved=distance>.45?0:distance;
  const changing=live&&cat.megaMode!==undefined&&cat.megaMode!==mode;
- if(changing)cat.megaSettle=.24;
- if(!live||distance>.45)cat.megaSettle=0;
+ if(changing)cat.megaSettle=mode==='sleep'||cat.megaMode==='sleep'?.42:.24;
+ if(!live||distance>.45||verticalJump)cat.megaSettle=0;
  if(live&&cat.megaSettle>0){
-  const response=1-Math.exp(-dt*(14+16*(1-cat.megaSettle/.24)));
+  const response=1-Math.exp(-dt*(cat.megaSettle>.24?8:14+16*(1-cat.megaSettle/.24)));
   blend=Math.min(blend,response);
   cat.megaSettle=Math.max(0,cat.megaSettle-dt);
  }
  cat.megaLastYaw=cat.yaw;cat.megaMode=mode;
  const turnStep=Math.max(Math.abs(turnTravel),Math.min(.1,Math.abs(yawDelta)*.095));
  cat.walkTravel=(cat.walkTravel||0)+(walking?(moved+(resetContacts?0:turnStep))/size:0);
- cat.lastFootRoot={x:cat.x,z:cat.z};
+ cat.lastFootRoot={x:cat.x,y:cat.y,z:cat.z};
  let gait=1;
  if(live){
   const target=walking?Math.min(1,.24+(moved+(resetContacts?0:turnStep))/Math.max(dt,.001)*1.32):0;
@@ -179,7 +189,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     let anchor=anchors[key];
     // During sharp turns an old contact can end up under the opposite limb.
     // Replant against the actual tread before solving the leg in bind space.
-    if(!anchor||Math.hypot(anchor.x-wx,anchor.z-wz)>.185*size||Math.abs(anchor.y-ground-size*y)>.23*size){
+    if(!anchor||Math.hypot(anchor.x-wx,anchor.z-wz)>(stair?.145:.185)*size||Math.abs(anchor.y-ground-size*y)>.23*size){
      anchor=anchors[key]={x:wx,y:ground+size*y,z:wz};
     }
     const dx=(anchor.x-cat.x)/size,dz=(anchor.z-cat.z)/size;
@@ -195,7 +205,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
      const swingHeight=lift+(stair?(reduced?.020:.043)*Math.sin(Math.PI*swing)**2:0);
      foot=lerp([dx*cs-dz*sn,(start.y-cat.y)/size,dx*sn+dz*cs],[x,(ground-cat.y)/size+bind[1],z],ease);
      foot[1]+=swingHeight;
-    }else foot=[x,(ground-cat.y)/size+y,z];
+    }else foot=[x,(ground-cat.y)/size+y+(stair?(reduced?.018:.035)*Math.sin(Math.PI*swing)**2:0),z];
     if(stair){
      const [sx,,sz]=foot;
      const tread=stair.support(cat.x+size*(sx*cs+sz*sn),cat.z+size*(-sx*sn+sz*cs));
@@ -315,10 +325,13 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    const next=emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,twitch,mode,phase:reduced?0:phase,tailState:box.megaTail??={},dt:live&&!reduced&&distance<=.45?dt:null},rotateEmy,tailPoint);
    const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
-    const amount=live?skinBlend:blend;
+    const amount=live?(stair&&walking&&!(cat.megaSettle>0)?Math.max(skinBlend,.75):skinBlend):blend;
     box.emySkinFrames=old&&amount<1?next.map((f,i)=>{
      const leg=walking&&i>=5&&i<EMY_SKIN_BONES.length;
-     return blendFrame(old[i],f,leg&&!(cat.megaSettle>0)?Math.max(amount,walkBlend):amount,framePivots[i]);
+     // During stair walking, the leg solution already has planted world-space
+     // contacts. Do not introduce a second lag behind those contacts.
+     const t=leg&&stair&&!(cat.megaSettle>0)?1:leg&&!(cat.megaSettle>0)?Math.max(amount,walkBlend):amount;
+     return blendFrame(old[i],f,t,framePivots[i]);
     }):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }

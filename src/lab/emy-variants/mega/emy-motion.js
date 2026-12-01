@@ -9,12 +9,14 @@ export function emyStairPose(cat,stair,height){
  const step=height/16,onRun=smoothEmy((edge+.38)/.69);
  const lean=-Math.cos(cat.yaw)*onRun;
  return {
-  lean,grade:lean*height/length,lift:step*.43*onRun,
+  onRun,lean,grade:lean*height/length,lift:step*.43*onRun,
   support(x,z){
    if(x<xMin||x>xMax)return cat.y;
+   if(z<=zTop)return height;
+   if(z>=zBottom)return 0;
    // The last tread and both landings already share the house's floor height.
    const tread=step*Math.max(0,Math.ceil((ramp(z)-1e-7)/step));
-   return tread+(tread>0&&tread<height&&Math.abs(x-stair.centerX)<.60?.02:0);
+   return tread+(tread>0&&Math.abs(x-stair.centerX)<.60?.0225:0);
   },
  };
 }
