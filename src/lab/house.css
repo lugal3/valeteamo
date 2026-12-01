@@ -77,7 +77,7 @@
 #lab3d .house-danger[data-level=watch]{border-left-color:#e9c57e}
 #lab3d .house-danger[data-level=chase]{border-left-color:#f99ba4;color:#ffe0df}
 #lab3d .house-hotbar [aria-pressed=true]{background:#d08eaf50;border-color:#ffe0ec;box-shadow:inset 0 0 0 1px #e7a6c6}
-#lab3d .phone-badge{position:absolute;right:3px;top:0;color:#f1b4cb;font-size:12px}
+#lab3d .phone-badge:not([hidden]){position:absolute;right:-3px;top:-4px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:10px;background:#d93f64;color:#fff;border:1px solid #ffd4e2;box-shadow:0 1px 4px #180b1a66;font:700 10px/1 system-ui;pointer-events:none;z-index:2}
 #lab3d[data-hotbar-anchor=right] .lab-buttons{right:calc(var(--hud-slot) + 36px)}
 #lab3d[data-hotbar-anchor=left] .lab-joystick{left:calc(var(--hud-slot) + 32px)}
 #lab3d .lab-buttons{grid-template-columns:repeat(3,clamp(46px,7.2vw,58px));gap:5px;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
@@ -119,7 +119,10 @@
 #lab3d .phone-shell[data-page=messages] header{background:#e9f7ee}
 #lab3d .phone-shell[data-page=messages] main{display:flex;flex-direction:column;overflow:hidden;background-color:#efe9df;background-image:radial-gradient(ellipse at center,transparent 33%,#b1a89332 35%,transparent 39%);background-size:24px 19px}
 #lab3d .phone-chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:2px 2px 6px}
-#lab3d .phone-composer{flex:none;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:7px;margin-top:5px;padding:4px 5px 4px 9px;border-radius:20px;background:#fff;color:#677d77;pointer-events:none;font:11px system-ui}
+#lab3d .phone-composer{flex:none;margin-top:5px;padding:2px;border-radius:20px;background:#fff;color:#42645a;font:11px system-ui}
+#lab3d .phone-composer [data-phone-hint]{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:7px;width:100%;min-height:32px;border:0;border-radius:18px;padding:3px 4px 3px 8px;background:transparent;color:#285b4c;text-align:left;font:600 11px/1.15 system-ui}
+#lab3d .phone-composer [data-phone-hint][aria-disabled=true]{opacity:.65}
+#lab3d .phone-composer [data-phone-hint]:focus-visible,#lab3d .phone-composer [data-phone-hint][data-pad-selected=true]{outline:2px solid #197d66;outline-offset:-2px}
 #lab3d .phone-composer b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#197d66;color:white}
 #lab3d .phone-chat p{margin:0;padding:6px 8px;border-radius:8px;max-width:90%;font:11px/1.42 system-ui;overflow-wrap:anywhere;box-shadow:0 1px 2px #3d3e301e}
 #lab3d .phone-chat .incoming{background:white;border-top-left-radius:2px;align-self:flex-start}
@@ -419,9 +422,6 @@
 #lab3d .phone-journal h2{font:700 17px/1.3 system-ui;margin:8px 0}
 #lab3d .phone-journal section{border-top:1px solid #e9d5ca;padding-top:9px;margin-top:9px}
 #lab3d .phone-journal p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-#lab3d .phone-hint{flex:none;padding:5px;background:#f4f9f4;border-radius:10px;text-align:center}
-#lab3d .phone-hint button{color:#266847;background:#dcefe0;min-height:32px;width:100%}
-#lab3d .phone-hint p{font:500 11px/1.35 system-ui;margin:5px 0;color:#214d3b}
 #lab3d .phone-music,#lab3d .phone-quiet-app{display:grid;justify-items:center;text-align:center;gap:9px;padding:12px;color:#3d2a44}
 #lab3d .phone-album{width:min(150px,70%);aspect-ratio:1;display:grid;place-items:center;border-radius:18px;background:linear-gradient(135deg,#e9a8bd,#8372b4);color:white;font:700 62px system-ui}
 #lab3d .phone-music h2{font-size:16px;margin:0}
@@ -770,3 +770,8 @@
 #lab3d .piano-qte-status{min-height:17px;color:#f5cfe4;font-weight:700}
 #lab3d .piano-qte small{font-size:11px;color:#e7d2df}
 @media(max-height:420px){#lab3d.house-gamepad .piano-qte-active .piano-qte{padding:5px 8px;gap:4px}#lab3d .piano-qte-notes{min-height:44px}#lab3d .piano-qte-note.current{width:43px;height:43px;font-size:29px}}
+
+/* Keep the console HUD minimal: only the unread phone appears in idle controller mode. */
+#lab3d .pad-equipment-item{position:relative}
+#lab3d.house-gamepad:not(.house-hud-editing):not(.house-phone-open):not(.house-equipment-reveal) .house-hotbar:has(.phone-badge:not([hidden])){opacity:1;background:none;border-color:transparent;box-shadow:none}
+#lab3d.house-gamepad:not(.house-hud-editing):not(.house-phone-open):not(.house-equipment-reveal) .house-hotbar:has(.phone-badge:not([hidden])) button:not([data-equip=phone]){visibility:hidden}
