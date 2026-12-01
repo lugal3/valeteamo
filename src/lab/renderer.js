@@ -574,6 +574,7 @@ export class HouseRenderer {
      this.noiseVertices[k+6]=mesh[j+3]||0;
      this.noiseVertices[k+7]=mesh[j+4]??1;
      this.noiseVertices[k+8]=mesh[j+5]||0;
+     if(box.color){this.noiseVertices[k+3]=box.color[0];this.noiseVertices[k+4]=box.color[1];this.noiseVertices[k+5]=box.color[2];}
     }
     gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);continue;
    }

@@ -69,6 +69,7 @@ import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
+import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundProfile,heldFaucetTarget,heldFaucetPose} from './kitchen-water.js';
 import {installPropContactShadows,advancePropContactShadows} from './prop-contact-shadows.js';
@@ -306,7 +307,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const haptics=createHaptics({vibrate:pattern=>padSession.mode==='gamepad'?padSession.rumble(pattern):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
  const points={ground:'Planta baja',upstairs:'Planta alta',sound:'Iluminación / sonido',interactions:'Interacciones',mirror:'Espejo del baño'};
- let kittyLine=null,lastMatchaHint='';
+ let kittyLine=null,lastMatchaHint='',matchaPrep=null,matchaVisuals=null;
  const say=(text,seconds=2.4)=>{
   if(typeof text==='string'&&text.startsWith('Kitty: ')){
    const line=text.slice(7);if(kittyLine?.text!==line)kittyLine={text:line,remaining:seconds};
@@ -470,7 +471,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   louis=null;loisShotDirector=null;rcTrap={armed:false,closed:false};finalCutscene=null;
   mapReadOnly=false;mapPreview=null;mapReveal=false;emyMenuOpen=false;emyAbilities=createEmyAbilities();emyNameCue=createEmyNameCue();$('house-emy-name').hidden=true;heldNoise=null;propRelease=null;petAction=0;hopAge=HOP_COOLDOWN;hopCancelled=false;previousEquipment=null;lastHapticThreat=false;lastHapticPhase='';haptics.stop();clearMiniatureInput();
   $('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;$('house-emy-wave').hidden=true;
-  releaseMouse();events.reset();mirrorSafe.reset();hudMessages.reset();kittyLine=null;lastMatchaHint='';$('kitty-dialog').hidden=true;$('matcha-glint').hidden=true;phone.close();sound.setPhoneMusic(false);phone.musicPlaying=false;phone.hint='';phoneTurn=0;encounterCheckpoint=null;danger.hidden=true;
+  releaseMouse();events.reset();mirrorSafe.reset();hudMessages.reset();kittyLine=null;lastMatchaHint='';matchaPrep=null;hidePreparationVisuals(matchaVisuals);$('kitty-dialog').hidden=true;$('matcha-glint').hidden=true;phone.close();sound.setPhoneMusic(false);phone.musicPlaying=false;phone.hint='';phoneTurn=0;encounterCheckpoint=null;danger.hidden=true;
    root.querySelector('[data-act=emotes]').setAttribute('aria-expanded','false');
   batterySwap=null;equipmentBeforeNote='empty';
   animator.reset();sound.stopEmote();floorSounds.reset();if(phone.editing)void phone.layoutAction('done');$('house-emotes').hidden=true;cinematic=null;emyShot=null;poseTransition=null;paused=false;lastInteraction=-Infinity;lastInteractionTarget=null;handAction=0;clickAction=0;switchAction=0;switchTarget=null;noteLift=0;noteHold=0;capturePhoto=false;
@@ -480,7 +481,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
+  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);matchaVisuals=installPreparationVisuals(noiseProps);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -750,6 +751,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function currentHeldAction(target,cam=cameraOf(s)){
  const prop=heldNoise;if(!prop)return null;
+ if(matchaPrep)return {kind:'matcha-busy',label:matchaPrep.kind==='matcha-scoop'?'Añadiendo matcha…':'Echando leche…'};
  const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
  const at=surfacePlacement(world,prop,cam),board=world.boxes.find(b=>b.id==='matcha-board-counter');
  return resolveHeldAction({prop,target,freePaw:canUseFreePaw(prop),allowed:events.phase!=='hide',
@@ -767,13 +769,14 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   // press of the newly enabled action button during the pickup debounce.
   if(heldNoise&&!s.hidden&&!s.lying){
    const action=currentHeldAction(closestObject(world,s,focus));
+   if(action.kind==='matcha-busy')return;
    if(action.kind==='switch'){cancelThrowCharge();operateLightSwitch(action.target);return;}
    if(action.kind==='matcha-scoop'||action.kind==='matcha-full'||action.kind==='matcha-milk'){
     cancelThrowCharge();const now=performance.now();if(lastInteractionTarget===action.target.id&&now-lastInteraction<420)return;
     lastInteraction=now;lastInteractionTarget=action.target.id;
     if(action.kind==='matcha-full'){say('Kitty: Ya son tres cucharadas. Ahora toca el agua.');return;}
-    if(action.kind==='matcha-scoop'&&addScoop(heldNoise)){handAction=1;play('cloth',action.target,.25);say('Kitty: '+scoopsOf(heldNoise)+'/3'+(scoopsOf(heldNoise)===3?' · ¡Listo!':'')+' cucharadas.');saveCheckpoint();return;}
-    if(action.kind==='matcha-milk'&&addMilk(action.target)){handAction=1;play('cloth',action.target,.25);say('Kitty: ¡Ya está! Ahora a probarlo.');saveCheckpoint();return;}
+    matchaPrep=beginPreparation(action.kind,heldNoise,action.target);
+    if(matchaPrep){handAction=1;play('cloth',action.target,.25);}
     return;
    }
    if(action.kind==='tap'){
@@ -1434,7 +1437,7 @@ function runAction(act,node){
     return;
    }
    if(act.startsWith('noise:')){
-   if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
+   if(matchaPrep||!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    if(switchAction>0){switchAction=0;switchTarget=null;handAction=0;}
    if(petAction>0)petAction=0;
    const prop=heldNoise;
@@ -1665,7 +1668,7 @@ function runAction(act,node){
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
-  const canInteract=showAction&&!poseTransition&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
+  const canInteract=showAction&&!poseTransition&&!matchaPrep&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -2377,14 +2380,21 @@ function runAction(act,node){
    if(heldNoise){
     const prop=heldNoise,cam=cameraOf(s),allowed=canLook()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide'&&throwChargeStart===null;
     prop.floor=s.y;
-    const tap=allowed&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&prop.waterAmount<matchaWaterLimit(prop)-.005;
-    const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill);
+    const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&prop.waterAmount<matchaWaterLimit(prop)-.005;
+    const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
     if(sip?.started){say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
     if(sip?.finished){clearMatcha(prop);say('Kitty: ¡Qué rico!',1.5);}
-    const pose=fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam):null;
+    const pose=matchaPrep?preparationPose(matchaPrep,cam):fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam):null;
     holdNoiseProp(prop,cam,reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),shotDelta,reducedMotion.matches,world,pose);
    }
-   for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){
+   if(matchaPrep){
+     const a=matchaPrep,progress=advancePreparation(a,shotDelta),paw=samplePreparationVisuals(matchaVisuals,a,cameraOf(s),reducedMotion.matches);
+     if(paw){switchAction=.7;switchTarget=paw;}
+     if(progress.done){matchaPrep=null;hidePreparationVisuals(matchaVisuals);switchAction=0;switchTarget=null;
+      if(progress.success){say(a.kind==='matcha-scoop'?'Kitty: '+scoopsOf(a.held)+'/3 cucharadas.':'Kitty: ¡Ya está! Ahora a probarlo.');play('cloth',a.target,.25);saveCheckpoint();}
+     }
+    }
+    for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){
     if(noiseCue.kind==='stun'){play('clatter',noiseCue.at,noiseCue.level);say('¡Impacto! El secuestrador quedó aturdido unos segundos.',3);}
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}
     else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);noticeEnvironmentalEvent(emyCompanion,world,noiseCue.at,noiseCue.at.breaking?'break':'impact');caption(noiseCue.at.breaking?'Se rompió un objeto.':'Un objeto cayó e hizo ruido.');}

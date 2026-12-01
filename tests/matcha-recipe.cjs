@@ -12,5 +12,10 @@ const assert=require('node:assert/strict');(async()=>{
  assert.equal(m.matchaGuidance(world,null,'Cocina').target,cup);
  assert.equal(m.matchaGuidance(world,null,'Estudio'),null);
  cup.held=true;assert.equal(m.matchaGuidance(world,cup,'Cocina').target,tin);
- console.log('PASS physical matcha recipe and contextual guidance');
+ const a=await import('../src/lab/matcha-preparation.js');
+ const p2={form:'cup',held:true,waterAmount:0},anim=a.beginPreparation('matcha-scoop',p2,{x:0,y:1,z:0});assert(anim);
+ for(let i=0;i<4;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),0);
+ for(let i=0;i<10;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),1);
+ assert.equal(a.advancePreparation(anim,.1).success,true);assert.equal(m.scoopsOf(p2),1);
+ console.log('PASS physical matcha recipe, contextual guidance and preparation timing');
 })().catch(e=>{console.error(e);process.exitCode=1});
