@@ -44,6 +44,12 @@ const assert=require('node:assert/strict');
   assert.equal(cues.filter(c=>c==='matcha-wall').length,Number(fixture.wall));
   assert.equal(cues.filter(c=>c==='matcha-ground').length,1);
   assert.equal(actor.snapshot().matchaWallCue,fixture.wall);
+  assert.equal(cues.filter(c=>c==='matcha-flight').length,Number(!fixture.playerBlocks),'Flight only when actor moved');
+  assert.equal(cues.filter(c=>c==='matcha-rebound').length,Number(fixture.wall),'Rebound only after real wall contact and movement');
+  assert(cues.indexOf('matcha-hit')<cues.indexOf('matcha-ground'));
+  if(fixture.wall)assert(cues.indexOf('matcha-flight')<cues.indexOf('matcha-wall')&&cues.indexOf('matcha-wall')<cues.indexOf('matcha-rebound')&&cues.indexOf('matcha-rebound')<cues.indexOf('matcha-ground'));
+  if(fixture.playerBlocks)assert.equal(actor.snapshot().matchaTravel,0);
+
  }
  assert(!p.hearNoise({x:6,y:0,z:11}),'Asleep or dormant pursuer ignores loud objects');
  p.mode='search';Object.assign(p,{x:6,y:3.15,z:2.8,yaw:-Math.PI/2,facing:-Math.PI/2});
