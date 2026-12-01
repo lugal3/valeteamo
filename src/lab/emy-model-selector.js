@@ -4,11 +4,25 @@ import {registerEmyCoatTransform} from './emy-texture.js';
 export const EMY_MODELS=Object.freeze([
  {id:'original',label:'🐱 Original',description:'Modelo actual del juego · predeterminado'},
  {id:'polish',label:'✨ Emy V4',description:'Versión de Codex · animation-polish'},
- {id:'corrected',label:'🐈 Emy corregida',description:'Versión de correccion-emy'}
+ {id:'corrected',label:'🐈 Emy corregida',description:'Versión de correccion-emy'},
+ {id:'mega',label:'Mega Emi',description:'Pelaje y animaciones de Mega Emi'}
 ]);
 export const ORIGINAL_EMY=Object.freeze({id:'original',model:null,surface:null,url:undefined});
 const loaded=new Map([['original',Promise.resolve(ORIGINAL_EMY)]]);
 const loaders={
+ mega:async()=>{
+  const [model,surface,coat]=await Promise.all([
+   import('./emy-variants/mega/emy-cat.js'),
+   import('./emy-variants/mega/emy-surface.js'),
+   import('./emy-variants/mega/emy-coat.js')
+  ]);
+  await model.prepareMegaMesh();
+  const atlas=new URL('./emy-variants/mega/assets/emy/mega-coat.png',import.meta.url);
+  // Bundlers may deduplicate identical PNG sources between variants.
+  atlas.searchParams.set('variant','mega');
+  registerEmyCoatTransform(atlas.href,coat.prepareMegaCoat);
+  return {id:'mega',model,surface,url:atlas.href};
+ },
  polish:async()=>{const [model,surface,coat]=await Promise.all([import('./emy-variants/polish/emy-cat.js'),import('./emy-variants/polish/emy-surface.js'),import('./emy-variants/polish/emy-coat-refine.js')]);const url=new URL('./emy-variants/polish/assets/emy/neural-coat.png',import.meta.url).href;registerEmyCoatTransform(url,coat.preparePolishCoat);return {id:'polish',model,surface,url};},
  corrected:async()=>{const [model,surface]=await Promise.all([import('./emy-variants/corrected/emy-cat.js'),import('./emy-variants/corrected/emy-surface.js')]);return {id:'corrected',model,surface,url:new URL('./emy-variants/corrected/assets/emy/neural-coat.png',import.meta.url).href};}
 };

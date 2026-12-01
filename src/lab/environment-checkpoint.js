@@ -18,6 +18,11 @@ export function rememberEnvironmentalProps(props){
   if(p.mountMotion&&validPosition(p.frameHome)){p.environmentRest={...snapshot(p,p.frameHome),hung:true,roll:0,pitch:0};continue;}
   if(p.holidayMotion&&validPosition(p.holidayMount)){p.environmentRest={...snapshot(p,p.holidayMount),mounted:true,roll:0,pitch:0};continue;}
   if(stable(p)&&validPosition(p))p.environmentRest=snapshot(p,{...p.box,x:p.x,y:p.y,z:p.z});
+  else if(p.form==='glass'&&(p.held||p.flight)&&p.environmentRest){
+   // Return the vessel to its last support, with the water still inside it at save time.
+   const waterAmount=finite(p.waterAmount)?Math.max(0,Math.min(1,p.waterAmount)):0;
+   p.environmentRest={...p.environmentRest,waterAmount};
+  }
  }
 }
 export function captureEnvironment(world,props){
