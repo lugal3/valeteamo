@@ -140,6 +140,7 @@ export function pursuerPose(actor,reduced=false){
  const joints={hips:{y:hips},chest:{py:1.07,x:sway,y:hips,pitch:.06+hurry*.15,yaw:-Math.sin(step)*.11*amount,roll:sway*.8-turning*.046},
   head:{py:1.52,x:sway,y:hips-.005,z:.033+hurry*.065,yaw:reduced?0:Math.sin((actor.age??0)*(hurry?3.7:2.1))*(hurry?.065:.17),pitch:-.02-hurry*.07}};
  joints.head.yaw+=turning*.17;
+ for(const side of [-1,1])joints['ko-cover'+side]={px:side*.074,py:1.730,pz:.140,scaleY:0,z:-.04};
  const settled=1-amount;
  if(actor.mode==='patrol-rest'){
   const breath=reduced?0:Math.sin(actor.age*2.2);
@@ -196,7 +197,13 @@ export function pursuerPose(actor,reduced=false){
   const wallPhase=Math.max(0,1-Math.abs((actor.matchaAge||0)-1.02)/.19),splat=actor.matchaWall?wallPhase:0;
   const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
   const surprise=reach+splat*.7,closed=motion.asleep?1:fall;
-  for(const side of [-1,1]){joints['ko-lid'+side]={y:.008*surprise-.017*closed};joints['ko-eye'+side]={z:-.038*closed};joints['ko-brow'+side]={y:.019*surprise-.006*closed,roll:side*.09*surprise,py:1.75};}
+  for(const side of [-1,1]){
+   joints['ko-lid'+side]={y:.008*surprise-.017*closed};
+   joints['ko-lower-lid'+side]={y:.004*closed};
+   joints['ko-eye'+side]={px:side*.074,py:1.714,pz:.123,scaleY:Math.max(.08,1-.92*closed)};
+   joints['ko-cover'+side]={px:side*.074,py:1.730,pz:.140,scaleY:closed,z:-.04*(1-closed)};
+   joints['ko-brow'+side]={px:side*.071,y:.019*surprise-.006*closed,roll:side*.09*surprise,py:1.75};
+  }
   const limp=fall,wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
   // Local joint rotations. These are composed as a separate KO skeleton
   // below, so elbows/knees remain attached even at exaggerated angles.
@@ -263,13 +270,13 @@ export function pursuerPose(actor,reduced=false){
  return joints;
 }
 
-function jointMatrix({px=0,py=0,pz=0,x=0,y=0,z=0,pitch=0,yaw=0,roll=0,scale=1}={}){
+function jointMatrix({px=0,py=0,pz=0,x=0,y=0,z=0,pitch=0,yaw=0,roll=0,scale=1,scaleY=1}={}){
  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll);
  const r=[
   cr*cy+sr*sp*sy,-sr*cy+cr*sp*sy,cp*sy,
   sr*cp,cr*cp,-sp,
   -cr*sy+sr*sp*cy,sr*sy+cr*sp*cy,cp*cy
- ].map(n=>n*scale);
+ ].map((n,i)=>n*scale*(i%3===1?scaleY:1));
  return {r,t:[
   px+x-(r[0]*px+r[1]*py+r[2]*pz),
   py+y-(r[3]*px+r[4]*py+r[5]*pz),
