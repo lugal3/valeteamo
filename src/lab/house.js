@@ -1406,7 +1406,11 @@ function runAction(act,node){
   if(act==='retry-arrival'){
    if(scenario?.events==='wake'){ready=false;intro=true;reset();showTrialStart();return;}
    cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
-   if(heldNoise?.environmentRest){restoreEnvironment({version:1,props:[heldNoise.environmentRest]},world,[heldNoise]);heldNoise=null;}
+   if(heldNoise?.environmentRest){
+    rememberEnvironmentalProps([heldNoise]);
+    restoreEnvironment({version:1,props:[heldNoise.environmentRest]},world,[heldNoise]);
+    heldNoise=null;
+   }
    propRelease=null;switchAction=0;switchTarget=null;handAction=0;
    advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);
    paused=false;modalClose();Object.assign(s,encounterCheckpoint);s.hidden=null;s.lying=false;s.seated=null;s.crouched=false;s.eye=1.63;s.poseCamera=null;poseTransition=null;petAction=0;
@@ -1819,7 +1823,7 @@ function runAction(act,node){
   if(pursuer?.active)others.push({x:pursuer.x,y:pursuer.y,z:pursuer.z,radius:.19,bodyHeight:1.72});
   if(world?.emy&&!world.emy.hidden)others.push({x:world.emy.x,y:world.emy.y,z:world.emy.z,radius:.24,bodyHeight:.72});
   if(louis)others.push({x:louis.x,y:louis.y,z:louis.z,radius:.20,bodyHeight:1.70});
-  if(rc&&['driving','deployed','broken','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
+  if(rc&&['driving','parked','disabled','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
   // Loose objects protect drawers and cupboard leaves, but cannot block
   // a story door, NPC route or already reserved refrigerator shelf.
   if(includeProps)for(const p of noiseProps)if(!p.held&&!p.flight&&!p.broken&&!p.hung&&!p.mounted&&!p.concealed&&!p.fridgeSlot&&!p.frameSecretOf&&!p.mountMotion&&!p.holidayMotion){

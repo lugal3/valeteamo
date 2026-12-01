@@ -47,12 +47,16 @@ export function faucetPlacement(world,prop,camera){
  if(!prop?.held||prop.form!=='glass')return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  let best=null,score=Infinity;
- for(const tap of world.objects.filter(o=>o.kind==='tap'&&o.flow)){
+ for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
   const origin=tap.flow.origin,y=basin(tap)+prop.box.h/2;
   const vx=origin.x-camera.x,vy=y-camera.y,vz=origin.z-camera.z;
   const t=vx*dx+vy*dy+vz*dz;if(t<.25||t>1.65)continue;
   const e=Math.hypot(vx-dx*t,vy-dy*t,vz-dz*t);if(e>.25||e>=score||lineBlocked(world.boxes,camera,{x:origin.x,y,z:origin.z}))continue;
-  if(world.noiseProps.some(p=>p!==prop&&!p.held&&!p.broken&&Math.hypot(p.x-origin.x,p.z-origin.z)<.12&&Math.abs(p.y-y)<.18))continue;
+  if(world.noiseProps.some(p=>{
+   if(p===prop||p.held||p.broken)return false;
+   const at=p.placementMotion?.to||(p.flight?p.environmentRest:p);
+   return at&&Math.hypot(at.x-origin.x,at.z-origin.z)<.12&&Math.abs(at.y-y)<.18;
+  }))continue;
   best=tap;score=e;
  }
  return best;
@@ -185,7 +189,9 @@ export function faucetSoundProfile(world,camera){
  for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
   if(!tap.flow||tap.flow.amount<=0)continue;
   const o=tap.flow.origin,d=Math.hypot(camera.x-o.x,camera.y-o.y,camera.z-o.z);
-  const gain=tap.flow.amount*Math.max(0,1-d/4.2)*(lineBlocked(world.boxes,camera,o)?.48:1);
+  const direct=tap.flow.amount*Math.max(0,1-d/4.2);
+  if(direct<=level)continue;
+  const gain=direct*(lineBlocked(world.boxes,camera,o)?.48:1);
   if(gain>level){level=gain;impact=tap.flow.impact;fill=tap.flow.fill||0;const yaw=camera.yaw||0;pan=clamp(((o.x-camera.x)*Math.cos(yaw)-(o.z-camera.z)*Math.sin(yaw))/Math.max(1,d),-.85,.85);}
  }
  return {level,impact,fill,pan};

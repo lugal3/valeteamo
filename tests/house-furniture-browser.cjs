@@ -93,6 +93,9 @@ const {chromium}=require('playwright');
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'clock-tick');await shot('reloj-del-pasillo');
 
   await require('./helpers/press-slot.cjs')(page,'phone');await page.keyboard.press('p');
+  const phoneGuide=page.getByRole('dialog',{name:'Tu teléfono',exact:true});
+  await phoneGuide.getByRole('button',{name:'Entendido',exact:true}).click();
+  await phoneGuide.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'WhatsApp',exact:true}).click();
   await page.getByText('Hace varias horas').waitFor();await page.getByText(/Ten cuidado cuando llegues/).waitFor();
   assert(await page.locator('.phone-composer [data-phone-hint]').isVisible());await shot('telefono-chat-previo');
