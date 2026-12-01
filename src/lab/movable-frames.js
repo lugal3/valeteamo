@@ -70,7 +70,8 @@ export function advanceMovableFrames(world,props,dt){
  for(const secret of props){
   if(!secret.frameSecretOf)continue;
   const frame=props.find(p=>p.id===secret.frameSecretOf);
-  const hide=!!frame?.hung||!!frame?.mountMotion&&frame.mountMotion.age>=.46*.72;
+  // The picture still covers its secret during the initial lift from the hook.
+  const hide=!!frame?.hung||!!frame?.frameLift?.hung&&frame.frameLift.age<.30||!!frame?.mountMotion&&frame.mountMotion.age>=.46*.72;
   secret.concealed=hide;secret.interactable=!hide&&!frame?.mountMotion&&!secret.held&&!secret.flight&&!secret.broken&&!secret.spent&&!secret.placementMotion;
   secret.box.y=hide?-100:secret.y;
  }
