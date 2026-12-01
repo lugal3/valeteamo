@@ -386,6 +386,15 @@ export class HouseSound {
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
+  if(kind==='cat-lap'){
+   if(!this.atmosphere?.noise)return;
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner(),at=ctx.currentTime;
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=1450;filter.Q.value=.85;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*.45),at+.012);amp.gain.exponentialRampToValueAtTime(.0001,at+.075);
+   pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);
+   this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
+   source.start(at);source.stop(at+.085);return;
+  }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
    const softness=surface==='soft'?.32:surface==='wood'?.72:surface==='metal'?1.06:1;
