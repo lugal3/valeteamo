@@ -822,7 +822,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(o.sealed||o.locked&&!s.inventory.key){say(o.sealed?'Cerró la puerta con un candado. Busca otra salida.':'La puerta tiene un pequeño candado. Busca una llave.');play('latch',o);return;}
     const opening=!o.open;
     if(o.id==='fridge'&&!opening&&world.noiseProps?.some(p=>p.fridgeSlot&&p.placementMotion)){say('Espera a que el objeto quede apoyado.');return;}
-    const result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+    const result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
     if(!result.started){if(result.reason==='blocked'&&o.kind==='cupboard')say('Aparta los objetos o deja espacio frente al mueble.',2);return;}
     if(o.id==='dormitorio'&&opening&&o.locked){keyTurn={kind:'key',time:0};o.locked=false;s.inventory.key=false;if(equipment==='key')equip('empty');phone.setInventory(s.inventory);}
     if(demo&&o.id==='dormitorio'&&opening&&result.complete)puzzle=puzzleEvent(puzzle,'door');
@@ -830,7 +830,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     say(o.kind==='cupboard'?(opening?'Refrigerador abierto':'Refrigerador cerrado'):(opening?'Abriendo puerta…':'Cerrando puerta…'));
   }else if(o.kind==='drawer'){
    const keyDrawer=demo&&o.id==='drawer';
-    const opening=!o.open,result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+    const opening=!o.open,result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
     if(!result.started){if(result.reason==='blocked')say('Deja un poco de espacio delante del cajón.');return;}
     if(keyDrawer&&opening){puzzle=puzzleEvent(puzzle,'drawer');world.objects.find(k=>k.id==='key').taken=puzzle.key;say(puzzle.key?'Ya guardaste la llave en la mochila.':emyCompanion?'Los arañazos llegan hasta la rejilla del conducto.':'Abriendo el cajón… una llave con un lazo.',3);}
     else if(o.id==='landing-cabinet'&&opening&&!s.inventory.torch)say('Hay una linterna sobre el mueble.');
@@ -977,12 +977,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(object.amount<.98||object.motion){
     if(object.motion){
      if(object.motion.blockedFor>=.65&&object.motion.target===0){
-      const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+      const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
       if(result.started){play('safe-open',object);say('Abriendo la caja…');return;}
      }
      say('Espera a que la puerta quede libre.');return;
     }
-    const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+    const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
     if(result.started){play('safe-open',object);say('Abriendo la caja…');}
     else say('Deja un poco de espacio delante de la caja.');
     return;
@@ -1000,7 +1000,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(action==='submit'){
    if(safeInput.length!==4){uiSound('error');feedback.textContent='Faltan cifras: la combinación tiene cuatro.';return;}
    if(demo&&(!scenario||scenario.milestone)&&!mirrorSafe.revealed){uiSound('error');feedback.textContent='Primero descifra la nota frente al espejo del baño.';return;}
-   const object=activeSafe,result=mirrorSafe.submit(safeInput,()=>animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()}).started);
+   const object=activeSafe,result=mirrorSafe.submit(safeInput,()=>animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)}).started);
    if(result==='wrong'){uiSound('error');safeInput='';feedback.textContent='La combinación no coincide. Puedes volver a intentarlo.';play('latch',object);}
    if(result==='blocked'){uiSound('error');feedback.textContent='Deja un poco de espacio delante de la caja para abrirla.';return;}
    if(result==='opened'){
@@ -1780,7 +1780,7 @@ function runAction(act,node){
    if(canUseHotbar()&&!remoteInUse()&&!notePresentation){const dir=pad.pressed[4]?-1:1;const index=i<0?(dir>0?0:slots.length-1):(i+dir+slots.length)%slots.length;equip(slots[index].dataset.equip);phone.revealEquipment(dir);}
   }
  }
- function doorActors(){
+ function doorActors(includeProps=world.objects.some(o=>o.motion&&o.kind!=='door')){
   const others=[];
   if(pursuer?.active)others.push({x:pursuer.x,y:pursuer.y,z:pursuer.z,radius:.19,bodyHeight:1.72});
   if(world?.emy&&!world.emy.hidden)others.push({x:world.emy.x,y:world.emy.y,z:world.emy.z,radius:.24,bodyHeight:.72});
@@ -1788,7 +1788,7 @@ function runAction(act,node){
   if(rc&&['driving','deployed','broken','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
   // Loose objects protect drawers and cupboard leaves, but cannot block
   // a story door, NPC route or already reserved refrigerator shelf.
-  for(const p of noiseProps)if(!p.held&&!p.flight&&!p.broken&&!p.hung&&!p.mounted&&!p.concealed&&!p.fridgeSlot&&!p.frameSecretOf&&!p.mountMotion&&!p.holidayMotion){
+  if(includeProps)for(const p of noiseProps)if(!p.held&&!p.flight&&!p.broken&&!p.hung&&!p.mounted&&!p.concealed&&!p.fridgeSlot&&!p.frameSecretOf&&!p.mountMotion&&!p.holidayMotion){
    const at=p.placementMotion?.to||p.box;
    if(!at||!Number.isFinite(at.x)||!Number.isFinite(at.y)||!Number.isFinite(at.z))continue;
    others.push({environmentProp:p.placementMotion?{...p,box:{...p.box,...at}}:p});
