@@ -773,5 +773,10 @@
 
 /* Keep the console HUD minimal: only the unread phone appears in idle controller mode. */
 #lab3d .pad-equipment-item{position:relative}
-#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden))) .house-hotbar:has(.phone-badge:not([hidden])){visibility:visible!important;opacity:1;background:none;border-color:transparent;box-shadow:none}
-#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden))) .house-hotbar:has(.phone-badge:not([hidden])) button:not([data-equip=phone]){visibility:hidden}
+#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden),.field-overlay:not([hidden]),.house-emy-menu:not([hidden]),.house-emy-map:not([hidden]),.house-emotes:not([hidden]))) .house-hotbar:has(.phone-badge:not([hidden])){visibility:visible!important;opacity:1;background:none;border-color:transparent;box-shadow:none}
+#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden),.field-overlay:not([hidden]),.house-emy-menu:not([hidden]),.house-emy-map:not([hidden]),.house-emotes:not([hidden]))) .house-hotbar:has(.phone-badge:not([hidden])) button:not([data-equip=phone]){visibility:hidden}
+
+/* Keep multiline contextual labels within the controller hint column. */
+#lab3d.house-gamepad .pad-context-hints>div:not([hidden]){max-width:100%;box-sizing:border-box}
+#lab3d.house-gamepad .pad-context-hints>div span{min-width:0;overflow-wrap:anywhere}
+#lab3d.house-gamepad .pad-equipment-item .phone-badge{right:-4px;top:-5px}
