@@ -68,6 +68,7 @@ import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
+import {resolveHeldAction} from './held-interactions.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundProfile} from './kitchen-water.js';
 import {installPropContactShadows,advancePropContactShadows} from './prop-contact-shadows.js';
 import {installCurtains,toggleCurtain,advanceCurtains,curtainPeek} from './house-curtains.js';
@@ -731,17 +732,31 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    say(on?'Corriente restablecida':'Corriente cortada');
   }
  }
+ function currentHeldAction(target,cam=cameraOf(s)){
+ const prop=heldNoise;if(!prop)return null;
+ return resolveHeldAction({prop,target,freePaw:canUseFreePaw(prop),allowed:events.phase!=='hide',
+  tap:prop.form==='glass'&&target?.kind==='tap'&&target.flow?target:null,
+  mount:!!(framePlacement(world,prop,cam)||holidayPlacement(world,prop,cam)),
+  store:!!fridgePlacement(world,prop,cam),
+  surface:!!(faucetPlacement(world,prop,cam)||surfacePlacement(world,prop,cam)),
+  floor:!!floorGlassPlacement(world,prop,cam)});
+ }
  function interact(){
    if(s.seated){leaveSeat(s.seated);return;}
   if(!canLook()||phone.open||finalCutscene)return;
   // Throw is a distinct action from pickup: do not swallow an intentional
   // press of the newly enabled action button during the pickup debounce.
   if(heldNoise&&!s.hidden&&!s.lying){
-   const o=closestObject(world,s,focus),cam=cameraOf(s);
-   if(canUseFreePaw(heldNoise)&&['light-switch','power-switch'].includes(o?.kind)&&events.phase!=='hide'){cancelThrowCharge();operateLightSwitch(o);return;}
-   if(heldNoise.form==='glass'&&o?.kind==='tap'&&o.flow&&events.phase!=='hide'){cancelThrowCharge();const now=performance.now();if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;lastInteractionTarget=o.id;lastInteraction=now;o.on=!o.on;handAction=1;switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;}
-   if(framePlacement(world,heldNoise,cam)||holidayPlacement(world,heldNoise,cam)||fridgePlacement(world,heldNoise,cam)){runAction('noise:drop');return;}
-   if(heldNoise.portableFrame){showModal(heldNoise.pictureLabel,`<p>${escapeHTML(heldNoise.text)}</p>`);return;}
+   const action=currentHeldAction(closestObject(world,s,focus));
+   if(action.kind==='switch'){cancelThrowCharge();operateLightSwitch(action.target);return;}
+   if(action.kind==='tap'){
+    cancelThrowCharge();const o=action.target,now=performance.now();
+    if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
+    lastInteractionTarget=o.id;lastInteraction=now;o.on=!o.on;handAction=1;switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};play('click',o);
+    say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;
+   }
+   if(action.kind==='place'){runAction('noise:drop');return;}
+   if(action.kind==='examine'){showModal(heldNoise.pictureLabel,`<p>${escapeHTML(heldNoise.text)}</p>`);return;}
    runAction('noise:throw');return;
   }
   const now=performance.now();
@@ -1635,14 +1650,13 @@ function runAction(act,node){
   const canPlaceSurface=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
   const canPlaceFloor=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!canPlaceSurface&&!!floorGlassPlacement(world,heldNoise,cameraOf(s));
   if(throwing){const label=canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':canPlaceFloor?'Dejar vaso':'Dejar objeto';const light=$('house-light');if(light.getAttribute('aria-label')!==label)light.setAttribute('aria-label',label);const small=light.querySelector('small');const short=canMount?'Colgar':canStore?'Guardar':canPlaceGlass||canPlaceSurface?'Colocar':'Dejar';if(small.textContent!==short)small.textContent=short;}
-  const heldSwitch=throwing&&canUseFreePaw(heldNoise)&&['light-switch','power-switch'].includes(target?.kind)&&events.phase!=='hide';
-  const heldTap=throwing&&heldNoise.form==='glass'&&target?.kind==='tap'&&target.flow&&events.phase!=='hide';
-  let action=s.seated?'Levantarse':throwing?(heldSwitch?interactionLabel(target):heldTap?(target.on?'Cerrar grifo':'Abrir grifo'):canMount?mountLabel:canStore?'Guardar objeto':heldNoise.portableFrame?'Examinar cuadro':'Lanzar'):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
+  const heldAction=throwing?currentHeldAction(target):null;
+  let action=s.seated?'Levantarse':throwing?(heldAction.kind==='switch'?interactionLabel(heldAction.target):heldAction.label):s.hidden||s.lying?interactionLabel(null):target?.kind==='emy-cat'?'Acciones de Emy':target?.kind==='noise-prop'?target.label:interactionLabel(target);
   if(poseTransition)action=poseTransition.entering?'Entrando…':'Saliendo…';
   else if(!throwing&&!s.hidden&&!s.lying&&(target?.motion||hatchMoving))action=target.state==='opening'||hatchMoving&&target.open?'Abriendo…':'Cerrando…';
   const actionLabel=interactButton.querySelector('small');
   if(actionLabel.textContent!==action)actionLabel.textContent=action;
-  const actionIcon=interactionIcon(target,{throwing,hidden:!!s.hidden,lying:!!s.lying});
+  const actionIcon=interactionIcon(heldAction?.target||target,{throwing:throwing&&heldAction?.kind==='throw',hidden:!!s.hidden,lying:!!s.lying});
   if(interactButton.dataset.icon!==actionIcon){interactButton.dataset.icon=actionIcon;interactButton.querySelector('.house-action-icon').innerHTML=feedbackIcon(actionIcon);}
   root.classList.toggle('house-immersive',options.immersive!==false&&!scenario);
   root.classList.toggle('house-action-ready',canInteract);
