@@ -11,7 +11,7 @@ export function sampleMatchaFall(age,clearance=1,reduced=false){
  const impulse=oscillate(0,20,5.5),armLag=oscillate(.055,17,4.9),legLag=oscillate(.12,14,5.8),headLag=oscillate(.035,24,6.5);
  const air=clamp((age-MATCHA_HIT)/.42),flightLift=Math.sin(Math.PI*air)*.44,wallLift=.16*Math.sin(Math.PI*clamp((age-MATCHA_HIT-.42)/.35));
  const bounce=reduced?0:Math.sin(Math.PI*clamp((age-MATCHA_LAND)/.23))*.075;
- return {fall,compact,angle:fall*(Math.PI*.5-compact*.74)+Math.sin(Math.PI*air)*.38,drop:fall*(.24-compact*.60)+flightLift+wallLift+bounce,
+ return {fall,compact,angle:fall*(Math.PI*.5-compact*1.18)+Math.sin(Math.PI*air)*.20,drop:fall*.14+flightLift+wallLift+bounce,
   impulse,flail:impulse*(1-rise),armLag:armLag*2.0*(1-rise),legLag:legLag*1.8*(1-rise),headLag:headLag*1.6*(1-rise),reach:age<MATCHA_HIT?smooth(age/.25):0,
   recovering:age>=MATCHA_WAKE&&age<MATCHA_STAND?Math.sin(Math.PI*rise):0,
   asleep:age>=MATCHA_LAND&&age<MATCHA_WAKE};
