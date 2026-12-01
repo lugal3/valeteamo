@@ -50,6 +50,9 @@ function decorateFood(prop,id){
   add('fold',[0,.122,0],[.096,.010,.023],'box',[.77,.85,.87]);
   add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74],{mat:'paper'});
   add('milk-mark',[0,-.021,.046],[.035,.046,.004],'round',[.93,.94,.88]);
+  add('cap-neck',[.025,.119,0],[.029,.018,.029],'upright-cylinder',[.87,.91,.88]);
+  add('cap',[.025,.132,0],[.035,.014,.035],'upright-cylinder',[.32,.57,.68],{segments:16});
+  add('label-stripe',[0,-.073,.046],[.075,.012,.004],'rounded-box',[.84,.91,.88]);
  }else if(id==='yogurt'){
   p.surface='paint';
   upright([[-.5,0],[-.5,.65],[-.4,.72],[.44,1],[.5,1],[.5,0]]);
@@ -193,7 +196,7 @@ export function surfacePlacement(world,prop,camera,boardAssist=false){
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
   const board=boardAssist&&b.id==='matcha-board-counter'&&isDrinkVessel(prop);
   const bx=b.x-camera.x,by=y-camera.y,bz=b.z-camera.z,bd=Math.hypot(bx,by,bz);
-  const snap=board&&bd>=.25&&bd<=1.65&&(bx*dx+by*dy+bz*dz)/bd>=.90;
+  const snap=board&&bd>=.25&&bd<=1.65&&(bx*dx+by*dy+bz*dz)/bd>=.85;
   if(!snap&&(t<.25||t>1.6||t>=bestT))continue;
   const aimX=snap?b.x:camera.x+dx*t,aimZ=snap?b.z:camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
   const localX=(aimX-b.x)*c+(aimZ-b.z)*ss,localZ=-(aimX-b.x)*ss+(aimZ-b.z)*c;
