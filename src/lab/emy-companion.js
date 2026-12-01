@@ -100,8 +100,8 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world
  const t=companion.idleAge%33;
  const alarm=cat.alarm||0;
  // Mood is an overlay, not a new task. It cannot interrupt story or movement.
- const sniff=quiet||reduced?null:nearbyCuriosity(companion,world,lookAt);
- if(quiet||alarm>.28||cat.reaction>0)companion.curiosity=null;
+ const sniff=quiet||reduced||alarm>.20?null:nearbyCuriosity(companion,world,lookAt);
+ if(quiet||reduced||alarm>.20||cat.reaction>0)companion.curiosity=null;
  companion.mood=alarm>.28?'scared':quiet?'calm':sniff?'curious':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
  let mode=quiet?'crouch':alarm>.28?'alert':sniff?'idle':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
@@ -470,7 +470,8 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
   stopDrink(companion);return false;
  }
  if(!job){
-  if(companion.age<(companion.drinkCooldown||0))return false;
+  if(companion.age<Math.max(companion.drinkCooldown||0,companion.nextDrinkSearch||0))return false;
+  companion.nextDrinkSearch=companion.age+.5;
   const candidates=(world.noiseProps||[]).filter(p=>drinkable(p,cat)&&distance(cat,p)<2.2&&distance(player,p)<2.4&&roomAt(p.x,p.z,p.floor)===roomAt(cat.x,cat.z,cat.y)).sort((a,b)=>distance(cat,a)-distance(cat,b));
   for(const p of candidates){
    const a=Math.atan2(cat.x-p.x,cat.z-p.z);
@@ -495,13 +496,17 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
  const yaw=Math.atan2(p.x-cat.x,p.z-cat.z);
  cat.yaw+=deltaAngle(cat.yaw,yaw)*(1-Math.exp(-dt*9));
  if(Math.abs(deltaAngle(cat.yaw,yaw))>.12){poseEmy(cat,{mode:'idle',phase:cat.age,reduced,blend:1-Math.exp(-10*dt)});return true;}
+ const previousTime=job.time;
  job.time+=dt;
  const amount=smooth(job.time/.48)*(1-smooth((job.time-3.5)/.55));
  const lick=job.time>.52&&job.time<3.5?Math.max(0,Math.sin(job.time*17)):0;
  const waterY=p.y-p.box.h*.38+p.box.h*.79*p.waterAmount;
  cat.phase='drink';companion.mood='calm';
  poseEmy(cat,{mode:'crouch',phase:cat.age,reduced,blend:1-Math.exp(-dt*12),drink:{amount,lick:reduced?0:lick,target:{x:p.x,y:waterY+.006,z:p.z}}});
- if(lick>.25&&p.waterAmount>.07)p.waterAmount=Math.max(.07,p.waterAmount-dt*.075);
+ // Integrate completed laps rather than sampling a fast oscillation once per frame.
+ const laps=t=>Math.floor(Math.max(0,Math.min(3.5,t)-.52)*17/(2*Math.PI));
+ const swallowed=laps(job.time)-laps(previousTime);
+ if(swallowed>0)p.waterAmount=Math.max(.07,p.waterAmount-swallowed*.014);
  if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
  return true;
 }
@@ -573,6 +578,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='stay'){
   // Explicit hold persists across floor changes and hiding; no movement/noises.
   companion.route=[];companion.trail=[];
+  if(enteringHide||player?.hidden||cat.alarm>.28||cat.dodge)cat.reaction=0;
   if(cat.reaction>0){
    // A stationary Emy can still enjoy petting: the hold command must not
    // overwrite the purr on the very next frame.
@@ -809,7 +815,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  const mode=cat.reaction>0?'purr':walking?'walk':cat.alarm>.28?'alert':companion.restTime<.65?'idle':'sit';
  if(cat.reaction>0)cat.reaction=Math.max(0,cat.reaction-dt);
  if(!walking&&cat.reaction<=0&&companion.restTime>=.65){
-  companionIdle(companion,dt,{reduced,lookAt:player,world});
+  companionIdle(companion,dt,{reduced,lookAt:player,world:optionalBusy||companion.altarWait||hide||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)?null:world,quiet:!!hide});
  }else{
   companion.idleAge=0;
   cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,blend:1-Math.exp(-dt*10)});
