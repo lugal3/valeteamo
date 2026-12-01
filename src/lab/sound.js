@@ -364,6 +364,26 @@ export class HouseSound {
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
+  if(/^(fridge|drawer|safe)-(open|close)$/.test(kind)){
+   const [type,direction]=kind.split('-'),closing=direction==='close',at=ctx.currentTime;
+   const profiles={fridge:[95,420,.32],drawer:[145,310,.24],safe:[180,980,.34]};
+   const [low,high,duration]=profiles[type];
+   this.impactVoices??=new Set();
+   for(const [i,hz] of [low,high].entries()){
+    if(this.impactVoices.size>=16)break;
+    const osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+    const start=at+(closing?duration*.65:0)+i*.018,end=start+(i?.065:duration*.30);
+    osc.type=i?'sine':'triangle';osc.frequency.setValueAtTime(hz,start);
+    osc.frequency.exponentialRampToValueAtTime(hz*(closing?.65:.88),end);
+    amp.gain.setValueAtTime(.0001,start);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(i?.23:closing?.85:.48)),start+.008);
+    amp.gain.exponentialRampToValueAtTime(.0001,end);
+    pan.pan.value=stereo;osc.connect(amp);amp.connect(pan);pan.connect(output);
+    this.impactVoices.add(osc);this.sequenceNodes.add(osc);
+    osc.onended=()=>{this.impactVoices.delete(osc);this.sequenceNodes.delete(osc);osc.disconnect();amp.disconnect();pan.disconnect();};
+    osc.start(start);osc.stop(end+.01);
+   }
+   this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
    const softness=surface==='soft'?.32:surface==='wood'?.72:surface==='metal'?1.06:1;
