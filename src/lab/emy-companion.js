@@ -504,7 +504,7 @@ function updateIndependentCover(companion,world,dt,reduced){
 }
 // Optional, local drink behavior. It never changes the story stage or uses doors.
 function drinkable(p,cat){
- return p?.form==='glass'&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
+ return p?.form==='glass'&&!p.matchaScoops&&!p.matchaMilk&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
 }
 function stopDrink(companion){
  if(!companion.drink)return;
@@ -560,6 +560,9 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
 }
 export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false,optionalBusy=false}={}){
  const cat=companion.cat,dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
+ // A knocked-out enemy cannot trigger pursuit/avoidance; keep story tasks intact.
+ const sleepingEnemy=threat?.mode==='matcha-ko'?threat:null;
+ if(threat&&['matcha-ko','matcha-retreat'].includes(threat.mode))threat=null;
  if(finale){stopDrink(companion);setVisibility(companion,true);return null;}
  // Story priority also applies after a restore or an interrupted command.
  // Once the hatch opens, Emy must retire; Kitty below ground is never a follow target.
@@ -698,6 +701,20 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  const hide=enteringHide||player?.hidden;
  if(cat.reaction>0&&(hide||!player||player.lying||optionalBusy||companion.altarWait||cat.alarm>.28||Math.abs(cat.y-player.y)>.45||distance(cat,player)>1.65||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)))cat.reaction=0;
  if(updateDrink(companion,world,player,dt,reduced,threat,optionalBusy||!!hide))return null;
+ // Brief local sniff, only after the fall has settled and before recovery.
+ // Emy never abandons Kitty's route or walks through walls for this reaction.
+ if(sleepingEnemy&&sleepingEnemy.matchaAge>2&&sleepingEnemy.matchaAge<13&&companion.stage==='following'&&!hide&&!optionalBusy&&!companion.altarWait&&!cat.dodge&&!cat.reaction&&player&&!player.lying&&Math.abs(cat.y-sleepingEnemy.y)<.24&&distance(cat,player)<2.4&&distance(cat,sleepingEnemy)<2.1&&cat.alarm<.28){
+  const angle=sleepingEnemy.matchaFallYaw||0,target={x:sleepingEnemy.x+Math.sin(angle)*.65,y:sleepingEnemy.y,z:sleepingEnemy.z+Math.cos(angle)*.65};
+  if(distance(cat,target)<.95&&!lineBlocked(world.boxes,{x:cat.x,y:cat.y+.32,z:cat.z},{...target,y:target.y+.26})){
+   if(!companion.matchaSniff||companion.matchaSniff.enemy!==sleepingEnemy)companion.matchaSniff={enemy:sleepingEnemy,age:0};
+   const job=companion.matchaSniff;job.age+=dt;
+   if(job.age<2.1){
+    cat.yaw+=deltaAngle(cat.yaw,Math.atan2(target.x-cat.x,target.z-cat.z))*(1-Math.exp(-dt*9));cat.phase='idle';companion.mood='curious';
+    poseEmy(cat,{mode:'idle',phase:cat.age,reduced,sniff:reduced?.3:smooth(job.age/.28)*smooth((2.1-job.age)/.45),lookUp:-.25,...visualMotion(cat,world,dt),blend:1-Math.exp(-dt*9)});return null;
+   }
+  }
+ }
+ if(!sleepingEnemy)companion.matchaSniff=null;
  if(companion.altarWait&&companion.stage==='following'&&!hide)player=ALTAR_THRESHOLD;
  // "hold" is a safe, quiet companion state, distinct from the story's
  // initial "waiting" and physical "hiding". Only a short local refuge path,

@@ -1,5 +1,6 @@
 import {HEIGHT,STAIR} from './house-layout.js';
 import {ease} from './animations/pose-tools.js';
+import {sampleMatchaFall} from './matcha-knockout.js';
 import {FACE_PARENTS,pursuerFacePose,pursuerShell} from './pursuer-face.js';
 
 const HIP=.88,KNEE=.47,ANKLE=.06,SEGMENT=HIP-KNEE,SHOULDER=1.40,ELBOW=1.10;
@@ -191,14 +192,21 @@ export function pursuerPose(actor,reduced=false){
   }
   pursuerFacePose(joints,actor.captureFace);
  }else if(actor.mode==='matcha-ko'){
-  const age=actor.matchaAge||0,fall=actor.matchaFall||0,flail=age>.54&&age<1.2&&!reduced?Math.sin(age*24)*(1-fall):0;
-  const reach=age<.54?Math.sin(Math.PI*clamp(age/.65,0,1)):0;
-  joints.chest.pitch=-.20*fall+.15*reach;joints.head.pitch=.20*fall-.16*reach;
+  const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced),{fall,flail,reach,recovering,compact}=motion;
+  const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
+  joints.chest.pitch=-.12*fall+.15*reach+.26*recovering;joints.chest.y+=breathing;
+  joints.head.pitch=.20*fall-.16*reach+.23*recovering;joints.head.roll=.12*fall+.18*flail;
   for(const side of [-1,1]){
-   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+side*.28*flail,roll:side*(.12+.70*fall)};
-   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.25*fall-side*.20*flail};
+   const lag=flail*(side===1?.85:-.58);
+   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering,roll:side*(.12+(.66-compact*.43)*fall)+lag*.27};
+   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.28*fall-lag*.4-(side===1?.85:0)*recovering};
+   const thigh=-fall*(.14+compact*.78)+recovering*.27+lag*.28;
+   const kneeY=HIP-Math.cos(thigh)*SEGMENT,kneeZ=Math.sin(-thigh)*SEGMENT;
+   joints['thigh'+side]={py:HIP,pitch:thigh,roll:side*.07*fall};
+   joints['shin'+side]={py:KNEE,y:kneeY-KNEE,z:kneeZ,pitch:thigh+.24*fall+compact*.36*fall};
+   joints['foot'+side]={py:ANKLE,y:kneeY-KNEE,z:kneeZ,pitch:.14*fall};
   }
- }else if(actor.mode==='stunned'){
+  }else if(actor.mode==='stunned'){
   // Short, readable impact recoil. This animates existing bones only and
   // does not change pursuit position, collision capsules or face geometry.
   const strength=clamp((actor.stunned??0)/2,0,1);
@@ -306,14 +314,14 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const inBed=['sleeping','lying-down','rising'].includes(actor.mode);
  const bedTime=actor.mode==='rising'?actor.bedTime:actor.mode==='lying-down'?RISE_SECONDS-actor.bedTime:0;
  const t=inBed?bedTime/RISE_SECONDS:1,sit=ease(t/.46),turn=ease((t-.32)/.36),stand=ease((t-.62)/.38);
- const ko=actor.mode==='matcha-ko',fall=ko?clamp(actor.matchaFall||0,0,1):0;
+ const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced):null,fall=knockout?.fall||0;
  const normalFacing=actor.facing??actor.yaw;
  const koYaw=(actor.matchaFallYaw??normalFacing)+Math.PI;
  const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*fall:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
- const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?-Math.PI*.5*fall:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
+ const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?-knockout.angle:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
  const breath=actor.mode==='sleeping'&&!reduced?Math.sin(actor.age*2)*.009:0;
  const originX=inBed?1.76+.53*turn+.40*stand:actor.x;
- const originY=inBed?HEIGHT+.98-.10*stand+breath:actor.y+(ko?.24*fall:0);
+ const originY=inBed?HEIGHT+.98-.10*stand+breath:actor.y+(knockout?.drop||0);
  const originZ=inBed?1.27+.45*turn:actor.z;
  // Compose fixed capture pieces once per joint instead of rotating
  // every position, normal and tangent through two matrices.

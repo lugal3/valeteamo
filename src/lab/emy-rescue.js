@@ -61,7 +61,7 @@ export function updateEmySenses(companion,player,world,enemy,objective,dt,beam){
  const altarFear=nearAltar&&(inside||Math.abs(player.y-ALTAR_THRESHOLD.y)<.45&&Math.hypot(player.x-ALTAR_THRESHOLD.x,player.z-ALTAR_THRESHOLD.z)<1.45);
  companion.altarFear=altarFear;
  const gap=Math.hypot(cat.x-enemy.x,cat.z-enemy.z),sameFloor=Math.abs(cat.y-enemy.y)<1.1;
- const active=enemy.active&&!['trapped','sleeping','stunned'].includes(enemy.mode);
+ const active=enemy.active&&!['trapped','sleeping','stunned','matcha-ko','matcha-retreat'].includes(enemy.mode);
  // Do not detect an enemy through a ceiling or use omniscient hints. Nearby
  // footsteps can cause mild concern through a wall, but full bristle needs
  // close line of sight or an actual chase in Emy's vicinity.

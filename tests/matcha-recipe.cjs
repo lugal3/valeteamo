@@ -23,5 +23,12 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<419;i++)assert(!power.advanceMatchaPower(state,1,true));assert(power.advanceMatchaPower(state,1,true));assert.equal(state.remaining,0);assert(!power.activateMatchaPower(state));
  assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
  assert.equal(power.snapshotMatchaPower({used:true,remaining:420}).remaining,415);
- console.log('PASS physical matcha recipe, preparation and single-use active-play power');
+ const ko=await import('../src/lab/matcha-knockout.js');
+ assert.equal(ko.MATCHA_WAKE-ko.MATCHA_LAND,15);
+ assert.equal(ko.sampleMatchaFall(0).fall,0);assert.equal(ko.sampleMatchaFall(ko.MATCHA_LAND).fall,1);
+ assert.equal(ko.sampleMatchaFall(ko.MATCHA_STAND).fall,0);
+ assert(ko.sampleMatchaFall(ko.MATCHA_LAND,0).angle<ko.sampleMatchaFall(ko.MATCHA_LAND,1).angle);
+ assert.equal(ko.sampleMatchaFall(.7,1,true).flail,0);
+ assert.equal(m.matchaGuidance(world,null,'Cocina y comedor').target,cup);
+ console.log('PASS physical matcha recipe, preparation, power and collision-limited KO timing');
 })().catch(e=>{console.error(e);process.exitCode=1});

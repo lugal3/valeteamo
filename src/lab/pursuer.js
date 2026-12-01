@@ -2,6 +2,7 @@ import {blocked,groundHeight,lineBlocked,HEIGHT,HOUSE} from './world.js';
 import {navigate} from './navigation.js';
 import {difficultyProfile} from './difficulty.js';
 import {indexNavigationColliders} from './navigation-collision.js';
+import {sampleMatchaFall,MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
 import {BED_EXIT,RISE_SECONDS} from './pursuer-model.js';
 import {canHearNoise,searchAroundLastSeen,TRAIL_SEARCH_SECONDS} from './pursuer-perception.js';
 
@@ -17,7 +18,7 @@ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export class Pursuer{
  constructor(world,navigationProfile=null){this.world=world;this.navigationProfile=navigationProfile;this.difficulty=difficultyProfile('normal',false);this.reset();}
  setDifficulty(profile){this.difficulty=profile||difficultyProfile('normal',false);}
- reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaRetreatFloor=null;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;}
+ reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaRetreatFloor=null;this.matchaFallLimit=1;this.matchaRetreatAge=0;this.matchaRetry=0;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;}
  get active(){return this.mode!=='dormant';}
  hearNoise(position,intensity=1,sourceKind=null){
   if(!this.active||['dormant','sleeping','lying-down','rising','to-bed','to-entry','trapped','stunned','matcha-ko','matcha-retreat','rc-chase'].includes(this.mode))return false;
@@ -72,22 +73,25 @@ export class Pursuer{
   let best=0,bestYaw=away;
   for(const offset of [0,.65,-.65,1.3,-1.3,Math.PI]){
    const a=away+offset;let clear=0;
-   for(let d=.25;d<=2.0;d+=.25){
+   for(let d=.20;d<=2.01;d+=.20){
     const x=this.x+Math.sin(a)*d,z=this.z+Math.cos(a)*d;
-    if(Math.abs(groundHeight(x,z,this.y,this.world.hatch?.amount>.92)-this.y)>.18||blocked(this.world.boxes,x,this.y,z,.21,.58))break;
+    if(Math.abs(groundHeight(x,z,this.y,this.world.hatch?.amount>.92)-this.y)>.10||blocked(this.world.boxes,x,this.y,z,.34,.55))break;
+    if(Math.abs(player.y-this.y)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
     clear=d;
    }
    if(clear>best){best=clear;bestYaw=a;}if(best>=1.75)break;
   }
-  this.matchaFallYaw=bestYaw;this.matchaFallLimit=Math.min(1,best/1.8);this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
+  this.matchaFallYaw=bestYaw;this.matchaFallLimit=Math.min(1,best/1.9);this.matchaSlide=0;this.matchaSlideLimit=Math.max(0,Math.min(.24,best-1.9));this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
  }
- beginMatchaRetreat(player){
+ beginMatchaRetreat(player,retry=false){
   this.matchaFall=0;this.clearSight();this.mode='matcha-retreat';this.task=null;this.path=[];this.replan=0;this.failedPlans=0;
-  const floor=player.y>HEIGHT*.5?0:HEIGHT;this.matchaRetreatFloor=floor;
+  const floor=retry&&this.matchaRetreatFloor!==null?this.matchaRetreatFloor:player.y>HEIGHT*.5?0:HEIGHT;this.matchaRetreatFloor=floor;
+  if(!retry){this.matchaRetreatAge=0;this.matchaRetry=0;}
   const choices=SEARCH_ROUTE.filter(q=>q.y===floor).sort((a,b)=>dist(b,player)-dist(a,player));
-  for(const goal of choices)if(this.plan(goal)){this.task=goal;return true;}
-  this.cooldown();this.task=null;return false;
+  for(let i=0;i<choices.length;i++){const goal=choices[(i+this.matchaRetry)%choices.length];if(this.plan(goal)){this.task=goal;return true;}}
+  // No teleport if a locked door or furniture makes the other floor inaccessible.
+  this.mode='matcha-retreat';this.task=null;this.path=[];this.replan=.9;return false;
  }
  start(){this.reset();this.mode='search';this.plan(SEARCH_ROUTE[0]);}
  goToBed(){this.mode='to-bed';this.task=BED_EXIT;this.plan(this.task);}
@@ -205,14 +209,23 @@ export class Pursuer{
   if(this.mode==='trapped'){this.age+=dt;this.speed=0;return cues;}
   if(this.mode==='matcha-ko'){
    const old=this.matchaAge;this.matchaAge+=dt;this.age+=dt;this.speed=0;
-   if(old<.54&&this.matchaAge>=.54)cues.push('matcha-hit');
-   if(this.matchaAge>=.54&&this.matchaAge<1.2){const q=clamp((this.matchaAge-.54)/.66,0,1);this.matchaFall=q*q*(3-2*q)*this.matchaFallLimit;}
-   if(old<1.2&&this.matchaAge>=1.2){this.matchaFall=this.matchaFallLimit;cues.push('matcha-ground');}
-   if(this.matchaAge>16.2)this.matchaFall=this.matchaFallLimit*(1-clamp((this.matchaAge-16.2)/1.3,0,1));
-   if(this.matchaAge>=17.5){this.beginMatchaRetreat(p);cues.push('matcha-wake');}
+   if(old<MATCHA_HIT&&this.matchaAge>=MATCHA_HIT)cues.push('matcha-hit');
+   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit).fall;
+   if(this.matchaAge>=MATCHA_HIT&&this.matchaAge<MATCHA_LAND){
+    const slide=Math.min(this.matchaSlideLimit-this.matchaSlide,dt*.65);
+    if(slide>0){const moved=navigate(this,this.world,Math.sin(this.matchaFallYaw)*slide,Math.cos(this.matchaFallYaw)*slide,1.72);this.matchaSlide+=slide;if(!moved)this.matchaSlideLimit=this.matchaSlide;}
+   }
+   if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_LAND)cues.push('matcha-ground');
+   if(this.matchaAge>=MATCHA_LAND+.6&&this.matchaAge<MATCHA_WAKE&&Math.floor((old-MATCHA_LAND-.6)/2.8)!==Math.floor((this.matchaAge-MATCHA_LAND-.6)/2.8))cues.push('matcha-snore');
+   if(old<MATCHA_WAKE&&this.matchaAge>=MATCHA_WAKE)cues.push('matcha-stir');
+   if(this.matchaAge>=MATCHA_STAND){this.beginMatchaRetreat(p);cues.push('matcha-wake');}
    return cues;
   }
-  if(this.mode==='matcha-retreat'){decoy=null;}
+  if(this.mode==='matcha-retreat'){
+   decoy=null;this.matchaRetreatAge+=dt;
+   if(this.matchaRetreatAge>55){this.task=null;this.cooldown();return cues;}
+   if(!this.task){this.replan-=dt;if(this.replan<=0){this.matchaRetry++;this.beginMatchaRetreat(p,true);}return cues;}
+  }
   if(this.mode==='stunned'){this.stunned=Math.max(0,this.stunned-dt);this.age+=dt;this.speed=0;if(!this.stunned)this.cooldown();return cues;}
   if(this.mode==='noise-investigate'){this.noiseRemaining=Math.max(0,this.noiseRemaining-dt);if(!this.noiseRemaining){this.noiseGoal=null;this.cooldown();}}
   if(this.mode==='sleeping'){this.age+=dt;return cues;}
@@ -324,7 +337,7 @@ export class Pursuer{
   if(!target)return cues;
   if(this.replan<=0&&(this.mode==='chase'||this.mode==='rc-chase'||this.mode==='noise-investigate'||!this.path.length||this.stuck>.5||!this.goal||dist(target,this.goal)>.5)){
    const planned=this.plan(target);this.failedPlans=planned?0:this.failedPlans+1;
-   if(!planned&&this.failedPlans>=3&&this.mode==='matcha-retreat'){this.beginMatchaRetreat(p);return cues;}
+   if(!planned&&this.failedPlans>=3&&this.mode==='matcha-retreat'){this.matchaRetry++;this.beginMatchaRetreat(p,true);return cues;}
    if(!planned&&this.failedPlans>=3&&!this.task&&!this.navigationProfile){
     this.failedPlans=0;this.stuck=0;this.breakerGoal=null;
     if(this.mode==='search'||this.mode==='cooldown'){this.route=(this.route+1)%(this.quiet?QUIET_ROUTE_END:SEARCH_ROUTE.length);this.replan=.45;}
@@ -349,7 +362,7 @@ export class Pursuer{
     if(after<.75&&after<before){Object.assign(this,old);moved=0;this.path=[];this.replan=.25;}
    }
    this.walk+=moved;this.stepDistance+=moved;this.stuck=moved<.003?this.stuck+dt:0;
-   if(this.stuck>.75&&!this.navigationProfile){this.path=[];this.replan=.12;this.stuck=0;this.failedPlans++;if(this.failedPlans>=3&&!this.task&&this.mode==='search'){this.route=(this.route+1)%(this.quiet?QUIET_ROUTE_END:SEARCH_ROUTE.length);this.failedPlans=0;}}
+   if(this.stuck>.75&&!this.navigationProfile){this.path=[];this.replan=.12;this.stuck=0;this.failedPlans++;if(this.mode==='matcha-retreat'){this.matchaRetry++;this.beginMatchaRetreat(p,true);return cues;}if(this.failedPlans>=3&&!this.task&&this.mode==='search'){this.route=(this.route+1)%(this.quiet?QUIET_ROUTE_END:SEARCH_ROUTE.length);this.failedPlans=0;}}
    if(this.stepDistance>.65){this.stepDistance%=.65;cues.push('step');}
   }}else if(this.goal&&dist(this,this.goal)<.8){
    if(this.mode==='to-bed'){
@@ -361,7 +374,7 @@ export class Pursuer{
      moved=navigate(this,this.world,(BED_EXIT.x-this.x)*scale,(BED_EXIT.z-this.z)*scale,1.72);this.walk+=moved;
     }else if(Math.abs(turn)<.09){this.sleep();this.mode='lying-down';this.bedTime=0;}
    }
-   else if(this.mode==='matcha-retreat'){this.task=null;this.route=Math.max(0,SEARCH_ROUTE.findIndex(q=>q===this.goal||dist(q,this.goal)<.1));this.cooldown();}
+   else if(this.mode==='matcha-retreat'&&Math.abs(this.y-this.matchaRetreatFloor)<.20){this.task=null;this.route=Math.max(0,SEARCH_ROUTE.findIndex(q=>q===this.goal||dist(q,this.goal)<.1));this.cooldown();}
    else if(this.mode==='to-entry')cues.push('at-entry');
    else if(this.mode==='trail-search'){
     this.trailIndex++;this.replan=0;this.path=[];this.searchPause=.72;
@@ -383,5 +396,5 @@ export class Pursuer{
   this.facing+=angle*(1-Math.exp(-9*dt));
   return cues;
  }
- snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
+ snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaRetreatFloor:this.matchaRetreatFloor,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
 }

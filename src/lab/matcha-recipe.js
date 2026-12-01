@@ -40,6 +40,7 @@ export function matchaAction(world,prop,camera,unlocked){
 // One stage at a time. Hints point at actual physical ingredients.
 export function matchaGuidance(world,held,room){
  const get=id=>world.objects.find(o=>o.id===id);
+ if(room==='Cocina y comedor')room='Cocina';
  const vessels=(world.noiseProps||[]).filter(p=>['cup','glass'].includes(p.form)&&!p.broken&&!p.concealed&&!p.flight);
  const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||scoopsOf(b)-scoopsOf(a)||b.waterAmount-a.waterAmount)[0];
  const vessel=['cup','glass'].includes(held?.form)?held:staged;

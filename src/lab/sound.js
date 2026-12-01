@@ -358,6 +358,17 @@ export class HouseSound {
   if(gain<.0007)return;
   const yaw=listener.yaw||0,dx=origin?origin.x-listener.x:0,dz=origin?origin.z-listener.z:0;
   const stereo=Math.max(-.85,Math.min(.85,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,distance)));
+  if(['matcha-punch','matcha-thud','matcha-snore'].includes(kind)){
+   // Original compact spatial foley; no extra audio asset, timer or AI noise.
+   const snore=kind==='matcha-snore',duration=snore?.88:kind==='matcha-punch'?.19:.28,at=ctx.currentTime;
+   const osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner(),filter=ctx.createBiquadFilter();
+   osc.type=snore?'sawtooth':'triangle';osc.frequency.setValueAtTime(snore?67:kind==='matcha-punch'?185:92,at);
+   osc.frequency.exponentialRampToValueAtTime(snore?49:38,at+duration*.8);
+   filter.type='lowpass';filter.frequency.value=snore?310:kind==='matcha-punch'?850:220;filter.Q.value=.6;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,Math.min(.24,gain*(snore?.18:.8))),at+(snore?.18:.012));amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   pan.pan.value=stereo;osc.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);this.sequenceNodes.add(osc);
+   osc.onended=()=>{this.sequenceNodes.delete(osc);osc.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};osc.start(at);osc.stop(at+duration+.02);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   if(kind==='altar-hiss'&&this.atmosphere?.noise){
    // Short filtered breath from the existing noise buffer; no new asset.
    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
