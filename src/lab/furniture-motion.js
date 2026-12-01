@@ -46,7 +46,7 @@ function furnitureBoxes(object){
  return object.wardrobeLeaves?object.wardrobeLeaves.flatMap(leaf=>leaf.parts.map(p=>p.box)):[object.box,...(object.parts||[]).map(p=>p.box)];
 }
 function actorOverlaps(box,actor){
- return actor&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(box,actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64));
+ return actor&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(box.solid?box:{...box,solid:true},actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64));
 }
 export function sweepClear(object,from,to,player,actors=[]){
  const occupants=[player,...actors].filter(Boolean);
@@ -66,7 +66,14 @@ export function sweepClear(object,from,to,player,actors=[]){
 }
 
 export function animateFurniture(object,open,{player=null,reducedMotion=false,actors=[]}={}){
- if(object.motion)return {started:false,reason:'moving'};
+ if(object.motion){
+  const motion=object.motion;
+  if(object.kind==='door'||!(motion.blockedFor>=.65))return {started:false,reason:'moving'};
+  const target=motion.target===1?0:1,from=object.amount;
+  if(!sweepClear(object,from,target,player,actors))return {started:false,reason:'blocked'};
+  if(reducedMotion){object.motion=null;object.open=!!target;object.state=target?'open':'closed';poseFurniture(object,target);return {started:true,complete:true};}
+  object.motion=newMotion(object,from,target);object.state=target?'opening':'closing';return {started:true,complete:false};
+ }
  const target=open?1:0,from=object.amount||0;
  if(from===target)return {started:false,reason:'settled'};
  if(object.kind==='door'?!open&&!doorClosingClear(object,[player,...actors]):!sweepClear(object,from,target,player,actors))return {started:false,reason:'blocked'};
