@@ -122,10 +122,10 @@ const assert=require('node:assert/strict');
  assert(placeGlassOnFloor(world,testGlass,pose));
  assert(testGlass.carefulWater&&testGlass.waterAmount===1&&!testGlass.flight);
  const companion=createEmyCompanion(world.emy,{waiting:false});restoreEmyCompanion(companion,{stage:'following',...catPose});
- const player={x:pose.x,y:0,z:pose.z,yaw:0,eye:1.03};
+ const drinkPlayer={x:pose.x,y:0,z:pose.z,yaw:0,eye:1.03};
  let drank=false;
  for(let i=0;i<600;i++){
-  updateEmyCompanion(companion,1/60,{world,player,reduced:true});
+  updateEmyCompanion(companion,1/60,{world,player:drinkPlayer,reduced:true});
   if(testGlass.waterAmount<.995){drank=true;break;}
  }
  assert(drank,'Emy reaches and drinks from a carefully placed glass');

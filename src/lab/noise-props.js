@@ -1,6 +1,7 @@
 // Lightweight, deterministic props. Their small render batch stays separate from the full WebGL1 dynamic scene.
 import {blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
+import {propGrip} from './prop-grip.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
 const SPECS=[
@@ -105,9 +106,10 @@ export function animatePropPlacement(prop,from,reduced=false){
 }
 function advancePropPlacement(prop,dt){
  const m=prop.placementMotion;if(!m)return false;
- const t=Math.min(1,(m.age+=Math.max(0,dt))/.20),e=t*t*(3-2*t);
+ const t=Math.min(1,(m.age+=Math.max(0,dt))/.32),e=t*t*(3-2*t);
  const at={};
  for(const k of ['x','y','z','roll','pitch'])at[k]=m.from[k]+(m.to[k]-m.from[k])*e;
+ at.y+=Math.sin(Math.PI*t)*Math.min(.055,Math.hypot(m.from.x-m.to.x,m.from.z-m.to.z)*.035);
  at.yaw=m.from.yaw+Math.atan2(Math.sin(m.to.yaw-m.from.yaw),Math.cos(m.to.yaw-m.from.yaw))*e;
  Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);
  if(t>=1){prop.placementMotion=null;prop.interactable=true;}
@@ -217,8 +219,8 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
- const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),size=Math.max(prop.box.w,prop.box.h,prop.box.d),wide=prop.portableFrame||size>.25;
- const reach=(prop.portableFrame?1.03:wide?.84:.72)-.18*ease,side=prop.portableFrame?.09:wide?.04+.06*ease:.20+.12*ease;
+ const c=Math.max(0,Math.min(1,charge)),ease=c*c*(3-2*c),grip=propGrip(prop),wide=grip.wide;
+ const reach=grip.reach-.16*ease,side=grip.side+(wide?.06:.12)*ease;
  if(prop.portableFrame){
   const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side,y:camera.y+forward.y*reach-.29,z:camera.z+forward.z*reach-Math.sin(yaw)*side,yaw:Math.PI-yaw,roll:.035,pitch:.10};
   const lift=prop.frameLift;
@@ -232,8 +234,8 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   }
   Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
  }
- const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-(wide?.29:.22)+.09*ease;
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,.05-.28*ease+Math.min(0,pitch+.90)*5.0)):.05-.28*ease,yaw:Math.PI-yaw};
+ const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-grip.drop+.09*ease;
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);

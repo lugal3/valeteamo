@@ -22,6 +22,7 @@ import {BATH_MIRROR,mirrorVisible,kittyMirrorPieces,reflectedBathroom,reflectMes
 import {ART_SIZE,ART_COLUMNS,ART_ROWS,POSTER_IMAGES,artTile,createArtworkCanvas} from './artwork.js';
 import {climbingHandPieces} from './first-person.js';
 import {samplePianoPose} from './piano-recital.js';
+import {propGrip} from './prop-grip.js';
 import {drawViewModel} from './viewmodel.js';
 import {pursuerPieces,posePursuer} from './pursuer-model.js';
 import {pursuerShadowPieces,shadowRelevant,shadowNeedsUpdate} from './pursuer-shadow.js';
@@ -838,7 +839,8 @@ export class HouseRenderer {
   if(motion.carryingProp&&kind==='empty'){
    const b=motion.heldProp?.box;
    drawViewModel(this,'prop-paw',{...state,keepDepth:true});
-   if(b&&(motion.heldProp.portableFrame||Math.max(b.w,b.h,b.d)>.25))drawViewModel(this,'prop-paw-left',{...state,keepDepth:true});
+   if(b&&propGrip(motion.heldProp).wide)drawViewModel(this,'prop-paw-left',{...state,keepDepth:true});
+   else if(motion.freeSwitchPaw)drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
   }
   else if(motion.petAction>0&&motion.petTarget)drawViewModel(this,'switch-free-paw',{...state,keepDepth:kind!=='empty'});
    else if(motion.freeSwitchPaw&&kind!=='switch-paw'&&kind!=='empty')drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
