@@ -337,7 +337,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    if(hit){Object.assign(b,contactPosition(from,to,hit));if(hit.normal.y>.7){shard.active=false;b.roll=0;b.pitch=0;}else reflectVelocity(shard,hit.normal,.18,.45);}
    else Object.assign(b,to);
    if(shard.active){b.yaw+=shard.spin*d;b.roll+=shard.spin*d*.7;}
-   if(b.y<=shard.floor+.012){b.y=shard.floor+.012;b.roll=0;b.pitch=0;shard.active=false;}
+   if(b.y<=shard.floor+.012){b.y=shard.floor+b.h/2+.002;b.roll=0;b.pitch=0;shard.active=false;}
   }
   syncFoodParts(prop);
   if(!prop.flight)continue;
@@ -406,9 +406,17 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     prop.broken=true;prop.spent=true;prop.interactable=false;prop.flight=null;
     const floor=Number.isFinite(base)?base:prop.floor;
     for(const [i,shard] of (prop.shards||[]).entries()){
-     const a=i*2.399963+Math.atan2(f.vx,f.vz),v=.28+(i%4)*.18;
-     Object.assign(shard.box,{x:prop.x,y:Math.max(floor+.025,prop.y),z:prop.z,yaw:a,roll:a*.3,pitch:0});
-     Object.assign(shard,{active:true,floor,vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:.45+(i%3)*.24,spin:(i%2?1:-1)*(3+i)});
+     const material=propMaterial(prop.form),glass=material==='glass',egg=material==='egg';
+     const a=i*2.399963+Math.atan2(f.vx,f.vz);
+     const energy=Math.min(1.5,Math.max(.65,incoming/prop.breakThreshold));
+     const v=(.28+(i%4)*.18)*energy*(egg?.42:glass?1.3:.85);
+     const b=shard.box;
+     // Keep the existing seven-piece budget; vary silhouettes and finishes.
+     if(glass)Object.assign(b,{w:.014+(i%3)*.011,h:.004+(i%2)*.002,d:.028+(i%4)*.011,shape:'gable',liquidStyle:114,color:[.84+i%3*.035,.92,.97]});
+     else if(egg)Object.assign(b,{w:.016+(i%3)*.009,h:.005,d:.019+(i%4)*.006,shape:'gable',color:[.96,.88-(i%2)*.07,.73]});
+     else Object.assign(b,{w:.027+(i%3)*.014,h:.008,d:.025+(i%4)*.012,shape:'gable',surface:'porcelain'});
+     Object.assign(b,{x:prop.x,y:Math.max(floor+.025,prop.y),z:prop.z,yaw:a,roll:a*.3,pitch:0});
+     Object.assign(shard,{active:true,floor,vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:(.45+(i%3)*.24)*(egg?.45:1),spin:(i%2?1:-1)*(3+i)*(glass?1.3:egg?.5:1)});
     }
    }else{
     f.impacts++;
