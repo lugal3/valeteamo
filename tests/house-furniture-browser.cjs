@@ -13,9 +13,15 @@ const {chromium}=require('playwright');
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),errors=[],posters=[];
   page.setDefaultTimeout(90000);page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(/poster-(titanes|archivo)\.jpg$/.test(response.url()))posters.push(response.status());});
-  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/');await passBirthdayCountdown(page);
-  await page.getByRole('button',{name:'Casa 3D',exact:true}).click();
-  await page.locator('[data-act=start]').click();await page.locator('[data-act=skip-intro]').click();
+  await page.clock.setFixedTime(new Date('2026-11-16T15:00:00Z'));
+  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/',{waitUntil:'domcontentloaded'});await passBirthdayCountdown(page);
+  await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor();
+  await page.locator('#lp-tres-d details').evaluateAll(groups=>groups.forEach(group=>{group.open=true;}));
+  await page.getByRole('button',{name:/^Casa 3D(?:\s|·|$)/}).click();
+  await page.locator('#lab-dialog [data-act=start]').click();
+  const skip=page.locator('[data-act=skip-intro]');if(await skip.isVisible())await skip.click();
+  await page.waitForFunction(()=>window.__rescueHouse&&!window.__rescueHouse.snapshot().paused);
+  console.log('PASS furniture QA: current LP entry and real 3D startup');
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
@@ -136,5 +142,9 @@ const {chromium}=require('playwright');
   assert.deepEqual(errors,[]);
   assert.deepEqual(posters,[200,200]);
   console.log('PASS casa 3D: tele, corriente, reloj, carrera PC/táctil, escondite, trampilla, teléfono y muebles');
+ }catch(error){
+  const page=browser?.contexts()[0]?.pages()[0];
+  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities()})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
+  throw error;
  }finally{await browser?.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
