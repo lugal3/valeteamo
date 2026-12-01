@@ -19,7 +19,7 @@ const assert=require('node:assert/strict');(async()=>{
  m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).label,'Poner cucharada · 1/3');
  m.addScoop(heldCup);m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).kind,'matcha-full');
  cup.held=true;assert.equal(m.matchaGuidance(world,cup,'Cocina').target,tin);
- cup.held=false;cup.broken=true;assert.equal(m.matchaGuidance(world,null,'Cocina').target,undefined);
+ cup.held=false;cup.broken=true;assert.equal(m.matchaGuidance(world,null,'Cocina').target,null,'No marker when all vessels are broken');
  cup.broken=false;assert.equal(m.matchaGuidance(world,{id:'noise-food-milk'},'Cocina').key,'free-hand');
  const a=await import('../src/lab/matcha-preparation.js');
  const p2={form:'cup',held:true,waterAmount:0},anim=a.beginPreparation('matcha-scoop',p2,{x:0,y:1,z:0});assert(anim);
