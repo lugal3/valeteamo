@@ -15,7 +15,7 @@ const SPECS=[
  ['cup-study','Taza',3.10,.965,4.04,0,'cup'],
  ['cup-reading','Taza',1.72,4.13,8.11,3.15,'cup'],
  ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal'],
- ['cup-kitchen','Taza',11.83,1.052,.60,0,'cup']
+ ['cup-kitchen','Taza',11.03,1.194,2.65,0,'cup']
 ];
 // Fixed shelf slots have enough clearance for upright kitchen objects.
 const FRIDGE_SLOTS=[.0665,.5315,.884].flatMap((surface,row)=>
@@ -253,7 +253,7 @@ export function installNoiseProps(world){
   const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
    shape:form==='plate'?'upright-lathe':form==='metal'?'upright-cylinder':'upright-lathe',segments:20,surface:form==='cup'||form==='plate'?'porcelain':undefined,color:form==='glass'?[.89,.94,.97]:form==='metal'?[.62,.66,.68]:[.91,.87,.83]};
   if(form==='plate')box.profile=[[-.5,0],[-.5,.53],[-.37,.60],[.18,.87],[.38,.98],[.49,1],[.5,.96],[.3,.85],[-.10,.57],[-.14,0]];
-  if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];
+  if(form==='cup'){box.segments=28;box.profile=[[-.5,0],[-.5,.62],[-.46,.72],[-.35,.78],[.12,.91],[.43,1],[.49,.99],[.5,.94],[.48,.86],[.39,.85],[-.30,.65],[-.36,.52],[-.36,0]];}
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2,spawnSupport:supportId};
