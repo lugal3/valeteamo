@@ -2,7 +2,7 @@ import {liquidGeometry} from './liquid-geometry.js';
 import {lineBlocked} from './world.js';
 import {floorOverlay} from './floor-sounds.js';
 import {isDrinkVessel} from './held-interactions.js';
-import {matchaWaterLimit,matchaColor,clearMatcha,scoopsOf} from './matcha-recipe.js';
+import {matchaWaterLimit,matchaColor,clearMatcha,scoopsOf,milkFraction} from './matcha-recipe.js';
 // Water simulation uses the existing small prop batch. No emitter allocation per frame.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const hidden=-100;
@@ -162,7 +162,10 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    const a=(i*2.399+f.time*2),phase=(f.time*2.1+i*.21)%1;
    Object.assign(drop.box,{x:o.x+Math.sin(a)*phase*(cup?.028:.065),z:o.z+Math.cos(a)*phase*(cup?.028:.065),y:f.amount>.2&&!reduced?bottom+Math.sin(phase*Math.PI)*(cup?.017:.035):hidden});
   }
-  if(cup&&f.amount>.012){const incoming=d*.46*f.amount,next=cup.waterAmount+incoming,limit=Math.max(cup.waterAmount,matchaWaterLimit(cup));cup.waterAmount=clamp(next,0,limit);if(next>1&&limit>=1)spill(cup,next-1,world,true);}
+  if(cup&&f.amount>.012){const incoming=d*.46*f.amount,next=cup.waterAmount+incoming,limit=Math.max(cup.waterAmount,matchaWaterLimit(cup));
+   if(milkFraction(cup)>0){spill(cup,incoming,world,true);}
+   else{cup.waterAmount=clamp(next,0,limit);if(next>limit)spill(cup,next-limit,world,true);}
+  }
  }
  for(const prop of glasses){
   const box=prop.box,amount=prop.waterAmount;
@@ -200,7 +203,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   prop.spillTime=prop.spillVisual.life;prop.spillVolume=prop.spillVisual.volume;
   // A spill changes the actual volume: refresh before submitting the mesh.
   if(prop.waterAmount!==amount&&prop.waterAmount>=.004&&!prop.broken)refreshLiquid(prop,slosh);
-  if(prop.broken||amount>.004&&prop.waterAmount<.004)clearMatcha(prop);
+  if(prop.broken||prop.waterAmount<.004&&(amount>.004||milkFraction(prop)>0))clearMatcha(prop);
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
   const tint=matchaColor(prop),tone=tint||[.73,.87,.91],toneKey=tone.join(',');
   if(prop.liquidTone!==toneKey){prop.liquidTone=toneKey;w.color=tone;m.color=tint?tint.map(v=>Math.min(1,v+.08)):[.85,.94,.96];w.meshRevision=(w.meshRevision||0)+1;m.meshRevision=(m.meshRevision||0)+1;}

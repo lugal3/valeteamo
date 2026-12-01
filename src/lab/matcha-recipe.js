@@ -52,7 +52,7 @@ export function matchaGuidance(world,held,room){
  const get=id=>world.objects.find(o=>o.id===id);
  if(room==='Cocina y comedor')room='Cocina';
  const vessels=(world.noiseProps||[]).filter(p=>['cup','glass'].includes(p.form)&&!p.broken&&!p.concealed&&!p.flight&&!p.placementMotion&&!p.spent);
- const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||Number(b.matchaMilk)-Number(a.matchaMilk)||scoopsOf(b)-scoopsOf(a)||b.waterAmount-a.waterAmount)[0];
+ const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||Number(b.matchaMilk===true)-Number(a.matchaMilk===true)||scoopsOf(b)-scoopsOf(a)||(b.waterAmount||0)-(a.waterAmount||0))[0];
  const vessel=['cup','glass'].includes(held?.form)?held:staged;
  if(room!=='Cocina'&&!(room==='Baño'&&vessel===held&&vessel&&scoopsOf(vessel)>0&&!vessel.matchaMilk))return null;
  const hint=(key,text,target=null)=>({key,text,target});

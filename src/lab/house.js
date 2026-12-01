@@ -2438,6 +2438,7 @@ function runAction(act,node){
      if(paw){switchAction=.7;switchTarget=paw;}
      if(progress.done){matchaPrep=null;hidePreparationVisuals(matchaVisuals);switchAction=0;switchTarget=null;
       if(progress.success){say(a.kind==='matcha-scoop'?'Kitty: '+scoopsOf(a.held)+'/3 cucharadas.':'Kitty: ¡Ya está! Ahora a probarlo.');play('cloth',a.target,.25);saveCheckpoint();}
+       else if(a.kind==='matcha-milk'&&a.target.matchaMilkFraction>0){say('Kitty: Me falta un poco de leche.');saveCheckpoint();}
      }
     }
     for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){

@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');(async()=>{
  assert.equal(m.scoopsOf(p),3);assert(!m.addScoop(p));assert.equal(m.matchaWaterLimit(p),.72);
  assert(!m.addMilk(p));p.held=false;p.waterAmount=.72;assert(m.addMilk(p));assert(m.matchaReady(p));assert(!m.addMilk(p));assert(p.waterAmount<=1);
  assert(!m.canFillVessel(p),'Finished matcha cannot be diluted by gaze');
+ assert(!m.canFillVessel({...p,matchaMilk:false,matchaMilkFraction:.5,waterAmount:.5}),'Interrupted milk stays in the same recipe stage');
  const q={form:'glass',held:true,waterAmount:.4};assert(m.addScoop(q));q.held=false;assert(m.addMilk(q));assert(!m.matchaReady(q));
  m.clearMatcha(p);assert(!m.matchaReady(p));assert.equal(m.scoopsOf(p),0);
  assert(m.hasRecipe({inventory:{notes:[{id:m.MATCHA_NOTE_ID}]}}));assert(!m.hasRecipe({inventory:{notes:[]}}));
