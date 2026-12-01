@@ -307,12 +307,13 @@ export function buildHouse(spawn='ground'){
  obj('kitchen-tap','tap','Llave de la cocina',10.05,1.15,.447,{on:false,flowOrigin:{x:10.05,y:1.189,z:.447},basinY:.905});
  installKitchenBar(add,obj);
  // Matcha station, using the existing static counter and normal prop batch.
- add('matcha-board-counter',11.83,.979,.60,.39,.025,.30,'wood',true,{color:[.66,.43,.25],surface:'wood'});
- add('matcha-tin-body',11.29,1.043,.42,.14,.16,.14,'cream',false,{shape:'upright-cylinder',segments:16,color:[.36,.53,.23]});
- add('matcha-tin-lid',11.29,1.13,.42,.15,.025,.15,'cream',false,{shape:'upright-cylinder',segments:16,color:[.24,.37,.15]});
- add('matcha-tin-label',11.29,1.042,.495,.101,.075,.009,'paper',false,{color:[.85,.88,.62]});
- obj('matcha-tin','inspect','Matcha en polvo',11.29,1.055,.42,{interactable:false,text:'Matcha en polvo.'});
- obj('matcha-board','inspect','Tabla de preparación',11.83,1.0,.60,{interactable:false,text:'Tabla de madera.'});
+ add('matcha-board-counter',11.03,1.115,2.65,.49,.035,.43,'wood',true,{color:[.66,.43,.25],surface:'wood'});
+ add('matcha-tin-body',11.03,1.18,2.19,.17,.16,.17,'cream',false,{shape:'upright-lathe',segments:24,profile:[[-.5,0],[-.5,.94],[-.42,1],[.5,1],[.5,.85],[-.30,.85],[-.30,0]],color:[.28,.43,.20]});
+ add('matcha-tin-powder',11.03,1.231,2.19,.138,.018,.138,'cream',false,{shape:'upright-cylinder',segments:24,color:[.47,.65,.19]});
+ add('matcha-tin-lid',11.27,1.112,2.19,.17,.025,.17,'cream',false,{shape:'upright-cylinder',segments:24,color:[.24,.37,.15]});
+ add('matcha-tin-label',10.943,1.18,2.19,.009,.075,.105,'paper',false,{color:[.85,.88,.62]});
+ obj('matcha-tin','inspect','Matcha en polvo',11.03,1.22,2.19,{interactable:false,text:'Matcha en polvo.'});
+ obj('matcha-board','inspect','Tabla de preparación',11.03,1.15,2.65,{interactable:false,text:'Tabla de madera.'});
  decorateKitchen(add);
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
  const rug=[add('hatch-rug',8.55,.120,rugZ,1.48,.030,1.81,'carpet',false,{dynamic:true,color:[.62,.17,.30]})];
