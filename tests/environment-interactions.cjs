@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 (async()=>{
- const {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,animatePropPlacement}=await import('../src/lab/noise-props.js');
+ const {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,animatePropPlacement,recoverNoiseProp}=await import('../src/lab/noise-props.js');
  const {liquidGeometry}=await import('../src/lab/liquid-geometry.js');
  const vessel={w:.105,h:.18,d:.105,roll:.08,yaw:.7};
  let last=1;
@@ -45,6 +45,8 @@ const assert=require('node:assert/strict');
  const expiring={...glass,id:'expiry-fixture',x:1,y:1.8,z:1,floor:0,box:{...glass.box,x:1,y:1.8,z:1},shards:[],parts:[],broken:false,spent:false,held:false,flight:{throwing:true,impacts:0,vx:0,vy:-4.5,vz:0,ttl:.001}};
  const expiryCues=stepNoiseProps([expiring],1/60,fixture,null,null);
  assert(!expiring.broken&&expiring.flight&&expiryCues.length===0,'Flight timer expiry is not a physical impact');
+ const trapped={...expiring,id:'trapped-fixture',x:1,y:1,z:2,box:{...expiring.box,x:1,y:1,z:2},flight:{},parts:[],shards:[]};
+ assert(recoverNoiseProp(fixture,trapped)&&!trapped.flight&&!propPoseBlocked(fixture.boxes,trapped,trapped.box),'Stalled prop can escape initial wall overlap to a real floor patch');
  const frame={box:{w:.86,h:.9,d:.10}};
  const fit=fitCarriedPose(fixture,frame,cam,{x:1,y:1.45,z:2.3,yaw:0,pitch:0,roll:0});
  assert(fit&&fit.z<2&&!propPoseBlocked(fixture.boxes,frame,fit),'Wide frame retracts before wall');
@@ -89,6 +91,14 @@ const assert=require('node:assert/strict');
  assert.equal(savedProp.x,1,'Held object restores to last stable location');
  assert(glass.broken,'Broken glass stays broken');
  assert.equal(curtain.open,true);
+ const moving={...savedProp,id:'placing-fixture',held:false,box:{...savedProp.box},shards:[],placementMotion:{to:{x:3,y:1,z:1,yaw:0,pitch:0,roll:0}},carryHidden:true};
+ const placing=captureEnvironment(fixture,[moving]);
+ assert.equal(placing.props[0].x,3,'A confirmed placement persists its destination instead of the animation midpoint');
+ assert(restoreEnvironment(placing,fixture,[moving],{toggleCurtain}));
+ assert.equal(moving.x,3);assert(!moving.placementMotion&&!moving.carryHidden);
+ const mounting={...savedProp,id:'mounting-fixture',box:{...savedProp.box},portableFrame:true,frameHome:{x:3,y:1.5,z:1,yaw:1},mountMotion:{age:.1},shards:[]};
+ const mounted=captureEnvironment(fixture,[mounting]);assert(mounted.props[0].hung&&mounted.props[0].yaw===1);
+ restoreEnvironment(mounted,fixture,[mounting]);assert(mounting.hung&&!mounting.mountMotion&&mounting.box.pitch===0);
  console.log('PASS environmental isolated physics, water, curtains, seating and checkpoint persistence');
  // Real house integration: use actual furniture, routes and render geometry.
  const {createHouse}=await import('../src/lab/world.js');
