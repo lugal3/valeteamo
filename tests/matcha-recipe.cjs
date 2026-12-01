@@ -76,6 +76,14 @@ const assert=require('node:assert/strict');(async()=>{
  const saved=env.captureEnvironment(envWorld,[]);assert(saved.matchaTinOpen);
  a.settleMatchaLid(envWorld.objects[0],false);env.restoreEnvironment(saved,envWorld,[]);
  assert(envWorld.objects[0].opened&&envWorld.objects[0].lid.x===.24);
+ // Restoring only a held prop on an arrival retry must not close the
+ // matcha tin or undo any unrelated furniture state.
+ const partialTin={id:'matcha-tin',x:0,y:1.22,z:0,lid:{x:0,y:1.272,z:0},lidRim:{},opened:false};
+ a.settleMatchaLid(partialTin,true);
+ const partialWorld={objects:[partialTin,{id:'kitchen-tap',kind:'tap',on:true}]};
+ assert(env.restoreEnvironment({version:1,props:[]},partialWorld,[],{partial:true}));
+ assert(partialTin.opened);assert.equal(partialTin.lid.x,.24);assert(partialWorld.objects[1].on);
+ assert(env.restoreEnvironment({version:1,props:[],matchaTinOpen:false},partialWorld,[]));assert(!partialTin.opened);
  const power=await import('../src/lab/matcha-power.js');
  const state=power.createMatchaPower();assert(power.activateMatchaPower(state));assert.equal(power.matchaClock(state.remaining),'07:00');
  assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
