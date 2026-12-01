@@ -302,15 +302,42 @@ export class Pursuer{
  cooldown(){this.clearSight();this.mode='cooldown';this.modeTime=this.difficulty.cooldown;this.replan=0;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.noiseRemaining=0;}
  settleUpstairs(){this.quiet=true;this.task=null;this.route=3;this.cooldown();}
  checkpoint(){
-  return {x:this.x,y:this.y,z:this.z,facing:this.facing,route:this.route,visited:this.visited,
+  const safe=this.available?this:this.recoverySafe||this;
+  const saved={x:safe.x,y:safe.y,z:safe.z,facing:Number.isFinite(this.facing)?this.facing:Math.PI,route:this.route,visited:this.visited,
    rest:this.mode==='patrol-rest'?this.modeTime:0};
+  // Never save an in-flight transform. On load the knockdown resumes
+  // already landed, with the original remaining sleep time and no replay
+  // of the hit/wall sounds. Old checkpoints remain valid.
+  if(this.mode==='matcha-ko'&&Number.isFinite(this.matchaAge)){
+   saved.knockout={age:clamp(this.matchaAge,MATCHA_LAND,MATCHA_STAND),yaw:this.matchaBodyYaw??this.matchaFallYaw,
+    space:this.matchaPoseSpace,clearance:this.matchaFallLimit,retreatFloor:this.matchaRetreatFloor};
+  }else if(this.mode==='matcha-retreat')saved.retreatFloor=this.matchaRetreatFloor;
+  return saved;
  }
  restorePatrol(saved,quiet){
-  const {x,y,z,facing,route,visited,rest}=saved??{};
+  const {x,y,z,facing,route,visited,rest,knockout,retreatFloor}=saved??{};
   if(![x,y,z,facing,rest].every(Number.isFinite)||!Number.isInteger(route)||route<0||route>=SEARCH_ROUTE.length||
    !Number.isInteger(visited)||visited<0||x<0||x>HOUSE.width||z<0||z>HOUSE.depth||y<0||y>HEIGHT||
    !(Math.abs(groundHeight(x,z,y,false)-y)<=.08)||blocked(this.world.boxes,x,y,z,.16,1.72))return false;
   Object.assign(this,{x,y,z,facing,yaw:facing,route,visited,quiet,mode:'cooldown',modeTime:Math.max(3,clamp(rest,0,7)),replan:0});
+  this.recoverySafe=recoveryPosition(this);
+  const validFloor=v=>v===0||v===HEIGHT;
+  if(knockout&&Number.isFinite(knockout.age)&&knockout.age>=MATCHA_LAND&&knockout.age<MATCHA_STAND&&Number.isFinite(knockout.yaw)){
+   Object.assign(this,{mode:'matcha-ko',matchaAge:knockout.age,matchaFloor:y,
+    matchaFlightYaw:knockout.yaw+Math.PI,matchaFallYaw:knockout.yaw,matchaBodyYaw:knockout.yaw,
+    matchaSlideLimit:0,matchaSlide:0,matchaRebound:0,matchaWall:false,matchaWallCue:false,
+    matchaFlightCue:true,matchaReboundCue:true,matchaPoseClock:0,matchaPoseBlockedAge:0,
+    matchaPoseSpace:Number.isFinite(knockout.space)?clamp(knockout.space,0,1):0,
+    matchaFallLimit:Number.isFinite(knockout.clearance)?clamp(knockout.clearance,0,1):0,
+    matchaRetreatFloor:validFloor(knockout.retreatFloor)?knockout.retreatFloor:null,
+    speed:0,caught:false,age:knockout.age});
+   // Settle against the current furniture layout instead of trusting the
+   // old body envelope. The watchdog handles later environmental changes.
+   koFitPose(this,koColliders(this.world,this,2.5),null,0);
+   this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit,false,false,0).fall;
+  }else if(validFloor(retreatFloor)){
+   Object.assign(this,{mode:'matcha-retreat',matchaRetreatFloor:retreatFloor,matchaRetreatAge:0,matchaRetry:0,task:null,path:[],replan:0});
+  }
   return true;
  }
  planningBoxes(){const leaves=new Set(this.world.objects.filter(o=>o.kind==='door'&&o.state!=='open'&&!o.locked&&!o.sealed).flatMap(o=>[o.box,...(o.parts||[]).map(p=>p.box)]));return this.world.boxes.filter(b=>b.solid&&!leaves.has(b));}
