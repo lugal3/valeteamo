@@ -669,6 +669,10 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    Object.assign(s,{x,z,crouched,eye});
    if(transition.entering){s.hidden=hiddenPose(transition.object,transition.outside);s.yaw=transition.inside.yaw;s.pitch=transition.inside.pitch;sound.setTension(.85);say(transition.object.wardrobeLeaves?'Dentro del armario · mira por las rendijas · E o Salir':'Escondida · E o Salir',4);}
    else{s.hidden=null;s.yaw=frame.camera.yaw;s.pitch=0;sound.setTension(.55);say('Has salido con cuidado');}
+   // A completed hide transition is a new interaction state. Do not carry
+   // the entry debounce or pre-transition camera aim into the exit control.
+   lookTarget.yaw=s.yaw;lookTarget.pitch=s.pitch;
+   lastInteraction=-Infinity;lastInteractionTarget=null;
    s.poseCamera=null;poseTransition=null;resetInput();saveCheckpoint();if(!isPaused())sound.resume();
   }
  }

@@ -12,7 +12,8 @@ jobs:
   regressions:
     if: github.ref == 'refs/heads/vltmtnhstlpcctw'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The full checkpoint path includes four real Phaser maps on software GL.
+    timeout-minutes: ${{ matrix.name == 'Checkpoints' && 65 || 40 }}
     strategy:
       fail-fast: false
       max-parallel: 3

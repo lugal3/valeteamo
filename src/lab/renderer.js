@@ -1277,6 +1277,11 @@ export class HouseRenderer {
   }
   for(const texture of [this.texture,this.tvTexture,...this.materialTextures])gl.deleteTexture(texture);
   for(const program of Object.values(this.programs))gl.deleteProgram(program);
-  if(!keepCanvas){this.canvas.width=1;this.canvas.height=1;}
+  if(!keepCanvas){
+   // Permanent teardown: release the GPU context before the next world
+   // creates its own renderer. Never lose the context during a live rebuild.
+   this.canvas.width=1;this.canvas.height=1;
+   try{gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* Browser may already have released it. */}
+  }
  }
 }

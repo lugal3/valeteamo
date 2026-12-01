@@ -67,8 +67,10 @@ const {chromium}=require('playwright');
   await waitState(()=>{const b=window.__rescueHouse.amenities().battery;return b.charge>50&&b.swap===null;},'completed battery swap');
   assert.equal((await amenities()).battery.swap,null);
   console.log('PASS furniture battery depletion and replacement');
-  await use('hide-trunk');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='trunk');
-  await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
+  await use('hide-trunk');
+  await waitState(()=>{const s=window.__rescueHouse.snapshot();return s.hideType==='trunk'&&!s.poseTransition&&!s.paused;},'trunk entry settled');
+  await page.keyboard.press('e');
+  await waitState(()=>{const s=window.__rescueHouse.snapshot();return !s.hidden&&!s.poseTransition&&!s.paused;},'trunk exit settled');
 
   await use('television',false);
   const tvButton=page.getByRole('button',{name:'Encender tele',exact:true});
