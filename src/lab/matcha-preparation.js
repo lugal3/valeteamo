@@ -16,7 +16,7 @@ export function settleMatchaLid(tin,opened=!!tin?.opened){
  if(!tin?.lid)return;
  tin.opened=!!opened;
  const lid=tin.lid,home=tin.lidHome??={x:tin.x,y:tin.y+.052,z:tin.z};
- Object.assign(lid,{x:home.x+(opened?.24:0),y:opened?tin.y-.1085:home.y,z:home.z});
+ Object.assign(lid,opened?(tin.lidRest??{x:home.x+.24,y:tin.y-.1085,z:home.z}):home);
  if(tin.lidRim)Object.assign(tin.lidRim,{x:lid.x,y:lid.y+.012,z:lid.z});
 }
 export function cancelPreparation(a){
@@ -29,7 +29,7 @@ export function installPreparationVisuals(props,world=null){
  const v={spoon:part('matcha-spoon-bowl',.049,.013,.071,[.79,.65,.40],'round','wood'),handle:part('matcha-spoon-handle',.019,.012,.145,[.69,.49,.26],'rounded-box','wood'),powder:part('matcha-spoon-powder',.034,.014,.045,[.42,.58,.19]),stream:part('matcha-milk-stream',.013,1,.013,[.96,.95,.86],'upright-cylinder'),swirls:Array.from({length:3},(_,i)=>part('matcha-milk-swirl-'+i,.026,.0015,.008,[.83,.88,.65],'round')),grains:Array.from({length:5},(_,i)=>part('matcha-grain-'+i,.009,.008,.009,[.40+i*.018,.54+i*.015,.18]))};
  Object.assign(v.spoon.box,{shape:'upright-lathe',profile:[[-.5,0],[-.5,.35],[-.3,.68],[.25,.95],[.5,1],[.5,.84],[.16,.72],[-.12,.40],[-.15,0]]});
  const island=world?.boxes?.find(b=>b.id==='kitchen-bar-top'),tin=world?.objects?.find(o=>o.id==='matcha-tin');
- if(island&&tin)v.rest={x:tin.x-.23,y:island.y+island.h*.5+v.spoon.box.h*.5+.001,z:tin.z+.22,yaw:0,roll:0,pitch:0};
+ if(island&&tin)v.rest=tin.spoonRest??{x:tin.x-.23,y:island.y+island.h*.5+v.spoon.box.h*.5+.001,z:tin.z+.22,yaw:0,roll:0,pitch:0};
  props.renderExtras=[...(props.renderExtras||[]),v.spoon,v.handle,v.powder,v.stream,...v.swirls,...v.grains];hidePreparationVisuals(v);return v;
 }
 export function hidePreparationVisuals(v){
@@ -52,7 +52,7 @@ export function advancePreparation(a,dt){
  a.age=Math.min(a.duration,a.age+d);
  if(a.kind==='matcha-milk'&&!a.applied&&a.age>a.duration*.80&&a.pourWait<.9){a.age=a.duration*.80;a.pourWait+=d;}
  const t=a.age/a.duration;
- if(a.kind==='matcha-scoop'){if(!a.applied&&t>=.72)a.applied=addScoop(a.held);}
+ if(a.kind==='matcha-scoop'){if(!a.applied&&t>=.72&&t<=.83&&!a.held.carryHidden&&!a.held.carryObstructed)a.applied=addScoop(a.held);}
  else if(!a.applied){
   a.flowing=t>=.28&&t<=.86&&milkAligned(a);
   if(a.flowing){
@@ -66,7 +66,7 @@ export function advancePreparation(a,dt){
  }else a.flowing=false;
  const cues=[];a.cues??=new Set();
  const emit=(name,when)=>{if(when&&!a.cues.has(name)){a.cues.add(name);cues.push(name);}};
- if(a.kind==='matcha-scoop'){emit('matcha-scoop',t>=.18);emit('matcha-dust',t>=.71);}
+ if(a.kind==='matcha-scoop'){emit('matcha-scoop',t>=.18);emit('matcha-dust',a.applied);}
  else{emit('matcha-pour',a.flowing);emit('matcha-drip',a.pourTime>0&&(a.applied||t>=.86));}
  if(t>=1)cancelPreparation(a);
  return {done:t>=1,success:a.applied,t,cues};
@@ -87,7 +87,13 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
  hidePreparationVisuals(v);if(!a||!v)return null;
  const t=a.age/a.duration,cup=a.kind==='matcha-scoop'?a.held:a.target,yaw=camera.yaw||0;
  if(a.kind==='matcha-scoop'){
-  if(a.opening&&!a.target.opened){const f=clamp(a.openAge/a.opening),lift=smooth((f-.10)/.28),slide=smooth((f-.32)/.42),lower=smooth((f-.72)/.24),lid=a.target.lid;Object.assign(lid,{x:a.target.x+.24*slide,y:a.target.y+.052+.12*lift-.2805*lower,z:a.target.z});if(a.target.lidRim)Object.assign(a.target.lidRim,{x:lid.x,y:lid.y+.012,z:lid.z});return {x:lid.x,y:lid.y+.025,z:lid.z,reach:smooth(f/.10)*(1-smooth((f-.96)/.04))};}
+  if(a.opening&&!a.target.opened){
+   const f=clamp(a.openAge/a.opening),lift=smooth((f-.10)/.28),slide=smooth((f-.32)/.42),lower=smooth((f-.72)/.24),lid=a.target.lid;
+   const home=a.target.lidHome??={x:a.target.x,y:a.target.y+.052,z:a.target.z},rest=a.target.lidRest??{x:home.x+.24,y:a.target.y-.1085,z:home.z};
+   Object.assign(lid,{x:mix(home.x,rest.x,slide),y:mix(home.y+.12*lift,rest.y,lower),z:mix(home.z,rest.z,slide)});
+   if(a.target.lidRim)Object.assign(a.target.lidRim,{x:lid.x,y:lid.y+.012,z:lid.z});
+   return {x:lid.x,y:lid.y+.018,z:lid.z,reach:smooth(f/.10)*(1-smooth((f-.96)/.04)),preparationGrip:true,pitch:.2,roll:.08,yaw:0};
+  }
   const travel=t<.22?0:t<.65?smooth((t-.22)/.43):t<.80?1:1-smooth((t-.80)/.20);
    const pickup=v.rest?smooth(t/.12):1,putdown=v.rest?smooth((t-.86)/.14):0;
   const dip=t>=.12&&t<.25?Math.sin(Math.PI*(t-.12)/.13)*.062:0;
@@ -97,7 +103,7 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
   Object.assign(v.spoon.box,spoon);
   Object.assign(v.handle.box,spoon,localPoint(spoon,0,0,-.088));
   if(t>.17&&t<.70)Object.assign(v.powder.box,spoon,localPoint(spoon,0,.012,0));
-  if(!reduced&&t>=.69&&t<.83)for(const [i,g] of v.grains.entries()){const f=clamp((t-.69-i*.008)/.10);if(f>0&&f<1)Object.assign(g.box,{x:mix(x,cup.x,f)+(i-2)*.006,y:mix(y,cup.y+(cup.waterAmount>.004?(cup.liquidLevel??0):-cup.box.h*.30+.006*scoopsOf(cup)),f*f),z:mix(z,cup.z,f)+Math.sin(i*2)*.008});}
+  if(!reduced&&a.applied&&t>=.72&&t<.85)for(const [i,g] of v.grains.entries()){const f=clamp((t-.72-i*.006)/.09);if(f>0&&f<1)Object.assign(g.box,{x:mix(spoon.x,cup.x,f)+(i-2)*.006,y:mix(spoon.y,cup.y+(cup.waterAmount>.004?(cup.liquidLevel??0):-cup.box.h*.30+.006*scoopsOf(cup)),f*f),z:mix(spoon.z,cup.z,f)+Math.sin(i*2)*.008});}
   const grip=localPoint(spoon,0,0,-.115);
   return {...grip,reach:smooth(t/.12)*(1-smooth((t-.92)/.08)),preparationGrip:true,pitch:spoon.pitch,roll:spoon.roll,yaw:spoon.yaw};
  }
