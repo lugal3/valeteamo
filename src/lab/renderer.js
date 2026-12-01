@@ -414,6 +414,16 @@ export class HouseRenderer {
   this.canvas=canvas;this.quality=quality;this.adaptiveScale=1;
   const gl=canvas.getContext('webgl',{alpha:false,stencil:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)throw Error('El navegador no permite WebGL. Activa aceleración gráfica o prueba otro navegador.');
+  // Opt-in device diagnosis: never changes saved effects or the default game.
+  this.megaDiagMode=0;
+  if(new URLSearchParams(window.location.search).get('megaDiag')==='1'){
+   const panel=this.megaDiagPanel=document.createElement('button');
+   panel.type='button';panel.style.cssText='position:fixed;left:8px;top:8px;z-index:99999;max-width:90vw;padding:8px;background:#161616;color:white;border:1px solid #ddd;border-radius:6px;font:12px monospace;text-align:left;touch-action:none';
+   panel.textContent='Mega diagnóstico: normal';
+   for(const type of ['pointerdown','pointerup','touchstart','touchend'])panel.addEventListener(type,e=>e.stopPropagation());
+   panel.addEventListener('click',e=>{e.stopPropagation();this.megaDiagMode=(this.megaDiagMode+1)%6;});
+   document.body.append(panel);
+  }
   this.gl=gl;this.postprocessing=new PostprocessingController(gl);this.programs={medium:program(gl),low:program(gl,true)};this.program=this.programs[quality==='low'?'low':'medium'];this.texture=createAtlas(gl);this.disposeArtwork=loadPosterTiles(gl,this.texture);this.materialQuality=quality;this.materialTextures=createMaterials(gl,quality);this.loisFaceTexture=createLoisFaceTexture(gl,quality);
   this.pursuerTexture=createPursuerTexture(gl);
   this.emyCoatTexture=createEmyCoatTexture(gl);
@@ -434,7 +444,7 @@ export class HouseRenderer {
   for(const [quality,p] of Object.entries(this.programs)){
    const atrib={},uniform={};for(const key of ['aPos','aCol','aNormal','aUV','aArt','aStyle','aTangent'])atrib[key]=gl.getAttribLocation(p,key);
    for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uFridgeLight','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
-   uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');
+   uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');uniform.uMegaDiag=gl.getUniformLocation(p,'uMegaDiag');
    uniform.uLamps=gl.getUniformLocation(p,'uLamps[0]');
    this.locations[quality]={atrib,uniform};
   }
@@ -1138,12 +1148,25 @@ export class HouseRenderer {
   this.updatePursuerShadow(motion.pursuer,time,motion.reduced);
   this.updateShadows(camera,flash,light,{right,up,forward});
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
-  if(this.postprocessing.beginWorld()||this.postprocessing.error)this.restorePostprocessingState();
+  const oldOriginal=this.postprocessing.temporaryOriginal;
+  if(this.megaDiagMode>0)this.postprocessing.temporaryOriginal=true;
+  const processing=this.postprocessing.beginWorld();
+  this.postprocessing.temporaryOriginal=oldOriginal;
+  if(processing||this.postprocessing.error)this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
   gl.uniform1i(this.uniform.uFascia,5);gl.uniform1f(this.uniform.uFasciaReady,Number(this.pursuerTexture.ready));
   gl.uniform1i(this.uniform.uPursuerSkin,6);gl.uniform1f(this.uniform.uPursuerSkinReady,Number(this.pursuerTexture.skinReady));
+  // Other passes must not be able to leave an unrelated texture in Emi's sampler.
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,this.emyCoatTexture.texture);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(this.uniform.uEmyCoat,7);
+  gl.uniform1f(this.uniform.uMegaDiag,this.megaDiagMode);
+  if(this.megaDiagPanel){
+   const coat=this.emyCoatTexture,names=['Normal','Normal sin post','RGB puro','Mate','Mate sin recibir sombra','Normal sin recibir sombra'];
+   const actual=coat.uploaded,atlas=actual?.url?.split('/').pop()??'sin atlas';
+   const info=names[this.megaDiagMode]+' | '+(coat.failed?'ERROR '+(coat.error??''):coat.ready?'GPU OK':'cargando')+' | '+atlas+' '+(actual?actual.width+'x'+actual.height:'')+' | '+this.canvas.width+'x'+this.canvas.height+' '+quality+' | post '+(processing?'ON':'OFF');
+   if(this.megaDiagPanel.textContent!==info)this.megaDiagPanel.textContent=info;
+  }
   this.updateTelevision(motion.television);
   const isLow=quality==='low';
   gl.uniform1f(this.uniform.uAtlasSize,isLow?ATLAS_SIZE:ATLAS_SIZE_MED);
@@ -1217,6 +1240,7 @@ export class HouseRenderer {
   if(processingWorld&&!this.postprocessing.active&&!motion.postprocessingFallback)return this.render(camera,flash,time,showHand,{...motion,postprocessingFallback:true});
  }
  destroy({keepCanvas=false}={}){
+  this.megaDiagPanel?.remove();
   if(this.destroyed)return;
   this.destroyed=true;
   const gl=this.gl;

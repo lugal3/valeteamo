@@ -37,7 +37,7 @@ uniform vec3 uEye,uLightEye,uForward,uRight,uUp,uPursuerKey;
 uniform sampler2D uAtlas,uLightDepth,uMaterials,uTV,uLoisFace,uFascia,uPursuerSkin,uEmyCoat;
 uniform float uFlash,uOcclude;
 uniform float uShot,uFasciaReady,uPursuerSkinReady;
-uniform float uHasShadows;
+uniform float uHasShadows,uMegaDiag;
 uniform vec4 uLamps[${VISIBLE_LAMPS}];
 uniform float uTime,uHolidayMotion,uHolidayPower,uFridgeLight;
 uniform float uTVSignal,uRain,uDawn,uAltarPulse;
@@ -92,6 +92,7 @@ ${megaEmiPigment}
 bool neuralEmy(){return vArt>20.1&&vArt<20.5;}
 float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  if(uHasShadows<.5)return 1.0;
+ if(neuralEmy()&&vArt>20.4&&uMegaDiag>3.5)return 1.0;
  vec2 corner=vec2(mod(tile,${SHADOW_GRID.toFixed(1)}),floor(tile/${SHADOW_GRID.toFixed(1)}))*${SHADOW_TILE.toFixed(1)};
  vec2 pixel=uv*${SHADOW_TILE.toFixed(1)};
  // Compare each tap before averaging. Interpolating depth leaks light across silhouettes.
