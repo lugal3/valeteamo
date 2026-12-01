@@ -182,6 +182,11 @@ void main(){
  float iSize=uInner>0.0?uInner:${INNER.toFixed(1)};
  vec2 atlasUV=(vec2(mod(tile,4.0),floor(tile/4.0))*tSize+gSize+fract(vUV)*iSize)/aSize;
  vec4 material=texture2D(uMaterials,atlasUV);
+ // Stable per-tile kiln variation in the same atlas, no extra texture sample.
+ if(abs(tile-4.0)<.1&&vStyle<15.5){
+  float shade=surfaceHash(floor(vUV)+vec2(19.0,37.0));
+  material.r*=.965+.065*shade;
+ }
  vec3 surfaceNormal=normalize(vNormal),N=surfaceNormal,T=vTangent;
  if(uOcclude>.5 && vArt<.5 && vDistance<5.0 && vStyle<63.5){
   vec2 xy=material.gb*2.0-1.0;vec3 detail=vec3(xy,1.0-.5*dot(xy,xy));

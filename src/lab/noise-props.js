@@ -1,6 +1,7 @@
 // Lightweight, deterministic props. Their small render batch stays separate from the full WebGL1 dynamic scene.
 import {blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
+import {floorOverlay,floorSurface} from './floor-sounds.js';
 import {propGrip} from './prop-grip.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
@@ -339,8 +340,9 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    if(Number.isFinite(base))prop.floor=base;
    const n=hit?.normal||{x:0,y:hitEnemy?0:1,z:0};
    const incoming=hitEnemy?Math.hypot(f.vx,f.vy,f.vz):Math.max(0,-(f.vx*n.x+f.vy*n.y+f.vz*n.z));
-   const floorSurface=world.boxes.find(b=>!b.solid&&Math.abs(b.x-prop.x)<b.w/2&&Math.abs(b.z-prop.z)<b.d/2&&Math.abs(b.y-base)<.09&&['carpet','velvet'].includes(b.mat));
-   const surface=hitEnemy?'soft':surfaceMaterial(hit?.box?.mat||floorSurface?.mat||'tile');
+   const floorPoint={x:prop.x,y:base,z:prop.z};
+   const overlay=Number.isFinite(base)&&n.y>.7&&Math.abs(prop.y-half-base)<.12?floorOverlay(floorPoint,world):null;
+   const surface=hitEnemy?'soft':surfaceMaterial(overlay?.mat||hit?.box?.mat||floorSurface(floorPoint,world));
    const response=impactResponse(prop.form,surface,incoming);
    const profile=THROWABLE_MATERIALS[propMaterial(prop.form)];
    const restitution=profile.restitution*(surface==='soft'?.35:1);

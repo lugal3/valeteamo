@@ -18,10 +18,10 @@ export function propMaterial(form){
   Object.hasOwn(THROWABLE_MATERIALS,form)?form:'wood';
 }
 export function surfaceMaterial(mat=''){
- if(['carpet','velvet','cloth','rug'].includes(mat))return 'soft';
+ if(['carpet','velvet','cloth','rug','grass'].includes(mat))return 'soft';
  if(['metal','brass','dark','torchmetal'].includes(mat))return 'metal';
- if(['wood','plaster','wallpaper'].includes(mat))return 'wood';
- if(['tile','stone','ceramica','cream','glass'].includes(mat))return 'hard';
+ if(['wood','floor','stair','trim','plaster','wallpaper'].includes(mat))return 'wood';
+ if(['tile','stone','ceramica','cream','glass','dirt','earth'].includes(mat))return 'hard';
  return 'hard';
 }
 const SURFACE_DAMP=Object.freeze({soft:.25,wood:.72,metal:1.16,hard:1});

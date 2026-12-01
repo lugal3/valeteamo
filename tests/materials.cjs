@@ -56,6 +56,8 @@ const assert=require('node:assert/strict');
  assert.equal(materialStyle({mat:'wood'}),2);
  assert.equal(materialStyle({mat:'floor'}),3);
  assert.equal(materialStyle({mat:'tile'}),4);
+ assert.equal(materialStyle({mat:'tile',surface:'glaze'}),4,'Glazed floor remains ceramic with grout');
+ assert.equal(materialStyle({mat:'cream',surface:'porcelain'}),13,'Porcelain uses smooth opaque glaze');
 
  // 5. Per-room MATERIAL colors in world.js
  const {MATERIAL,createHouse,blocked}=await import('../src/lab/world.js');

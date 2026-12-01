@@ -28,10 +28,10 @@ function sample(style,u,v,inner=60){
   shade=.92+grain*.82+fine*.018-joint*.20-knot*.075+finish-pores;height=.5+grain*.54-joint*.18-knot*.05;rough=.64+fine*.07;
  }else if(style===4){
   // ceramica: decorative patterned tile with border and star motif
-  const edge=Math.min(u,1-u,v,1-v),bevel=clamp(edge/.04);
-  const cu=Math.abs(u-.5),cv=Math.abs(v-.5);
-  const star=Math.exp(-Math.pow(cu+cv-.28,2)*110)*.055;
-  shade=.78+.19*bevel+star+soft*.012;height=.24+bevel*.35+star*.12;rough=.28;
+  const edge=Math.min(u,1-u,v,1-v),bevel=clamp((edge-.015)/.022);
+  // Recessed grout, softly rounded edges and mineral variation rather than a stamped motif.
+  const cloud=wave(u+wave(v,2)*.06,2)*wave(v,3)*.012;
+  shade=.68+.285*bevel+cloud*bevel+(fine-.5)*.013;height=.26+bevel*.31+cloud*.3;rough=.83*(1-bevel)+.36*bevel;
  }else if(style===5){
   // tejido: capitoné / quilted soft fabric with tufted button indentations
   const cx=Math.abs((u*2)%1-.5),cy=Math.abs((v*2)%1-.5);
@@ -111,7 +111,8 @@ export function materialStyle(box){
  if(box.mat==='asphalt')return 1;
  if(box.mat==='roof'||box.mat==='carpaint')return 13;
  if(box.surface==='paint'||box.surface==='porcelain'||box.mat==='ceramica')return 13;
- if(box.surface==='glaze')return 11;
+ if(box.surface==='glaze')return box.mat==='tile'?4:13;
+ if(['bath-tile','bath-wall-tile','kitchen-tile'].includes(box.surface))return 4;
  if(box.surface==='counter-stone'||box.mat==='earth')return 10;
  if(box.id==='wardrobe')return 2;
  if(box.id?.startsWith('books-'))return 9;
@@ -140,6 +141,6 @@ export function surfaceFrame(box,normal,style){
  for(let i=0;i<3;i++)if(Math.abs(normal[i])<.5&&(Math.abs(normal[grain])>.5||sizes[i]>sizes[grain]))grain=i;
  const g=axes[grain],tangent=[g[1]*normal[2]-g[2]*normal[1],g[2]*normal[0]-g[0]*normal[2],g[0]*normal[1]-g[1]*normal[0]];
  const bitangent=[normal[1]*tangent[2]-normal[2]*tangent[1],normal[2]*tangent[0]-normal[0]*tangent[2],normal[0]*tangent[1]-normal[1]*tangent[0]];
- const scale=box.surface==='counter-stone'?[5,5]:style===2?[4,.8]:style===3?[3.2,.7]:style===0?[1.6,1.6]:style===4?[2.65,2.65]:style===5||style===6?[3,3]:[2,2];
+ const scale=box.surface==='bath-tile'?[4.5,4.5]:box.surface==='bath-wall-tile'?[5,3.33]:box.surface==='kitchen-tile'?[2.8,2.8]:box.surface==='counter-stone'?[5,5]:style===2?[4,.8]:style===3?[3.2,.7]:style===0?[1.6,1.6]:style===4?[2.65,2.65]:style===5||style===6?[3,3]:[2,2];
  return {tangent,bitangent,scale};
 }

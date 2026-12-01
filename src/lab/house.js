@@ -1870,7 +1870,7 @@ function runAction(act,node){
   }
   if(!s.seated)s.eye=advanceEye(s.eye,s.crouched,dt);
   if(moved>.0001)s.bob+=moved*(s.crouched?5:8);
-  for(const cue of floorSounds.advance(dt,s,moved))play(cue.kind,cue.origin?{...cue.origin,y:cue.origin.y+.25}:null,cue.level);
+  for(const cue of floorSounds.advance(dt,s,moved,world))play(cue.kind,cue.origin?{...cue.origin,y:cue.origin.y+.25}:null,cue.level);
  }
  const visualBudget=createHouseBudget();visualBudget.select(options.qualityMode);
  const perfSampler=createFrameSampler(),fpsSampler=createFrameSampler(60);let perfEnabled=false,perfAt=0,idleWarm=null,fpsAt=0,fpsWasActive=false;
@@ -2069,7 +2069,7 @@ function runAction(act,node){
     if(signal==='cut-power'&&power.on){toggleHousePower(world.lights.meter);play('power-cut',world.lights.meter);saveCheckpoint();}
     if(signal==='caught'&&['evaded','rc-setup'].includes(events.phase)){events.phase='failed';beginCapture();return;}
     if(signal==='step'){
-     const surface=floorSurface(pursuer);play(surface==='stair'?'stair':surface,pursuer,.8);
+     const surface=floorSurface(pursuer,world);play(surface==='stair'?'stair':surface,pursuer,.8);
      if(pursuerCreakLeft<=0&&['wood','stair'].includes(surface)&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<7&&Math.abs(pursuer.y-s.y)<HEIGHT+.2){
       play('house-creak',pursuer,.42);pursuerCreakLeft=5.2+(pursuer.visited%3)*.7;
      }
@@ -2451,7 +2451,7 @@ function runAction(act,node){
   sound.carEngine(carShot&&!isSuspended()?world.car.progress:null);
   sound.rcMotor(rc?.mode==='driving'&&!isPaused()?rc.velocity:0);
   const rcRolling=rc?.mode==='driving'&&!isPaused()&&rc.velocity>.08;
-  sound.sampleLoop('rc-wheels',rcRolling?(floorSurface(rc)==='tile'?'rc-wheel-tile':'rc-wheel-wood'):null,rcRolling?.025+Math.min(.07,rc.velocity*.02):0,rcRolling?.72+Math.min(.7,rc.velocity*.22):1);
+  sound.sampleLoop('rc-wheels',rcRolling?(floorSurface(rc,world)==='tile'?'rc-wheel-tile':'rc-wheel-wood'):null,rcRolling?.025+Math.min(.07,rc.velocity*.02):0,rcRolling?.72+Math.min(.7,rc.velocity*.22):1);
   root.classList.toggle('house-arrival',events.phase==='arrival'||events.phase==='car-preview'||wakeShot()||!!actorWalk);
   root.classList.toggle('house-cutaway',carShot||wakeShot()||!!actorWalk);
   const chasing=pursuer.mode==='chase',

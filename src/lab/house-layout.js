@@ -272,7 +272,7 @@ export function buildHouse(spawn='ground'){
  shelf('study-shelf',.19,0,3.6,-Math.PI/2);plant('study-plant',4.00,0,4.32);
  frame('study',.95,1.8,.15,'south',15,{label:'Letrero del estudio',text:STUDY_SIGN});
  // Kitchen and bathroom are recognizable rooms, not corridor props.
- floorAroundHatch(add,'kitchen-floor',.012,.024,7.65,13.85,.15,4.25,'tile',false,{ao:.91});
+ floorAroundHatch(add,'kitchen-floor',.012,.024,7.60,13.90,.10,4.30,'tile',false,{ao:.97,surface:'kitchen-tile',color:[.69,.70,.64]});
  const quartz={surface:'counter-stone',color:[.55,.53,.51]};
  add('kitchen-counter',8.875,.925,.48,1.69,.075,.73,'stone',true,quartz);
  add('kitchen-counter-east',11.37,.925,.48,2,.075,.73,'stone',true,quartz);
@@ -310,10 +310,15 @@ export function buildHouse(spawn='ground'){
  for(let i=0;i<5;i++)rug.push(add('hatch-rug-diamond-'+i,8.15+i*.2,.139,rugZ,.10,.010,.10,'velvet',false,{dynamic:true,yaw:Math.PI/4,color:[.83,.52,.52]}));
  const hatchRug=obj('hatch-rug','rug','Tapete bordado',8.55,.15,rugZ,{amount:0,aside:false,
   parts:rug.map(box=>({box,x:box.x,y:box.y}))});
- add('bath-floor',8.75,.012,5.9,2.25,.024,2.75,'tile',false,{ao:.96,surface:'glaze',color:[.51,.63,.64]});add('toilet-base',9.25,.27,6.55,.45,.54,.65,'cream',true,{shape:'round'});add('toilet-seat',9.25,.56,6.5,.52,.08,.63,'cream',false,{shape:'round'});add('toilet-tank',9.25,.70,7.0,.50,.56,.22,'cream');
+ add('bath-floor',8.75,.012,5.9,2.30,.024,2.80,'tile',false,{ao:.97,surface:'bath-tile',color:[.64,.74,.74],worldUV:true,walkSurface:true});
+ // Thin porcelain wall cladding on the bathroom side only; no new collision.
+ add('bath-wall-tile-east',9.895,.70,5.9,.012,1.40,2.79,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ add('bath-wall-tile-north',8.75,.70,4.505,2.28,1.40,.012,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ add('bath-wall-tile-south',8.75,.70,7.295,2.28,1.40,.012,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ for(const [id,x,z,w,d] of [['east',9.89,5.90,.026,2.79],['north',8.75,4.51,2.28,.026],['south',8.75,7.29,2.28,.026]])add('bath-tile-trim-'+id,x,1.405,z,w,.025,d,'ceramica',false,{color:[.57,.68,.67]});add('toilet-base',9.25,.27,6.55,.45,.54,.65,'cream',true,{shape:'round',surface:'porcelain'});add('toilet-seat',9.25,.56,6.5,.52,.08,.63,'cream',false,{shape:'round',surface:'porcelain'});add('toilet-tank',9.25,.70,7.0,.50,.56,.22,'cream',true,{surface:'porcelain'});
  installCabinet(add,obj,{id:'basin-cabinet',label:'Gabinete bajo el lavamanos',x:8.66,z:4.8,w:.89,h:.86,d:.57,color:[.37,.45,.47],
   items:[{id:'bath-battery',kind:'battery',label:'Pila del lavamanos',dx:.235},{id:'bath-note',kind:'note',label:'Papel bajo el lavamanos',dx:-.17,text:'W. mandó quitar el pestillo de la sala de música. Desde entonces la cierra por fuera.'}]});
- add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:16,surface:'glaze',color:[.9,.92,.88]});
+ add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:20,surface:'porcelain',color:[.92,.94,.91]});
  add('bath-drain',8.66,.889,4.81,.071,.012,.071,'torchmetal',false,{shape:'round',segments:7,rings:4});
  add('bath-tap',8.66,1.014,4.57,.056,.30,.056,'brass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:10});
  add('bath-tap-spout',8.66,1.14,4.69,.059,.047,.25,'brass',false,{shape:'rounded-box',roundness:.45,segments:8,rings:5});

@@ -19,7 +19,7 @@ const captureLevels={'capture-bite':.60,'capture-swallow':.40,'capture-snare':.3
  'capture-tear':.38,'capture-breath':.26,'capture-grab':.32,'capture-pulse':.15};
 const effectChannel=kind=>{
  if(/^(door|closet|latch|unlock|trying|knock|keys|hatch)/.test(kind))return 'doors';
- if(['wood','stair','tile','grass','dirt','stone','footstep'].includes(kind))return 'steps';
+ if(['wood','stair','tile','carpet','grass','dirt','stone','footstep'].includes(kind))return 'steps';
  if(kind==='floor-groan'||kind==='house-creak')return 'creaks';
  return ['notification','alert','danger-alert'].includes(kind)?'alerts':'objects';
 };
@@ -364,7 +364,7 @@ export class HouseSound {
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
    const timbre=material==='glass'?1.32:material==='metal'?.78:material==='fabric'?.30:material==='wood'?.55:material==='plastic'?.72:material==='carton'||material==='paper'?.48:material==='fruit'||material==='food'||material==='egg'?.37:1;
-   const softness=surface==='soft'?.42:surface==='wood'?.78:1;
+   const softness=surface==='soft'?.32:surface==='wood'?.72:surface==='metal'?1.06:1;
    // PROVISIONAL crash for falling glass/ceramic: sharp attack, low impact
    // and two bright rattles. No samples/downloads or unbounded timers.
    // It must be audible through nearby walls, without becoming global.
@@ -372,7 +372,7 @@ export class HouseSound {
     (occluded?.68:1)*(floorMask*.75+.25)*Math.max(0,Math.min(1.5,level))*softness);
    const now=ctx.currentTime;
    const softProp=['fruit','food','carton','egg','paper','fabric'].includes(material);
-   const tones=softProp?[130,410]:material==='plastic'?[190,880,1400]:[180,1250,1810,2560];
+   const tones=softProp||surface==='soft'?[130,410]:surface==='wood'?[155,740,1150]:surface==='metal'?[210,1420,2250,3180]:material==='plastic'?[190,880,1400]:[180,1250,1810,2560];
    for(const [i,hz] of tones.entries()){
     const at=now+(i===0?0:i*.036),osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
     osc.type=i===0?'triangle':'sine';
@@ -426,9 +426,9 @@ export class HouseSound {
    this.foleyVoices??=new Set();if(this.foleyVoices.size>=12)return;
    const voice=spookyFoley(ctx,output,this.atmosphere.noise,kind,gain*(kind.startsWith('door')?2:kind==='floor-groan'?1.5:1),stereo,v=>this.foleyVoices.delete(v));this.foleyVoices.add(voice);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
-  if(['wood','tile','grass','dirt','stone','door','drawer','window','latch','cloth','land'].includes(kind)){
+  if(['wood','tile','carpet','grass','dirt','stone','door','drawer','window','latch','cloth','land'].includes(kind)){
    const foley={door:'creak',drawer:'wood',land:'wood'}[kind]||kind;
-   playFoley(ctx,output,this.atmosphere.noise,foley,gain*2,(Math.random()-.5)*.18);return;
+   playFoley(ctx,output,this.atmosphere.noise,foley,gain*(kind==='carpet'?1.05:2),origin?stereo:(Math.random()-.5)*.18);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   const now=ctx.currentTime,vol=ctx.createGain(),pan=ctx.createStereoPanner();
   pan.pan.value=stereo;

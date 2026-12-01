@@ -52,7 +52,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  assert(!house.includes('data-act="noise:lob"')&&!house.includes('data-act="noise:drop"'));
  const throwDispatch=house.indexOf("if(heldNoise&&!s.hidden&&!s.lying){");
  const throwAction=house.indexOf("runAction('noise:throw');return;",throwDispatch);
- const interactionDebounce=house.indexOf('if(lastInteractionTarget===o.id&&now-lastInteraction<260)return');
+ const interactionDebounce=house.indexOf('if(lastInteractionTarget===o.id&&now-lastInteraction<260)return',throwAction);
  assert(throwDispatch>0&&throwAction>throwDispatch&&interactionDebounce>throwAction,'A throw must not be swallowed by the previous pickup debounce');
  assert(house.includes('heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();lastInteractionTarget=prop.id;handAction=1;'));
  assert(house.includes('interactButton.disabled=!canInteract'));
