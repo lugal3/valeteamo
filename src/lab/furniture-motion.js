@@ -1,4 +1,5 @@
 import {poseFurniture,overlaps} from './world.js';
+import {propPoseBlocked} from './prop-collision.js';
 export const FURNITURE_SECONDS=.42;
 
 const ease=t=>t*t*(3-2*t);
@@ -39,7 +40,7 @@ export function doorClosingClear(object,actors=[]){
  // Test the final closed leaf, not the entire visual swing. Never mutate
  // the live geometry just to ask whether the doorway is occupied.
  const leaf={...object.box,x:object.origin.x,z:object.origin.z,yaw:0,solid:true};
- return !actors.some(actor=>actor&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(leaf,actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64)));
+ return !actors.some(actor=>actor&&!actor.environmentProp&&Number.isFinite(actor.x)&&Number.isFinite(actor.y)&&Number.isFinite(actor.z)&&overlaps(leaf,actor.x,actor.y,actor.z,actor.radius??.18,actor.bodyHeight??(actor.crouched?1.04:1.64)));
 }
 
 function furnitureBoxes(object){
@@ -53,13 +54,32 @@ export function sweepClear(object,from,to,player,actors=[]){
  if(!occupants.length)return true;
  if(object.kind==='door')return to>from||to!==0||doorClosingClear(object,occupants);
  const start=object.amount||0,boxes=furnitureBoxes(object);
+ const living=occupants.filter(a=>!a.environmentProp),props=occupants.filter(a=>a.environmentProp).map(a=>a.environmentProp);
+ // Props do not obstruct story doors. For furniture, protect only newly
+ // intersected loose objects; an existing contact must not lock the leaf.
+ const initial=new Map();
  const travel=object.wardrobeLeaves?2:object.hinge?Math.abs(object.swingAngle||0)*Math.max(object.box.w,object.box.d):Math.abs(object.slideDistance||1);
  const steps=Math.max(1,Math.ceil(Math.abs(to-from)*travel/.035));
  let clear=true;
  try{
   for(let i=0;i<=steps;i++){
    poseFurniture(object,from+(to-from)*i/steps);
-   if(boxes.some(box=>occupants.some(actor=>actorOverlaps(box,actor)))){clear=false;break;}
+   if(boxes.some(box=>living.some(actor=>actorOverlaps(box,actor)))){clear=false;break;}
+   if(props.length){
+    for(const box of boxes){
+     let touching=initial.get(box);
+     if(!touching){touching=new Set();initial.set(box,touching);}
+     const solid=box.solid?box:{...box,solid:true};
+     for(const p of props){
+      const hit=propPoseBlocked([solid],p,p.box);
+      if(i===0){if(hit)touching.add(p);continue;}
+      if(!hit){touching.delete(p);continue;}
+      if(!touching.has(p)){clear=false;break;}
+     }
+     if(!clear)break;
+    }
+    if(!clear)break;
+   }
   }
  }finally{poseFurniture(object,start);}
  return clear;
