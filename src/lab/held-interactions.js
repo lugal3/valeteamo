@@ -1,4 +1,5 @@
 import {canFillVessel,scoopsOf} from './matcha-recipe.js';
+import {propGrip} from './prop-grip.js';
 // Contextual held-object actions shared by HUD, keyboard, touch and controller.
 export function resolveHeldAction({prop,target,freePaw=false,allowed=true,tap=null,mount=false,store=false,surface=false,floor=false,board=false}){
  if(!prop)return null;
@@ -36,7 +37,12 @@ export function advanceDrinkGesture(prop,pitch,dt,allowed=true){
  return {started,finished,consumed:before-prop.waterAmount,raised,age:prior+d,gulp};
 }
 export function drinkingPose(camera,cue={raised:1,age:0},prop=null,reduced=false){
- const yaw=camera.yaw||0,p=camera.pitch||0,b=cue.raised??1,reach=.32,down=.24;
+ const yaw=camera.yaw||0,p=camera.pitch||0,b=Math.max(0,Math.min(1,cue.raised??1));
+ const grip=prop?.box?propGrip(prop):{reach:.71,side:.21,drop:.24,pitch:0,roll:0};
+ const lerp=(a,z)=>a+(z-a)*b;
+ const reach=lerp(grip.reach,.32),down=lerp(grip.drop,.24),side=lerp(grip.side,.035);
  const bob=reduced?0:Math.sin(Math.max(0,(cue.age||0)-.38)*Math.PI*2/.38)*.009*b;
- return {x:camera.x+Math.sin(yaw)*(Math.cos(p)*reach+Math.sin(p)*down)+Math.cos(yaw)*.035,y:camera.y+Math.sin(p)*reach-Math.cos(p)*down+bob,z:camera.z+Math.cos(yaw)*(Math.cos(p)*reach+Math.sin(p)*down)-Math.sin(yaw)*.035,yaw:prop?.form==='cup'?-yaw:Math.PI-yaw,roll:reduced?0:.035*Math.sin((cue.age||0)*5)*b,pitch:(prop?.form==='cup'?-1:1)*(.18+1.03*b),blend:b};
+ const normalPitch=Math.max(-1.05,Math.min(.30,grip.pitch+Math.min(0,p+.90)*5));
+ const drinkPitch=(prop?.form==='cup'?-1:1)*(1.21+p);
+ return {x:camera.x+Math.sin(yaw)*(Math.cos(p)*reach+Math.sin(p)*down)+Math.cos(yaw)*side,y:camera.y+Math.sin(p)*reach-Math.cos(p)*down+bob,z:camera.z+Math.cos(yaw)*(Math.cos(p)*reach+Math.sin(p)*down)-Math.sin(yaw)*side,yaw:prop?.form==='cup'?-yaw:Math.PI-yaw,roll:lerp(grip.roll,reduced?0:.035*Math.sin((cue.age||0)*5)),pitch:lerp(normalPitch,drinkPitch),blend:1};
 }
