@@ -22,7 +22,7 @@ export function installMovableFrames(world,props){
    const x=f.x+n.x*.045,z=f.z+n.z*.045,y=f.y-.13,id=prop.id+'-secret';
    const secret={id,kind:'noise-prop',label:'Recoger fotografía',form:'paper',x,y,z,floor:prop.floor,
     box:box(id,x,-100,z,.13,.095,.012,'paper',{yaw,color:[.88,.81,.67],art:prop.art,front:'south',noHeldFill:true}),
-    concealed:true,interactable:false,held:false,spent:false,flight:null,fragile:false,broken:false,breakThreshold:Infinity,shards:[],frameSecretOf:prop.id};
+    concealed:true,interactable:false,held:false,spent:false,flight:null,fragile:false,broken:false,breakThreshold:Infinity,shards:[],frameSecretOf:prop.id,frameSecretHome:prop.id};
    world.objects.push(secret);props.push(secret);
   }
  }
