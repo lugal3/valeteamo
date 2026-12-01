@@ -359,7 +359,18 @@ export function recoverNoiseProp(world,prop){
   if(top-floor>.04)continue;
   const pose={x,y:top+Math.max(.005,half)+.008,z,yaw,roll:0,pitch};
   if(propPoseBlocked(world.boxes,prop,pose)||placementOccupied(world,prop,pose))continue;
-  if(radius&&lineBlocked(world.boxes,{x:center.x,y:floor+.15,z:center.z},{x,y:floor+.15,z}))continue;
+  if(radius){
+   const origin={x:center.x,y:floor+.15,z:center.z},target={x,y:floor+.15,z};
+   if(lineBlocked(world.boxes,origin,target)){
+    // A point already inside a moving collider cannot produce a clear
+    // ray. Permit only a tiny escape past that initial obstacle, not a
+    // jump across other walls or furniture.
+    if(radius>.35)continue;
+    const probe={box:{w:.002,h:.002,d:.002}};
+    const remaining=world.boxes.filter(b=>!b.solid||!propPoseBlocked([b],probe,origin));
+    if(lineBlocked(remaining,origin,target))continue;
+   }
+  }
   Object.assign(prop,{x,y:pose.y,z,floor,flight:null,interactable:true,carryLag:null,carefulWater:false});
   Object.assign(prop.box,pose);syncFoodParts(prop);return true;
  }
