@@ -25,5 +25,5 @@ export function shadowNeedsUpdate(old,actor,time,low=false){
  if(!old)return true;
  const movement=Math.hypot(actor.x-old.x,actor.y-old.y,actor.z-old.z);
  const angle=Math.abs(Math.atan2(Math.sin((actor.facing??actor.yaw)-old.yaw),Math.cos((actor.facing??actor.yaw)-old.yaw)));
- return actor.mode!==old.mode||movement>1.2||(time-old.time>=(low?.22:.12)&&(movement>.035||angle>.08||Math.abs((actor.walk||0)-old.walk)>.11||Math.abs((actor.bedTime||0)-old.bedTime)>.1));
+ return actor.mode!==old.mode||movement>1.2||(actor.mode==='matcha-ko'&&time-old.time>=(low?.12:.06)&&Math.abs((actor.matchaAge||0)-(old.matchaAge||0))>.04)||(time-old.time>=(low?.22:.12)&&(movement>.035||angle>.08||Math.abs((actor.walk||0)-old.walk)>.11||Math.abs((actor.bedTime||0)-old.bedTime)>.1));
 }
