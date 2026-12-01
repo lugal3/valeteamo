@@ -2428,7 +2428,7 @@ function runAction(act,node){
     prop.floor=s.y;
     const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
     const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
-    if(sip?.started){say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
+    if(sip?.started){lookTarget.pitch=0;say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
      if(sip?.gulp)play('matcha-sip',null,.38);
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;
     if(sip?.finished){const magic=prop.matchaSipped>=.30&&hasRecipe(s);clearMatcha(prop);
