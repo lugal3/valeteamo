@@ -193,7 +193,7 @@ export function pursuerPose(actor,reduced=false){
   }
   pursuerFacePose(joints,actor.captureFace);
  }else if(actor.mode==='matcha-ko'){
-  const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue),{fall,flail,reach,recovering,compact,armLag,legLag,headLag,splat,rise}=motion;
+  const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue,actor.matchaTravel??1),{fall,flail,reach,recovering,compact,armLag,legLag,headLag,splat,rise,brace,push}=motion;
   const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
   const surprise=reach+splat*.7,closed=motion.asleep?1:fall*(1-rise),confused=recovering;
   for(const side of [-1,1]){
@@ -206,16 +206,16 @@ export function pursuerPose(actor,reduced=false){
   const limp=fall,wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
   // Local joint rotations. These are composed as a separate KO skeleton
   // below, so elbows/knees remain attached even at exaggerated angles.
-  joints.hips={py:HIP,pitch:.12*fall-.12*splat,roll:.06*limp};
-  joints.chest={py:1.07,pitch:-.15*fall+.15*reach+.32*recovering-.16*splat,y:breathing,roll:.10*limp+.13*wobble};
+  joints.hips={py:HIP,pitch:.12*fall-.12*splat-.22*push,roll:.06*limp-.08*brace};
+  joints.chest={py:1.07,pitch:-.15*fall+.15*reach+.32*recovering-.16*splat+.36*push,y:breathing,roll:.10*limp+.13*wobble};
   joints.head={py:1.52,pitch:.20*fall-.16*reach+.23*recovering,roll:.12*fall+.24*headLag+.27*splat+.12*wobble,yaw:.16*recovering+(reduced?0:Math.sin((actor.matchaAge||0)*7)*.22*recovering)};
   for(const side of [-1,1]){
    const lag=armLag*(side===1?1.05:-.68),x=side*.321,leg=side*.136;
-   joints['arm'+side]={px:x,py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering-.65*splat+(side===1?-.38:.24)*limp,roll:side*(.12+(.66-compact*.52)*fall+.72*splat)+lag*.27};
-   joints['forearm'+side]={px:x,py:ELBOW,pitch:-.45*reach-.24*fall-lag*.3-.65*splat-(side===1?.95:0)*recovering-(side===1?.48:.16)*limp,roll:side*.10*splat};
-   const thigh=-fall*(.14+compact*.90)+recovering*.30-.42*splat+(side===1?-.36:.08)*limp+legLag*(side===1?.43:-.28);
+   joints['arm'+side]={px:x,py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.70:.20)*brace+.23*push-.65*splat+(side===1?-.38:.24)*limp,roll:side*(.12+(.66-compact*.52)*fall+.72*splat+.18*brace)+lag*.27};
+   joints['forearm'+side]={px:x,py:ELBOW,pitch:-.45*reach-.24*fall-lag*.3-.65*splat-(side===1?1.05:.42)*brace-.27*push-(side===1?.48:.16)*limp,roll:side*.10*splat};
+   const thigh=-fall*(.14+compact*.90)+recovering*.30-.42*splat-(side===1?.54:.22)*brace-.36*push+(side===1?-.36:.08)*limp+legLag*(side===1?.43:-.28);
    joints['thigh'+side]={px:leg,py:HIP,pitch:thigh,roll:side*(.07*fall+.20*splat)*(1-compact*.7)};
-   joints['shin'+side]={px:leg,py:KNEE,pitch:.24*fall+compact*.65*fall+(side===1?.45:.09)*limp+.38*splat};
+   joints['shin'+side]={px:leg,py:KNEE,pitch:.24*fall+compact*.65*fall+(side===1?.45:.09)*limp+.38*splat+.82*brace+.42*push};
    joints['foot'+side]={px:leg,py:ANKLE,pz:.02,pitch:-.18*fall+.12*splat};
   }
   }else if(actor.mode==='stunned'){
@@ -326,7 +326,7 @@ export function posePursuer(base,out,groups,actor,reduced=false){
  const inBed=['sleeping','lying-down','rising'].includes(actor.mode);
  const bedTime=actor.mode==='rising'?actor.bedTime:actor.mode==='lying-down'?RISE_SECONDS-actor.bedTime:0;
  const t=inBed?bedTime/RISE_SECONDS:1,sit=ease(t/.46),turn=ease((t-.32)/.36),stand=ease((t-.62)/.38);
- const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue):null;
+ const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue,actor.matchaTravel??1):null;
  const normalFacing=actor.facing??actor.yaw;
  const koYaw=actor.matchaFallYaw??normalFacing;
  const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*knockout.faceTurn:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
