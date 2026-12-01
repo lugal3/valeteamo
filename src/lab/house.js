@@ -1798,7 +1798,10 @@ function runAction(act,node){
  }
  function tick(dt){
   if(isPaused()||finalCutscene&&!finalCutscene.playable)return;
+  const safe=mirrorSafe.opened?world.objects.find(o=>o.id==='mirror-safe'):null;
+  const safeClosing=!!safe?.motion&&safe.motion.target===0;
   updateFurniture(world.objects,dt,s,doorActors());
+  if(safeClosing&&!safe.motion&&safe.amount===0)play('safe-close',safe,.8);
   syncSafeContents();
   const gifted=advanceGift(world.holiday,dt);if(gifted)showPlush(gifted);
   const wasUntying=louis?.phase==='untying',previousUntie=louis?.age||0;
