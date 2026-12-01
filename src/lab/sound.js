@@ -388,14 +388,15 @@ export class HouseSound {
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
-  if(kind==='cat-lap'){
-   if(!this.atmosphere?.noise)return;
+  if(kind==='cat-lap'||kind==='water-spill'){
+   if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
+   const spill=kind==='water-spill',soft=spill&&/fabric|carpet|rug|velvet/.test(origin?.surface||''),duration=spill?.20:.075;
    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner(),at=ctx.currentTime;
-   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=1450;filter.Q.value=.85;
-   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*.45),at+.012);amp.gain.exponentialRampToValueAtTime(.0001,at+.075);
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=spill?(soft?650:1850):1450;filter.Q.value=spill?.55:.85;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(spill?(soft?.33:.85):.45)),at+.012);amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
    pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);
    this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
-   source.start(at);source.stop(at+.085);return;
+   source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
