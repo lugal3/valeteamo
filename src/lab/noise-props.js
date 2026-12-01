@@ -4,6 +4,7 @@ import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMateri
 import {floorOverlay,floorSurface} from './floor-sounds.js';
 import {settleInitialProps} from './prop-settlement.js';
 import {propGrip} from './prop-grip.js';
+import {isDrinkVessel,resetDrinkGesture} from './held-interactions.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin,fitCarriedPose,propPoseBlocked,sweepActor} from './prop-collision.js';
 const SPECS=[
@@ -303,8 +304,9 @@ function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  if(fitted){Object.assign(prop,{x:fitted.x,y:fitted.y,z:fitted.z});Object.assign(prop.box,fitted);}
  syncFoodParts(prop);
 }
-export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null){
+export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null,specialPose=null){
  if(!prop?.held)return;
+ if(specialPose){prop.pickupLift=null;applyCarry(prop,camera,{...specialPose},dt,reduced,world,true);return;}
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
@@ -324,7 +326,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
   applyCarry(prop,camera,goal,dt,reduced,world,!!lift);return;
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-grip.drop+.09*ease;
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:isDrinkVessel(prop)?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
@@ -336,6 +338,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
  applyCarry(prop,camera,goal,dt,reduced,world,!!(prop.mountLift||prop.pickupLift));
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
+ resetDrinkGesture(prop);
  if(!prop?.held)return false;
  if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;

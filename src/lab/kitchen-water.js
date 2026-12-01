@@ -1,6 +1,7 @@
 import {liquidGeometry} from './liquid-geometry.js';
 import {lineBlocked} from './world.js';
 import {floorOverlay} from './floor-sounds.js';
+import {isDrinkVessel} from './held-interactions.js';
 // Water simulation uses the existing small prop batch. No emitter allocation per frame.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const hidden=-100;
@@ -13,7 +14,7 @@ function basin(tap){return tap.basinY??TAP_BOTTOM;}
 export function installKitchenWater(world,props){
  const extras=[];
  world.kitchenTaps=world.objects.filter(o=>o.kind==='tap');
- props.waterGlasses=props.filter(p=>p.form==='glass');
+ props.waterGlasses=props.filter(isDrinkVessel);
  for(const tap of world.kitchenTaps){
   const origin=flowTarget(tap);tap.flow={origin,amount:0,time:0,handleAmount:0,impact:'basin'};
   if(tap.water)tap.water.y=hidden;
@@ -25,10 +26,12 @@ export function installKitchenWater(world,props){
  }
  for(const prop of props.waterGlasses){
   prop.waterAmount=0;
+  if(prop.form==='glass'){
   prop.box.shape='upright-lathe';prop.box.liquidStyle=114;
   // Closed base, gently tapered walls, rounded lip and a true hollow interior.
   prop.box.segments=24;prop.box.color=[.89,.94,.97];prop.box.liquidGroup=prop.id;
   prop.box.profile=[[-.5,0],[-.5,.72],[-.485,.79],[-.45,.82],[.46,.98],[.49,1],[.5,.97],[.5,.91],[.485,.88],[.455,.88],[-.36,.70],[-.385,.65],[-.385,0]];
+  }
   prop.waterVisual=part(prop.id+'-water',prop.x,prop.z,prop.box.w*.69,prop.box.h*.79,prop.box.d*.69,'liquid-clipped',113,[.73,.87,.91]);
   prop.waterVisual.box.liquidGroup=prop.id;
   prop.waterVisual.box.meshCapacity=240;
@@ -44,7 +47,7 @@ export function installKitchenWater(world,props){
  props.renderExtras=[...(props.renderExtras||[]),...extras];
 }
 export function faucetPlacement(world,prop,camera){
- if(!prop?.held||prop.form!=='glass')return null;
+ if(!prop?.held||!isDrinkVessel(prop))return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  let best=null,score=Infinity;
  for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
@@ -60,6 +63,26 @@ export function faucetPlacement(world,prop,camera){
   best=tap;score=e;
  }
  return best;
+}
+// More forgiving gaze target for filling a vessel in Kitty's hand.
+export function heldFaucetTarget(world,prop,camera){
+ if(!isDrinkVessel(prop)||!prop.held||prop.broken)return null;
+ const cp=Math.cos(camera.pitch),dx=Math.sin(camera.yaw)*cp,dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*cp;
+ let best=null,score=Infinity;
+ for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
+  const o=tap.flow?.origin;if(!o)continue;
+  const x=o.x-camera.x,y=(o.y+basin(tap))*.5-camera.y,z=o.z-camera.z;
+  const distance=Math.hypot(x,y,z),along=x*dx+y*dy+z*dz;
+  if(distance<.35||distance>1.72||along/distance<.88)continue;
+  if(lineBlocked(world.boxes,camera,{x:o.x,y:o.y,z:o.z}))continue;
+  if((world.noiseProps||[]).some(p=>p!==prop&&!p.held&&!p.broken&&Math.hypot(p.x-o.x,p.z-o.z)<.14&&Math.abs(p.y-basin(tap))<.3))continue;
+  const rank=distance-along*.75;if(rank<score){best=tap;score=rank;}
+ }
+ return best;
+}
+export function heldFaucetPose(tap,prop,camera){
+ const o=tap.flow.origin;
+ return {x:o.x,y:Math.max(basin(tap)+prop.box.h/2+.018,o.y-prop.box.h*.5-.035),z:o.z,yaw:prop.form==='cup'?-camera.yaw:Math.PI-camera.yaw,roll:0,pitch:0};
 }
 export function placeGlassAtTap(world,prop,camera){
  const tap=faucetPlacement(world,prop,camera);if(!tap)return false;
@@ -114,7 +137,7 @@ function refreshLiquid(prop,slosh){
 }
 export function advanceKitchenWater(world,props,dt,reduced=false){
  const d=Number.isFinite(dt)?clamp(dt,0,.055):0,taps=world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow);
- const glasses=props.waterGlasses??props.filter(p=>p.form==='glass');
+ const glasses=props.waterGlasses??props.filter(isDrinkVessel);
  let spillCues=null;
  for(const tap of taps){
   const f=tap.flow;if(!f)continue;
@@ -148,7 +171,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   if(amount>0){
    const capacity=prop.liquidFill?.capacity??1;
    if(prop.broken)spill(prop,amount,world);
-   else if(!prop.placementMotion&&(prop.flight||amount>capacity+.008)){
+   else if(!prop.drinking&&!prop.placementMotion&&(prop.flight||amount>capacity+.008)){
     const loss=prop.flight?Math.min(amount,d*2.5):Math.min(amount-capacity,d*(.4+Math.max(0,amount-capacity)*3));
     spill(prop,loss,world);
    }
