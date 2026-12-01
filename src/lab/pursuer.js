@@ -80,7 +80,7 @@ export class Pursuer{
     if(Math.abs(groundHeight(x,z,this.y,this.world.hatch?.amount>.92)-this.y)>.10)break;
     if(Math.abs(player.y-this.y)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
     if(blocked(this.world.boxes,x,this.y,z,.36,1.72)){
-     const wall=walls.some(b=>Math.abs(x-b.x)<=b.w/2+.42&&Math.abs(z-b.z)<=b.d/2+.42);
+     const wall=blocked(walls,x,this.y,z,.36,1.72);
      if(wall&&clear>=.15&&(!best||clear<best.distance))best={yaw,distance:clear};
      break;
     }
@@ -224,7 +224,7 @@ export class Pursuer{
    if(this.matchaAge>=MATCHA_HIT&&this.matchaAge<MATCHA_LAND){
     const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/.42));
     const slide=Math.max(0,this.matchaSlideLimit*(1-Math.pow(1-flight,2))-this.matchaSlide);
-    if(slide>0){const moved=navigate(this,this.world,Math.sin(this.matchaFlightYaw)*slide,Math.cos(this.matchaFlightYaw)*slide,1.72);this.matchaSlide+=slide;if(!moved)this.matchaSlideLimit=this.matchaSlide;}
+    if(slide>0){const x=this.x,z=this.z;navigate(this,this.world,Math.sin(this.matchaFlightYaw)*slide,Math.cos(this.matchaFlightYaw)*slide,1.72);const actual=Math.max(0,(this.x-x)*Math.sin(this.matchaFlightYaw)+(this.z-z)*Math.cos(this.matchaFlightYaw));this.matchaSlide+=actual;if(actual<slide*.5){if(this.matchaSlideLimit-this.matchaSlide>.25)this.matchaWall=false;this.matchaSlideLimit=this.matchaSlide;}}
    }
    if(this.matchaWall&&!this.matchaWallCue&&this.matchaAge>=MATCHA_HIT+.42){this.matchaWallCue=true;cues.push('matcha-wall');}
    if(this.matchaWallCue&&this.matchaAge<MATCHA_LAND){
