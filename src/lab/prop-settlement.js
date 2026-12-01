@@ -18,12 +18,15 @@ function overlaps(a,b){
  }
  return true;
 }
+export function supportBounds(b){
+ return b.spawnFootprint?{...b,w:b.spawnFootprint[0],d:b.spawnFootprint[1],h:.024,y:b.spawnTop-.012,pitch:0}:b;
+}
 export function settleInitialProps(world,props){
  const byId=new Map(world.boxes.map(b=>[b.id,b])),settled=[],results=[];
  for(const p of props){
-  if(!p.spawnSupport||p.held||p.flight||p.broken||p.hung||p.mounted||p.environmentRest)continue;
+  if(!p.spawnSupport||p.held||p.flight||p.broken||p.hung||p.mounted||p.environmentRest||p.spawnSettled)continue;
   const original=byId.get(p.spawnSupport);
-  const support=original?.spawnTop!==undefined?{...original,w:.43,d:.43,h:.024,y:original.spawnTop-.012,pitch:0}:original;
+  const support=original&&supportBounds(original);
   if(!support){results.push({id:p.id,status:'missing-support'});continue;}
   // Textile overlay is only a support if the entire footprint fits.
   const runner=p.spawnSupport==='coffee-table'?byId.get('table-runner'):null;

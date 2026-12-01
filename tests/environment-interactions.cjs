@@ -65,6 +65,21 @@ const assert=require('node:assert/strict');
  const {createHouse}=await import('../src/lab/world.js');
  const {HouseRenderer}=await import('../src/lab/renderer.js');
  const world=createHouse(),all=installNoiseProps(world);
+ const {settleInitialProps,supportBounds,fitsSupport}=await import('../src/lab/prop-settlement.js');
+ const report=world.spawnSettlement;
+ assert(report.some(r=>r.status==='settled'));
+ for(const r of report.filter(r=>r.status==='settled')){
+  const p=all.find(p=>p.id===r.id),b=supportBounds(world.boxes.find(b=>b.id===r.support));
+  assert(Math.abs(p.y-p.box.h/2-(b.spawnTop??b.y+b.h/2))<.005,r.id+' has a physical support contact');
+  assert(!p.broken&&!p.flight&&p.shards.every(s=>!s.active),r.id+' spawn does not trigger breakage or gameplay physics');
+ }
+ assert.equal(all.filter(p=>p.id.startsWith('noise-island-fruit-')).length,3);
+ assert(!world.boxes.some(b=>/^island-fruit-\\d$/.test(b.id)),'Fruit geometry is not duplicated');
+ const initialFruit=all.find(p=>p.id==='noise-island-fruit-0');assert(initialFruit.spawnSettled,'Fruit rests on dish');
+ assert(grabNoiseProp(initialFruit),'Fruit on island is manipulable');initialFruit.held=false;initialFruit.interactable=true;
+ const originalFruitY=initialFruit.y;initialFruit.environmentRest={x:initialFruit.x,y:initialFruit.y,z:initialFruit.z};
+ settleInitialProps(world,[initialFruit]);assert.equal(initialFruit.y,originalFruitY,'Saved placement is not resettled');
+ console.log('PASS startup gravity (no breakage), real supports and reusable island fruit',JSON.stringify(report.filter(r=>r.status!=='settled')));
  const {floorSurface,FloorSounds}=await import('../src/lab/floor-sounds.js');
  for(const [point,expected] of [[{x:2.05,y:0,z:9.12},'carpet'],[{x:4.08,y:0,z:11.2},'wood'],[{x:8.75,y:0,z:5.9},'tile'],[{x:11.8,y:0,z:1.8},'tile'],[{x:2,y:3.15,z:8},'carpet']]){
   assert.equal(floorSurface(point,world),expected,'Physical walking surface at '+JSON.stringify(point));

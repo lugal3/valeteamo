@@ -1,3 +1,4 @@
+import {supportBounds} from './prop-settlement.js';
 // Lightweight contact shadow fans share the existing environmental mesh.
 const hidden=-100;
 function inside(b,x,z){
@@ -5,7 +6,7 @@ function inside(b,x,z){
  return Math.abs(dx*c+dz*s)<=b.w/2+.003&&Math.abs(-dx*s+dz*c)<=b.d/2+.003;
 }
 export function installPropContactShadows(world,props){
- world.propShadowSupports=world.boxes.filter(b=>(b.solid||/floor|rug|carpet|runner/.test(b.id))&&b.w>.08&&b.d>.08&&!b.dynamic);
+ world.propShadowSupports=world.boxes.filter(b=>(b.solid||b.spawnFootprint||/floor|rug|carpet|runner/.test(b.id))&&b.w>.08&&(b.d>.08||b.spawnFootprint)&&!b.dynamic).map(supportBounds);
  const extras=[];
  for(const p of props){
   const b=p.box;if(!b)continue;

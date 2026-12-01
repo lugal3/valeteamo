@@ -101,10 +101,10 @@ export function decorateKitchen(add){
  // Props live on the newly rotated top; no floating fruit/towels left
  // at the obsolete side-on island location.
  add('island-fruit-dish',KITCHEN_BAR.x,1.1095,3.23,.43,.43,.024,'ceramica',false,
-  {shape:'cylinder',pitch:-Math.PI/2,segments:20,surface:'porcelain',color:[.84,.76,.59],spawnTop:1.1215});
+  {shape:'cylinder',pitch:-Math.PI/2,segments:20,surface:'porcelain',color:[.84,.76,.59],spawnTop:1.1215,spawnFootprint:[.43,.43]});
  // The collider metadata uses the world-space footprint; the baked primitive
  // uses its original Z longitudinal axis. The rim does not change navigation.
- add('island-fruit-rim',KITCHEN_BAR.x,1.129,3.23,.43,.035,.43,'ceramica',false,{shape:'torus',pitch:Math.PI/2,majorRadius:.203,tubeRadius:.012,segments:20,tubeSegments:5,surface:'porcelain',color:[.84,.76,.59]});
+ add('island-fruit-rim',KITCHEN_BAR.x,1.129,3.23,.43,.035,.43,'ceramica',false,{shape:'torus',majorRadius:.203,tubeRadius:.012,segments:20,tubeSegments:5,surface:'porcelain',color:[.84,.76,.59]});
  for(const [i,x,z,color] of [[0,10.96,3.20,[.69,.24,.23]],[1,11.09,3.20,[.91,.47,.18]],[2,11.025,3.33,[.55,.60,.25]]])
   add('island-fruit-'+i,x,1.196,z,.105,.105,.105,'paper',false,
    {shape:'round',segments:10,rings:6,color});
