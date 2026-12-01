@@ -20,7 +20,7 @@ const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function advanceDrinkGesture(prop,pitch,dt,allowed=true){
  if(prop?.drinkLower>0&&prop.held&&!prop.broken&&allowed){prop.drinkLower=Math.max(0,prop.drinkLower-Math.max(0,Math.min(.055,dt||0)));return prop.drinkLower>0?{raised:smooth(prop.drinkLower/.42),age:0,consumed:0,lowering:true}:null;}
  if(!isDrinkVessel(prop)||!prop.held||prop.broken||!allowed||!(prop.waterAmount>=.004)){resetDrinkGesture(prop);return null;}
- if(pitch<(prop.drinking ? .60 : .83)){resetDrinkGesture(prop);return null;}
+ if(!prop.drinking&&pitch<.83){resetDrinkGesture(prop);return null;}
  const d=Math.max(0,Math.min(.055,dt||0));if(!d)return null;
  prop.drinkLook=(prop.drinkLook||0)+d;
  if(!prop.drinking&&prop.drinkLook<.42)return null;
