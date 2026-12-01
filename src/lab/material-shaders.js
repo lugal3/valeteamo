@@ -128,6 +128,11 @@ void main(){
  if(uScanOutline>.5){gl_FragColor=uScanOutline>1.5?vec4(.19,.82,.67,.28):vec4(.66,1.0,.88,.96);return;}
  if(uMirrorPass>.5&&vWorld.x<9.8375)discard;
  // Transparent props use a separate depth-tested pass, with no depth writes.
+ if(vStyle>115.5&&vStyle<116.5){
+  float r=length((vUV-vec2(.5))*2.0);
+  float alpha=.30*(1.0-smoothstep(.05,1.0,r));
+  gl_FragColor=vec4(vColor,alpha);return;
+ }
  if(vStyle>112.5&&vStyle<115.5){
   // Stable clear glass: no fake animated texture on the vessel itself.
   vec3 normal=normalize(vNormal),toEye=normalize(uEye-vWorld);

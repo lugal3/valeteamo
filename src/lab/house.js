@@ -67,6 +67,7 @@ import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,animatePropPlacement} from './noise-props.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundLevel} from './kitchen-water.js';
+import {installPropContactShadows,advancePropContactShadows} from './prop-contact-shadows.js';
 import {installCurtains,toggleCurtain,advanceCurtains} from './house-curtains.js';
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
 import {installPortableHoliday,holidayPlacement,beginHolidayMount,advancePortableHoliday,canOpenPortableGift} from './portable-holiday.js';
@@ -445,7 +446,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);
+  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -504,7 +505,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }
   const restored=restoreHouseCheckpoint(saved,{world,s,puzzle,events,mirrorSafe,rc,rcTrap,pursuer});
    if(restored)restoreEnvironment(saved.environment,world,noiseProps,{poseFurniture,toggleCurtain});
-   stepNoiseProps(noiseProps,0,world,null,null);advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);advanceKitchenWater(world,noiseProps,0,true);
+   stepNoiseProps(noiseProps,0,world,null,null);advanceMovableFrames(world,noiseProps,0);advancePortableHoliday(world,noiseProps,0);advanceKitchenWater(world,noiseProps,0,true);advancePropContactShadows(world,noiseProps);
    rememberEnvironmentalProps(noiseProps);
   pursuer.setDifficulty(difficultyProfile(options.difficulty,options.adaptive,s.lives,s.emyRescueUsed));
   if(world.studyVent.unlatched||puzzle.key)world.studyVent.tool.taken=true;
@@ -2206,6 +2207,7 @@ function runAction(act,node){
    advanceCurtains(world,shotDelta,reducedMotion.matches);
    advanceMovableFrames(world,noiseProps,shotDelta);
    advancePortableHoliday(world,noiseProps,shotDelta);
+   advancePropContactShadows(world,noiseProps);
   }
   if(!isPaused()){
    const inside=roomAt(s.x,s.z,s.y)==='Sala de música';

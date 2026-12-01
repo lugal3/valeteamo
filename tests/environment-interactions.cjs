@@ -79,10 +79,14 @@ const assert=require('node:assert/strict');
  assert(fake.noiseTemplate.length/16<=65530,'Separate 16-bit prop vertex budget');
  assert(fake.noiseTemplate.every(Number.isFinite),'All prop mesh vertices are finite');
  // Both real fixtures must admit a reachable, unobstructed placement ray.
+ const {installPropContactShadows,advancePropContactShadows}=await import('../src/lab/prop-contact-shadows.js');
+ installPropContactShadows(world,all);advancePropContactShadows(world,all);
+ const anchored=all.find(p=>p.id==='noise-glass-kitchen');
+ assert(anchored.contactShadow.box.y>0,'Glass has a support contact shadow');
  const {faucetPlacement}=await import('../src/lab/kitchen-water.js');
  const {blocked}=await import('../src/lab/world.js');
  const testGlass=all.find(p=>p.id==='noise-glass-kitchen');
- assert(grabNoiseProp(testGlass));
+ assert(grabNoiseProp(testGlass));advancePropContactShadows(world,all);assert(testGlass.contactShadow.box.y<-50,'Held glass has no false support shadow');
  for(const tapId of ['kitchen-tap','bath-tap']){
   const tap=world.objects.find(o=>o.id===tapId),t=tap.flow.origin;
   let camera=null;

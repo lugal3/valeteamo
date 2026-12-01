@@ -154,6 +154,16 @@ export function geometry(boxes){
    for(let i=first;i<vertices.length;i+=16){const dx=vertices[i]-box.x,dy=vertices[i+1]-box.y,x=dx*cr-dy*sr,y=dx*sr+dy*cr,z=vertices[i+2]-box.z,pz=y*sp+z*cp;vertices[i]=box.x+x*c-pz*s;vertices[i+1]=box.y+y*cp-z*sp;vertices[i+2]=box.z+x*s+pz*c;for(const offset of [6,13]){const ax=vertices[i+offset],ay=vertices[i+offset+1],nx=ax*cr-ay*sr,ny=ax*sr+ay*cr,nz=vertices[i+offset+2],rz=ny*sp+nz*cp;vertices[i+offset]=nx*c-rz*s;vertices[i+offset+1]=ny*cp-nz*sp;vertices[i+offset+2]=nx*s+rz*c;}}
    projectReference();
   };
+  if(box.shape==='prop-contact'){
+   const sides=16;
+   vertices.push(box.x,box.y,box.z,...color,0,1,0,.5,.5,0,style,1,0,0);
+   for(let i=0;i<=sides;i++){
+    const a=i*Math.PI*2/sides,c=Math.cos(a),s=Math.sin(a);
+    vertices.push(box.x+c*box.w/2,box.y,box.z+s*box.d/2,...color,0,1,0,.5+c*.5,.5+s*.5,0,style,1,0,0);
+   }
+   for(let i=0;i<sides;i++)indices.push(offset,offset+i+2,offset+i+1);
+   offset+=sides+2;rotateMesh();continue;
+  }
   if(box.shape==='lois-tee-torso'){
    // Single tapered T-shirt shell: broader at the shoulders, softened
    // chest and narrower waist. Prevents the conspicuous rectangular
@@ -488,9 +498,10 @@ export class HouseRenderer {
    if(box.shape==='upright-lathe'||box.shape==='upright-cylinder')return {...box,shape:box.shape==='upright-lathe'?'lathe':'cylinder',h:box.d,d:box.h,yaw:0,pitch:-Math.PI/2,roll:0};
    return {...box,yaw:0,pitch:0,roll:0};
   }));
-  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];
+  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];this.noiseContactRuns=[];
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const range=mesh.ranges[i],box=this.noiseRenderParts[i].box;
+   if(box.liquidStyle===116){const last=this.noiseContactRuns.at(-1);if(last&&last.end===range.indexStart)last.end=range.indexEnd;else this.noiseContactRuns.push({start:range.indexStart,end:range.indexEnd});continue;}
    if(box.liquidStyle){this.noiseLiquidIndices.push(i);continue;}
    const last=this.noiseOpaqueRuns[this.noiseOpaqueRuns.length-1];
    if(last&&last.end===range.indexStart)last.end=range.indexEnd;
@@ -1117,6 +1128,11 @@ export class HouseRenderer {
   this.staticDrawCalls=runs.length;this.staticSubmitted=0;
   for(const [start,end] of runs){this.staticSubmitted+=end-start;gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);}
   this.drawNoiseProps();
+  if(this.noiseContactRuns?.length){
+   this.bind(this.noiseVbo,this.noiseIbo);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+   for(const {start,end} of this.noiseContactRuns)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+   gl.depthMask(true);gl.disable(gl.BLEND);
+  }
   if(motion.pursuer?.active){
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.pursuerLight);
    this.drawPursuer(motion.pursuer,false,motion.reduced);
