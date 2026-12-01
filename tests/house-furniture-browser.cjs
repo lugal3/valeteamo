@@ -43,8 +43,10 @@ const {chromium}=require('playwright');
   await require('./helpers/solve-mirror-safe.cjs')(page);await use('piano-sheet');await close();
   await use('piano');await page.getByRole('dialog',{name:'Piano antiguo'}).waitFor();
   assert((await snapshot()).view.y>4,'The piano seat is upstairs');
-  for(const letter of ['w','t','y','h','y','t','s','j','j','h','y','h','y','t'])await page.keyboard.press(letter);
+  await require('./helpers/play-piano-phrase.cjs')(page,['w','t','y','h','y','t','s','j','j','h','y','h','y','t'],0);
+  await page.waitForFunction(()=>window.__rescueHouse.pianoPuzzle().solved,null,{timeout:180000,polling:250});
   await page.getByRole('dialog',{name:'Piano antiguo'}).waitFor({state:'hidden'});await shot('piano');
+  console.log('PASS furniture piano and secret compartment');
   // The piano auto-equips the score. Re-equip the lamp via the real hotbar
   // before expecting battery drain, and verify its beam is enabled.
   if(await page.evaluate(()=>window.__rescueHouse.story().equipment!=='flashlight'))await require('./helpers/press-slot.cjs')(page,'flashlight');
