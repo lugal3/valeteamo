@@ -31,14 +31,18 @@ function sweepBox(from,to,b,r,h){
 }
 export function sweepProp(boxes,from,to,r,h){
  let best=null;
- const span=Math.hypot(to.x-from.x,to.z-from.z);
+ // Conservative swept AABB: cheaper than a radial distance for every collider.
+ const minX=Math.min(from.x,to.x)-r-EPS,maxX=Math.max(from.x,to.x)+r+EPS;
+ const minY=Math.min(from.y,to.y)-h-EPS,maxY=Math.max(from.y,to.y)+h+EPS;
+ const minZ=Math.min(from.z,to.z)-r-EPS,maxZ=Math.max(from.z,to.z)+r+EPS;
  for(const b of boxes){
-  if(!b.solid)continue;
-  const radial=Math.hypot(b.w,b.d)/2+r+span;
-  if(Math.abs(b.x-from.x)>radial||Math.abs(b.z-from.z)>radial||
-     Math.abs(b.y-from.y)>b.h/2+h+Math.abs(to.y-from.y)+.002)continue;
+  if(!b.solid||b.y+b.h/2<minY||b.y-b.h/2>maxY)continue;
+  const a=b.yaw||0,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
+  // Include the rotated local expansion used by sweepBox.
+  const ex=(b.w*c+b.d*s)/2+r*(c+s-1),ez=(b.w*s+b.d*c)/2+r*(c+s-1);
+  if(b.x+ex<minX||b.x-ex>maxX||b.z+ez<minZ||b.z-ez>maxZ)continue;
   const hit=sweepBox(from,to,b,r,h);
-  if(hit&&(!best||hit.t<best.t))best=hit;
+  if(hit&&(!best||hit.t<best.t)){best=hit;if(hit.t===0)break;}
  }
  return best;
 }
