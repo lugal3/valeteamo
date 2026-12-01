@@ -35,7 +35,7 @@ export function captureEnvironment(world,props){
   fridge:world.objects.find(o=>o.id==='fridge')?.open===true,
   matchaTinOpen:world.objects.find(o=>o.id==='matcha-tin')?.opened===true};
 }
-export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtain}={}){
+export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtain,partial=false}={}){
  if(saved?.version!==1||!Array.isArray(saved.props))return false;
  const records=new Map(saved.props.slice(0,128).filter(p=>p&&typeof p.id==='string'&&validPosition(p)).map(p=>[p.id,p]));
  for(const p of props){
@@ -62,6 +62,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
    else shard.box.y=-100;
   }
  }
+ if(partial){rememberEnvironmentalProps(props);return true;}
  const curtains=new Map((Array.isArray(saved.curtains)?saved.curtains:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.open===true]));
  const taps=new Map((Array.isArray(saved.taps)?saved.taps:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.on===true]));
  for(const o of world.objects){
