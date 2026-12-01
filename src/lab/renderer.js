@@ -470,7 +470,8 @@ export class HouseRenderer {
   this.dynamicEyeScale=new Float32Array(this.dynamicBoxes.length);this.dynamicEyeScale.fill(-1);
   gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamicVbo);gl.bufferData(gl.ARRAY_BUFFER,this.dynamicVertices,gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.dynamicIbo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,dynamic.indices,gl.STATIC_DRAW);
-  this.vertexCount=(vertices.length+dynamic.vertices.length)/16;this.triangleCount=(indices.length+dynamic.indices.length)/3;
+  this.baseVertexCount=(vertices.length+dynamic.vertices.length)/16;this.baseTriangleCount=(indices.length+dynamic.indices.length)/3;
+  this.vertexCount=this.baseVertexCount;this.triangleCount=this.baseTriangleCount;
   this.occluders=boxes.filter(b=>b.solid||b.doorLeaf);this.lightPose='';
   this.holidayPower=boxes.find(b=>b.holidayPower)?.holidayPower;
   this.fixtures=boxes.flatMap(box=>box.fixture?[box.fixture]:[]);
@@ -490,9 +491,17 @@ export class HouseRenderer {
  // A dedicated tiny dynamic batch avoids exceeding UNSIGNED_SHORT indices in
  // the already dense Emy/Lois buffer (WebGL1 on mobile has no guaranteed uint extension).
  setNoiseProps(props=[]){
+  this.focusTarget=null;
+  // Story visibility rebuilds reuse the same environmental objects. Their
+  // templates and GPU buffers remain valid until a new world is installed.
+  if(this.noiseProps===props&&this.noiseCount&&this.noiseRenderParts.length===props.length+(props.renderExtras?.length||0)+props.reduce((n,p)=>n+(p.shards?.length||0)+(p.parts?.length||0),0)){
+   this.vertexCount=this.baseVertexCount+this.noiseVertexCount;
+   this.triangleCount=this.baseTriangleCount+this.noiseCount/3;
+   return;
+  }
   this.noiseProps=props;this.noisePropById=new Map(props.map(p=>[p.id,p]));
-  this.focusTarget=null;this.noiseCount=0;
-  if(!props.length)return;
+  this.noiseCount=0;this.noiseVertexCount=0;
+  if(!props.length){this.noiseRenderParts=[];this.noiseLiquidIndices=[];this.noiseContactIndices=[];this.vertexCount=this.baseVertexCount??0;this.triangleCount=this.baseTriangleCount??0;return;}
   const gl=this.gl;
   this.noiseVbo??=gl.createBuffer();
   this.noiseIbo??=gl.createBuffer();
@@ -527,8 +536,9 @@ export class HouseRenderer {
   gl.bufferData(gl.ARRAY_BUFFER,this.noiseVertices,gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.noiseIbo);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
-  this.vertexCount+=mesh.vertices.length/16;
-  this.triangleCount+=mesh.indices.length/3;
+  this.noiseVertexCount=mesh.vertices.length/16;
+  this.vertexCount=(this.baseVertexCount??0)+this.noiseVertexCount;
+  this.triangleCount=(this.baseTriangleCount??0)+mesh.indices.length/3;
  }
  drawNoiseProps(){
   if(!this.noiseCount)return;
