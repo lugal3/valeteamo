@@ -23,7 +23,7 @@ export function pourMilk(p,fraction){
  return added;
 }
 export function addMilk(p){return pourMilk(p,1)>0;}
-export function matchaColor(p){if(!scoopsOf(p))return null;const f=Math.round(milkFraction(p)*16)/16;return [.36+.33*f,.57+.23*f,.17+.23*f];}
+export function matchaColor(p){const n=scoopsOf(p);if(!n)return null;const f=Math.round(milkFraction(p)*24)/24,water=Math.max(.08,Math.round((Number(p.waterAmount)||0)*20)/20-.23*f),strength=clamp(n*.24/water,0,1);const base=[.61-.34*strength,.76-.25*strength,.33-.22*strength],milk=[.77,.86,.59];return base.map((v,i)=>Math.round((v+(milk[i]-v)*f*.83)*100)/100);}
 function aimScore(world,camera,o){
  if(!o)return Infinity;
  const dx=o.x-camera.x,dy=o.y-camera.y,dz=o.z-camera.z,d=Math.hypot(dx,dy,dz),cp=Math.cos(camera.pitch);
