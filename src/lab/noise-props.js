@@ -348,11 +348,12 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    if(!shard.active)continue;
    const b=shard.box,d=Math.min(.055,Math.max(0,dt));shard.vy-=9.8*d;
    const from={x:b.x,y:b.y,z:b.z},to={x:b.x+shard.vx*d,y:b.y+shard.vy*d,z:b.z+shard.vz*d};
-   const hit=sweepProp(world.boxes,from,to,.014,.006);
+   const radius=Math.max(.004,Math.hypot(b.w,b.d)/2),half=Math.max(.002,b.h/2);
+   const hit=sweepProp(world.boxes,from,to,radius,half);
    if(hit){Object.assign(b,contactPosition(from,to,hit));if(hit.normal.y>.7){shard.active=false;b.roll=0;b.pitch=0;}else reflectVelocity(shard,hit.normal,.18,.45);}
    else Object.assign(b,to);
    if(shard.active){b.yaw+=shard.spin*d;b.roll+=shard.spin*d*.7;}
-   if(b.y<=shard.floor+.012){b.y=shard.floor+b.h/2+.002;b.roll=0;b.pitch=0;shard.active=false;}
+   if(b.y<=shard.floor+half+.002){b.y=shard.floor+half+.002;b.roll=0;b.pitch=0;shard.active=false;}
   }
   syncFoodParts(prop);
   if(!prop.flight)continue;
@@ -448,7 +449,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    if(stunned){pursuer.stun(2.0);world.noiseStunCooldown=4.5;}
    if(stunned||breaks||incoming>.65&&(f.impacts<=1||incoming>1.8)){
     if(!stunned)pursuer?.hearNoise({x:prop.x,y:prop.floor,z:prop.z},response.alert);
-    cues.push({kind:stunned?'stun':'impact',at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface},level:response.level,material:response.material,surface:response.surface,alert:response.alert});
+    cues.push({kind:stunned?'stun':'impact',at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface,breaking:breaks},level:response.level,material:response.material,surface:response.surface,alert:response.alert});
    }
   }
   Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:prop.portableFrame?-Math.PI/2:0});syncFoodParts(prop);
