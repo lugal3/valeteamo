@@ -92,7 +92,7 @@ const {chromium}=require('playwright');
   await require('./helpers/press-slot.cjs')(page,'phone');await page.keyboard.press('p');
   await page.getByRole('button',{name:'WhatsApp',exact:true}).click();
   await page.getByText('Hace varias horas').waitFor();await page.getByText(/Ten cuidado cuando llegues/).waitFor();
-  assert.equal(await page.locator('.phone-composer').getAttribute('aria-hidden'),'true');await shot('telefono-chat-previo');
+  assert(await page.locator('.phone-composer [data-phone-hint]').isVisible());await shot('telefono-chat-previo');
   await close();await require('./helpers/press-slot.cjs')(page,'flashlight');
 
   await pose(23.5,8);await page.keyboard.down('Shift');await page.keyboard.down('w');
