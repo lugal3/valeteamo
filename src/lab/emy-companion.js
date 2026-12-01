@@ -298,6 +298,7 @@ export function sendEmyDistract(companion,world,goal){
 }
 export function snapshotEmyCompanion(companion){
  const {cat,stage}=companion;
+ if(cat.dodge&&['following','stay'].includes(stage))return {stage,...cat.dodge.from,yaw:cat.dodge.from.yaw??cat.yaw};
  if(companion.sharedBed)return {stage:stage==='hiding'?'hiding':'following',...companion.sharedBed.from,yaw:cat.yaw};
  if(stage==='closet-entry')return {stage:'following',x:companion.closetEntry.x,y:cat.y,z:companion.closetEntry.z,yaw:cat.yaw};
  if(stage==='fetch'&&['leap-in','crawl','leap-out'].includes(companion.fetch.phase))return {stage:'following',...companion.fetch.vent.takeoff,yaw:0};
@@ -307,7 +308,7 @@ export function snapshotEmyCompanion(companion){
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
  const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;
+ companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
@@ -508,13 +509,14 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
  job.time+=dt;
  const amount=smooth(job.time/.48)*(1-smooth((job.time-3.5)/.55));
  const lick=job.time>.52&&job.time<3.5?Math.max(0,Math.sin(job.time*17)):0;
- const waterY=p.y-p.box.h*.38+p.box.h*.79*p.waterAmount;
+ const waterY=p.y+(Number.isFinite(p.liquidLevel)?p.liquidLevel:-p.box.h*.355+p.box.h*.803*p.waterAmount);
  cat.phase='drink';companion.mood='calm';
  poseEmy(cat,{mode:'crouch',phase:cat.age,reduced,blend:1-Math.exp(-dt*12),drink:{amount,lick:reduced?0:lick,target:{x:p.x,y:waterY+.006,z:p.z}}});
  // Integrate completed laps rather than sampling a fast oscillation once per frame.
  const laps=t=>Math.floor(Math.max(0,Math.min(3.5,t)-.52)*17/(2*Math.PI));
  const swallowed=laps(job.time)-laps(previousTime);
- if(swallowed>0)p.waterAmount=Math.max(.07,p.waterAmount-swallowed*.014);
+ if(swallowed>0){p.waterAmount=Math.max(0,p.waterAmount-swallowed*.014);job.completedLaps=(job.completedLaps||0)+swallowed;}
+ if(p.waterAmount<=.07){p.carefulWater=false;stopDrink(companion);return false;}
  if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
  return true;
 }
