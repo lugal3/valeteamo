@@ -46,7 +46,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
-  if(p.form==='glass'){p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;if(p.spillVisual)p.spillVisual.box.y=-100;p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
+  if(p.form==='glass'){p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;p.overflowLoss=0;for(const puddle of p.spillPool||[p.spillVisual])if(puddle){puddle.box.y=-100;puddle.life=0;puddle.volume=0;}p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
   for(const [i,shard] of (p.shards||[]).entries()){
    const q=broken&&Array.isArray(record.shards)?record.shards[i]:null;shard.active=false;
    // Keep indices stable; airborne debris is transient and must not freeze in midair.
