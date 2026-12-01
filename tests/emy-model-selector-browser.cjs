@@ -67,6 +67,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   await select('original');
   await select('corrected');
   await select('polish');
+  await select('mega');
   await select('original');
   await page.locator('.phone-shell header [data-app=close]').click();
   await page.waitForFunction(()=>!window.__rescueHouse.story().phoneOpen);
