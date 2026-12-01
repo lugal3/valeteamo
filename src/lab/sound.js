@@ -422,7 +422,9 @@ export class HouseSound {
     paper:{tones:[160,650],tail:.035,spacing:.012},
     fabric:{tones:[85,180],tail:.035,spacing:.012}
    };
-   const profile=surface==='soft'?{tones:[100,260],tail:.045,spacing:.012}:profiles[material]||profiles.ceramic;
+   const breakProfiles={glass:{tones:[310,3050,4810,6350,4030,5520],tail:.22,spacing:.027},ceramic:{tones:[165,970,1830,2830,1550],tail:.13,spacing:.025},egg:{tones:[95,310,1540,2250],tail:.055,spacing:.012}};
+   const contactProfiles={glass:{tones:[320,2750],tail:.085,spacing:.014},ceramic:{tones:[210,1420],tail:.07,spacing:.015},egg:{tones:[115,380],tail:.04,spacing:.012}};
+   const profile=surface==='soft'?{tones:[100,260],tail:.045,spacing:.012}:(origin?.breaking?breakProfiles[material]:contactProfiles[material])||profiles[material]||profiles.ceramic;
    this.impactVoices??=new Set();
    for(const [i,hz] of profile.tones.entries()){
     if(this.impactVoices.size>=16)break;
