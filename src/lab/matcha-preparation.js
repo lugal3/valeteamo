@@ -9,12 +9,13 @@ export function installPreparationVisuals(props){
 }
 export function hidePreparationVisuals(v){if(v)for(const p of [v.spoon,v.handle,v.powder,v.stream,...v.swirls,...v.grains])p.box.y=-100;}
 export function beginPreparation(kind,held,target){
- if(kind==='matcha-scoop'&&held?.held&&!held.broken&&scoopsOf(held)<3&&milkFraction(held)===0)return {kind,held,target,age:0,duration:1.24,applied:false};
+ if(kind==='matcha-scoop'&&held?.held&&!held.broken&&scoopsOf(held)<3&&milkFraction(held)===0)return {kind,held,target,age:0,duration:1.24,opening:(target.lid&&!target.opened) ? .86 : 0,openAge:0,applied:false};
  if(kind==='matcha-milk'&&held?.held&&held.id==='noise-food-milk'&&canMilk(target))return {kind,held,target,age:0,duration:1.85,applied:false,milkStart:milkFraction(target)};
  return null;
 }
 export function advancePreparation(a,dt){
  if(!a.held.held||a.held.broken||a.target.broken||a.kind==='matcha-milk'&&(a.target.held||a.target.flight||a.target.placementMotion||a.target.concealed))return {done:true,success:false};
+ if(a.opening&&a.openAge<a.opening){a.openAge=Math.min(a.opening,a.openAge+Math.max(0,Math.min(.1,dt||0)));if(a.openAge>=a.opening)a.target.opened=true;return {done:false,success:false,cues:[]};}
  a.age=Math.min(a.duration,a.age+Math.max(0,Math.min(.1,dt||0)));
  const t=a.age/a.duration;
  if(a.kind==='matcha-scoop'){if(!a.applied&&t>=.72)a.applied=addScoop(a.held);}
@@ -40,6 +41,7 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
  hidePreparationVisuals(v);if(!a||!v)return null;
  const t=a.age/a.duration,cup=a.kind==='matcha-scoop'?a.held:a.target,yaw=camera.yaw||0;
  if(a.kind==='matcha-scoop'){
+  if(a.opening){const f=clamp(a.openAge/a.opening),lift=smooth(f/.30),slide=smooth((f-.25)/.48),lower=smooth((f-.73)/.27),lid=a.target.lid;Object.assign(lid,{x:a.target.x+.24*slide,y:1.272+.12*lift-.2795*lower,z:a.target.z});if(a.target.lidRim)Object.assign(a.target.lidRim,{x:lid.x,y:lid.y+.012,z:lid.z});if(f<1)return {x:lid.x,y:lid.y+.025,z:lid.z,reach:1};}
   const travel=t<.22?0:t<.65?smooth((t-.22)/.43):t<.80?1:1-smooth((t-.80)/.20);
   const dip=t<.22?Math.sin(Math.PI*t/.22)*.085:0;
   const x=mix(a.target.x,cup.x,travel),z=mix(a.target.z,cup.z,travel),y=mix(a.target.y+.075-dip,cup.y+cup.box.h*.5+.09,travel)+(reduced?0:Math.sin(Math.PI*travel)*.10),roll=t>.65&&t<.82?Math.sin(Math.PI*(t-.65)/.17)*.90:0;
