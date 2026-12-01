@@ -8,6 +8,10 @@ function pose(curtain){
  const {x,y,z,vertical,width,height,inside}=curtain.window;
  const a=clamp(curtain.amount,0,1),ease=a*a*(3-2*a),span=width+.20,half=span/2,foldWidth=half/5;
  const scale=1-.74*ease,flutter=curtain.flutter||0;
+ for(const part of curtain.lightSlits||[]){
+  part.box.y=a>.04?part.homeY:-100;
+  part.box.scaleX=Math.max(.001,ease*.82);part.box.scaleY=.5+.5*ease;
+ }
  for(const part of curtain.pleats){
   const offset=part.side*(half-(part.index+.5)*foldWidth*scale);
   const ripple=.013*(part.index%2?1:-1)+.02*ease*Math.sin(part.index*1.65)+flutter*Math.sin(part.index*.9+part.side*.7);
@@ -34,6 +38,12 @@ export function installCurtains(world,props){
     part.side=sign;part.index=i;curtain.pleats.push(part);props.renderExtras.push(part);
    }
   }
+  // Thin, depth-tested cool light on the three actual gaps between boards.
+  // These are small aperture glints, not new lamps or a volumetric pass.
+  curtain.lightSlits=[.19,.535,.84].map((level,i)=>{
+   const part=mesh(curtain.id+'-night-slit-'+i,x+(vertical?inside*.38:0),y-height/2+height*level,z+(vertical?0:inside*.38),width*.90,.055,.004,[.37,.49,.68],'box');
+   part.box.yaw=vertical?Math.PI/2:0;part.box.liquidStyle=118;part.homeY=part.box.y;part.box.y=-100;props.renderExtras.push(part);return part;
+  });
   curtain.label='Apartar cortina';pose(curtain);
  }
 }
