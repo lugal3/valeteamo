@@ -1,4 +1,5 @@
 import {supportBounds} from './prop-settlement.js';
+import {propExtent} from './prop-collision.js';
 // Lightweight contact shadow fans share the existing environmental mesh.
 const hidden=-100;
 function inside(b,x,z){
@@ -21,12 +22,14 @@ export function advancePropContactShadows(world,props){
   const shadow=p.contactShadow?.box;if(!shadow)continue;
   const b=p.box;
   if(p.held||p.flight||p.broken||p.concealed||p.hung||p.mounted||p.placementMotion||p.mountMotion||p.holidayMotion||!Number.isFinite(p.y)){
-   shadow.y=hidden;continue;
+   shadow.y=hidden;p.contactShadowDirty=true;continue;
   }
   const flatFrame=p.portableFrame&&Math.abs(Math.sin(b.pitch||0))>.9;
-  const bottom=p.y-(flatFrame?b.d:b.h)/2,key=[p.x,p.y,p.z,b.yaw||0,b.pitch||0,b.roll||0].join(',');
-  if(p.contactShadowKey!==key){
-   p.contactShadowKey=key;
+  const yaw=b.yaw||0,pitch=b.pitch||0,roll=b.roll||0;
+  const key=p.contactShadowPose??=new Float64Array(6).fill(NaN);
+  if(p.contactShadowDirty||key[0]!==p.x||key[1]!==p.y||key[2]!==p.z||key[3]!==yaw||key[4]!==pitch||key[5]!==roll){
+   p.contactShadowDirty=false;key[0]=p.x;key[1]=p.y;key[2]=p.z;key[3]=yaw;key[4]=pitch;key[5]=roll;
+   const bottom=p.y-propExtent(p).half;
    let best=null;
    for(const support of world.propShadowSupports||[]){
     const top=support.y+support.h/2;
@@ -34,7 +37,7 @@ export function advancePropContactShadows(world,props){
     if(!best||top>best.top)best={support,top};
    }
    p.contactShadowSupport=best;
-  }
+  }else continue;
   const hit=p.contactShadowSupport;
   if(!hit){shadow.y=hidden;continue;}
   // Shrink at edges to prevent a shadow decal floating over a shelf edge.
