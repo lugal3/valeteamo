@@ -1,3 +1,4 @@
+import {alignDecorationGroup} from './prop-settlement.js';
 import {installVentCover,screwdriverModel,VENT_BASE,VENT_X,VENT_FACE} from './study-vent.js';
 import {BATH_MIRROR,MIRROR_SPAWN} from './mirror.js';
 import {BALUSTER_PROFILE,CUP_PROFILE,CANDLE_PROFILE,CLOCK_PROFILE} from './chibi-geometry.js';
@@ -446,7 +447,7 @@ export function buildHouse(spawn='ground'){
   add('decal-dust-nw',.12,.005,8.5,.12,.01,3.0,'stain',false);
   add('decal-sink-stain',9.9,.013,.62,.55,.01,.35,'stain',false);
   add('decal-basin-stain',8.5,.013,4.88,.70,.01,.40,'stain',false);
-  add('decal-cobweb-a',7.9,.52,4.0,.28,.01,.12,'cobweb',false);
+  add('decal-cobweb-a',7.635,.52,4.0,.008,.28,.12,'cobweb',false);
   add('decal-cobweb-b',7.9,.005,4.0,.28,.01,.18,'cobweb',false);
   add('decal-finger-a',5.0,1.08,11.94,.22,.18,.01,'stain',false);
   add('decal-finger-b',6.5,0.92,11.94,.14,.12,.01,'stain',false);
@@ -456,6 +457,9 @@ export function buildHouse(spawn='ground'){
   // V2 ambience uses only decorative non-collision geometry.
   installLivingHouseDetails(add,HEIGHT);
   installHolidayAmbience(add,obj,HEIGHT);
+  for(const [id,support] of [['study','study-desk'],['reading','reading-cabinet-top']])alignDecorationGroup(boxes,['back','face','foot','prop'].map(part=>'v3-photo-'+part+'-'+id),'v3-photo-foot-'+id,support);
+  alignDecorationGroup(boxes,['v3-kettle-body','v3-kettle-lid','v3-kettle-spout','v3-kettle-handle'],'v3-kettle-body','kitchen-counter-east');
+  alignDecorationGroup(boxes,['v3-toaster','v3-toaster-slot-11.85','v3-toaster-slot-11.97'],'v3-toaster','kitchen-counter-east');
   const spawns={mirror:{...MIRROR_SPAWN},ground:{x:5.95,y:0,z:10.65,yaw:Math.PI},upstairs:{x:12,y:HEIGHT,z:4.15,yaw:-Math.PI/2,items:{key:1}},sound:{x:2.2,y:0,z:11.0,yaw:Math.PI},interactions:{x:3.3,y:0,z:3.6,yaw:-2.8,items:{key:1,batteries:1}}};
  const lights=installHouseLights(add,obj,HEIGHT);
  holiday.tree.supply=lights.power;

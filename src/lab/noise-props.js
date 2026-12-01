@@ -2,6 +2,7 @@
 import {blocked,groundHeight,segmentHitsBox,lineBlocked} from './world.js';
 import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMaterial} from './noise-materials.js';
 import {floorOverlay,floorSurface} from './floor-sounds.js';
+import {settleInitialProps} from './prop-settlement.js';
 import {propGrip} from './prop-grip.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
@@ -191,7 +192,7 @@ export function installNoiseProps(world){
   if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
-  const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2};
+  const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2,spawnSupport:supportId};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,liquidStyle:form==='glass'?114:undefined,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
   if(form==='cup')prop.parts=[foodPart(prop,'handle',[.077,0,0],[.082,.082,.018],'upright-torus',box.color,{majorRadius:.032,tubeRadius:.009,segments:16,tubeSegments:6,surface:'porcelain'})];
   world.objects.push(prop);props.push(prop);
@@ -199,11 +200,19 @@ export function installNoiseProps(world){
  if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){
   const slot=FRIDGE_SLOTS[slotIndex+1],x=slot.x,y=slot.surface+size[1]/2+.003,z=slot.z;
   const box={id:'noise-food-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='metal'?'torchmetal':'cream',shape,segments:10,rings:7,roundness:shape==='rounded-box'?.23:undefined,color,solid:false,dynamic:true};
-  const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false};
+  const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false,spawnSupport:slot.id[0]==='0'?'fridge-shelf-0.045':slot.id[0]==='1'?'fridge-shelf-0.51':'fridge-shelf-middle'};
   prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 
   decorateFood(prop,id);world.objects.push(prop);props.push(prop);
  }
  installRoomProps(world,props);
+ // Promote the three existing fruit decorations into genuine manipulable props.
+ for(const b of world.boxes.filter(b=>/^island-fruit-\d$/.test(b.id))){
+  const id='noise-'+b.id,index=Number(b.id.at(-1)),label=['Manzana','Naranja','Pera'][index];
+  const p={id,kind:'noise-prop',form:'fruit',label:'Recoger '+label.toLowerCase(),x:b.x,y:b.y,z:b.z,floor:0,held:false,flight:null,broken:false,spent:false,fragile:false,breakThreshold:Infinity,interactable:true,spawnSupport:'island-fruit-dish',parts:[],shards:[],box:{...b,id,mat:'cream',dynamic:true,solid:false}};
+  decorateFood(p,index===1?'orange':'apple');world.objects.push(p);props.push(p);world.boxes.splice(world.boxes.indexOf(b),1);
+ }
+ settleInitialProps(world,props);
+ for(const p of props)syncFoodParts(p);
  world.noiseProps=props;
  return props;
 }

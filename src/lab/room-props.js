@@ -46,7 +46,7 @@ export function installRoomProps(world,props){
   const base=runner&&Math.abs(x-runner.x)+w/2<=runner.w/2&&Math.abs(z-runner.z)+d/2<=runner.d/2?runner:support;
   const y=base.y+base.h/2+h/2+.0015;
   const floor=support.y>2?3.15:0,fragile=form==='glass-jar';
-  const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,parts:[],shards:[],
+  const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,spawnSupport:supportId,parts:[],shards:[],
    box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':'cream',segments:10,rings:5,dynamic:true,solid:false}};
   addParts(p,kind);
   if(fragile)p.shards=Array.from({length:7},(_,i)=>({active:false,box:{id:id+'-shard-'+i,x:0,y:-100,z:0,w:.02+(i%3)*.008,h:.006,d:.035,mat:'glass',color,solid:false,dynamic:true}}));
@@ -54,7 +54,7 @@ export function installRoomProps(world,props){
  }
  // Reuse the two existing sofa cushions rather than duplicate the decoration.
  for(const b of world.boxes.filter(b=>/^sofa-pillow-[lr]$/.test(b.id))){
-  const id='noise-'+b.id,p={id,kind:'noise-prop',label:'Recoger cojín',form:'fabric',x:b.x,y:b.y,z:b.z,floor:0,held:false,flight:null,spent:false,broken:false,fragile:false,breakThreshold:Infinity,interactable:true,parts:[],shards:[],
+  const id='noise-'+b.id,p={id,kind:'noise-prop',label:'Recoger cojín',form:'fabric',x:b.x,y:b.y,z:b.z,floor:0,held:false,flight:null,spent:false,broken:false,fragile:false,breakThreshold:Infinity,interactable:true,spawnSupport:'sofa',parts:[],shards:[],
    box:{...b,id,mat:'velvet',dynamic:true,solid:false}};
   world.objects.push(p);props.push(p);world.boxes.splice(world.boxes.indexOf(b),1);
  }
