@@ -27,37 +27,42 @@ function decorateFood(prop,id){
  const p=prop.box,parts=[];
  const add=(...args)=>parts.push(foodPart(prop,...args));
  const upright=(profile)=>{p.shape='upright-lathe';p.profile=profile;};
- if(id==='apple'){
-  add('stem',[0,.054,0],[.016,.026,.014],'rounded-box',[.36,.23,.17]);
-  add('leaf',[.020,.059,0],[.044,.010,.025],'round',[.23,.54,.29]);
+ if(id==='apple'||id==='pear'){
+  upright(id==='pear'?[[-.5,0],[-.46,.48],[-.24,.96],[.02,1],[.22,.72],[.43,.38],[.5,.18],[.5,0]]:[[-.5,0],[-.46,.55],[-.27,.91],[.04,1],[.32,.94],[.48,.57],[.43,.24],[.43,0]]);
+  add('stem',[0,.054,0],[.016,.026,.014],'rounded-box',[.36,.23,.17],{mat:'stem'});
+  add('leaf',[.020,.059,0],[.044,.010,.025],'round',[.23,.54,.29],{mat:'foliage'});
  }else if(id==='orange'){
   add('calyx',[0,.055,0],[.023,.008,.023],'round',[.34,.46,.24]);
  }else if(id==='bottle'){
+  p.surface='paint';
   upright([[-.5,0],[-.5,.85],[-.44,1],[.17,1],[.35,.45],[.45,.42],[.5,.42],[.5,0]]);
   add('cap',[0,.136,0],[.045,.020,.045],'upright-cylinder',[.30,.44,.70]);
-  add('label',[0,-.027,0],[.097,.073,.097],'upright-cylinder',[.84,.89,.94]);
+  add('label',[0,-.027,0],[.097,.073,.097],'upright-cylinder',[.84,.89,.94],{mat:'paper'});
   add('label-mark',[0,-.026,.049],[.046,.037,.004],'rounded-box',[.39,.67,.81]);
  }else if(id==='milk'){
+  p.mat='paper';
   add('gable',[0,.103,0],[.105,.032,.085],'gable',[.93,.94,.89]);
   add('fold',[0,.122,0],[.096,.010,.023],'box',[.77,.85,.87]);
-  add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74]);
+  add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74],{mat:'paper'});
   add('milk-mark',[0,-.021,.046],[.035,.046,.004],'round',[.93,.94,.88]);
  }else if(id==='yogurt'){
+  p.surface='paint';
   upright([[-.5,0],[-.5,.65],[-.4,.72],[.44,1],[.5,1],[.5,0]]);
-  add('lid',[0,.048,0],[.104,.008,.104],'upright-cylinder',[.92,.87,.82]);
+  add('lid',[0,.048,0],[.104,.008,.104],'upright-cylinder',[.92,.87,.82],{mat:'torchmetal'});
   add('label',[0,0,.045],[.051,.035,.004],'rounded-box',[.96,.91,.85]);
  }else if(id==='cheese'){
   p.shape='gable';add('rind',[0,-.026,0],[.163,.015,.111],'box',[.80,.47,.16]);
   add('hole-a',[-.033,-.009,.052],[.024,.018,.004],'round',[.73,.52,.20]);
   add('hole-b',[.027,-.015,.054],[.017,.015,.004],'round',[.73,.52,.20]);
  }else if(id==='meal'){
-  add('lid',[0,.038,0],[.197,.018,.143],'rounded-box',[.81,.85,.72],{roundness:.18});
+  p.surface='paint';
+  add('lid',[0,.038,0],[.197,.018,.143],'rounded-box',[.81,.85,.72],{roundness:.18,surface:'paint'});
   add('clip',[0,.012,.072],[.038,.028,.012],'rounded-box',[.35,.57,.45]);
  }else if(id==='soda'){
   upright([[-.5,0],[-.5,.90],[-.42,1],[.42,1],[.5,.90],[.5,0]]);
-  for(const y of [-.063,.063])add('rim-'+y,[0,y,0],[.080,.009,.080],'upright-cylinder',[.63,.67,.69]);
-  add('pull',[.013,.070,0],[.025,.006,.016],'round',[.77,.80,.81]);
-  add('label',[0,0,.04],[.041,.063,.004],'rounded-box',[.89,.71,.82]);
+  for(const y of [-.063,.063])add('rim-'+y,[0,y,0],[.080,.009,.080],'upright-cylinder',[.63,.67,.69],{mat:'torchmetal'});
+  add('pull',[.013,.070,0],[.025,.006,.016],'round',[.77,.80,.81],{mat:'torchmetal'});
+  add('label',[0,0,.04],[.041,.063,.004],'rounded-box',[.89,.71,.82],{surface:'paint'});
  }
  prop.parts=parts;
 }
@@ -232,7 +237,7 @@ export function installNoiseProps(world){
  for(const b of world.boxes.filter(b=>/^island-fruit-\d$/.test(b.id))){
   const id='noise-'+b.id,index=Number(b.id.at(-1)),label=['Manzana','Naranja','Pera'][index];
   const p={id,kind:'noise-prop',form:'fruit',label:'Recoger '+label.toLowerCase(),x:b.x,y:b.y,z:b.z,floor:0,held:false,flight:null,broken:false,spent:false,fragile:false,breakThreshold:Infinity,interactable:true,spawnSupport:'island-fruit-dish',parts:[],shards:[],box:{...b,id,mat:'cream',dynamic:true,solid:false}};
-  decorateFood(p,index===1?'orange':'apple');world.objects.push(p);props.push(p);world.boxes.splice(world.boxes.indexOf(b),1);
+  decorateFood(p,['apple','orange','pear'][index]||'apple');world.objects.push(p);props.push(p);world.boxes.splice(world.boxes.indexOf(b),1);
  }
  settleInitialProps(world,props);
  for(const p of props)syncFoodParts(p);
