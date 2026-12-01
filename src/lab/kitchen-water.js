@@ -76,6 +76,15 @@ function spill(prop,amount,world){
  }
  Object.assign(p,{x:prop.x,y,z:prop.z,scaleX:.30+Math.sqrt(prop.spillVolume)*1.45,scaleZ:.25+Math.sqrt(prop.spillVolume)*1.25});prop.spillTime=8;
 }
+function refreshLiquid(prop,slosh){
+ const box=prop.box,amount=prop.waterAmount;
+ const a=Math.round(amount*250),r=Math.round((box.roll||0)*150),p=Math.round((box.pitch||0)*150),y=Math.round((box.yaw||0)*120),x=Math.round(slosh.x*100),z=Math.round(slosh.z*100);
+ const key=prop.liquidKey??=new Float64Array(6).fill(NaN);
+ if(!prop.liquidFill||key[0]!==a||key[1]!==r||key[2]!==p||key[3]!==y||key[4]!==x||key[5]!==z){
+  prop.liquidFill=liquidGeometry(box,amount,slosh.x,slosh.z);
+  key[0]=a;key[1]=r;key[2]=p;key[3]=y;key[4]=x;key[5]=z;
+ }
+}
 export function advanceKitchenWater(world,props,dt,reduced=false){
  const d=Number.isFinite(dt)?clamp(dt,0,.055):0,taps=world.objects.filter(o=>o.kind==='tap'&&o.flow);
  const glasses=props.filter(p=>p.form==='glass');
@@ -102,10 +111,8 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    for(const [axis,v] of [['x',vx],['z',vz]]){const k='v'+axis,acc=clamp((v-slosh[k])/Math.max(d,.016),-12,12);slosh[axis]=clamp(slosh[axis]*Math.exp(-d*4.5)+acc*d*.065,-.085,.085);slosh[k]+=(v-slosh[k])*Math.min(1,d*12);}
   }else {slosh.x*=Math.exp(-d*10);slosh.z*=Math.exp(-d*10);slosh.vx=slosh.vz=0;}
   if(reduced){slosh.x=slosh.z=0;}
-  prop.waterPrevious={x:prop.x,z:prop.z};
-  const visible=!prop.broken&&!prop.concealed&&!prop.carryHidden&&amount>.004;
-  const key=[Math.round(amount*250),Math.round((box.roll||0)*150),Math.round((box.pitch||0)*150),Math.round((box.yaw||0)*120),Math.round(slosh.x*100),Math.round(slosh.z*100)].join(',');
-  if(amount>0&&(key!==prop.liquidKey||!prop.liquidFill)){prop.liquidFill=liquidGeometry(box,amount,slosh.x,slosh.z);prop.liquidKey=key;}
+  const position=prop.waterPrevious??={x:prop.x,z:prop.z};position.x=prop.x;position.z=prop.z;
+  if(amount>0&&!prop.broken)refreshLiquid(prop,slosh);
   if(amount>0){
    const capacity=prop.liquidFill?.capacity??1;
    if(prop.broken)spill(prop,amount,world);
@@ -119,8 +126,10 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    if(!prop.spillTime){b.y=hidden;prop.spillVolume=0;}
    else if(prop.spillTime<3){const scale=Math.sqrt(prop.spillTime/3);b.scaleX=(.30+Math.sqrt(prop.spillVolume)*1.45)*scale;b.scaleZ=(.25+Math.sqrt(prop.spillVolume)*1.25)*scale;}
   }
+  // A spill changes the actual volume: refresh before submitting the mesh.
+  if(prop.waterAmount!==amount&&prop.waterAmount>=.004&&!prop.broken)refreshLiquid(prop,slosh);
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
-  if(!visible||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=-box.h*.355;continue;}
+  if(prop.broken||prop.concealed||prop.carryHidden||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=-box.h*.355;continue;}
   prop.liquidLevel=fill.level/Math.max(.99,fill.normal[1]);
   const center=fill.level-.025;
   Object.assign(w,{x:prop.x,y:prop.y+center,z:prop.z,roll:0,pitch:0,yaw:0});
