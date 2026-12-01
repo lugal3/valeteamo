@@ -208,6 +208,9 @@ async function run(){
   await clickTrialButton(page.locator('.phone-shell [data-app=close]'));
   await page.waitForFunction(()=>!window.__rescueHouse.snapshot().paused,null,{timeout:30000});
   await require('./helpers/fetch-ribbon.cjs')(page);
+  await dismissField('phone-chat');
+  await page.waitForFunction(()=>window.__rescueHouse.story().phoneOpen&&window.__rescueHouse.story().phoneApp==='messages');
+  await page.locator('.phone-shell [data-app=close]').click();
   await dismissField('threat');
   assert.equal((await snapshot()).puzzle.note,false,'The study key needs no hall note');
   // Torch is on top of the landing cabinet; this drawer contains no quest item.
