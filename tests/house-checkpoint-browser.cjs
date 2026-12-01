@@ -326,13 +326,13 @@ async function run(){
   await page.getByText(/Nota equivocada/).waitFor();
   await page.keyboard.press('w');
   await page.getByText(/Se acabó el tiempo/).waitFor();
-  for(const key of ['w','t','y','h','y','t','s'])await page.keyboard.press(key);
+  await require('./helpers/play-piano-phrase.cjs')(page,['w','t','y','h','y','t','s'],0);
   await page.getByText('Hoja 2 de 2',{exact:true}).waitFor();
   assert.equal(await page.locator('[data-piano-mode="intro"]').count(),1);
   await page.keyboard.press('s');
   await page.getByText(/Nota equivocada/).waitFor();
   await page.getByText('Hoja 2 de 2',{exact:true}).waitFor();
-  for(const key of ['j','j','h','y','h','y','t'])await page.keyboard.press(key);
+  await require('./helpers/play-piano-phrase.cjs')(page,['j','j','h','y','h','y','t'],7);
   await page.locator('[data-piano-mode="recital"]').waitFor();
   assert.notEqual((await checkpoint()).pianoSolved,true,'The red key waits for the performance');
   // Reveal is a short animation and may be skipped between SwiftShader frames.
