@@ -17,11 +17,12 @@ const CHASE_SECONDS=5.5,COOLDOWN_SECONDS=5;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 const KO_RADIUS=.36,KO_HEIGHT=2.24,KO_STEP=.04;
 function koWall(b){return b.solid&&b.h>1.5&&(/^wall/.test(b.mat||'')||/^tunnel-(earth|shoulder|end)/.test(b.id));}
-function koColliders(world){
+function koColliders(world,actor,range){
  // Normal walking intentionally ignores fully open door leaves. A launched
  // body must still respect the physical leaf at its current pose.
  const leaves=(world.objects||[]).filter(o=>o.kind==='door'&&o.box&&!o.box.solid).map(o=>({...o.box,solid:true}));
- return leaves.length?world.boxes.concat(leaves):world.boxes;
+ const candidates=leaves.length?world.boxes.concat(leaves):world.boxes;
+ return candidates.filter(b=>b.solid&&b.y+b.h*.5>actor.y-.02&&b.y-b.h*.5<actor.y+KO_HEIGHT+.05&&Math.abs(b.x-actor.x)<range+Math.hypot(b.w,b.d)*.5&&Math.abs(b.z-actor.z)<range+Math.hypot(b.w,b.d)*.5);
 }
 function koClear(world,boxes,x,z,floor,radius=KO_RADIUS,height=KO_HEIGHT){
  const y=groundHeight(x,z,floor,world.hatch?.amount===1);
@@ -115,7 +116,7 @@ export class Pursuer{
   // Sample only on this floor; furniture/doorways and stairs stop the sweep.
   let best=null,fallback={yaw:away,distance:0};
   this.matchaFloor=this.y;
-  const boxes=koColliders(this.world),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
+  const boxes=koColliders(this.world,this,5.6),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
   for(let k=0;k<32;k++){
    const yaw=away+k*Math.PI/16,dx=Math.sin(yaw),dz=Math.cos(yaw);let clear=0;
    for(let d=.08;d<=5.01;d+=.08){
@@ -264,7 +265,7 @@ export class Pursuer{
   if(this.mode==='matcha-ko'){
    const old=this.matchaAge;this.matchaAge+=dt;this.age+=dt;this.speed=0;
    if(old<MATCHA_HIT&&this.matchaAge>=MATCHA_HIT)cues.push('matcha-hit');
-   const boxes=koColliders(this.world);
+   const boxes=old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT?koColliders(this.world,this,Math.max(2.5,this.matchaSlideLimit-this.matchaSlide+.5)):null;
    if(this.matchaAge>=MATCHA_HIT&&old<MATCHA_HIT+.42){
     const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/.42));
     const slide=Math.max(0,this.matchaSlideLimit*(1-Math.pow(1-flight,2))-this.matchaSlide);
