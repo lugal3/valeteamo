@@ -70,7 +70,7 @@ import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} 
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_LAND,MATCHA_WAKE} from './matcha-knockout.js';
 import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock} from './matcha-power.js';
-import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
+import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
 import {installKitchenWater,advanceKitchenWater,faucetPlacement,placeGlassAtTap,faucetSoundProfile,heldFaucetTarget,heldFaucetPose} from './kitchen-water.js';
@@ -760,7 +760,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function currentHeldAction(target,cam=cameraOf(s)){
  const prop=heldNoise;if(!prop)return null;
  if(matchaPrep)return {kind:'matcha-busy',label:matchaPrep.kind==='matcha-scoop'?'Añadiendo matcha…':'Echando leche…'};
- const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
+ if(events.phase!=='hide'&&prop.portableFrame&&target?.id===MATCHA_NOTE_ID&&!target.taken&&!target.concealed&&target.interactable)return {kind:'matcha-note',target,label:'Leer receta secreta'};
+  const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
  const boardAssist=hasRecipe(s)&&isDrinkVessel(prop),at=surfacePlacement(world,prop,cam,boardAssist),board=world.boxes.find(b=>b.id==='matcha-board-counter');
  return resolveHeldAction({prop,target,freePaw:canUseFreePaw(prop),allowed:events.phase!=='hide',
   tap:heldFaucetTarget(world,prop,cam),
@@ -778,6 +779,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(heldNoise&&!s.hidden&&!s.lying){
    const action=currentHeldAction(closestObject(world,s,focus));
    if(action.kind==='matcha-busy')return;
+   if(action.kind==='matcha-note'){cancelThrowCharge();collectMatchaNote(action.target);return;}
    if(action.kind==='switch'){cancelThrowCharge();operateLightSwitch(action.target);return;}
    if(action.kind==='matcha-scoop'||action.kind==='matcha-full'||action.kind==='matcha-milk'){
     cancelThrowCharge();const now=performance.now();if(lastInteractionTarget===action.target.id&&now-lastInteraction<420)return;
@@ -791,7 +793,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     cancelThrowCharge();const o=action.target,now=performance.now();
     if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
     lastInteractionTarget=o.id;lastInteraction=now;
-    if(o.on&&heldNoise.waterAmount<matchaWaterLimit(heldNoise)-.005){say('Kitty: Voy a llenar '+(heldNoise.form==='cup'?'la taza.':'el vaso.'));return;}
+    if(o.on&&canFillVessel(heldNoise)){say('Kitty: Voy a llenar '+(heldNoise.form==='cup'?'la taza.':'el vaso.'));return;}
     o.on=!o.on;handAction=1;switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};play('click',o);
     say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;
    }
@@ -924,6 +926,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    o.taken=true;if(o.red)s.inventory.redKey=true;else{s.inventory.key=true;if(demo)puzzle=puzzleEvent(puzzle,'key');}phone.setInventory(s.inventory);renderer.updateVisibility();play('pickup',o);say(o.label+' obtenida');
   }
   else if(o.kind==='note'){
+   if(o.id===MATCHA_NOTE_ID){collectMatchaNote(o);return;}
    o.taken=true;
    const note={id:o.id,label:o.label,text:o.text};
    if(o.mirrored){
@@ -935,7 +938,6 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    }else{
     s.inventory.notes.push(note);
     if(demo&&o.id==='note-hall')puzzle=puzzleEvent(puzzle,'note');
-    if(o.id===MATCHA_NOTE_ID){o.interactable=false;saveCheckpoint();say('Kitty: ¿Matcha secreto? Voy a buscar los ingredientes en la cocina.',4);}
     showNote(o);
    }
    phone.setInventory(s.inventory);renderer.updateVisibility();play('note',o);
@@ -1017,6 +1019,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   showModal(object.label,'<div class="inspect-layout">'+inspectionHTML(!desktop.matches)+(body?'<div class="inspect-reading">'+body+'</div>':'')+'</div>',[[back==='bag'?'Volver a la mochila':'Cerrar',back]]);
   dialog.classList.add('house-inspection-dialog');
   inspection=mountInspection(dialog,mesh);
+ }
+ function collectMatchaNote(o){
+  if(!o||o.taken||o.concealed||hasRecipe(s))return;
+  o.taken=true;o.interactable=false;o.concealed=true;o.box.y=-100;
+  s.inventory.notes.push({id:o.id,label:o.label,text:o.text});phone.setInventory(s.inventory);renderer.updateVisibility();play('note',o);
+  saveCheckpoint();say('Kitty: ¿Matcha secreto? Voy a buscar los ingredientes en la cocina.',4);showNote(o);
  }
  function showNote(note,back='close'){
   const original=world.objects.find(o=>o.id===note.id);
@@ -2414,7 +2422,7 @@ function runAction(act,node){
    if(heldNoise){
     const prop=heldNoise,cam=cameraOf(s),allowed=canLook()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide'&&throwChargeStart===null;
     prop.floor=s.y;
-    const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&prop.waterAmount<matchaWaterLimit(prop)-.005;
+    const tap=allowed&&!matchaPrep&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
     const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
     if(sip?.started){say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;

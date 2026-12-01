@@ -9,12 +9,12 @@ export function installPreparationVisuals(props){
 }
 export function hidePreparationVisuals(v){if(v)for(const p of Object.values(v))p.box.y=-100;}
 export function beginPreparation(kind,held,target){
- if(kind==='matcha-scoop'&&held?.held&&!held.broken&&scoopsOf(held)<3&&!held.matchaMilk)return {kind,held,target,age:0,duration:.94,applied:false};
+ if(kind==='matcha-scoop'&&held?.held&&!held.broken&&scoopsOf(held)<3&&milkFraction(held)===0)return {kind,held,target,age:0,duration:.94,applied:false};
  if(kind==='matcha-milk'&&held?.held&&held.id==='noise-food-milk'&&canMilk(target))return {kind,held,target,age:0,duration:1.40,applied:false,milkStart:milkFraction(target)};
  return null;
 }
 export function advancePreparation(a,dt){
- if(!a.held.held||a.held.broken||a.target.broken||a.kind==='matcha-milk'&&(a.target.held||a.target.flight||a.target.placementMotion))return {done:true,success:false};
+ if(!a.held.held||a.held.broken||a.target.broken||a.kind==='matcha-milk'&&(a.target.held||a.target.flight||a.target.placementMotion||a.target.concealed))return {done:true,success:false};
  a.age=Math.min(a.duration,a.age+Math.max(0,Math.min(.1,dt||0)));
  const t=a.age/a.duration;
  if(a.kind==='matcha-scoop'){if(!a.applied&&t>=.72)a.applied=addScoop(a.held);}

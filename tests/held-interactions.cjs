@@ -11,6 +11,7 @@ const assert=require('node:assert/strict');
  const {heldFaucetTarget,heldFaucetPose}=await import('../src/lab/kitchen-water.js');
  const p={form:'cup',held:true,waterAmount:.5,box:{h:.12}};
  assert(isDrinkVessel(p));assert.equal(resolveHeldAction({prop:p,tap}).label,'Llenar taza');
+ assert.equal(resolveHeldAction({prop:{...p,matchaScoops:3,matchaMilk:true},tap}).label,'Cerrar grifo');
  const t={kind:'tap',on:true,basinY:.905,flow:{origin:{x:0,y:1.2,z:1}}};
  const camera={x:0,y:1.6,z:0,yaw:0,pitch:-.5};
  assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},p,camera),t);

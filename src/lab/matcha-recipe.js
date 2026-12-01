@@ -7,7 +7,9 @@ export const MAX_SCOOPS=3;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function scoopsOf(p){return clamp(Math.floor(Number(p?.matchaScoops)||0),0,MAX_SCOOPS);}
 export function milkFraction(p){return p?.matchaMilk?1:clamp(Number(p?.matchaMilkFraction)||0,0,1);}
-export function matchaWaterLimit(p){return scoopsOf(p)>0&&!p.matchaMilk?MATCHA_WATER+.23*milkFraction(p):1;}
+export function matchaWaterLimit(p){return scoopsOf(p)>0?MATCHA_WATER+.23*milkFraction(p):1;}
+// Once milk is mixed, do not dilute the drink by accidentally gazing at a tap.
+export function canFillVessel(p){return !!p&&!p.broken&&!p.matchaMilk&&milkFraction(p)===0&&(Number(p.waterAmount)||0)<matchaWaterLimit(p)-.005;}
 export function hasRecipe(s){return !!s?.inventory?.notes?.some(n=>n.id===MATCHA_NOTE_ID);}
 export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaMilkFraction=0;p.matchaSipped=0;}}
 export function matchaReady(p){return !!p&&!p.broken&&scoopsOf(p)===3&&p.matchaMilk===true&&p.waterAmount>=.30;}
@@ -26,7 +28,7 @@ function aimScore(world,camera,o){
  if(!o)return Infinity;
  const dx=o.x-camera.x,dy=o.y-camera.y,dz=o.z-camera.z,d=Math.hypot(dx,dy,dz),cp=Math.cos(camera.pitch);
  const along=dx*Math.sin(camera.yaw)*cp+dy*Math.sin(camera.pitch)+dz*Math.cos(camera.yaw)*cp;
- if(d<.22||d>1.75||along/d<.90||lineBlocked(world.boxes,camera,o))return Infinity;
+ if(d<.22||d>1.85||along/d<.85||lineBlocked(world.boxes,camera,{x:o.x,y:o.y+(o.box?.h||0)*.22,z:o.z}))return Infinity;
  return d-along*.75;
 }
 export function matchaAction(world,prop,camera,unlocked){
@@ -45,23 +47,34 @@ export function matchaAction(world,prop,camera,unlocked){
  return null;
 }
 
-// One stage at a time. Hints point at actual physical ingredients.
+// One stage at a time. No remote sparkles, inaccessible cups or misleading milk cues.
 export function matchaGuidance(world,held,room){
  const get=id=>world.objects.find(o=>o.id===id);
  if(room==='Cocina y comedor')room='Cocina';
- const vessels=(world.noiseProps||[]).filter(p=>['cup','glass'].includes(p.form)&&!p.broken&&!p.concealed&&!p.flight);
- const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||scoopsOf(b)-scoopsOf(a)||b.waterAmount-a.waterAmount)[0];
+ const vessels=(world.noiseProps||[]).filter(p=>['cup','glass'].includes(p.form)&&!p.broken&&!p.concealed&&!p.flight&&!p.placementMotion&&!p.spent);
+ const staged=vessels.filter(p=>scoopsOf(p)>0).sort((a,b)=>Number(matchaReady(b))-Number(matchaReady(a))||Number(b.matchaMilk)-Number(a.matchaMilk)||scoopsOf(b)-scoopsOf(a)||b.waterAmount-a.waterAmount)[0];
  const vessel=['cup','glass'].includes(held?.form)?held:staged;
- if(room!=='Cocina'&&!(room==='Baño'&&vessel&&vessel===held&&scoopsOf(vessel)>0&&!vessel.matchaMilk))return null;
+ if(room!=='Cocina'&&!(room==='Baño'&&vessel===held&&vessel&&scoopsOf(vessel)>0&&!vessel.matchaMilk))return null;
  const hint=(key,text,target=null)=>({key,text,target});
- if(!vessel)return hint('cup','Necesito una taza. Creo que vi una junto al matcha.',vessels.find(p=>p.id==='noise-cup-kitchen')||vessels.find(p=>p.id==='noise-glass-kitchen'));
- if(vessel.matchaMilk)return vessel===held?hint('drink','Si inclino la cabeza hacia arriba podré beberlo.'):hint('ready','¡Ya está listo! Voy a recogerlo.',vessel);
- if(held?.id==='noise-food-milk'&&canMilk(vessel))return hint('milk-pour','Un chorrito de leche y estará listo.',vessel);
- if(vessel===held&&scoopsOf(vessel)<3&&room==='Cocina')return hint('scoop-'+scoopsOf(vessel),scoopsOf(vessel)?'Una cucharada más…':'Tengo que ponerle matcha en polvo.',get('matcha-tin'));
- if(vessel.waterAmount<.70&&vessel===held)return hint('water','Ahora necesito agua. Voy a acercarme al grifo.',get(room==='Baño'?'bath-tap':'kitchen-tap'));
- if(vessel===held)return hint('board','Dejaré la taza con cuidado antes de buscar la leche.',get('matcha-board'));
+ if(!vessel){
+  const cup=vessels.find(p=>p.id==='noise-cup-kitchen')||vessels.find(p=>p.id==='noise-glass-kitchen')||vessels.find(p=>p.form==='cup')||vessels[0];
+  if(held)return hint('free-hand','Primero dejaré esto para poder coger una taza.');
+  return hint('cup',cup?'Necesito una taza.':'Necesito encontrar otro vaso que no esté roto.',cup);
+ }
+ if(vessel.matchaMilk)return vessel===held?hint('drink',scoopsOf(vessel)===3?'¡Está listo! Si miro hacia arriba podré beberlo.':'No tiene las tres cucharadas, pero puedo probarlo.'):hint('ready','¡Ya está listo! Voy a recogerlo.',vessel);
+ if(held?.id==='noise-food-milk'){
+  if(canMilk(vessel))return hint('milk-pour','Un chorrito de leche y estará listo.',vessel);
+  return hint('milk-wait','Primero debo terminar de añadir agua a la taza.');
+ }
+ if(held&&vessel!==held)return hint('free-hand','Dejaré esto para poder seguir con mi taza.');
+ if(vessel===held){
+  if(scoopsOf(vessel)<3&&room==='Cocina'&&milkFraction(vessel)===0)return hint('scoop-'+scoopsOf(vessel),scoopsOf(vessel)?'Puedo añadir otra cucharada…':'Tengo que ponerle matcha en polvo.',get('matcha-tin'));
+  if(canFillVessel(vessel))return hint('water','Ahora necesito agua. Voy a acercarme al grifo.',get(room==='Baño'?'bath-tap':'kitchen-tap'));
+  return hint('board','Dejaré la taza con cuidado antes de buscar la leche.',get('matcha-board'));
+ }
  if(canMilk(vessel)){
-  const milk=get('noise-food-milk');return hint('milk','Falta algo que está en el refrigerador…',milk&&!milk.concealed?milk:get('fridge'));
+  const milk=get('noise-food-milk');
+  return hint('milk','Falta algo que está en el refrigerador…',milk&&!milk.concealed?milk:get('fridge'));
  }
  return hint('retrieve','Necesito seguir preparando mi taza.',vessel);
 }

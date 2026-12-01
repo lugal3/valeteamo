@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<3;i++)assert(m.addScoop(p));
  assert.equal(m.scoopsOf(p),3);assert(!m.addScoop(p));assert.equal(m.matchaWaterLimit(p),.72);
  assert(!m.addMilk(p));p.held=false;p.waterAmount=.72;assert(m.addMilk(p));assert(m.matchaReady(p));assert(!m.addMilk(p));assert(p.waterAmount<=1);
+ assert(!m.canFillVessel(p),'Finished matcha cannot be diluted by gaze');
  const q={form:'glass',held:true,waterAmount:.4};assert(m.addScoop(q));q.held=false;assert(m.addMilk(q));assert(!m.matchaReady(q));
  m.clearMatcha(p);assert(!m.matchaReady(p));assert.equal(m.scoopsOf(p),0);
  assert(m.hasRecipe({inventory:{notes:[{id:m.MATCHA_NOTE_ID}]}}));assert(!m.hasRecipe({inventory:{notes:[]}}));
@@ -17,6 +18,8 @@ const assert=require('node:assert/strict');(async()=>{
  m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).label,'Poner cucharada · 1/3');
  m.addScoop(heldCup);m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).kind,'matcha-full');
  cup.held=true;assert.equal(m.matchaGuidance(world,cup,'Cocina').target,tin);
+ cup.held=false;cup.broken=true;assert.equal(m.matchaGuidance(world,null,'Cocina').target,undefined);
+ cup.broken=false;assert.equal(m.matchaGuidance(world,{id:'noise-food-milk'},'Cocina').key,'free-hand');
  const a=await import('../src/lab/matcha-preparation.js');
  const p2={form:'cup',held:true,waterAmount:0},anim=a.beginPreparation('matcha-scoop',p2,{x:0,y:1,z:0});assert(anim);
  for(let i=0;i<4;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),0);
