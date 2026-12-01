@@ -773,5 +773,5 @@
 
 /* Keep the console HUD minimal: only the unread phone appears in idle controller mode. */
 #lab3d .pad-equipment-item{position:relative}
-#lab3d.house-gamepad:not(.house-hud-editing):not(.house-phone-open):not(.house-equipment-reveal) .house-hotbar:has(.phone-badge:not([hidden])){opacity:1;background:none;border-color:transparent;box-shadow:none}
-#lab3d.house-gamepad:not(.house-hud-editing):not(.house-phone-open):not(.house-equipment-reveal) .house-hotbar:has(.phone-badge:not([hidden])) button:not([data-equip=phone]){visibility:hidden}
+#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden))) .house-hotbar:has(.phone-badge:not([hidden])){visibility:visible!important;opacity:1;background:none;border-color:transparent;box-shadow:none}
+#lab3d.house-gamepad:not(:is(.house-hud-editing,.house-phone-open,.house-equipment-reveal,.house-rc-driving,.house-rc-deploying,.house-arrival,.lab-intro-active,.house-finale-shot,.house-finale-run,.house-finale-reunion,.field-open)):not(:has(.lab-dialog:not(.lab-hidden))) .house-hotbar:has(.phone-badge:not([hidden])) button:not([data-equip=phone]){visibility:hidden}
