@@ -1772,7 +1772,7 @@ function runAction(act,node){
    case 'vent':return !target.unlatched?(s.inventory.screwdriver?'Desatornillar rejilla':'Examinar tornillos'):target.coverAmount<1?'Retirando la tapa…':'Enviar a Emy al conducto';
    case 'drawer':return target.open?'Cerrar cajón':'Abrir cajón';
    case 'key':return target.master?'Recoger llave maestra':'Recoger llave';
-   case 'note':return o.id===NEWSPAPER_ID?'Leer periódico':'Leer nota';
+   case 'note':return target.id===NEWSPAPER_ID?'Leer periódico':'Leer nota';
    case 'rescue':return 'Liberar a Louis';
    case 'hide':return target.requiresCrouch&&!s.crouched?'Agáchate primero':target.label;
    case 'battery':return 'Recoger pila';
