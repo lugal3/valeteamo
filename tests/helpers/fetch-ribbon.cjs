@@ -17,8 +17,13 @@ module.exports=async page=>{
   try{
    await waitActive();
    await use('salon');
+   // Entrance may be interrupted by a real pause dialog or loss of browser
+   // focus. Resume through the visible UI, never by mutating simulation flags.
+   await page.bringToFront();
+   const resume=page.locator('#lab-dialog [data-act=resume]');
+   if(await resume.isVisible())await resume.click();
    await page.waitForFunction(()=>window.__rescueHouse.emy().companion==='following',null,{timeout:90000});
-  }catch(error){console.log('RIBBON_ENTRANCE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({emy:window.__rescueHouse.emy(),story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot(),visibleOverlay:document.querySelector('.field-overlay:not([hidden])')?.textContent}))));throw error;}
+  }catch(error){console.log('RIBBON_ENTRANCE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({emy:window.__rescueHouse.emy(),story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot(),visibleOverlay:document.querySelector('.field-overlay:not([hidden])')?.textContent,dialog:document.querySelector('#lab-dialog')?.innerText,focused:document.hasFocus(),visibility:document.visibilityState}))));throw error;}
  }
  const studyOpen=await page.evaluate(()=>window.__rescueHouse.snapshot().doors.find(o=>o.id==='estudio').open);
  if(!studyOpen)await use('estudio');
