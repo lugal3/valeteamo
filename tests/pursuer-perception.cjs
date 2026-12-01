@@ -87,7 +87,7 @@ const assert=require('node:assert/strict');
    body.update(.05,kitty);if(body.mode!=='matcha-ko')break;if(body.matchaAge<MATCHA_HIT)continue;
    const snap=body.snapshot();for(const reduced of [false,true])visitMatchaBody(snap,(x,y,z,r,joint)=>{
     assert([x,y,z,r].every(Number.isFinite),'Articulated probe must remain finite: '+joint);
-    if(!reduced)assert(!blocked(obstacles,x,Math.max(0,y-r),z,r,Math.max(.02,y+r-Math.max(0,y-r))), 'Body volume enters fixture: '+joint);
+    assert(!blocked(obstacles,x,Math.max(0,y-r),z,r,Math.max(.02,y+r-Math.max(0,y-r))), 'Body volume enters fixture: '+joint+' reduced='+reduced);
     return true;
    },reduced);
    if(body.matchaAge>3&&body.matchaAge<MATCHA_WAKE){asleep=true;assert(body.matchaFallLimit>.65,'Open side must permit a lying pose, not a standing KO');}
