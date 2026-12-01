@@ -572,7 +572,18 @@ export class HouseRenderer {
    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));
   }
   this.bind(this.noiseVbo,this.noiseIbo);
-  for(const {start,end} of this.noiseOpaqueRuns)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);
+  // Coalesce adjacent visible ranges; hidden pooled fragments and props
+  // must not submit triangles merely because they share the same buffer.
+  let start=-1,end=-1;
+  const flush=()=>{if(start>=0&&end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);start=end=-1;};
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const p=this.noiseRenderParts[i],b=p.box,r=this.noiseRanges[i];
+   if(b.liquidStyle||p.broken||p.carryHidden||b.y<=-50){flush();continue;}
+   if(r.indexEnd<=r.indexStart)continue;
+   if(end!==r.indexStart){flush();start=r.indexStart;}
+   end=r.indexEnd;
+  }
+  flush();
  }
  drawNoiseLiquids(camera){
   if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
