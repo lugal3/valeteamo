@@ -41,6 +41,8 @@ const assert=require('node:assert/strict');(async()=>{
  assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
  for(let i=0;i<419;i++)assert(!power.advanceMatchaPower(state,1,true));assert(power.advanceMatchaPower(state,1,true));assert.equal(state.remaining,0);assert(!power.activateMatchaPower(state));
  assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
+ assert(power.matchaGameplayActive({phase:'hunt'}));assert(!power.matchaGameplayActive({phase:'hide'}));assert(!power.matchaGameplayActive({suspended:true}));assert(!power.matchaGameplayActive({finalCutscene:true}));
+ const elapsed=power.createMatchaPower();power.activateMatchaPower(elapsed);power.advanceMatchaPower(elapsed,2.5,true);assert.equal(elapsed.remaining,417.5,'Active dropped frames count real elapsed time');power.advanceMatchaPower(elapsed,100,false);assert.equal(elapsed.remaining,417.5);
  assert.equal(power.snapshotMatchaPower({used:true,remaining:420}).remaining,415);
  const ko=await import('../src/lab/matcha-knockout.js');
  assert(Math.abs(ko.MATCHA_WAKE-ko.MATCHA_LAND-15)<1e-8);

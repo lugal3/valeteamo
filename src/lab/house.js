@@ -69,7 +69,7 @@ import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_LAND,MATCHA_WAKE} from './matcha-knockout.js';
-import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock} from './matcha-power.js';
+import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
@@ -122,7 +122,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   <div id="capture-caption" class="capture-caption" role="status"></div>
  </div>
  <div id="house-plush-toast" hidden role="status" aria-live="polite"><div class="plush-reward-art" aria-hidden="true"><i></i><b>♡</b></div><small>RECUERDO ENCONTRADO</small><strong></strong><span></span></div>
- <div id="matcha-power" class="matcha-power" hidden role="status" aria-label="Inmunidad matcha"><i>✦</i><strong>07:00</strong></div>
+ <div id="matcha-power" class="matcha-power" hidden role="timer" aria-label="Inmunidad matcha"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h13l-1.6 10q-5 4-9.8 0Z" fill="#b9da94"/><ellipse cx="10.5" cy="7" rx="6.5" ry="2.4" fill="#77ad46"/><path d="M17 9q7-1 4 5l-5 1M9 3q-2-2 1-3" fill="none" stroke="#d9f5af" stroke-width="1.5" stroke-linecap="round"/></svg><span aria-hidden="true" class="matcha-power-track"><i></i></span><strong>07:00</strong></div>
  <div id="matcha-burst" class="matcha-burst" hidden aria-hidden="true"><i style="--i:0;--a:0deg">✦</i><i style="--i:1;--a:30deg">✦</i><i style="--i:2;--a:60deg">✦</i><i style="--i:3;--a:90deg">✦</i><i style="--i:4;--a:120deg">✦</i><i style="--i:5;--a:150deg">✦</i><i style="--i:6;--a:180deg">✦</i><i style="--i:7;--a:210deg">✦</i><i style="--i:8;--a:240deg">✦</i><i style="--i:9;--a:270deg">✦</i><i style="--i:10;--a:300deg">✦</i><i style="--i:11;--a:330deg">✦</i></div>
  <div id="house-lives" hidden role="status"><div class="life-slots" aria-hidden="true"></div><strong></strong></div>
  <div class="lab-window-intro lab-hidden" id="lab-window-intro" aria-label="Entrada cinematográfica por la ventana">
@@ -2356,11 +2356,11 @@ function runAction(act,node){
   }
   // Let Kitty get her bearings after respawning before resuming the patrol.
   // The ten-second hiding countdown follows elapsed active time, not render FPS.
-  const matchaActiveTime=!isPaused()&&!phone.open&&!finalCutscene&&!['arrival','car-preview','hide','safe','failed'].includes(events.phase);
+  const matchaActiveTime=matchaGameplayActive({suspended:isSuspended(),cinematic:!!cinematic,emyShot:!!emyShot,finalCutscene:!!finalCutscene,phase:events.phase});
    if(advanceMatchaPower(matchaPower,frameElapsed,matchaActiveTime)){say('Kitty: Se acabó la cafeína…',3);}
    if(matchaActiveTime)matchaPunch=Math.max(0,matchaPunch-shotDelta);
-   const powerHud=$('matcha-power'),burst=$('matcha-burst');powerHud.hidden=matchaPower.remaining<=0||!matchaActiveTime;burst.hidden=matchaPower.burst<=0||!matchaActiveTime;
-   if(!powerHud.hidden){const clock=matchaClock(matchaPower.remaining);if(powerHud.lastElementChild.textContent!==clock)powerHud.lastElementChild.textContent=clock;powerHud.dataset.low=String(matchaPower.remaining<=15);}
+   const powerHud=$('matcha-power'),burst=$('matcha-burst');powerHud.hidden=matchaPower.remaining<=0||!matchaActiveTime||phone.open;burst.hidden=matchaPower.burst<=0||!matchaActiveTime;
+   if(!powerHud.hidden){const clock=matchaClock(matchaPower.remaining);if(powerHud.lastElementChild.textContent!==clock)powerHud.lastElementChild.textContent=clock;const low=String(matchaPower.remaining<=15);if(powerHud.dataset.low!==low)powerHud.dataset.low=low;const fill=Math.ceil(matchaPower.remaining/MATCHA_SECONDS*100)+'%';if(powerHud.style.getPropertyValue('--matcha-left')!==fill)powerHud.style.setProperty('--matcha-left',fill);}
    if(matchaPower.used&&lastSafeCheckpoint){const bucket=Math.ceil(matchaPower.remaining/5);if(bucket!==matchaSaveBucket){matchaSaveBucket=bucket;lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower)};checkpointStore?.save(lastSafeCheckpoint);}}
    if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
@@ -2428,7 +2428,7 @@ function runAction(act,node){
      if(sip?.gulp)play('matcha-sip',null,.38);
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;
     if(sip?.finished){const magic=prop.matchaSipped>=.30&&hasRecipe(s);clearMatcha(prop);
-     if(magic&&activateMatchaPower(matchaPower)){say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.sequence('notification');haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
+     if(magic&&activateMatchaPower(matchaPower)){say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.matchaActivation();haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
      else{say('Kitty: ¡Qué rico!',1.5);if(magic)saveCheckpoint();}
     }
     const pose=matchaPrep?preparationPose(matchaPrep,cam):fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam,sip,prop,reducedMotion.matches):null;

@@ -568,6 +568,15 @@ export class HouseSound {
   oscillator.connect(vol);oscillator.start(now);oscillator.stop(now+duration+.02);
   oscillator.onended=()=>{oscillator.disconnect();vol.disconnect();pan.disconnect();};
  }
+ matchaActivation(){
+  const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted||this.sequenceNodes.size>28)return;
+  const notes=[72,76,79,84,88],output=this.channels.alerts;
+  for(let i=0;i<notes.length;i++){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+i*.085;
+   osc.type=i===4?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(notes[i]-69)/12);
+   gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(i===4?.105:.065,at+.018);gain.gain.exponentialRampToValueAtTime(.0001,at+.36);
+   osc.connect(gain);gain.connect(output);this.sequenceNodes.add(osc);osc.onended=()=>{this.sequenceNodes.delete(osc);osc.disconnect();gain.disconnect();};osc.start(at);osc.stop(at+.38);
+  }
+ }
  sequence(kind,loud=false){const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted)return;const output=this.channels[effectChannel(kind)];if(this.recordings?.kind(kind,{gain:kind==='notification'?(loud?.68:.30):.38,output}))return;for(let i=0;i<3;i++){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+i*(kind==='keys'?.11:.28);osc.type=kind==='keys'?'sine':'triangle';osc.frequency.setValueAtTime(kind==='keys'?1700+i*330:85,at);osc.frequency.exponentialRampToValueAtTime(kind==='keys'?1100:38,at+.12);gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(kind==='keys'?.14:.50,at+.008);gain.gain.exponentialRampToValueAtTime(.0001,at+.17);osc.connect(gain);gain.connect(output);osc.start(at);osc.stop(at+.2);this.sequenceNodes.add(osc);osc.onended=()=>{osc.disconnect();gain.disconnect();this.sequenceNodes.delete(osc);};}}
  setCaptureQuiet(quiet,occluded=false){
   if(this.captureQuiet===quiet&&this.captureOccluded===occluded)return;

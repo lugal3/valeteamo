@@ -792,13 +792,17 @@
 @media(prefers-reduced-motion:reduce){#lab3d .matcha-glint{animation:none;opacity:.75}}
 
 #lab3d .matcha-power{position:absolute;left:max(12px,var(--house-safe-left));top:calc(max(8px,var(--house-safe-top)) + 46px);z-index:23;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:20px;border:1px solid #a8d18a88;background:#162a1cd9;color:#d6f7b7;font:700 14px/1.1 system-ui;pointer-events:none;font-variant-numeric:tabular-nums}
-#lab3d .matcha-power i{font-style:normal;color:#b4ee70}
+#lab3d .matcha-power svg{width:21px;height:21px;flex:none;overflow:visible}
+#lab3d .matcha-power-track{position:absolute;left:9px;right:9px;bottom:3px;height:2px;border-radius:4px;background:#aecf7b26;overflow:hidden}
+#lab3d .matcha-power-track i{display:block;height:100%;width:var(--matcha-left,100%);background:#b5e67a;border-radius:4px}
+#lab3d .matcha-power{padding-bottom:8px}
+#lab3d .matcha-power[data-low=true] .matcha-power-track i{background:#ffdd9e}
 #lab3d .matcha-power[hidden],#lab3d .matcha-burst[hidden]{display:none}
 #lab3d .matcha-power[data-low=true]{animation:matcha-expiring .8s ease-in-out infinite alternate}
 @keyframes matcha-expiring{to{opacity:.4}}
 #lab3d .matcha-burst{position:absolute;inset:0;z-index:20;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,#74be394a 100%);animation:matcha-aura 2.4s ease-out both}
 #lab3d .matcha-burst i{position:absolute;left:50%;top:50%;font:700 23px system-ui;color:#d3ff98;text-shadow:0 0 10px #87eb48;font-style:normal;animation:matcha-particle 1.7s cubic-bezier(.15,.65,.3,1) both;animation-delay:calc(var(--i)*.035s);opacity:0}
-@keyframes matcha-aura{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes matcha-aura{0%{opacity:0}18%{opacity:.85}38%{opacity:.42}58%{opacity:.68}100%{opacity:0}}
 @keyframes matcha-particle{0%{opacity:0;transform:rotate(var(--a)) translateX(12px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateX(min(35vw,200px)) rotate(80deg) scale(.8)}}
 @media(prefers-reduced-motion:reduce){#lab3d .matcha-burst i{display:none}#lab3d .matcha-power[data-low=true]{animation:none;color:#fff1b6}}
 

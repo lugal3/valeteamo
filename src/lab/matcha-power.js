@@ -1,16 +1,20 @@
 // Single-use seven-minute reward. Time is charged only during active play.
 export const MATCHA_SECONDS=420;
+export const MATCHA_BURST_SECONDS=2.4;
+export function matchaGameplayActive({suspended=false,cinematic=false,emyShot=false,finalCutscene=false,phase='explore'}={}){
+ return !suspended&&!cinematic&&!emyShot&&!finalCutscene&&!['arrival','car-preview','hide','safe','failed','ending'].includes(phase);
+}
 export function createMatchaPower(saved){
  const used=saved?.used===true;
  return {used,remaining:used?Math.max(0,Math.min(MATCHA_SECONDS,Number(saved.remaining)||0)):0,burst:0};
 }
 export function activateMatchaPower(state){
  if(state.used)return false;
- state.used=true;state.remaining=MATCHA_SECONDS;state.burst=2.4;return true;
+ state.used=true;state.remaining=MATCHA_SECONDS;state.burst=MATCHA_BURST_SECONDS;return true;
 }
 export function advanceMatchaPower(state,dt,active){
  if(!active)return false;
- const d=Math.max(0,Math.min(1,dt||0)),before=state.remaining;
+ const d=Number.isFinite(dt)?Math.max(0,dt):0,before=state.remaining;
  state.remaining=Math.max(0,before-d);state.burst=Math.max(0,state.burst-d);
  return before>0&&state.remaining===0;
 }
