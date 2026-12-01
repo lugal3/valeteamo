@@ -212,7 +212,7 @@ export function surfacePlacement(world,prop,camera){
 }
 // A downward contextual drop is a deliberate placement, not a falling throw.
 export function floorGlassPlacement(world,prop,camera){
- if(!prop?.held||prop.form!=='glass'||prop.broken||camera.pitch>-.55)return null;
+ if(!prop?.held||!isDrinkVessel(prop)||prop.broken||camera.pitch>-.55)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  const floor=prop.floor,half=prop.box.h/2,t=(floor+half+.003-camera.y)/dy;
  if(t<.30||t>2.5)return null;

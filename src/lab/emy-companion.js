@@ -504,7 +504,7 @@ function updateIndependentCover(companion,world,dt,reduced){
 }
 // Optional, local drink behavior. It never changes the story stage or uses doors.
 function drinkable(p,cat){
- return p?.form==='glass'&&!p.matchaScoops&&!p.matchaMilk&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
+ return ['glass','cup'].includes(p?.form)&&!p.matchaScoops&&!p.matchaMilk&&!p.matchaMilkFraction&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
 }
 function stopDrink(companion){
  if(!companion.drink)return;

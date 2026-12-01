@@ -17,6 +17,14 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<4;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),0);
  for(let i=0;i<10;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),1);
  assert.equal(a.advancePreparation(anim,.1).success,true);assert.equal(m.scoopsOf(p2),1);
+ const milk={id:'noise-food-milk',held:true},bowl={form:'cup',held:false,matchaScoops:3,waterAmount:.72};
+ const pour=a.beginPreparation('matcha-milk',milk,bowl);assert(pour);
+ for(let j=0;j<7;j++)a.advancePreparation(pour,.1);
+ assert(bowl.waterAmount>.72&&bowl.waterAmount<.95&&!bowl.matchaMilk);
+ const partial=bowl.waterAmount;milk.held=false;assert(a.advancePreparation(pour,.1).done);assert.equal(bowl.waterAmount,partial);
+ milk.held=true;const resumed=a.beginPreparation('matcha-milk',milk,bowl);assert(resumed);
+ for(let j=0;j<16;j++)a.advancePreparation(resumed,.1);
+ assert(bowl.matchaMilk&&Math.abs(bowl.waterAmount-.95)<1e-8);
  const power=await import('../src/lab/matcha-power.js');
  const state=power.createMatchaPower();assert(power.activateMatchaPower(state));assert.equal(power.matchaClock(state.remaining),'07:00');
  assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
@@ -24,7 +32,7 @@ const assert=require('node:assert/strict');(async()=>{
  assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
  assert.equal(power.snapshotMatchaPower({used:true,remaining:420}).remaining,415);
  const ko=await import('../src/lab/matcha-knockout.js');
- assert.equal(ko.MATCHA_WAKE-ko.MATCHA_LAND,15);
+ assert(Math.abs(ko.MATCHA_WAKE-ko.MATCHA_LAND-15)<1e-8);
  assert.equal(ko.sampleMatchaFall(0).fall,0);assert.equal(ko.sampleMatchaFall(ko.MATCHA_LAND).fall,1);
  assert.equal(ko.sampleMatchaFall(ko.MATCHA_STAND).fall,0);
  assert(ko.sampleMatchaFall(ko.MATCHA_LAND,0).angle<ko.sampleMatchaFall(ko.MATCHA_LAND,1).angle);

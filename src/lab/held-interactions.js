@@ -8,7 +8,7 @@ export function resolveHeldAction({prop,target,freePaw=false,allowed=true,tap=nu
  if(store)return {kind:'place',label:'Guardar objeto'};
  if(board)return {kind:'place',label:'Dejar taza con cuidado'};
  if(surface)return {kind:'place',label:'Colocar '+(prop.form==='cup'?'taza':prop.form==='glass'?'vaso':'objeto')};
- if(floor)return {kind:'place',label:'Dejar vaso con cuidado'};
+ if(floor)return {kind:'place',label:prop.form==='cup'?'Dejar taza con cuidado':'Dejar vaso con cuidado'};
  if(prop.portableFrame)return {kind:'examine',label:'Examinar cuadro'};
  return {kind:'throw',label:'Lanzar'};
 }

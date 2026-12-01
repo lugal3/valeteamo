@@ -281,7 +281,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let resumed=false,lastSafeCheckpoint=null,captureShot=null,captureCount=0,lifeNoticeLeft=0;
  let emergencyEvidence=[];
  let equipmentBeforeNote='empty',batterySwap=null;
- const canUseHotbar=()=>ready&&!heldNoise&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
+ const canUseHotbar=()=>ready&&matchaPunch<=0&&!matchaPrep&&!heldNoise&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
  let selectedEmy=ORIGINAL_EMY;
  const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{postprocessing:()=>renderer?.postprocessing,canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&!manual.seen.includes('phone-chat')&&!phoneIntroPending&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.equip(equipment);
  const danger=document.createElement('div');danger.className='house-danger';danger.hidden=true;danger.setAttribute('role','status');root.querySelector('#house-messages').append(danger);
@@ -784,7 +784,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     lastInteraction=now;lastInteractionTarget=action.target.id;
     if(action.kind==='matcha-full'){say('Kitty: Ya son tres cucharadas. Ahora toca el agua.');return;}
     matchaPrep=beginPreparation(action.kind,heldNoise,action.target);
-    if(matchaPrep){handAction=1;play('cloth',action.target,.25);}
+    if(matchaPrep){handAction=1;play('cloth',action.target,.25);resetInput();}
     return;
    }
    if(action.kind==='tap'){
@@ -1676,7 +1676,7 @@ function runAction(act,node){
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
-  const canInteract=showAction&&!poseTransition&&!matchaPrep&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
+  const canInteract=showAction&&!poseTransition&&matchaPunch<=0&&!matchaPrep&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -1961,7 +1961,7 @@ function runAction(act,node){
   handDrift.vy+=ay*dt;handDrift.y=clamp(handDrift.y+handDrift.vy*dt,-.03,.03);
   let forward=Number(keys.has('w'))-Number(keys.has('s'))-joystick.z-padState.moveY;
   let side=Number(keys.has('d'))-Number(keys.has('a'))+joystick.x+padState.moveX;
-  if(matchaPunch>0||s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed'){forward=side=0;}
+  if(matchaPunch>0||matchaPrep||s.hidden||s.lying||phone.open&&!phone.canWalk||events.phase==='arrival'||events.phase==='safe'||events.phase==='failed'){forward=side=0;}
   if(s.seated){
     const seat=s.seated,wasApproaching=seat.phase==='approach';
     if(Math.hypot(forward,side)>.15||pursuer.active&&Math.abs(pursuer.y-s.y)<.5&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<2.8)leaveSeat(seat);

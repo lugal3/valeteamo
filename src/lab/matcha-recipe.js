@@ -6,14 +6,22 @@ export const MATCHA_WATER=.72;
 export const MAX_SCOOPS=3;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function scoopsOf(p){return clamp(Math.floor(Number(p?.matchaScoops)||0),0,MAX_SCOOPS);}
-export function matchaWaterLimit(p){return scoopsOf(p)>0&&!p.matchaMilk?MATCHA_WATER:1;}
+export function milkFraction(p){return p?.matchaMilk?1:clamp(Number(p?.matchaMilkFraction)||0,0,1);}
+export function matchaWaterLimit(p){return scoopsOf(p)>0&&!p.matchaMilk?MATCHA_WATER+.23*milkFraction(p):1;}
 export function hasRecipe(s){return !!s?.inventory?.notes?.some(n=>n.id===MATCHA_NOTE_ID);}
-export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaSipped=0;}}
+export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaMilkFraction=0;p.matchaSipped=0;}}
 export function matchaReady(p){return !!p&&!p.broken&&scoopsOf(p)===3&&p.matchaMilk===true&&p.waterAmount>=.30;}
 export function canMilk(p){return !!p&&!p.broken&&!p.held&&!p.flight&&!p.placementMotion&&!p.concealed&&!p.matchaMilk&&scoopsOf(p)>0&&p.waterAmount>=.20;}
-export function addScoop(p){if(!p?.held||p.broken||!['cup','glass'].includes(p.form)||p.matchaMilk||scoopsOf(p)>=MAX_SCOOPS)return false;p.matchaScoops=scoopsOf(p)+1;p.appliedLiquidFill=null;return true;}
-export function addMilk(p){if(!canMilk(p))return false;p.matchaMilk=true;p.waterAmount=clamp(p.waterAmount+.23,0,1);p.appliedLiquidFill=null;return true;}
-export function matchaColor(p){return scoopsOf(p)?p.matchaMilk?[.69,.80,.40]:[.36,.57,.17]:null;}
+export function addScoop(p){if(!p?.held||p.broken||!['cup','glass'].includes(p.form)||milkFraction(p)>0||scoopsOf(p)>=MAX_SCOOPS)return false;p.matchaScoops=scoopsOf(p)+1;p.appliedLiquidFill=null;return true;}
+export function pourMilk(p,fraction){
+ if(!canMilk(p)||!Number.isFinite(fraction)||fraction<=0)return 0;
+ const before=milkFraction(p),next=clamp(before+fraction,0,1),added=next-before;
+ p.matchaMilkFraction=next;p.waterAmount=clamp(p.waterAmount+.23*added,0,1);p.matchaMilk=next>=1-1e-6;
+ if(p.matchaMilk)p.matchaMilkFraction=1;
+ return added;
+}
+export function addMilk(p){return pourMilk(p,1)>0;}
+export function matchaColor(p){if(!scoopsOf(p))return null;const f=Math.round(milkFraction(p)*16)/16;return [.36+.33*f,.57+.23*f,.17+.23*f];}
 function aimScore(world,camera,o){
  if(!o)return Infinity;
  const dx=o.x-camera.x,dy=o.y-camera.y,dz=o.z-camera.z,d=Math.hypot(dx,dy,dz),cp=Math.cos(camera.pitch);
@@ -25,7 +33,7 @@ export function matchaAction(world,prop,camera,unlocked){
  if(!unlocked||!prop?.held||prop.broken)return null;
  if(['glass','cup'].includes(prop.form)){
   const tin=world.objects.find(o=>o.id==='matcha-tin');
-  if(Number.isFinite(aimScore(world,camera,tin))&&!prop.matchaMilk){
+  if(Number.isFinite(aimScore(world,camera,tin))&&milkFraction(prop)===0){
    return scoopsOf(prop)<3?{kind:'matcha-scoop',target:tin,label:'Poner cucharada'}:{kind:'matcha-full',target:tin,label:'Matcha 3/3'};
   }
  }
