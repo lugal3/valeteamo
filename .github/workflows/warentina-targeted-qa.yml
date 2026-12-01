@@ -13,14 +13,16 @@ jobs:
   retry:
     if: github.ref == 'refs/heads/warentina'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     name: ${{ matrix.scenario }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - scenario: rc-finale
-            script: tests/rc-browser.cjs
+          - scenario: furniture
+            script: tests/house-furniture-browser.cjs
+          - scenario: checkpoints
+            script: tests/house-checkpoint-browser.cjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +33,8 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - name: Run independent browser scenario
         env:
-          RC_QA_DIR: artifacts/targeted/rc
+          HOUSE_QA_DIR: artifacts/targeted/furniture
+          CHECKPOINT_QA_DIR: artifacts/targeted/checkpoints
         run: node ${{ matrix.script }}
       - name: Evidence
         if: always()
