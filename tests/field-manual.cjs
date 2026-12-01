@@ -84,6 +84,16 @@ const assert=require('node:assert/strict');
   assert.deepEqual(chat.messages.at(-1),{from:FRIEND_CONTACT,text:answer});
   assert(!chat.typing);
  }
+ const firstIncoming=chat.messages.find(m=>m.from===FRIEND_CONTACT);
+ assert(chat.requestHint('Abre el dormitorio'));
+ const savedChat=JSON.parse(JSON.stringify(chat.snapshotChat(m=>m===firstIncoming)));
+ const recovered=new HouseEvents(),read=recovered.restoreChat(savedChat);
+ assert.equal(read.filter(m=>m.from===FRIEND_CONTACT).length,1);
+ assert.equal(recovered.messages.length,chat.messages.length);assert(recovered.typing);
+ assert.equal(recovered.observe({key:true,door:false}),null,'No repeated first message on reload');
+ assert(recovered.advance(1.2,false).includes('hint-message'));
+ assert.equal(recovered.messages.at(-1).from,FRIEND_CONTACT);
+ assert.equal(recovered.restoreChat({version:9,messages:[]}),null);
  chat.phase='hide';assert(!chat.requestHint('Abre el dormitorio'));
  chat.reset();assert(!chat.typing&&chat.messages.length===0);
  assert(tutorialCardHTML('phone-chat',false,false,true).includes('L1 / R1'));
