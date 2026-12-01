@@ -197,11 +197,13 @@ function paint(i){
  const drape=x-.01-(x-.01)*1.6*(y-.26);
  const flow=.50+.31*Math.cos(57*drape+1.2*Math.sin(9*y+4*z))+
   .19*Math.cos(33*drape-.8*Math.sin(12*y-5*z));
- glaze(c,P.tips,.13*bibCore*flow*smooth(90,190,fine[i]));
+ glaze(c,P.tips,.06*bibCore*flow*smooth(90,190,fine[i]));
+ let muzzleWeight=0;
  if(face>.0001){
   const f=P.side.slice(),ax=Math.abs(X-noseX);
   glaze(f,P.back,smooth(.02,.64,Y)+.40*smooth(.70,1.30,a));
-  glaze(f,P.cheek,.90*ellipse(a-.59,Y+.26,.56,.37));
+  // The lateral cheeks share the warm taupe of the flank, framing the ivory muzzle.
+  glaze(f,P.side,.90*ellipse(a-.59,Y+.26,.56,.37));
   const split=.012*Math.sin(7*Y+side*.84)+side*.012;
   const browZone=band(Y,.21,.88,.18);
   const inner=.12+.18*Y+.055*Math.sin(4.1*Y+.3)+split;
@@ -220,7 +222,9 @@ function paint(i){
   glaze(f,P.bridge,.86*bridge);
   const pads=ellipse(ax-.265,Y-noseY+.10,.220,.175);
   glaze(f,P.muzzle,.98*pads);
-  glaze(f,P.chin,.95*ellipse(X-noseX,Y-noseY+.34,.36,.15));
+  const chin=ellipse(X-noseX,Y-noseY+.34,.36,.15);
+  glaze(f,P.chin,.95*chin);
+  muzzleWeight=face*smooth(.12,.72,Math.max(pads,chin));
   // A short philtrum and two restrained lateral splits under the pads.
   const phil=band(Y,noseY-.21,noseY-.08,.027)*bell(X-noseX,.016);
   const mouth=band(ax,.015,.30,.045)*bell(Y-(noseY-.216+.049*ax),.014);
@@ -255,9 +259,11 @@ function paint(i){
   glaze(c,P.bib,interior*sat(.63*(1-t)+.17*innerRim+.46*smooth(.48,.93,fringe)*(.32+.68*(1-warm))));
  }
  const medium=fine[i]-broad[i],high=bright-fine[i];
- const faceWeight=face*(1-ear),smoothArea=Math.max(bib,ear);
- const mediumGain=mix(mix(.48,.73,faceWeight),.46,smoothArea);
- const highGain=mix(mix(.24,.49,faceWeight),.20,smoothArea);
+ const faceWeight=face*(1-ear);
+ const facialMedium=mix(mix(.48,.73,faceWeight),.45,muzzleWeight);
+ const facialHigh=mix(mix(.24,.49,faceWeight),.08,muzzleWeight);
+ const mediumGain=mix(mix(facialMedium,.46,ear),.30,bib);
+ const highGain=mix(mix(facialHigh,.20,ear),.04,bib);
  const detail=medium*mediumGain+high*highGain+
   .16*Math.max(-39,Math.min(39,broad[i]-133));
  const sourceDetail=mix(detail,.70*(bright-broad[i]),noseMask);
@@ -273,7 +279,7 @@ function paint(i){
   glaze(tint,P.honey,smooth(143,218,bright));
   const tintValue=.299*tint[0]+.587*tint[1]+.114*tint[2];
   // Tint chroma separately so the source's iris striations and pupil survive.
-  const colourStrength=.42*smooth(28,85,bright);
+  const colourStrength=.65*smooth(28,85,bright);
   for(let k=0;k<3;k++){
    const original=rgba[raw+k];
    const corrected=bright+(tint[k]-tintValue)+.18*(tintValue-bright);

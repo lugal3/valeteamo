@@ -221,7 +221,9 @@ void main(){
   beam*=(1.0-smoothstep(14.0,${FLASH_REACH.toFixed(1)},depth))*
    visibility(0.0,lightUV/${(2*FLASH_SPREAD).toFixed(2)}+.5,depth,${FLASH_REACH.toFixed(1)},max(0.0,dot(surfaceNormal,-direction)));
  }
- beam*=.38+.62*max(0.0,dot(N,-direction));
+ float flashIncidence=max(0.0,dot(N,-direction));
+ if(neuralEmy()&&vArt>20.4)beam*=.65+.35*flashIncidence;
+ else beam*=.38+.62*flashIncidence;
  // Airborne ambience removed; discard any obsolete dust/steam geometry.
  if(vStyle>15.5&&vStyle<31.5)discard;
  float warmth=0.0;
