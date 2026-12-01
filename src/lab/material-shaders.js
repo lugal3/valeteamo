@@ -1,3 +1,4 @@
+import {megaEmiMaterial} from './emy-variants/mega/material.js';
 import {FLASH_REACH,FLASH_SPREAD,LAMP_REACH,LAMP_SPREAD,SHADOW_ATLAS,SHADOW_GRID,SHADOW_TILE,VISIBLE_LAMPS} from './lighting.js';
 import {ATLAS_SIZE,TILE_SIZE,GUTTER,INNER} from './materials.js';
 import {MIRROR_PLANE} from './mirror.js';
@@ -464,6 +465,7 @@ void main(){
    float diffuse=.45+.55*max(0.0,dot(N,normalize(deltaFridge+vec3(0.0,.001,0.0))));
    lighting+=vec3(.73,.84,.91)*attenuation*diffuse*uFridgeLight;
   }
+ ${megaEmiMaterial}
  if(neuralEmy()&&vArt>20.3){
   // Preserve authored RGB including iris, pupil, nose and tabby markings.
   // Alpha remains an eye mask, not a substitute for painted iris colour.
