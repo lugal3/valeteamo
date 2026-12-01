@@ -183,6 +183,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    }
   }
  }
+ // Breathing is a local ribcage change. The pads and attachments keep their size.
+ l.breath=reduced||leap?0:Math.sin(phase*(l.sleep?1.55:2.22+.55*(cat.alarm||0)))*(l.sleep?.014:.009);
  const skinBlend=blend;
  if(walking){
   const anchors=cat.footContacts??={};
@@ -303,13 +305,21 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  const fixation=!l.sleep&&!l.groom&&!leap&&!drink;
  const bearing=lookBearing??headYaw;
  const glance=fixation&&!reduced?.11*Math.sin((phase+eyeClock)*.88)**9:0;
+ const earAim=Math.max(-.62,Math.min(.62,cat.earTurn||0));
+ const earFold=Math.max(0,Math.min(1,cat.earFlatten||0));
+ const earEase=live&&!reduced?1-Math.exp(-dt*(earFold>.35?19:11)):1;
+ const outer=cat.megaEars??={turn:earAim,fold:earFold};
+ outer.turn+=(earAim-outer.turn)*earEase;outer.fold+=(earFold-outer.fold)*earEase;
+ const listen=fixation&&!reduced&&!walking&&mode==='idle'&&fear<.15;
+ const twitchTime=(phase+eyeClock)%6.9;
+ const twitch=listen&&twitchTime<.38?.065*Math.sin(Math.PI*twitchTime/.38)**2:0;
  const eyeTarget=fixation?Math.max(-1,Math.min(1,Math.sin(bearing)*.85+glance)):0;
  const eyeEase=live?1-Math.exp(-16*dt):1;
  cat.megaGaze=(cat.megaGaze??eyeTarget)+(eyeTarget-(cat.megaGaze??eyeTarget))*eyeEase;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
-  const turn=Math.round((cat.earTurn||0)*50)/50,alarm=Math.round((cat.alarm||0)*40)/40,flatten=Math.round((cat.earFlatten||0)*40)/40;
+  const turn=outer.turn,alarm=Math.min(1,Math.max(0,cat.alarm||0)),flatten=outer.fold;
   if(part.id==='head'&&(box.earTurn!==turn||box.earFlatten!==flatten)){box.earTurn=turn;box.earFlatten=flatten;box.emyRevision=(box.emyRevision||0)+1;}
   if(joint==='eye'&&box.emissive!==!!cat.darkEyes){box.emissive=!!cat.darkEyes;box.emyRevision=(box.emyRevision||0)+1;}
   if(joint==='skin'){
@@ -325,7 +335,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     }
    }
    p=[0,0,0];
-   const next=neural?emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,mode,phase:reduced?0:phase},rotateEmy,tailPoint):emySkinFrames(l,rotateEmy);
+   const next=neural?emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,twitch,mode,phase:reduced?0:phase,tailState:box.megaTail??={},dt:live&&!reduced&&distance<=.45?dt:null},rotateEmy,tailPoint):emySkinFrames(l,rotateEmy);
    const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
     const amount=live?skinBlend:blend;

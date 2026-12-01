@@ -139,6 +139,7 @@ export function emySkinFrames(l,rotate,bind=EMY_SKIN_REST){
   center[1]+=(l.stairLift??0)+(l.stairGrade??0)*bind.centers[i][2];
   const basePitch=i===0?(l.sleep?.12:l.stretch?.25:l.sit?-.65:0):0;
   const scale=i===0?(l.sleep?[1.1,.78,1.03]:l.stretch?[1,.88,1.22]:[1,1,1]):(l.sleep&&i>2?[.9,.65,.9]:[1,1,1]);
+  if(i===2||i===4){scale[0]*=1+(l.breath||0);scale[1]*=1+.32*(l.breath||0);}
   return emySkinMatrix(center,[basePitch+(l.bodyPitch??0),0,0],scale,bind.centers[i],rotate);
  });
  for(const key of legKeys){

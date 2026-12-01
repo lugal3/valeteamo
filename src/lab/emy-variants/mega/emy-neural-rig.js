@@ -159,12 +159,12 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
  return {...pose,head,legs};
 }
 
-export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotate,tailPoint){
+export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,twitch,mode,phase,tailState,dt},rotate,tailPoint){
  const frames=emySkinFrames(l,rotate,EMY_NEURAL_BIND),restHead=EMY_NEURAL_BIND.head,head=l.head;
  frames.push(emySkinMatrix(head,rotation,unit,restHead,rotate));
  for(const [side,hinge] of earBind.entries()){
   // First fold the ear in its own bind space, then carry it with the head.
-  const local = [flatten*.43,turn,(side===0?1:-1)*flatten*.18];
+  const local = [flatten*.43+(side===0?twitch*.35:0),turn*(side===0?1:.90)+(side===0?twitch:0),(side===0?1:-1)*flatten*.18];
   const columns=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>{
    const inFace=rotate(axis,0,-EMY_FACE_YAW,0);
    return rotate(faceVector(rotate(inFace,...local)),...rotation);
@@ -172,24 +172,30 @@ export function emyNeuralFrames(l,rotation,{turn,flatten,alarm,mode,phase},rotat
   const pivot=rotate(hinge.map((v,k)=>v-restHead[k]),...rotation).map((v,k)=>v+head[k]);
   frames.push([...columns.flat(),...pivot.map((v,k)=>v-columns[0][k]*hinge[0]-columns[1][k]*hinge[1]-columns[2][k]*hinge[2])]);
  }
- const tailMode=alarm>.28?'alert':mode;
- const tick=['sleep','crouch'].includes(tailMode)?0:phase;
- const originalRoot=tailPoint(0,tailMode,tick);
- const idleRoot=tailPoint(0,'idle',0);
- const pelvis=frames[1];
- const restRoot=tailBind[0];
+ const alarmBlend=smooth(.14,.62,alarm);
+ const tick=mode==='sleep'||mode==='crouch'?0:phase;
+ const baseRoot=tailPoint(0,mode,tick),alertRoot=tailPoint(0,'alert',phase);
+ const idleRoot=tailPoint(0,'idle',0),pelvis=frames[1],restRoot=tailBind[0];
  const posedRoot=restRoot.map((_,k)=>pelvis[k]*restRoot[0]+pelvis[k+3]*restRoot[1]+pelvis[k+6]*restRoot[2]+pelvis[k+9]);
- // The long plume needs a tighter curl in the original sleeping pose.
- const amplitude=tailMode==='sleep'?.61:.77;
+ const amplitude=mode==='sleep'?.61:.77;
+ const offsets=tailState.offsets??=new Float32Array((tailSegments+1)*3);
  const posed=tailBind.map((point,i)=>{
-  const t=i/tailSegments;
-  const old=tailPoint(t,'idle',0),next=tailPoint(t,tailMode,tick);
-  const pos=point.map((v,k)=>posedRoot[k]+v-restRoot[k]+amplitude*((next[k]-originalRoot[k])-(old[k]-idleRoot[k])));
-  // Do not push the plume under the floor in the lying/curling clips.
+  const t=i/tailSegments,old=tailPoint(t,'idle',0),base=tailPoint(t,mode,tick);
+  const alert=alarmBlend>0?tailPoint(t,'alert',phase):base;
+  const follow=dt===null||!tailState.ready?1:1-Math.exp(-Math.max(0,dt)*(22-12*t*t));
+  const pos=point.map((v,k)=>{
+   const relaxed=base[k]-baseRoot[k],raised=alert[k]-alertRoot[k];
+   const target=v-restRoot[k]+amplitude*(relaxed+(raised-relaxed)*alarmBlend-old[k]+idleRoot[k]);
+   const at=i*3+k;
+   offsets[at]+=(target-offsets[at])*follow;
+   return posedRoot[k]+offsets[at];
+  });
   if(l.stairLift)pos[1]+=(l.stairGrade??0)*(pos[2]-posedRoot[2])+l.stairLift*t*(l.stairGrade<0?1.5:1);
-  pos[1]=Math.max(.065,pos[1]);
+  // A rounded floor contact keeps neighbouring plume segments continuous.
+  if(pos[1]<.085)pos[1]=.060+.005*Math.log1p(Math.exp((pos[1]-.060)/.005));
   return pos;
  });
+ tailState.ready=true;
  for(let i=0;i<=tailSegments;i++){
   const a=i===tailSegments?i-1:i,b=a+1;
   frames.push(emySegmentMatrix(tailBind[a],tailBind[b],posed[a],posed[b],rotate));
