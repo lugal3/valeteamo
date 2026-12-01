@@ -840,7 +840,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    }
    if(demo&&o.id==='dormitorio'&&!canOpenBedroom(puzzle)){say(housePuzzleHint(puzzle,'bedroom'),4);play('latch',o);return;}
    if(o.sealed||o.locked&&!s.inventory.key){say(o.sealed?'Cerró la puerta con un candado. Busca otra salida.':'La puerta tiene un pequeño candado. Busca una llave.');play('latch',o);return;}
-    const opening=!o.open;
+    const opening=o.motion?o.motion.target===0:!o.open;
     if(o.id==='fridge'&&!opening&&world.noiseProps?.some(p=>p.fridgeSlot&&p.placementMotion)){say('Espera a que el objeto quede apoyado.');return;}
     const result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
     if(!result.started){if(result.reason==='blocked'&&o.kind==='cupboard')say('Aparta los objetos o deja espacio frente al mueble.',2);return;}
@@ -850,7 +850,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     say(o.kind==='cupboard'?(opening?'Refrigerador abierto':'Refrigerador cerrado'):(opening?'Abriendo puerta…':'Cerrando puerta…'));
   }else if(o.kind==='drawer'){
    const keyDrawer=demo&&o.id==='drawer';
-    const opening=!o.open,result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
+    const opening=o.motion?o.motion.target===0:!o.open;
+    const result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors(true)});
     if(!result.started){if(result.reason==='blocked')say('Deja un poco de espacio delante del cajón.');return;}
     if(keyDrawer&&opening){puzzle=puzzleEvent(puzzle,'drawer');world.objects.find(k=>k.id==='key').taken=puzzle.key;say(puzzle.key?'Ya guardaste la llave en la mochila.':emyCompanion?'Los arañazos llegan hasta la rejilla del conducto.':'Abriendo el cajón… una llave con un lazo.',3);}
     else if(o.id==='landing-cabinet'&&opening&&!s.inventory.torch)say('Hay una linterna sobre el mueble.');
