@@ -72,7 +72,7 @@ import {installPropContactShadows,advancePropContactShadows} from './prop-contac
 import {installCurtains,toggleCurtain,advanceCurtains,curtainPeek} from './house-curtains.js';
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
 import {installPortableHoliday,holidayPlacement,beginHolidayMount,advancePortableHoliday,canOpenPortableGift} from './portable-holiday.js';
-import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy} from './emy-companion.js';
+import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy,noticeEnvironmentalEvent} from './emy-companion.js';
 import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
 import {createLoisShotDirector,advanceLoisShot,finishLoisShot} from './lois-ps2-cinematics.js';
@@ -818,7 +818,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }else if(o.kind==='curtain'){
     if(toggleCurtain(o,reducedMotion.matches)){
      switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};
-     play('cloth',o,.45);
+     play('curtain-slide',o,.50);
+     noticeEnvironmentalEvent(emyCompanion,world,{x:o.x,y:o.y,z:o.z,floor:s.y},'curtain');
      windowPeek=o.open&&!reducedMotion.matches?{curtain:o,age:0,x:s.x,z:s.z,yaw:s.yaw,pitch:s.pitch}:null;
      if(o.open)say('La ventana está tapiada con tablas.',2.2);else say('Cortina cerrada',1.2);
     }return;
@@ -2319,11 +2320,16 @@ function runAction(act,node){
    for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){
     if(noiseCue.kind==='stun'){play('clatter',noiseCue.at,noiseCue.level);say('¡Impacto! El secuestrador quedó aturdido unos segundos.',3);}
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}
-    else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);caption('Un objeto cayó e hizo ruido.');}
+    else if(noiseCue.kind==='impact'){play('clatter',noiseCue.at,noiseCue.level);noticeEnvironmentalEvent(emyCompanion,world,noiseCue.at,noiseCue.at.breaking?'break':'impact');caption(noiseCue.at.breaking?'Se rompió un objeto.':'Un objeto cayó e hizo ruido.');}
    }
    const spillCues=advanceKitchenWater(world,noiseProps,shotDelta,reducedMotion.matches);
    if(spillCues)for(const cue of spillCues)play('water-spill',cue,cue.level);
    advanceCurtains(world,shotDelta,reducedMotion.matches);
+   // Sparse deterministic wind taps, local to exposed windows; never AI noise.
+   for(const curtain of world.objects){if(curtain.kind!=='curtain'||!curtain.open||curtain.amount<.95||Math.abs(curtain.y-s.y-1.6)>.8||Math.hypot(curtain.x-s.x,curtain.z-s.z)>2.7)continue;
+    curtain.boardTapLeft=(curtain.boardTapLeft??8)-shotDelta;
+    if(curtain.boardTapLeft<=0){curtain.boardTapLeft=12+(curtain.id.length%5);play('window-board',curtain,.22);}
+   }
    advanceMovableFrames(world,noiseProps,shotDelta);
    advancePortableHoliday(world,noiseProps,shotDelta);
    advancePropContactShadows(world,noiseProps);
