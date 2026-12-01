@@ -823,7 +823,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
     const opening=!o.open;
     if(o.id==='fridge'&&!opening&&world.noiseProps?.some(p=>p.fridgeSlot&&p.placementMotion)){say('Espera a que el objeto quede apoyado.');return;}
     const result=animateFurniture(o,opening,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
-    if(!result.started)return;
+    if(!result.started){if(result.reason==='blocked'&&o.kind==='cupboard')say('Aparta los objetos o deja espacio frente al mueble.',2);return;}
     if(o.id==='dormitorio'&&opening&&o.locked){keyTurn={kind:'key',time:0};o.locked=false;s.inventory.key=false;if(equipment==='key')equip('empty');phone.setInventory(s.inventory);}
     if(demo&&o.id==='dormitorio'&&opening&&result.complete)puzzle=puzzleEvent(puzzle,'door');
     play(o.kind==='cupboard'?(opening?'fridge-open':'fridge-close'):opening?'door-open':'door-close',o);
@@ -1786,6 +1786,13 @@ function runAction(act,node){
   if(world?.emy&&!world.emy.hidden)others.push({x:world.emy.x,y:world.emy.y,z:world.emy.z,radius:.24,bodyHeight:.72});
   if(louis)others.push({x:louis.x,y:louis.y,z:louis.z,radius:.20,bodyHeight:1.70});
   if(rc&&['driving','deployed','broken','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
+  // Loose objects protect drawers and cupboard leaves, but cannot block
+  // a story door, NPC route or already reserved refrigerator shelf.
+  for(const p of noiseProps)if(!p.held&&!p.flight&&!p.broken&&!p.hung&&!p.mounted&&!p.concealed&&!p.fridgeSlot&&!p.frameSecretOf&&!p.mountMotion&&!p.holidayMotion){
+   const at=p.placementMotion?.to||p.box;
+   if(!at||!Number.isFinite(at.x)||!Number.isFinite(at.y)||!Number.isFinite(at.z))continue;
+   others.push({environmentProp:p.placementMotion?{...p,box:{...p.box,...at}}:p});
+  }
   return others;
  }
  function syncSafeContents(){
