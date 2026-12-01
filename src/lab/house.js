@@ -1346,6 +1346,8 @@ function runAction(act,node){
    }
    if(act.startsWith('noise:')){
    if(!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
+   if(switchAction>0){switchAction=0;switchTarget=null;handAction=0;}
+   if(petAction>0)petAction=0;
    const prop=heldNoise;
    const camera=cameraOf(s),from={x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0};
     const mounted=act==='noise:drop'&&(beginFrameMount(world,prop,camera,reducedMotion.matches)||beginHolidayMount(world,prop,camera,reducedMotion.matches));
@@ -1471,7 +1473,7 @@ function runAction(act,node){
   }
   if(act==='interact'&&!phone.open&&!finalCutscene){cancelEmote();interact();}
   if(act==='crouch')crouch();
-  if(act==='hop'&&canHop()&&hopAge>=HOP_COOLDOWN){hopAge=0;hopCancelled=false;}
+  if(act==='hop'&&canHop()&&hopAge>=HOP_COOLDOWN){switchAction=0;switchTarget=null;petAction=0;hopAge=0;hopCancelled=false;}
   if(act==='flash'&&heldNoise){runAction('noise:drop');return;}
   if(act==='flash'&&canLook()&&!s.hidden&&!s.lying&&!finalCutscene&&events.phase!=='hide'){
    const gift=closestObject(world,s,focus);
@@ -1805,7 +1807,7 @@ function runAction(act,node){
   handAction=Math.max(0,handAction-dt*3.5);
   clickAction=Math.max(0,clickAction-dt*6.0);
   switchAction=Math.max(0,switchAction-dt*2.8);
-  if(!switchAction||s.hidden||s.lying||phone.open||cinematic||remoteInUse()){switchAction=0;switchTarget=null;}
+  if(!switchAction||s.hidden||s.lying||s.seated||phone.open||cinematic||remoteInUse()||propRelease||keyTurn||notePresentation||batterySwap!==null){switchAction=0;switchTarget=null;}
   if(propRelease&&(propRelease.age+=dt)>(propRelease.placing?.52:.19))propRelease=null;
    petAction=canPetEmy(null,false)?Math.max(0,petAction-dt/1.4):0;
   const turn=(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0);
