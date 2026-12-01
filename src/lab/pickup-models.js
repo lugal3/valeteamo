@@ -3,6 +3,7 @@ import {BEVEL_PROFILE} from './chibi-geometry.js';
 import {notePieces} from './equipment.js';
 import {rcCarModel} from './rc-car.js';
 import {louisModel} from './louis-escape.js';
+import {NEWSPAPER_ID} from './upstairs-reading.js';
 
 function noteModel(piece,note){
  const yaw=note.mirrored?.25:-.12,c=Math.cos(yaw),s=Math.sin(yaw);
@@ -71,6 +72,20 @@ export function pickupGeometry(objects){
   if(o.kind==='note'&&o.mirrored)return notePieces()
    .filter(part=>part.id==='paper'||part.id.startsWith('ink-back'))
    .map(part=>piece(part.id,part.x,.044-part.z,part.y-.12,part.w,part.d,part.h,'paper',{color:part.color}));
+  if(o.kind==='note'&&o.id===NEWSPAPER_ID){
+   const paper=[.86,.82,.70],ink=[.29,.27,.24],parts=[];
+   const sheet=(id,x,y,z,w,h,d,color)=>parts.push(piece(id,x,y,z,w,h,d,'paper',{color}));
+   sheet('edge',0,-.047,0,.35,.012,.265,[.64,.60,.51]);
+   sheet('page',0,-.037,0,.35,.008,.26,paper);
+   sheet('masthead',0,-.031,-.100,.30,.002,.014,ink);
+   sheet('rule',0,-.031,-.082,.31,.002,.003,ink);
+   sheet('headline',0,-.031,-.059,.30,.002,.014,ink);
+   sheet('photo',-.075,-.031,.011,.135,.002,.087,[.45,.43,.39]);
+   for(const dx of [-.103,-.047])sheet('photo-person-'+dx,dx,-.029,.01,.035,.002,.062,[.71,.67,.59]);
+   for(let row=0;row<7;row++)sheet('column-'+row,.078,-.031,-.028+row*.014,row%3===2?.095:.132,.002,.004,ink);
+   for(let row=0;row<3;row++)sheet('footer-'+row,-.02,-.031,.082+row*.012,.26-row*.03,.002,.003,ink);
+   return parts;
+  }
   if(o.kind==='note')return noteModel(piece,o);
   if(o.kind==='screwdriver')return screwdriverModel((id,x,y,z,...shape)=>piece(id,z-.15,y,x,...shape.slice(0,4),{...shape[4],yaw:Math.PI/2}));
   if(o.kind==='battery')return batteryModel(piece);
