@@ -35,6 +35,15 @@ const assert=require('node:assert/strict');(async()=>{
  for(let i=0;i<10;i++)a.advancePreparation(anim,.1);assert.equal(m.scoopsOf(p2),1);
  assert.equal(a.advancePreparation(anim,.1).success,true);assert.equal(m.scoopsOf(p2),1);
  assert.deepEqual(a.advancePreparation(anim,.1).cues,[],'Preparation sounds do not retrigger');
+ const occluded={...p2,matchaScoops:0,carryObstructed:true};
+ const blockedScoop=a.beginPreparation('matcha-scoop',occluded,tinPhysical);assert(blockedScoop);
+ let scoopCues=[];for(let i=0;i<26;i++)scoopCues.push(...(a.advancePreparation(blockedScoop,.05).cues||[]));
+ assert.equal(m.scoopsOf(occluded),0);assert(!scoopCues.includes('matcha-dust'));
+ const anchored={...tinPhysical,lid:{},lidRim:{},lidRest:{x:.31,y:1.108,z:.01},spoonRest:{x:-.23,y:1.105,z:.15,yaw:Math.PI,roll:0,pitch:0}};
+ a.settleMatchaLid(anchored,true);assert.equal(anchored.lid.x,.31);assert.equal(anchored.lid.y,1.108);
+ const anchoredVisuals=a.installPreparationVisuals([], {boxes:[{id:'kitchen-bar-top',y:1.045,h:.105}],objects:[{...anchored,id:'matcha-tin'}]});
+ assert.equal(anchoredVisuals.spoon.box.x,-.23);assert.equal(anchoredVisuals.spoon.box.y,1.105);
+
  const station=a.installPreparationVisuals([], {boxes:[{id:'kitchen-bar-top',y:1.045,h:.105}],objects:[{id:'matcha-tin',x:11.03,z:2.19}]});
  assert(station.spoon.box.y>1.0975&&station.handle.box.y===station.spoon.box.y);
  const home={...station.rest};
@@ -88,6 +97,18 @@ const assert=require('node:assert/strict');(async()=>{
  assert.equal(ko.sampleMatchaFall(ko.MATCHA_STAND,1,false,true).faceTurn,1);
  assert(ko.sampleMatchaFall(.74,1,false,false,0).drop<ko.sampleMatchaFall(.74,1,false,false,2).drop);
  assert.equal(ko.sampleMatchaFall(.7,1,true).armLag,0);
+ const wake=ko.MATCHA_WAKE;
+ assert.equal(ko.sampleMatchaFall(wake-.2).brace,0);
+ assert(ko.sampleMatchaFall(wake+.4).brace>.99);
+ assert(ko.sampleMatchaFall(wake+.85).push>.98);
+ assert.equal(ko.sampleMatchaFall(ko.MATCHA_STAND).brace,0);
+ assert.equal(ko.sampleMatchaFall(ko.MATCHA_STAND).push,0);
+ const {createHaptics}=await import('../src/lab/hud-feedback.js');
+ let now=0;const patterns=[],haptics=createHaptics({now:()=>now,vibrate:p=>{patterns.push(p);return true;}});
+ assert(haptics.pulse('matcha-hit'));now=420;assert(haptics.pulse('matcha-wall'));now=1020;assert(haptics.pulse('matcha-ground'));
+ assert.deepEqual(patterns,[[50],[38,24,25],[28]]);
+ now=1600;assert(haptics.pulse('capture'));now=1640;assert(!haptics.pulse('matcha-wall'));
+
  assert.equal(ko.matchaPunchRemaining({mode:'matcha-ko',matchaAge:0}),ko.MATCHA_PUNCH_SECONDS);
  assert.equal(ko.matchaPunchRemaining({mode:'matcha-ko',matchaAge:ko.MATCHA_LAND}),0);
  assert.equal(ko.matchaPunchRemaining({mode:'matcha-retreat',matchaAge:0}),0);
