@@ -66,7 +66,7 @@ function koPoseClear(actor,boxes,space,fallLimit,player){
  });
 }
 function koFitPose(actor,boxes,player,dt){
- const limit=actor.matchaFallLimit,previous=actor.matchaPoseSpace??1;
+ const previous=actor.matchaPoseSpace??1,limit=Math.min(koBodyClearance(actor,boxes),actor.matchaFallLimit+dt*3);
  // Tighten immediately, restore space gradually. Bound the number of
  // skeletal evaluations, with no mesh generation or per-vertex physics.
  const wanted=Math.min(1,previous+dt*3);
@@ -80,7 +80,7 @@ function koFitPose(actor,boxes,player,dt){
  actor.matchaPoseSpace=0;actor.matchaFallLimit=0;return false;
 }
 function koBodyClearance(actor,boxes){
- const dx=Math.sin(actor.matchaFallYaw),dz=Math.cos(actor.matchaFallYaw);let clear=0;
+ const yaw=actor.matchaBodyYaw??actor.matchaFallYaw,dx=Math.sin(yaw),dz=Math.cos(yaw);let clear=0;
  // Body extends behind its feet. Reserve a low, broad corridor for the
  // torso/head and keep the folded pose in tight corners.
  for(let d=.18;d<=1.85;d+=.08){
@@ -93,7 +93,7 @@ function koBodyClearance(actor,boxes){
 export class Pursuer{
  constructor(world,navigationProfile=null){this.world=world;this.navigationProfile=navigationProfile;this.difficulty=difficultyProfile('normal',false);this.reset();}
  setDifficulty(profile){this.difficulty=profile||difficultyProfile('normal',false);}
- reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaRetreatFloor=null;this.matchaFallLimit=1;this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaRetreatAge=0;this.matchaRetry=0;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;this.recoverySafe=null;this.recoverySample=null;this.recoveryClock=0;this.recoveryWait=0;this.recoveryStall=0;this.recoveryCount=0;this.recoveryReason=null;this.recoveryQuarantined=false;}
+ reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaBodyYaw=null;this.matchaRetreatFloor=null;this.matchaFallLimit=1;this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaRetreatAge=0;this.matchaRetry=0;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;this.recoverySafe=null;this.recoverySample=null;this.recoveryClock=0;this.recoveryWait=0;this.recoveryStall=0;this.recoveryCount=0;this.recoveryReason=null;this.recoveryQuarantined=false;}
  get active(){return this.mode!=='dormant';}
  hearNoise(position,intensity=1,sourceKind=null){
   if(!this.active||['dormant','sleeping','lying-down','rising','to-bed','to-entry','trapped','stunned','matcha-ko','matcha-retreat','rc-chase'].includes(this.mode))return false;
@@ -168,7 +168,7 @@ export class Pursuer{
    if(clear>fallback.distance)fallback={yaw,distance:clear};
   }
   const route=best||fallback;
-  this.matchaFlightYaw=route.yaw;this.matchaFallYaw=route.yaw+Math.PI;this.matchaWall=!!best;
+  this.matchaFlightYaw=route.yaw;this.matchaFallYaw=route.yaw+Math.PI;this.matchaBodyYaw=null;this.matchaWall=!!best;
   this.matchaFallLimit=koBodyClearance(this,boxes);this.matchaSlide=0;this.matchaSlideLimit=Math.min(best?5:1.5,route.distance);
   this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaWallCue=false;this.matchaRebound=0;this.matchaFlightCue=false;this.matchaReboundCue=false;this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
@@ -232,7 +232,7 @@ export class Pursuer{
    // If physics failed before landing, finish the knockdown at the safe
    // location and keep the full unconscious interval. No fake wall cue.
    this.matchaAge=Number.isFinite(this.matchaAge)?Math.max(MATCHA_LAND,this.matchaAge):MATCHA_LAND;
-   this.matchaFloor=this.y;this.matchaWall=false;this.matchaWallCue=false;this.matchaSlideLimit=0;this.matchaSlide=0;this.matchaRebound=0;this.matchaPoseSpace=0;this.matchaPoseClock=0;this.matchaFlightYaw=this.facing+Math.PI;this.matchaFallYaw=this.facing;this.matchaFallLimit=koBodyClearance(this,koColliders(this.world,this,2.5));this.matchaFall=1;
+   this.matchaFloor=this.y;this.matchaWall=false;this.matchaWallCue=false;this.matchaSlideLimit=0;this.matchaSlide=0;this.matchaRebound=0;this.matchaPoseSpace=0;this.matchaPoseClock=0;this.matchaFlightYaw=this.facing+Math.PI;this.matchaFallYaw=this.facing;this.matchaBodyYaw=null;this.matchaFallLimit=koBodyClearance(this,koColliders(this.world,this,2.5));this.matchaFall=1;
   }else if(wasRetreat){this.beginMatchaRetreat(player,true);}
   else{this.cooldown();this.modeTime=Math.max(3,this.modeTime);}
   return true;
@@ -415,7 +415,22 @@ export class Pursuer{
     const t=clamp((this.matchaAge-MATCHA_CONTACT)/(MATCHA_LAND-MATCHA_CONTACT),0,1),desired=Math.min(.72,this.matchaSlide*.8)*t*t*(3-2*t),delta=Math.max(0,desired-this.matchaRebound);
     if(delta>0){const moved=koSweep(this,boxes,this.matchaFallYaw,delta,p);this.matchaRebound+=moved;if(!this.matchaReboundCue&&this.matchaRebound>.065){this.matchaReboundCue=true;cues.push('matcha-rebound');}}
    }
-   if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT)this.matchaFallLimit=koBodyClearance(this,boxes);
+   if(old<MATCHA_CONTACT&&this.matchaAge>=MATCHA_CONTACT){
+    // Rebound stays opposite the wall, but choose a safe direction to
+    // lay the torso. A player standing in the rebound corridor must not
+    // force the unconscious character into a permanent standing pose.
+    let best=null;
+    for(const turn of [0,-.52,.52,-1.05,1.05,-1.57,1.57]){
+     const yaw=this.matchaFallYaw+turn,trial={...this,matchaBodyYaw:yaw};
+     const clearance=koBodyClearance(trial,boxes);
+     const probe={...trial,matchaAge:MATCHA_LAND,matchaFallLimit:clearance};
+     const clear=koPoseClear(probe,boxes,.55,clearance,p);
+     const score=clearance-(clear?0:2)-Math.abs(turn)*.13;
+     if(!best||score>best.score)best={yaw,score};
+    }
+    this.matchaBodyYaw=best?.yaw??this.matchaFallYaw;
+   }
+   if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT)this.matchaFallLimit=Math.min(this.matchaFallLimit,koBodyClearance(this,boxes));
    // Sample pose volume during flight, landing and wake, not each sleeping frame.
    this.matchaPoseClock+=dt;
    if(this.matchaAge>=MATCHA_HIT&&(this.matchaAge<MATCHA_LAND+.28||this.matchaAge>=MATCHA_WAKE||this.matchaPoseClock>=.45)){
@@ -427,7 +442,7 @@ export class Pursuer{
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_LAND)cues.push('matcha-ground');
    if(this.matchaAge>=MATCHA_LAND+.6&&this.matchaAge<MATCHA_WAKE&&Math.floor((old-MATCHA_LAND-.6)/2.8)!==Math.floor((this.matchaAge-MATCHA_LAND-.6)/2.8))cues.push('matcha-snore');
    if(old<MATCHA_WAKE&&this.matchaAge>=MATCHA_WAKE)cues.push('matcha-stir');
-   if(this.matchaAge>=MATCHA_STAND){this.yaw=this.facing=this.matchaFallYaw;this.beginMatchaRetreat(p);cues.push('matcha-wake');}
+   if(this.matchaAge>=MATCHA_STAND){this.yaw=this.facing=this.matchaBodyYaw??this.matchaFallYaw;this.beginMatchaRetreat(p);cues.push('matcha-wake');}
    return cues;
   }
   if(this.mode==='matcha-retreat'){
@@ -605,5 +620,5 @@ export class Pursuer{
   this.facing+=angle*(1-Math.exp(-9*dt));
   return cues;
  }
- snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active&&!this.recoveryQuarantined,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaPoseSpace:this.matchaPoseSpace,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaTravel:this.matchaSlideLimit,matchaRetreatFloor:this.matchaRetreatFloor,recoveryCount:this.recoveryCount,recoveryReason:this.recoveryReason,recoveryQuarantined:this.recoveryQuarantined,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
+ snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active&&!this.recoveryQuarantined,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaBodyYaw:this.matchaBodyYaw,matchaFallLimit:this.matchaFallLimit,matchaPoseSpace:this.matchaPoseSpace,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaTravel:this.matchaSlideLimit,matchaRetreatFloor:this.matchaRetreatFloor,recoveryCount:this.recoveryCount,recoveryReason:this.recoveryReason,recoveryQuarantined:this.recoveryQuarantined,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
 }
