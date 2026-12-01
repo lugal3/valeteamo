@@ -322,15 +322,24 @@ export function geometry(boxes){
     if(box.shape==='round'){const lat=(v-.5)*Math.PI;return [Math.cos(angle)*Math.cos(lat),Math.sin(lat),Math.sin(angle)*Math.cos(lat)];}
     return [Math.cos(angle),Math.sin(angle),v*2-1];
    };
+   // Dynamic primitives share identical side vertices between adjacent quads.
+   // Keep the UV seam and cap normals separate; triangle winding and surface
+   // samples are unchanged. This preserves the WebGL1 uint16 scene budget.
+   const shared=box.dynamic&&!box.rigBone&&!box.photoMapped?new Map():null;
    for(let row=0;row<rings;row++)for(let column=0;column<segments;column++){
-    const coords=[[column/segments,row/rings],[(column+1)/segments,row/rings],[(column+1)/segments,(row+1)/rings],[column/segments,(row+1)/rings]];
-    for(const [u,v] of coords){
+    const corners=[[column,row],[column+1,row],[column+1,row+1],[column,row+1]],ids=[];
+    for(const [col,r] of corners){
+     const key=r*(segments+1)+col;
+     if(shared?.has(key)){ids.push(shared.get(key));continue;}
+     const u=col/segments,v=r/rings;
      const p=point(u,v),n=box.shape==='round'?[p[0]/box.w,p[1]/box.h,p[2]/box.d]:[p[0],p[1],0],length=Math.hypot(...n)||1;
      const tangent=box.shape==='round'?[-Math.sin(u*Math.PI*2),0,Math.cos(u*Math.PI*2)]:[-p[1],p[0],0];
      vertices.push(box.x+p[0]*box.w/2,box.y+p[1]*box.h/2,box.z+p[2]*box.d/2,...color,...n.map(x=>x/length),u,v,0,style,...tangent);
+     ids.push(offset);shared?.set(key,offset);offset++;
     }
-    if(box.shape==='cylinder')indices.push(offset,offset+2,offset+1,offset,offset+3,offset+2);
-    else indices.push(offset,offset+1,offset+2,offset,offset+2,offset+3);offset+=4;
+    const [a,b,c,d]=ids;
+    if(box.shape==='cylinder')indices.push(a,c,b,a,d,c);
+    else indices.push(a,b,c,a,c,d);
    }
    if(box.shape==='cylinder')for(const sign of [-1,1])for(let i=0;i<segments;i++){
     for(const angle of [null,i*Math.PI*2/segments,(i+1)*Math.PI*2/segments]){
