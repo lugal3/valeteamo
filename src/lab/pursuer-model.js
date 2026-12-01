@@ -204,6 +204,7 @@ export function pursuerPose(actor,reduced=false){
    joints['ko-brow'+side]={px:side*.071,y:.019*surprise-.006*closed+.009*confused*(side===1?1:.35),roll:side*.09*surprise+.16*confused*(side===1?1:-.4),py:1.75};
   }
   const limp=fall,wobble=reduced?0:Math.sin((actor.matchaAge||0)*13)*recovering;
+  const space=clamp(actor.matchaPoseSpace??1,0,1);
   // Local joint rotations. These are composed as a separate KO skeleton
   // below, so elbows/knees remain attached even at exaggerated angles.
   joints.hips={py:HIP,pitch:.12*fall-.12*splat-.22*push,roll:.06*limp-.08*brace};
@@ -217,7 +218,13 @@ export function pursuerPose(actor,reduced=false){
    joints['thigh'+side]={px:leg,py:HIP,pitch:thigh,roll:side*(.07*fall+.20*splat)*(1-compact*.7)};
    joints['shin'+side]={px:leg,py:KNEE,pitch:.24*fall+compact*.65*fall+(side===1?.45:.09)*limp+.38*splat+.82*brace+.42*push};
    joints['foot'+side]={px:leg,py:ANKLE,pz:.02,pitch:-.18*fall+.12*splat};
+   // Keep the same articulated hierarchy but tuck limbs into the body
+   // when the physics probe cannot reserve the full comic pose.
+   for(const joint of ['arm','forearm','thigh','shin','foot']){
+    const j=joints[joint+side];for(const axis of ['pitch','roll','yaw'])if(Number.isFinite(j[axis]))j[axis]*=space;
+   }
   }
+  for(const name of ['hips','chest','head']){const j=joints[name];for(const axis of ['pitch','roll','yaw'])if(Number.isFinite(j[axis]))j[axis]*=.35+.65*space;}
   }else if(actor.mode==='stunned'){
   // Short, readable impact recoil. This animates existing bones only and
   // does not change pursuit position, collision capsules or face geometry.
@@ -423,4 +430,34 @@ export function posePursuer(base,out,groups,actor,reduced=false,groundOffset=nul
   return offset;
  }
  return 0;
+}
+
+// Low-cost body probes, sharing the visible rig and its world transform.
+// Each sample represents a small sphere; unlike the root capsule this
+// detects a hand, elbow, shoe or head entering nearby geometry.
+const KO_PROBES=[];
+function koProbe(joint,x,y,z,r){KO_PROBES.push({joint,x,y,z,r});}
+for(const y of [1.01,1.21,1.42])for(const x of [-.18,0,.18])koProbe('chest',x,y,0,.145);
+for(const y of [1.60,1.76,1.86])koProbe('head',0,y,0,.17);
+koProbe('hips',0,.94,0,.19);
+for(const side of [-1,1]){
+ const x=side*.321,l=side*.136;
+ for(const y of [1.39,1.26,1.12])koProbe('arm'+side,x,y,0,.10);
+ for(const y of [1.08,.94,.79])koProbe('forearm'+side,x,y,.015,.09);
+ for(const y of [.83,.67,.49])koProbe('thigh'+side,l,y,0,.115);
+ for(const y of [.46,.28,.075])koProbe('shin'+side,l,y,0,.095);
+ for(const z of [-.06,.06,.18])koProbe('foot'+side,l,.07,z,.075);
+}
+const KO_PROBE_BASE=new Float32Array(KO_PROBES.length*16),KO_PROBE_OUT=new Float32Array(KO_PROBE_BASE.length);
+const KO_PROBE_GROUPS=KO_PROBES.map(({joint,x,y,z},i)=>{KO_PROBE_BASE.set([x,y,z],i*16);return {joint,start:i,end:i+1};});
+export function visitMatchaBody(actor,visit,reduced=false){
+ // Probe centers alone would produce a different floor correction. Use
+ // the lowest sphere surface to approximate the visible rig's support.
+ posePursuer(KO_PROBE_BASE,KO_PROBE_OUT,KO_PROBE_GROUPS,actor,reduced,0);
+ let lowest=Infinity;
+ for(let i=0;i<KO_PROBES.length;i++)lowest=Math.min(lowest,KO_PROBE_OUT[i*16+1]-KO_PROBES[i].r);
+ const age=actor.matchaAge||0,settle=ease((age-(MATCHA_LAND-.28))/.28)*(1-ease((age-MATCHA_WAKE)/(MATCHA_STAND-MATCHA_WAKE)));
+ const gap=actor.y+.006-lowest,offset=gap>0?gap:gap*settle;
+ for(let i=0;i<KO_PROBES.length;i++){const at=i*16;if(visit(KO_PROBE_OUT[at],KO_PROBE_OUT[at+1]+offset,KO_PROBE_OUT[at+2],KO_PROBES[i].r,KO_PROBES[i].joint)===false)return false;}
+ return true;
 }
