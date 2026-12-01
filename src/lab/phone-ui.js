@@ -1,5 +1,6 @@
 import {mountPostprocessingApp} from './postprocessing-phone.js';
 import {EmyPreview} from './emy-gallery-preview.js';
+import {MEGA_LAB_DEFAULT,MEGA_MODES,MEGA_FILTERS,MEGA_ADJUST,megaLabHTML,megaLabInfo} from './mega-lab.js';
 import {EMY_MODELS} from './emy-model-selector.js';
 import {DEFAULT_HUD,normalizeHUD,readHUD,writeHUD,hudRect} from './hud-layout.js';
 import {formatPhoneTime} from './device-time.js';
@@ -17,8 +18,8 @@ const dockPaths={
 const dockIcon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dockPaths[kind]}</svg>`;
 
 export class PhoneUI{
- constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',postprocessing=()=>null,onEmyModel=async()=>{throw Error('No disponible');}}={}){
-  this.getPostprocessing=postprocessing;
+ constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',postprocessing=()=>null,megaRenderer=()=>null,onEmyModel=async()=>{throw Error('No disponible');}}={}){
+  this.getPostprocessing=postprocessing;this.getMegaRenderer=megaRenderer;this.megaLab={...MEGA_LAB_DEFAULT};this.emyLabOpen=false;
   this.emyModel='original';this.emyDraft='original';this.emyFull=false;this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.readMessages=new WeakSet();this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
   this.gallery=[...gallerySprites];this.selectedPhoto=null;this.photoCount=0;this.messageTimes=new WeakMap();this.messageCount=0;this.latestNotice=null;this.clockMinute=-1;this.history=earlierMessages();
   this.canUse=canUse;this.onEdit=onEdit;this.onAppChange=onAppChange;this.onMusic=onMusic;this.manualHTML=manualHTML;this.homePage=0;this.flash=true;this.musicPlaying=false;this.notes=[];this.objective='';this.hint='';this.photoFlashTimer=0;this.editing=false;this.preview=false;this.onPresentationChange=()=>{};
@@ -52,16 +53,31 @@ export class PhoneUI{
    if(e.target.closest('.phone-notice')){onEquip('phone',false);this.show('messages');return;}
    if(performance.now()<suppressUntil&&this.app==='home'){e.preventDefault();return;}
    const dot=e.target.closest('button[data-home-page]');if(dot){this.changePage(Number(dot.dataset.homePage));return;}
+   if(this.app==='emy'&&this.open){
+    const action=e.target.closest('[data-mega-action]')?.dataset.megaAction;
+    const mode=e.target.closest('[data-mega-mode]')?.dataset.megaMode;
+    const filter=e.target.closest('[data-mega-filter]')?.dataset.megaFilter;
+    const adjust=e.target.closest('[data-mega-adjust]')?.dataset.megaAdjust;
+    if(action||mode!==undefined||filter!==undefined||adjust){
+     if(action==='open'||action==='back'){this.emyLabOpen=action==='open';this.last='';if(this.events)this.update(this.events,0);this.host.querySelector(this.emyLabOpen?'[data-mega-mode]':'[data-mega-action=open]')?.focus({preventScroll:true});return;}
+     if(action==='house'){if(this.emyModel==='mega'){this.applyMegaLab();this.close();onClose();}return;}
+     if(action==='reset')this.megaLab={...MEGA_LAB_DEFAULT};
+     if(mode!==undefined)this.megaLab.mode=Number(mode);
+     if(filter!==undefined)this.megaLab.filter=Number(filter);
+     if(adjust){const [key,dir]=adjust.split(':');const spec=MEGA_ADJUST[key];if(spec){const [,min,max,step]=spec;this.megaLab[key]=Math.round(Math.min(max,Math.max(min,this.megaLab[key]+Number(dir)*step))*1000)/1000;}}
+     this.applyMegaLab();this.refreshMegaLab();return;
+    }
+   }
    const previewAction=e.target.closest('[data-emy-preview]')?.dataset.emyPreview;
    if(previewAction){if(previewAction==='full')this.fullEmy(true);if(previewAction==='back')this.fullEmy(false);if(previewAction==='reset')this.emyViewer?.reset();if(previewAction==='plus')this.emyViewer?.adjustZoom(1.2);if(previewAction==='minus')this.emyViewer?.adjustZoom(1/1.2);return;}
    const draft=e.target.closest('[data-emy-model]');
-   if(draft&&this.app==='emy'&&this.open){if(!this.emyBusy){this.emyDraft=draft.dataset.emyModel;this.emyStatus='';this.last='';this.update(this.events,0);}return;}
+   if(draft&&this.app==='emy'&&this.open){if(!this.emyBusy){this.emyDraft=draft.dataset.emyModel;this.emyLabOpen=false;this.emyStatus='';this.last='';this.update(this.events,0);}return;}
    const model=e.target.closest('[data-emy-apply]');
    if(model&&this.app==='emy'&&this.open){
     const id=this.emyDraft;
     if(this.emyBusy||id===this.emyModel||!canUse())return;
     this.emyBusy=true;this.emyStatus='Cargando modelo…';this.last='';if(this.events)this.update(this.events,0);
-    void Promise.resolve().then(()=>onEmyModel(id)).then(()=>{this.emyModel=id;this.emyStatus='Modelo aplicado ♡';}).catch(error=>{console.warn('Emy model selector',error);this.emyStatus='No se pudo cambiar. Se conserva el anterior.';}).finally(()=>{this.emyBusy=false;this.last='';if(this.events&&this.host.isConnected)this.update(this.events,0);});
+    void Promise.resolve().then(()=>onEmyModel(id)).then(()=>{this.emyModel=id;if(id!=='mega'){this.emyLabOpen=false;this.megaLab={...MEGA_LAB_DEFAULT};}this.applyMegaLab();this.emyStatus='Modelo aplicado ♡';}).catch(error=>{console.warn('Emy model selector',error);this.emyStatus='No se pudo cambiar. Se conserva el anterior.';}).finally(()=>{this.emyBusy=false;this.last='';if(this.events&&this.host.isConnected)this.update(this.events,0);});
     return;
    }
    const manual=e.target.closest('[data-manual]');if(manual){onManual(manual.dataset.manual);return;}
@@ -242,8 +258,9 @@ export class PhoneUI{
   // controls while a player is pressing them. The unread dots update in
   // place, independently of the page and the actual app grid.
   const stamp=this.app==='home'?'home|'+this.homePage:
-   [this.app,this.homePage,events.messages.length,events.typing,!!events.hintReply,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyDraft+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
+   [this.app,this.homePage,events.messages.length,events.typing,!!events.hintReply,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyDraft+':'+this.emyBusy+':'+this.emyStatus+':'+this.emyLabOpen:''].join('|');
   if(stamp!==this.last){const hintFocused=this.app==='messages'&&document.activeElement?.matches('[data-phone-hint]');this.last=stamp;this.renderApp(events,unread);this.homeUnread=unread;if(hintFocused)this.host.querySelector('[data-phone-hint]')?.focus({preventScroll:true});}
+  if(this.app==='emy'&&this.emyLabOpen)this.refreshMegaLab();
   if(this.app==='home'&&this.homeUnread!==unread){
    for(const icon of this.host.querySelectorAll('.phone-app-icon.messages')){
     const dot=icon.querySelector('i');
@@ -284,7 +301,15 @@ export class PhoneUI{
   if(this.app==='manual')main.innerHTML=this.manualHTML();
   if(this.app==='emy'){
    main.innerHTML='<div class="phone-emy-models emy-gallery"><div class="emy-preview-slot"></div><button data-emy-preview="full" aria-label="Ampliar modelo">⛶ Pantalla completa</button><div class="emy-model-options">'+EMY_MODELS.map(m=>'<button data-emy-model="'+m.id+'" aria-pressed="'+(this.emyDraft===m.id)+'" '+(this.emyBusy?'disabled':'')+'><b>'+m.label+'</b><small>'+(this.emyModel===m.id?'En uso':m.description)+'</small></button>').join('')+'</div><button data-emy-apply '+(this.emyBusy||this.emyDraft===this.emyModel?'disabled':'')+'>Aplicar modelo</button><p role="status" aria-live="polite">'+this.emyStatus+'</p></div>';
+   const gallery=main.querySelector('.emy-gallery');
+   if(this.emyDraft==='mega'){
+    if(this.emyLabOpen){
+     gallery.querySelector('.emy-model-options')?.remove();gallery.querySelector('[data-emy-apply]')?.remove();
+     gallery.insertAdjacentHTML('beforeend',megaLabHTML());
+    }else gallery.querySelector('.emy-preview-slot').insertAdjacentHTML('beforebegin','<button type="button" data-mega-action="open">⚙ Laboratorio Mega Emi</button>');
+   }else this.emyLabOpen=false;
    this.mountEmy(main.querySelector('.emy-preview-slot'));
+   if(this.emyLabOpen)this.refreshMegaLab();
   }
   if(this.app==='music')main.innerHTML='<div class="phone-music"><div class="phone-album">♫</div><h2>Una melodía para Kitty</h2><p>Melodía original · caja musical</p><button data-phone-music aria-pressed="'+this.musicPlaying+'">'+(this.musicPlaying?'Ⅱ Pausar':'▶ Reproducir')+'</button></div>';
   if(['weather','clock','calendar','calculator','contacts','heart'].includes(this.app)){
@@ -293,12 +318,25 @@ export class PhoneUI{
   }
   if(previous!==this.app)main.focus({preventScroll:true});
  }
+ applyMegaLab(){
+  this.getMegaRenderer()?.setMegaLab(this.megaLab);
+  this.emyViewer?.setMegaLab(this.emyDraft==='mega'?this.megaLab:MEGA_LAB_DEFAULT);
+ }
+ refreshMegaLab(){
+  const panel=this.host.querySelector('.mega-lab');if(!panel)return;
+  for(const button of panel.querySelectorAll('[data-mega-mode],[data-mega-filter]')){const pressed=button.dataset.megaMode!==undefined?Number(button.dataset.megaMode)===this.megaLab.mode:Number(button.dataset.megaFilter)===this.megaLab.filter;button.setAttribute('aria-pressed',String(pressed));button.style.background=pressed?'#73526f':'';button.style.color=pressed?'white':'';}
+  for(const output of panel.querySelectorAll('[data-mega-value]'))output.textContent=this.megaLab[output.dataset.megaValue].toFixed(2);
+  const renderer=this.getMegaRenderer(),viewer=this.emyViewer;
+  const info='Visor: '+megaLabInfo(viewer?.texture)+'\nCasa: '+(renderer?.megaActive?megaLabInfo(renderer.emyCoatTexture):'Aplica Mega Emi primero')+'\nModo: '+MEGA_MODES[this.megaLab.mode]+' · material 20.45\n'+(renderer?renderer.canvas.width+'×'+renderer.canvas.height+' · '+renderer.quality+' · post '+(renderer.megaPostActive?'ON':'OFF'):'')+'\nVisor '+(viewer?viewer.canvas.width+'×'+viewer.canvas.height:'—');
+  const out=panel.querySelector('[data-mega-info]');if(out.textContent!==info)out.textContent=info;
+  panel.querySelector('[data-mega-action=house]').disabled=this.emyModel!=='mega';
+ }
  mountEmy(slot){
   if(!this.emyCanvas){this.emyCanvas=document.createElement('canvas');this.emyCanvas.setAttribute('aria-label','Vista previa 3D de Emy');this.emyPreviewStatus=document.createElement('small');this.emyPreviewStatus.className='emy-preview-status';}
   if(!this.emyFull)slot.append(this.emyCanvas,this.emyPreviewStatus);
   if(!this.emyViewer){try{this.emyViewer=new EmyPreview(this.emyCanvas,s=>{if(this.emyPreviewStatus)this.emyPreviewStatus.textContent=s;});}catch(e){this.emyPreviewStatus.textContent='Vista previa no disponible';return;}}
   if(this.emyPreviewId!==this.emyDraft){this.emyPreviewId=this.emyDraft;void this.emyViewer.select(this.emyDraft);}
-  this.emyViewer.request();
+  this.applyMegaLab();this.emyViewer.request();
  }
  fullEmy(open){
   if(open===this.emyFull||!this.emyViewer)return;

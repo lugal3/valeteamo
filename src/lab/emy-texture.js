@@ -5,12 +5,20 @@ export function registerEmyCoatTransform(url,transform){coatTransforms.set(url,t
 export function createEmyCoatTexture(gl){
  const texture=gl.createTexture();let selected,disposed=false;
  const decoded=new Map(),pending=new Map();
- const state={texture,ready:false,failed:false};
+ const state={texture,ready:false,failed:false,uploaded:null,filter:0};
  const bind=()=>{gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,texture);};
  bind();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([139,142,145,255]));
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
+ state.setFilter=(requested=0)=>{
+  const mode=state.uploaded?.url?.includes('variant=mega')&&[0,1,2].includes(requested)?requested:0;
+  if(disposed||gl.isContextLost?.()||state.filter===mode)return;
+  const active=gl.getParameter(gl.ACTIVE_TEXTURE);
+  bind();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,[gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR,gl.NEAREST][mode]);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mode===2?gl.NEAREST:gl.LINEAR);
+  state.filter=mode;gl.activeTexture(active);
+ };
  state.prepare=(url=EMY_COAT_URL)=>{
   if(disposed)return Promise.reject(Error('Textura destruida'));
   if(decoded.has(url))return Promise.resolve(decoded.get(url));
@@ -25,8 +33,14 @@ export function createEmyCoatTexture(gl){
  const upload=(url,image)=>{
   if(disposed||selected!==url||gl.isContextLost?.())return;
   const active=gl.getParameter(gl.ACTIVE_TEXTURE),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),premult=gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
-  try{bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);if(image.pixels){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,image.width,image.height,0,gl.RGBA,gl.UNSIGNED_BYTE,image.pixels);}else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);state.ready=true;state.failed=false;}
-  catch(error){state.failed=true;state.error=String(error);throw error;}
+  try{
+   const mega=url.includes('variant=mega');
+   if(mega&&gl.getError){for(let i=0;i<8;i++){if(gl.getError()===gl.NO_ERROR)break;}}
+   bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);if(image.pixels){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,image.width,image.height,0,gl.RGBA,gl.UNSIGNED_BYTE,image.pixels);}else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);
+   if(mega&&gl.getError){const error=gl.getError();if(error!==gl.NO_ERROR)throw Error('Mega Emi: WebGL upload 0x'+error.toString(16));}
+   state.uploaded={url,width:image.width,height:image.height};if(!mega)state.setFilter(0);state.ready=true;state.failed=false;state.error=undefined;
+  }
+  catch(error){state.ready=false;state.failed=true;state.error=String(error);throw error;}
   finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premult);gl.activeTexture(active);}
  };
  state.enable=(url=EMY_COAT_URL)=>{
