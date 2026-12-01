@@ -1,7 +1,8 @@
+import {blendFrame} from './joints.js';
 import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
 import {rotateEmy,emyTailSurface,tailPoint} from './emy-surface.js';
 import {emyBlink,smoothEmy} from './emy-motion.js';
-import {EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
+import {framePivots,EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
 // Anatomical proportions from Emy's photos; silver long coat, tabby M,
 // almond green eyes, pink nose, tall tufted ears and a continuous plume tail.
 export const EMY_COLORS=Object.freeze({fur:[.45,.46,.47],dark:[.25,.26,.27],silver:[.60,.61,.60],ruff:[.64,.65,.62],ear:[.62,.43,.42],eye:[.61,.68,.35],nose:[.68,.42,.35]});
@@ -291,7 +292,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     const amount=live?skinBlend:blend;
     box.emySkinFrames=old&&amount<1?next.map((f,i)=>{
      const leg=walking&&i>=5&&i<EMY_SKIN_BONES.length;
-     return lerp(old[i],f,leg?Math.max(amount,walkBlend):amount);
+     return blendFrame(old[i],f,leg?Math.max(amount,walkBlend):amount,framePivots[i]);
     }):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }

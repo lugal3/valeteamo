@@ -1,3 +1,4 @@
+import {solveLeg} from './joints.js';
 import {rotateEmy} from './emy-surface.js';
 import {EMY_NEURAL,EMY_REST} from './assets/emy/neural-bind.js';
 import {EMY_SKIN_BONES, EMY_SKIN_REST, emyRetarget, emySegmentMatrix, emySkinFrames, emySkinMatrix, emySkinWeights, normalizeEmyWeights} from './emy-sculpt.js';
@@ -44,6 +45,11 @@ const tailBind = [
  [.009,.126,-.317],[.024,.117,-.369],[.052,.105,-.420],[.073,.089,-.470],
 ];
 const tailSegments = tailBind.length-1;
+export const framePivots=[
+ ...EMY_NEURAL_BIND.centers,
+ ...Object.values(EMY_NEURAL_BIND.legs).flatMap(leg=>[leg.hip,leg.knee,leg.paw]),
+ EMY_NEURAL_BIND.head,...earBind,...tailBind
+];
 // Unpack once for the upstairs and finale actors; their poses live on their boxes.
 let sharedMesh;
 export function emyNeuralSurface(){
@@ -63,19 +69,24 @@ export function emyNeuralSurface(){
   const [x,y,z]=original;
   const fromHead=original.map((v,k)=>v-head[k]);
   const radial=Math.hypot(fromHead[0],fromHead[2]);
-  const vertical=smooth(.297,.404,y),neck=1-smooth(.167,.238,radial);
-  const headWeight=vertical*neck;
+  const facing=fromHead[0]*Math.sin(EMY_REST.scanFaceYaw)+fromHead[2]*Math.cos(EMY_REST.scanFaceYaw);
+  const chin=smooth(.018,.075,facing)*smooth(.332,.402,y);
+  const skull=smooth(.324,.444,y)*(1-smooth(.148,.223,radial));
+  const headWeight=Math.max(chin*(1-smooth(.15,.204,radial)),skull);
   const faceSide=fromHead[0]*Math.cos(EMY_REST.scanFaceYaw)-fromHead[2]*Math.sin(EMY_REST.scanFaceYaw);
   if(Math.hypot(...n)<1e-6)missingNormals.add(i);
-  const tailWeight=smooth(.118,.243,-z)*(1-smooth(.246,.311,y));
+  const tailWeight=smooth(.117,.214,-z)*(1-smooth(.25,.322,y))*
+   (1-smooth(.060,.132,Math.abs(x-tailBind[0][0]))*(1-smooth(.17,.26,-z)));
   const tailAt=clamp((-.110-z)/.360)*tailSegments;
   const tailFrom=Math.floor(tailAt),tailTo=Math.min(tailSegments,tailFrom+1),tailMix=tailAt-tailFrom;
-  const earWeight=headWeight*smooth(.485,.556,y)*smooth(.036,.066,Math.abs(faceSide));
+  const earWeight=headWeight*smooth(.486,.553,y)*smooth(.032,.067,Math.abs(faceSide));
+  // Hierarchical mixing reserves the remainder for neck and shoulders.
+  const headShare=headWeight*(1-tailWeight),earShare=earWeight*(1-tailWeight);
   const weights=emySkinWeights(original,EMY_NEURAL_BIND);
   const influences=[];
   for(let k=0;k<8;k+=2)influences.push([weights[k],weights[k+1]*(1-headWeight)*(1-tailWeight)]);
-  influences.push([headBone,headWeight-earWeight],
-   [firstEar+Number(faceSide>0),earWeight],
+  influences.push([headBone,headShare-earShare],
+   [firstEar+Number(faceSide>0),earShare],
    [firstTail+tailFrom,tailWeight*(1-tailMix)],[firstTail+tailTo,tailWeight*tailMix]);
   // The atlas is authored in glTF coordinates and the runtime uploads with its origin at the bottom.
   vertices.set([...p,1,0,0,...n,source[j+6],source[j+7],20.45,64,1,0,0],i*16);
@@ -140,6 +151,7 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
   lead.knee=lead.knee.map((v,k)=>v+(paw[k]-lead.paw[k])*.5);
   lead.paw=paw;
  }
+ for(const [key,leg] of Object.entries(legs))solveLeg(leg,EMY_NEURAL_BIND.legs[key],key.startsWith('front'));
  return {...pose,head,legs};
 }
 

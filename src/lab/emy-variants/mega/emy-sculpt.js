@@ -19,21 +19,27 @@ export function emySkinWeights(p,bind=EMY_SKIN_REST){
  const broad=bind.centers.map((c,i)=>[i,Math.exp(-(((x-c[0])/.20)**2+((y-c[1])/.16)**2+((z-c[2])/.17)**2))]);
  const sum=broad.reduce((a,b)=>a+b[1],0)||1;
  for(const b of broad)b[1]/=sum;
- let best=0,distance=Infinity;
  const segmentDistance=(a,b)=>{
-  const d=b.map((v,k)=>v-a[k]),length=d.reduce((s,v)=>s+v*v,0)||1;
-  const t=clamp(p.reduce((s,v,k)=>s+(v-a[k])*d[k],0)/length);
-  return p.reduce((s,v,k)=>s+(v-a[k]-d[k]*t)**2,0);
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+  const t=clamp(((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/(dx*dx+dy*dy+dz*dz));
+  return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy,z-a[2]-t*dz);
  };
+ let best=0,distance=Infinity;
  for(let i=0;i<4;i++){
   const {hip,knee,paw}=bind.legs[legKeys[i]];
-  const d=Math.min(segmentDistance(hip,knee),segmentDistance(knee,paw));
-  if(d<distance){distance=d;best=i;}
+  // Penalise the opposite limb continuously through the medial plane.
+  const side=Math.sign(hip[0]),crossing=Math.max(0,-side*x-.004);
+  const d=Math.min(segmentDistance(hip,knee),segmentDistance(knee,paw))+2*crossing;
+  if(d<distance){best=i;distance=d;}
  }
- const {knee}=bind.legs[legKeys[best]];
- const near=clamp((.11-Math.sqrt(distance))/.07),influence=y<.10?1:clamp((.35-y)/.14)*near*near*(3-2*near);
+ const {hip,knee,paw}=bind.legs[legKeys[best]];
+ const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+ const base=smooth((.125-distance)/.082);
+ const distal=smooth((.155-y)/.070)*smooth((.093-distance)/.045);
+ const influence=Math.max(distal,base*smooth((hip[1]+.037-y)/.116));
  for(const b of broad)b[1]*=1-influence;
- const upper=clamp((y-knee[1]+.050)/.10),foot=clamp((.080-y)/.055);
+ const upper=smooth((y-knee[1]+.044)/.088);
+ const foot=smooth((paw[1]+.066-y)/.048);
  broad.push([5+best*3,influence*upper*(1-foot)],[6+best*3,influence*(1-upper)*(1-foot)],[7+best*3,influence*foot]);
  return normalizeEmyWeights(broad);
 }
@@ -116,7 +122,7 @@ export function emySegmentMatrix(restA,restB,a,b,rotate){
  const frame=dir=>[Math.atan2(dir[2],dir[1]),0,-Math.atan2(dir[0],Math.hypot(dir[1],dir[2]))];
  const rr=frame(restDir),nr=frame(d);
  const R=[rotate([1,0,0],...rr),rotate([0,1,0],...rr),rotate([0,0,1],...rr)];
- const N=[rotate([1,0,0],...nr),rotate([0,Math.hypot(...d)/Math.hypot(...restDir),0],...nr),rotate([0,0,1],...nr)];
+ const N=[rotate([1,0,0],...nr),rotate([0,clamp(Math.hypot(...d)/Math.max(.0001,Math.hypot(...restDir)),.89,1.12),0],...nr),rotate([0,0,1],...nr)];
  const columns=[0,1,2].map(k=>[0,1,2].map(j=>N.reduce((s,v,i)=>s+v[j]*R[i][k],0)));
  const origin=restA.map((v,k)=>(v+restB[k])*.5),p=a.map((v,k)=>(v+b[k])*.5);
  return [...columns.flat(),...p.map((v,k)=>v-columns[0][k]*origin[0]-columns[1][k]*origin[1]-columns[2][k]*origin[2])];

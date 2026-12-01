@@ -154,7 +154,8 @@ export function writeEmySurface(out,start,box){
  if(mesh.skin&&box.emyNormalSource!==box.emySkinFrames){
   box.emyNormalSource=box.emySkinFrames;
   box.emyNormalFrames=box.emySkinFrames.map(m=>{
-   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],a=m.slice(0,3),b=m.slice(3,6),c=m.slice(6,9),bc=cross(b,c),det=a.reduce((s,v,k)=>s+v*bc[k],0)||1;
+   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],a=m.slice(0,3),b=m.slice(3,6),c=m.slice(6,9),bc=cross(b,c),det=a.reduce((sum,v,k)=>sum+v*bc[k],0);
+   if(Math.abs(det)<1e-7)return [1,0,0,0,1,0,0,0,1];
    return [...bc,...cross(c,a),...cross(a,b)].map(v=>v/det);
   });
  }
@@ -166,6 +167,7 @@ export function writeEmySurface(out,start,box){
  const s=p.scale||[1,1,1],a=rotateEmy([1,0,0],...p.rot),b=rotateEmy([0,1,0],...p.rot),c=rotateEmy([0,0,1],...p.rot);
  for(let i=0;i<v.length;i+=16){
   let px=v[i],py=v[i+1],pz=v[i+2],nnx=v[i+6],nny=v[i+7],nnz=v[i+8];
+  let tangentX=v[i+13],tangentY=v[i+14],tangentZ=v[i+15];
   // Each sculpted guard hair has seven vertices. Lift its tip away from
   // the flank and back while keeping both root vertices attached.
   if(box.bristle&&mesh.skin&&i/16>=mesh.baseCount&&py>.16){
@@ -200,17 +202,20 @@ export function writeEmySurface(out,start,box){
    const ny=nny;nny=cf*ny-sf*nnz;nnz=sf*ny+cf*nnz;
   }
   if(mesh.skin&&box.emySkinFrames){
-   const at=i/2;let x=0,y=0,z=0,nx=0,ny=0,nz=0;
+   const at=i/2;let x=0,y=0,z=0,nx=0,ny=0,nz=0,ux=0,uy=0,uz=0;
    for(let k=0;k<8;k+=2){
     const w=mesh.skin[at+k+1];
     // Zero-weight influences contribute exactly nothing. Their matrices are
     // finite by construction; skip both position and normal multiplication.
     if(w===0)continue;
     const id=mesh.skin[at+k],m=box.emySkinFrames[id],n=box.emyNormalFrames[id];
+    ux+=w*(m[0]*tangentX+m[3]*tangentY+m[6]*tangentZ);
+    uy+=w*(m[1]*tangentX+m[4]*tangentY+m[7]*tangentZ);
+    uz+=w*(m[2]*tangentX+m[5]*tangentY+m[8]*tangentZ);
     x+=(m[0]*px+m[3]*py+m[6]*pz+m[9])*w;y+=(m[1]*px+m[4]*py+m[7]*pz+m[10])*w;z+=(m[2]*px+m[5]*py+m[8]*pz+m[11])*w;
     nx+=(n[0]*nnx+n[3]*nny+n[6]*nnz)*w;ny+=(n[1]*nnx+n[4]*nny+n[7]*nnz)*w;nz+=(n[2]*nnx+n[5]*nny+n[8]*nnz)*w;
    }
-   px=x;py=y;pz=z;nnx=nx;nny=ny;nnz=nz;
+   px=x;py=y;pz=z;nnx=nx;nny=ny;nnz=nz;tangentX=ux;tangentY=uy;tangentZ=uz;
    // Soft contact compression for the long belly coat when crouching/curling.
    // Pads keep their skeletal supports; only the flexible skin is compressed.
    if(py<floor+.0175){const t=(py-floor)/.003,derivative=1/(1+Math.exp(-t));py=floor+.003*Math.log1p(Math.exp(t));nny/=Math.max(.025,derivative);}
@@ -225,6 +230,15 @@ export function writeEmySurface(out,start,box){
   const nx=nnx/s[0],ny=nny/s[1],nz=nnz/s[2];
   const tx=a[0]*nx+b[0]*ny+c[0]*nz,ty=a[1]*nx+b[1]*ny+c[1]*nz,tz=a[2]*nx+b[2]*ny+c[2]*nz,len=Math.hypot(tx,ty,tz)||1;
   out[at+6]=tx/len;out[at+7]=ty/len;out[at+8]=tz/len;
-  for(let k=0;k<3;k++)out[at+13+k]=a[k]*v[i+13]+b[k]*v[i+14]+c[k]*v[i+15];
+  let ux=a[0]*s[0]*tangentX+b[0]*s[1]*tangentY+c[0]*s[2]*tangentZ;
+  let uy=a[1]*s[0]*tangentX+b[1]*s[1]*tangentY+c[1]*s[2]*tangentZ;
+  let uz=a[2]*s[0]*tangentX+b[2]*s[1]*tangentY+c[2]*s[2]*tangentZ;
+  const dot=(ux*tx+uy*ty+uz*tz)/(len*len);
+  ux-=dot*tx;uy-=dot*ty;uz-=dot*tz;
+  if(ux*ux+uy*uy+uz*uz<1e-8){
+   if(Math.abs(ty)<.8*len){ux=-tz;uy=0;uz=tx;}else{ux=0;uy=tz;uz=-ty;}
+  }
+  const tl=Math.hypot(ux,uy,uz)||1;
+  out[at+13]=ux/tl;out[at+14]=uy/tl;out[at+15]=uz/tl;
  }
 }
