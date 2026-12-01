@@ -15,6 +15,8 @@ export const megaEmiMaterial=`
  if(neuralEmy()&&vArt>20.4){
   vec4 coat=texture2D(uEmyCoat,vUV);
   if(uMegaDiag>1.5&&uMegaDiag<2.5){gl_FragColor=vec4(coat.rgb,1.0);return;}
+  if(uMegaDiag>5.5&&uMegaDiag<6.5){gl_FragColor=vec4(normalize(vNormal)*.5+.5,1.0);return;}
+  if(uMegaDiag>6.5){gl_FragColor=vec4(vUV,0.0,1.0);return;}
   bool diagnosticMate=uMegaDiag>2.5&&uMegaDiag<4.5;
   float eye=diagnosticMate?0.0:megaEye(coat,vColor);
   vec3 viewDir=normalize(uEye-vWorld);
@@ -22,13 +24,13 @@ export const megaEmiMaterial=`
   float incident=clamp(beam+warmth+uShot,0.0,1.0);
   float grazing=1.0-clamp(dot(surfaceNormal,viewDir),0.0,1.0);
   float nap=.45+.55*abs(dot(normalize(vTangent+vec3(.0001)),viewDir));
-  float sheen=.022*grazing*grazing*nap*incident*(1.0-eye);
+  float sheen=.022*grazing*grazing*nap*incident*(1.0-eye)*uMegaTune.w;
   // vColor.g is signed distance from the moving upper lid in eye space.
   float lid=smoothstep(-.08,.09,vColor.g);
   vec3 albedo=diagnosticMate?vec3(.72):megaAlbedo(coat,vColor,eye);
   if(diagnosticMate)sheen=0.0;
   // Compress only bright diffuse exposure, preserving pigment ratios and darkness.
-  vec3 gain=lighting/(1.0+.18*lighting)+vec3(sheen);
+  vec3 gain=(lighting/(1.0+.18*lighting)+vec3(sheen))*uMegaTune.x;
   float peak=max(max(gain.r,gain.g),gain.b);
   if(peak>.85)gain*=(.85+.17*(1.0-exp(-(peak-.85)/.17)))/peak;
   vec3 diffuse=albedo*gain;

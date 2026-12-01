@@ -38,6 +38,7 @@ uniform sampler2D uAtlas,uLightDepth,uMaterials,uTV,uLoisFace,uFascia,uPursuerSk
 uniform float uFlash,uOcclude;
 uniform float uShot,uFasciaReady,uPursuerSkinReady;
 uniform float uHasShadows,uMegaDiag;
+uniform vec4 uMegaTune;
 uniform vec4 uLamps[${VISIBLE_LAMPS}];
 uniform float uTime,uHolidayMotion,uHolidayPower,uFridgeLight;
 uniform float uTVSignal,uRain,uDawn,uAltarPulse;
@@ -92,7 +93,7 @@ ${megaEmiPigment}
 bool neuralEmy(){return vArt>20.1&&vArt<20.5;}
 float visibility(float tile,vec2 uv,float depth,float reach,float slope){
  if(uHasShadows<.5)return 1.0;
- if(neuralEmy()&&vArt>20.4&&uMegaDiag>3.5)return 1.0;
+ if(neuralEmy()&&vArt>20.4&&uMegaDiag>3.5&&uMegaDiag<5.5)return 1.0;
  vec2 corner=vec2(mod(tile,${SHADOW_GRID.toFixed(1)}),floor(tile/${SHADOW_GRID.toFixed(1)}))*${SHADOW_TILE.toFixed(1)};
  vec2 pixel=uv*${SHADOW_TILE.toFixed(1)};
  // Compare each tap before averaging. Interpolating depth leaks light across silhouettes.
@@ -124,7 +125,7 @@ float lampLight(vec4 lamp,vec3 world,vec3 normal,vec3 surfaceNormal){
  float facing=max(0.0,dot(normal,direction));
  float falloff=(1.0-smoothstep(36.0,64.0,d2))/(1.0+.23*d2);
  // Mega Emi has dense sculpted fur; retain directional shading without crushing the muzzle.
- float response=neuralEmy()&&vArt>20.4?.45+.55*facing:.22+.78*facing;
+ float response=neuralEmy()&&vArt>20.4?mix(facing,1.0,uMegaTune.z):.22+.78*facing;
  return bounce+2.1*strength*falloff*coverage*response*
   visibility(floor(lamp.w),projected*.5+.5,depth,${LAMP_REACH.toFixed(1)},max(0.0,dot(surfaceNormal,direction)));
 }
@@ -225,7 +226,7 @@ void main(){
    visibility(0.0,lightUV/${(2*FLASH_SPREAD).toFixed(2)}+.5,depth,${FLASH_REACH.toFixed(1)},max(0.0,dot(surfaceNormal,-direction)));
  }
  float flashIncidence=max(0.0,dot(N,-direction));
- if(neuralEmy()&&vArt>20.4)beam*=.65+.35*flashIncidence;
+ if(neuralEmy()&&vArt>20.4)beam*=mix(flashIncidence,1.0,uMegaTune.y);
  else beam*=.38+.62*flashIncidence;
  // Airborne ambience removed; discard any obsolete dust/steam geometry.
  if(vStyle>15.5&&vStyle<31.5)discard;
