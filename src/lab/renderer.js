@@ -852,7 +852,7 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,caster.vertices);
   gl.bufferData(gl.ARRAY_BUFFER,caster.posed,gl.DYNAMIC_DRAW);
   caster.count=caster.mesh.indices.length;
-  this.pursuerShadowPose={x:actor.x,y:actor.y,z:actor.z,yaw:actor.facing??actor.yaw,walk:actor.walk||0,bedTime:actor.bedTime||0,mode:actor.mode,time};
+  this.pursuerShadowPose={x:actor.x,y:actor.y,z:actor.z,yaw:actor.facing??actor.yaw,walk:actor.walk||0,bedTime:actor.bedTime||0,matchaAge:actor.matchaAge||0,mode:actor.mode,time};
  }
  updateShadows(camera,flash,light,basis){
   const lamps=nearbyLights(this.fixtures,camera);
