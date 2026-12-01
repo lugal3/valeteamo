@@ -65,7 +65,8 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  const motion=reduced?0:Math.sin(phase*8);
  const stepWave=Math.sin(travel/strideLength*Math.PI);
  const bob=!walking||reduced?0:visual?.neural ? .006*stepWave*stepWave*visual.gait:Math.abs(motion)*.006;
- const breath=reduced?0:visual?.neural ? .004*Math.sin(phase*2.25):Math.round(Math.sin(Math.floor(phase*12)/12*2.25)*4)/1000;
+ const breathPhase=phase*(sleep?1.65:2.25);
+ const breath=reduced?0:visual?.neural ? (sleep?.006:.004)*Math.sin(breathPhase):Math.round(Math.sin(Math.floor(breathPhase*8)/8)*(sleep?6:4))/1000;
  const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[0,.31+bob+breath,-.12];
  const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[0,.52+bob,.26];
  const lick=reduced?0:.5+.5*Math.sin(phase*6.4),wash=reduced?0:.5+.5*Math.sin(phase*2.1);
@@ -93,7 +94,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookBearing=null,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookBearing=null,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null,sniff=0}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
@@ -216,6 +217,19 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  // A continuous relief gesture without switching meshes or sit presets.
  const relief=Math.min(1,Math.max(0,reunion));
  if(relief){l.head[1]+=.045*relief;l.headRot[0]-=.12*relief;l.headRot[2]+=.09*relief;}
+ // Ambient gestures stay within the neck's existing range and preserve paw contacts.
+ const sniffWeight=!walking&&!leap&&!drink&&!reduced&&mode==='idle'?Math.max(0,Math.min(1,sniff)):0;
+ if(sniffWeight){
+  const pulse=.5+.5*Math.sin(phase*11);
+  l.head[1]-=sniffWeight*(.020+.008*pulse);
+  l.head[2]+=sniffWeight*(.012+.008*pulse);
+  l.headRot[0]+=sniffWeight*(.065+.025*pulse);
+ }
+ if(mode==='purr'&&!walking&&!reduced&&!leap){
+  const comfort=Math.sin(phase*2.8);
+  l.head[1]+=.007*comfort;
+  l.headRot[2]+=.025*comfort;
+ }
  const fear=cat.alarm||0;
  l.head[1]+=.035*fear;l.head[2]-=.060*fear;
  l.body[1]+=.075*fear;
@@ -240,7 +254,9 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]+=cat.lookUp*Math.sin(EMY_FACE_YAW);
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
+ if(drink){headRotation[0]+=.48*drink.amount;}
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
+ if(drink){const dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw),mouth=rotateEmy(neural?EMY_NEURAL_BIND.mouth:[0,-.063,.160],...headRotation),goal=[(dx*c-dz*s)/size,(drink.target.y-cat.y)/size,(dx*s+dz*c)/size];for(let k=0;k<3;k++)headPosition[k]+=Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-headPosition[k]))*drink.amount;}
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -277,7 +293,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(joint==='tongue'){
     if(neural)rot[1]+=EMY_FACE_YAW;
     const lick=Math.sin(phase*6.4);
-    const show=l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
+    const show=drink?Math.max(.01,drink.lick*drink.amount):l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
     scale=show>.01?[show,show*(.65+.35*lick),show]:[.01,.01,.01];
    }
   }else if(joint==='body-fur'){

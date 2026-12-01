@@ -1,3 +1,4 @@
+import {propGrip,propContactWorld} from './prop-grip.js';
 import {screwdriverModel} from './study-vent.js';
 import {CHIBI,chibiPiece,placePieces,torchModel,grippingPaw} from './chibi-model.js';
 import {geometry} from './renderer.js';
@@ -38,6 +39,12 @@ function rcHeldPieces(tabletOnly=false){
  ];
 }
 export function viewModelPieces(kind='flashlight', flash=true){
+ if(kind==='prop-paw'||kind==='prop-paw-left'){
+  const left=kind==='prop-paw-left',parts=left?grippingPaw().map(p=>({...p,x:-p.x,yaw:-(p.yaw||0),roll:-(p.roll||0)})):grippingPaw();
+  return placePieces(parts,{x:left?-.20:.20,y:-.22,z:.72,scale:.78,prefix:kind+'-'});
+ }
+ if(kind==='switch-free-paw')return placePieces(grippingPaw().map(p=>({...p,x:-p.x,yaw:-(p.yaw||0),roll:-(p.roll||0)})),{x:-.32,y:-.58,z:.68,scale:.85,prefix:'switch-free-'});
+ if(kind==='switch-paw')return placePieces(grippingPaw(),{x:.26,y:-.34,z:.72,scale:.85,prefix:'switch-paw-'});
  if(kind==='hop-hands')return [...placePieces(grippingPaw(),{x:-.29,y:-.46,z:.86,scale:.67,prefix:'hop-left-'}),...placePieces(grippingPaw(),{x:.29,y:-.46,z:.86,scale:.67,prefix:'hop-right-'})];
  if(kind==='rc'||kind==='rc-tablet')return placePieces(rcHeldPieces(kind==='rc-tablet'),{...noteGrip,scale:.84,prefix:'view-rc-'});
  if(kind==='screwdriver'){
@@ -115,6 +122,34 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
 
  // Smoothed actual speed and a small grip rotation settle naturally after a stop.
  const offset=viewModelOffsets(time,motion);
+ if(kind==='prop-paw'||kind==='prop-paw-left'){
+  const c=Math.max(0,Math.min(1,motion.propCharge||0)),e=c*c*(3-2*c);
+  Object.assign(offset,{x:.12*e,y:.09*e,z:-.22*e,pitch:-.28*e,roll:.22-.34*e});
+ }
+ if(kind==='switch-free-paw'&&motion.petAction>0&&motion.petTarget){
+   const t=1-motion.petAction,weight=Math.min(1,t*5,(1-t)*5),stroke=reduced?0:Math.sin(t*Math.PI*6);
+   const d=[motion.petTarget.x-camera.x,motion.petTarget.y-camera.y,motion.petTarget.z-camera.z];
+   const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   const bound=(n,a,b)=>Math.max(a,Math.min(b,n));
+   Object.assign(offset,{x:weight*bound(dot(right)+.32,-.35,.65),y:weight*bound(dot(up)+.58+.04*stroke,-.30,.65),z:weight*bound(dot(forward)-.68+.065*stroke,-.12,.60),pitch:weight*(-.32+.13*stroke),roll:weight*.18});
+ }else if(kind==='switch-free-paw'||kind==='switch-paw'){
+  const left=kind==='switch-free-paw',t=1-Math.max(0,Math.min(1,motion.switchAction||0));
+  const reach=ease(t/.38)*ease((1-t)/.44);
+  const base=left?[-.32,-.58,.68]:[.26,-.34,.72];
+  const target=motion.switchTarget;
+  const bound=(n,a,b)=>Math.max(a,Math.min(b,n));
+  let dx=left?.24:-.16,dy=left?.48:.29,dz=left?.32:.30;
+  if(target&&[target.x,target.y,target.z].every(Number.isFinite)){
+   const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z];
+   const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   if(dot(forward)>.15){
+    dx=bound(dot(right)-base[0],-.38,.48);
+    dy=bound(dot(up)-base[1]+.065,-.28,.65);
+    dz=bound(dot(forward)-base[2]-.04,-.10,.48);
+   }
+  }
+  Object.assign(offset,{x:dx*reach,y:dy*reach,z:dz*reach,pitch:.24*reach,roll:(left?.16:-.12)*reach});
+ }
  if(Number.isFinite(motion.keyTurn)&&!reduced){
   const turn=Math.sin(Math.PI*motion.keyTurn/.52);offset.z+=.16*turn;offset.roll+=.85*turn;
  }
@@ -130,8 +165,25 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
  }
  if(!reduced&&motion.hop){offset.y+=.07*motion.hop.reach-.055*motion.hop.squash/.047;offset.pitch+=.14*motion.hop.reach;offset.roll-=.12*motion.hop.reach;}
  if(!reduced&&motion.equipGesture){offset.pitch+=motion.equipGesture*.20;offset.roll-=motion.equipGesture*.26;offset.x+=motion.equipGesture*.035;}
+ // The same physical object pose drives the hands, including pickup
+ // interpolation. Small items are held from below; wide items use two paws.
+ if((kind==='prop-paw'||kind==='prop-paw-left')&&motion.heldProp?.box){
+  const prop=motion.heldProp,b=prop.box,left=kind==='prop-paw-left',grip=propGrip(prop);
+  const point=propContactWorld(prop,left),d=point.map((v,k)=>v-[camera.x,camera.y,camera.z][k]),dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+  const bound=(n,a,b)=>Math.max(a,Math.min(b,n)),baseX=left?-.20:.20;
+  const cx=bound(dot(right),-.72,.72),cy=bound(dot(up),-.90,.40),cz=bound(dot(forward),.23,1.45);
+  offset.pitch=bound((b.pitch||0)*.65+(grip.kind==='tray'?-.14:-.06),-.85,.85);
+  offset.roll=grip.wide?(left?-.30:.30):grip.kind==='handle'?.25:bound((b.roll||0)*.8,-.35,.35);
+  const py=-.095*.78,pz=-.125*.78;
+  const rotatedY=py*Math.cos(offset.pitch)-pz*Math.sin(offset.pitch),rotatedZ=py*Math.sin(offset.pitch)+pz*Math.cos(offset.pitch);
+  offset.x=cx-baseX+rotatedY*Math.sin(offset.roll);
+  offset.y=cy+.22-rotatedY*Math.cos(offset.roll);
+  offset.z=cz-.72-rotatedZ;
+  const retreat=motion.propRelease??0;
+  offset.y-=.48*retreat;offset.z-=.22*retreat;offset.pitch+=.12*retreat;
+ }
  const cp=Math.cos(offset.pitch),sp=Math.sin(offset.pitch),cr=Math.cos(offset.roll),sr=Math.sin(offset.roll);
- const grip=kind==='phone'?{x:.37,y:-.25,z:.85}:kind==='flashlight'?VIEWMODEL_CONFIG.flashlight:noteGrip;
+ const grip=kind==='prop-paw'||kind==='prop-paw-left'?{x:kind==='prop-paw-left'?-.20:.20,y:-.22,z:.72}:kind==='switch-free-paw'?{x:-.32,y:-.58,z:.68}:kind==='switch-paw'?{x:.26,y:-.34,z:.72}:kind==='phone'?{x:.37,y:-.25,z:.85}:kind==='flashlight'?VIEWMODEL_CONFIG.flashlight:noteGrip;
 
  // Transform vertices into camera-oriented world space
  for(let i=0; i<vertices.length; i+=16){
@@ -165,7 +217,7 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
   renderer.handIndexKind = cacheKey;
  }
  renderer.bind(renderer.handVbo, renderer.handIbo);
- gl.clear(gl.DEPTH_BUFFER_BIT);
+ if(!state.keepDepth)gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
 }
 

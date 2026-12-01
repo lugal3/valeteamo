@@ -33,7 +33,7 @@ const clearNavigation=companion=>Object.assign(companion,{route:[],trail:[],rout
 
 export function createEmyCompanion(cat,{waiting=true}={}){
  const companion={cat,stage:waiting?'waiting':'following',age:0,entranceAge:0,trail:[],route:[],stuck:0,planner:null,hiddenAt:null};
- companion.lidAmount=0;companion.mood='calm';companion.fatigue=0;companion.idleAge=0;
+ companion.lidAmount=0;companion.mood='calm';companion.fatigue=0;companion.idleAge=0;companion.curiosity=null;companion.nextCuriosityAt=0;
  if(!waiting){Object.assign(cat,{x:5.1,y:0,z:10.65,yaw:Math.PI});poseEmy(cat,{mode:'sit'});}
  setVisibility(companion,waiting);
  return companion;
@@ -62,25 +62,77 @@ export function rejoinEmyInPerson(companion,world,player){
  Object.assign(companion,{stage:'following',distraction:null,idleAge:0,refuge:null});clearNavigation(companion);
  return true;
 }
+// Curiosity stays local and visual: she may sniff a *stationary* prop, but
+// never pursues it, touches it, changes its physics, or interrupts a story task.
+// Scan settled props every 4.5 seconds; recheck only the chosen target while active.
+function curiosityReachable(p,cat,world,lookAt){
+ if(!p||!p.box||p.held||p.broken||p.flight||p.placementMotion||p.concealed||p.interactable===false||p.form==='glass'&&p.waterAmount>.07)return false;
+ const d=distance(p,cat),bottom=p.y-p.box.h/2;
+ if(!Number.isFinite(bottom)||Math.abs((p.floor??p.y)-cat.y)>.20||bottom<cat.y-.08||bottom>cat.y+.12||d<.35||d>1.05)return false;
+ const bearing=deltaAngle(cat.yaw,Math.atan2(p.x-cat.x,p.z-cat.z));
+ if(Math.abs(bearing)>.85||lookAt&&distance(p,lookAt)<.35)return false;
+ // Stop just outside the prop's collision volume rather than testing its centre.
+ const edge=Math.min(d*.75,Math.hypot(p.box.w||0,p.box.d||0)*.5+.025);
+ const u=(d-edge)/d;
+ return !lineBlocked(world.boxes,{x:cat.x,y:cat.y+.28,z:cat.z},{x:cat.x+(p.x-cat.x)*u,y:cat.y+.28,z:cat.z+(p.z-cat.z)*u});
+}
+function nearbyCuriosity(companion,world,lookAt){
+ const cat=companion.cat;
+ if(companion.stage!=='following'||cat.hidden||cat.reaction>0||cat.alarm>.20||!world?.noiseProps?.length){
+  companion.curiosity=null;return null;
+ }
+ const active=companion.curiosity;
+ if(active&&companion.age<active.until){
+  const p=active.prop;
+  if(curiosityReachable(p,cat,world,lookAt)&&Math.hypot(p.x-active.x,p.z-active.z)<.035)return p;
+ }
+ companion.curiosity=null;
+ if(companion.age<(companion.nextCuriosityAt||0))return null;
+ companion.nextCuriosityAt=companion.age+4.5;
+ let nearest=null,score=Infinity;
+ for(const p of world.noiseProps){
+  if(!curiosityReachable(p,cat,world,lookAt))continue;
+  const d=distance(p,cat);
+  if(d<score){nearest=p;score=d;}
+ }
+ if(nearest){companion.curiosity={prop:nearest,x:nearest.x,z:nearest.z,start:companion.age,until:companion.age+2.3};return nearest;}
+ return null;
+}
 // Uses the existing rig; no extra meshes or animation systems.
-function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false}={}){
+// Brief local attention only: never send the companion into a new task.
+export function noticeEnvironmentalEvent(companion,world,at,kind){
+ const cat=companion?.cat;
+ if(!cat||cat.hidden||cat.reaction>0||cat.alarm>.20||!['following','stay'].includes(companion.stage)||companion.drink||companion.altarWait)return false;
+ if(Math.abs(cat.y-(at.floor??at.y))>1.8||distance(cat,at)>3.2||lineBlocked(world.boxes,{x:cat.x,y:cat.y+.40,z:cat.z},{x:at.x,y:Math.max(cat.y+.20,at.y),z:at.z}))return false;
+ companion.environmentAttention={x:at.x,y:at.y,z:at.z,kind,until:companion.age+(kind==='break'?1.9:1.4)};return true;
+}
+function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world=null,watchful=false}={}){
  const cat=companion.cat;
  companion.idleAge=(companion.idleAge||0)+dt;
  const t=companion.idleAge%33;
  const alarm=cat.alarm||0;
  // Mood is an overlay, not a new task. It cannot interrupt story or movement.
- companion.mood=alarm>.28?'scared':quiet?'calm':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
- let mode=quiet?'crouch':alarm>.28?'alert':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
+ const sniff=quiet||watchful||reduced||alarm>.20?null:nearbyCuriosity(companion,world,lookAt);
+ if(quiet||watchful||reduced||alarm>.20||cat.reaction>0)companion.curiosity=null;
+ companion.mood=alarm>.28?'scared':quiet||watchful?'calm':sniff?'curious':(companion.fatigue||0)>.68||t>25?'tired':t>=3&&t<7?'curious':'calm';
+ let mode=quiet?'crouch':alarm>.28?'alert':sniff?'idle':t<3?'sit':t<7?'idle':t<12?'groom':t<15?'sit':t<18?'stretch':t<25?'sit':'sleep';
  if(companion.mood==='tired'&&t>18&&!quiet&&alarm<.28)mode='sleep';
+ if(watchful&&!quiet&&alarm<=.28)mode='idle';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
  let headYaw=0;
- const target=alarm>.28?cat.senseTarget:companion.mood==='curious'?cat.curiosityTarget:lookAt;
+ const attention=companion.environmentAttention;
+ const observing=attention&&companion.age<attention.until&&!quiet&&!watchful&&alarm<.20&&!cat.reaction&&!companion.drink;
+ if(!observing)companion.environmentAttention=null;
+ if(observing){mode=attention.kind==='break'?'alert':'idle';companion.mood='curious';}
+ const target=alarm>.28?cat.senseTarget:observing?attention:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||lookAt);
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
   headYaw=Math.max(-.72,Math.min(.72,deltaAngle(cat.yaw,Math.atan2(target.x-cat.x,target.z-cat.z))));
  }
  companion.fatigue=Math.max(0,(companion.fatigue||0)-dt*(mode==='sleep'?.045:.012));
  cat.phase=mode;
- poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,blend:1-Math.exp(-dt*6)});
+ const sniffAge=sniff?companion.age-companion.curiosity.start:0;
+ const sniffAmount=sniff?smooth(sniffAge/.35)*smooth((2.3-sniffAge)/.45):0;
+ poseEmy(cat,{mode,walking:false,phase:cat.age,activityAge:t,reduced,headYaw,sniff:sniffAmount,blend:1-Math.exp(-dt*6)});
 }
 export function beginEmyEntrance(companion){
  if(companion.stage!=='waiting')return false;
@@ -257,6 +309,7 @@ export function sendEmyDistract(companion,world,goal){
 }
 export function snapshotEmyCompanion(companion){
  const {cat,stage}=companion;
+ if(cat.dodge&&['following','stay'].includes(stage))return {stage,...cat.dodge.from,yaw:cat.dodge.from.yaw??cat.yaw};
  if(companion.sharedBed)return {stage:stage==='hiding'?'hiding':'following',...companion.sharedBed.from,yaw:cat.yaw};
  if(stage==='closet-entry')return {stage:'following',x:companion.closetEntry.x,y:cat.y,z:companion.closetEntry.z,yaw:cat.yaw};
  if(stage==='fetch'&&['leap-in','crawl','leap-out'].includes(companion.fetch.phase))return {stage:'following',...companion.fetch.vent.takeoff,yaw:0};
@@ -266,7 +319,7 @@ export function snapshotEmyCompanion(companion){
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
  const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;
+ companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
@@ -420,16 +473,73 @@ function updateIndependentCover(companion,world,dt,reduced){
   const walking=moveToward(companion,world,goal,dt,1.45);
   if(walking){cat.phase='walk';poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced,blend:1});return;}
  }
- companion.refuge=null;companionIdle(companion,dt,{reduced,quiet:true});
+ companion.refuge=null;companionIdle(companion,dt,{reduced,quiet:true,world});
 }
-export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false}={}){
+// Optional, local drink behavior. It never changes the story stage or uses doors.
+function drinkable(p,cat){
+ return p?.form==='glass'&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
+}
+function stopDrink(companion){
+ if(!companion.drink)return;
+ companion.drink=null;companion.drinkCooldown=companion.age+8;clearNavigation(companion);
+}
+function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
+ const cat=companion.cat,job=companion.drink;
+ const danger=threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2;
+ if(companion.stage!=='following'||cat.hidden||cat.dodge||cat.reaction>0||cat.alarm>.22||companion.altarWait||optionalBusy||danger||!player||player.hidden||player.lying||Math.abs(player.y-cat.y)>.25||distance(cat,player)>2.8){
+  stopDrink(companion);return false;
+ }
+ if(!job){
+  if(companion.age<Math.max(companion.drinkCooldown||0,companion.nextDrinkSearch||0))return false;
+  companion.nextDrinkSearch=companion.age+.5;
+  const candidates=(world.noiseProps||[]).filter(p=>drinkable(p,cat)&&distance(cat,p)<2.2&&distance(player,p)<2.4&&roomAt(p.x,p.z,p.floor)===roomAt(cat.x,cat.z,cat.y)).sort((a,b)=>distance(cat,a)-distance(cat,b));
+  for(const p of candidates){
+   const a=Math.atan2(cat.x-p.x,cat.z-p.z);
+   for(const off of [0,.45,-.45,.9,-.9,1.57,-1.57,Math.PI]){
+    const angle=a+off,r=cat.emyVariant?.model?.poseEmy ? .46 : .39;
+    const goal={x:p.x+Math.sin(angle)*r,y:cat.y,z:p.z+Math.cos(angle)*r};
+    if(distance(goal,player)<.40||!clearPassage(world,cat,goal)||lineBlocked(world.boxes,{x:goal.x,y:goal.y+.23,z:goal.z},{x:p.x,y:p.y,z:p.z}))continue;
+    companion.drink={prop:p,goal,time:0,travel:0,start:{x:p.x,z:p.z}};clearNavigation(companion);return true;
+   }
+  }
+  return false;
+ }
+ const p=job.prop;
+ if(!drinkable(p,cat)||Math.hypot(p.x-job.start.x,p.z-job.start.z)>.025||distance(player,p)>2.8||!clearPassage(world,cat,job.goal)){
+  stopDrink(companion);return false;
+ }
+ if(distance(cat,job.goal)>.065){
+  job.travel+=dt;if(job.travel>5){stopDrink(companion);return false;}
+  const walking=moveToward(companion,world,job.goal,dt,.85);
+  cat.phase=walking?'walk':'idle';poseEmy(cat,{mode:cat.phase,walking,phase:cat.age,reduced,blend:1-Math.exp(-12*dt)});return true;
+ }
+ const yaw=Math.atan2(p.x-cat.x,p.z-cat.z);
+ cat.yaw+=deltaAngle(cat.yaw,yaw)*(1-Math.exp(-dt*9));
+ if(Math.abs(deltaAngle(cat.yaw,yaw))>.12){poseEmy(cat,{mode:'idle',phase:cat.age,reduced,blend:1-Math.exp(-10*dt)});return true;}
+ const previousTime=job.time;
+ job.time+=dt;
+ const amount=smooth(job.time/.48)*(1-smooth((job.time-3.5)/.55));
+ const lick=job.time>.52&&job.time<3.5?Math.max(0,Math.sin(job.time*17)):0;
+ const waterY=p.y+(Number.isFinite(p.liquidLevel)?p.liquidLevel:-p.box.h*.355+p.box.h*.803*p.waterAmount);
+ cat.phase='drink';companion.mood='calm';
+ poseEmy(cat,{mode:'crouch',phase:cat.age,reduced,blend:1-Math.exp(-dt*12),drink:{amount,lick:reduced?0:lick,target:{x:p.x,y:waterY+.006,z:p.z}}});
+ // Integrate completed laps rather than sampling a fast oscillation once per frame.
+ const laps=t=>Math.floor(Math.max(0,Math.min(3.5,t)-.52)*17/(2*Math.PI));
+ const swallowed=laps(job.time)-laps(previousTime);
+ if(swallowed>0){p.waterAmount=Math.max(0,p.waterAmount-swallowed*.014);job.completedLaps=(job.completedLaps||0)+swallowed;}
+ if(p.waterAmount<=.07){p.carefulWater=false;stopDrink(companion);return false;}
+ if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
+ return true;
+}
+export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false,optionalBusy=false}={}){
  const cat=companion.cat,dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
- if(finale){setVisibility(companion,true);return null;}
+ if(finale){stopDrink(companion);setVisibility(companion,true);return null;}
  // Story priority also applies after a restore or an interrupted command.
  // Once the hatch opens, Emy must retire; Kitty below ground is never a follow target.
  if((world.hatch?.open||player?.y<-.02)&&!['waiting','trunk','trunk-run','trunk-enter'].includes(companion.stage))sendEmyToTrunk(companion);
- if(companion.stage==='waiting'||companion.stage==='trunk')return null;
+ if(companion.stage==='waiting'||companion.stage==='trunk'){stopDrink(companion);return null;}
  companion.age+=dt;cat.age+=dt;
+ if(companion.drink&&companion.stage!=='following')stopDrink(companion);
  if(['bed-entry','bed-exit'].includes(companion.stage)){
   const entry=companion.sharedBed;
   if(!entry){companion.stage='following';return null;}
@@ -476,6 +586,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   return previous<.3&&t>=.3?'jump':null;
  }
  if(cat.dodge){
+  stopDrink(companion);
   const dodge=cat.dodge,t=Math.min(1,(dodge.elapsed+=dt)/dodge.duration),u=smooth(t);
   cat.x=dodge.from.x+(dodge.to.x-dodge.from.x)*u;
   cat.z=dodge.from.z+(dodge.to.z-dodge.from.z)*u;
@@ -488,7 +599,18 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='stay'){
   // Explicit hold persists across floor changes and hiding; no movement/noises.
   companion.route=[];companion.trail=[];
-  companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden)});
+  if(enteringHide||!player||player.hidden||player.lying||cat.alarm>.28||cat.dodge||optionalBusy||Math.abs(player.y-cat.y)>.45||distance(cat,player)>1.65||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2))cat.reaction=0;
+  if(cat.reaction>0){
+   // A stationary Emy can still enjoy petting: the hold command must not
+   // overwrite the purr on the very next frame.
+   companion.curiosity=null;
+   if(player&&Math.abs(player.y-cat.y)<.45){
+    const facing=Math.atan2(player.x-cat.x,player.z-cat.z);
+    cat.yaw+=deltaAngle(cat.yaw,facing)*(1-Math.exp(-6*dt));
+   }
+   cat.reaction=Math.max(0,cat.reaction-dt);
+   cat.phase='purr';poseEmy(cat,{mode:'purr',phase:cat.age,reduced,blend:1-Math.exp(-dt*10)});
+  }else companionIdle(companion,dt,{reduced,lookAt:player,quiet:!!(enteringHide||player?.hidden),world,watchful:!!(optionalBusy||threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)});
   return null;
  }
  if(companion.stage==='distract'){
@@ -546,6 +668,8 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   return 'distract-done';
  }
  const hide=enteringHide||player?.hidden;
+ if(cat.reaction>0&&(hide||!player||player.lying||optionalBusy||companion.altarWait||cat.alarm>.28||Math.abs(cat.y-player.y)>.45||distance(cat,player)>1.65||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)))cat.reaction=0;
+ if(updateDrink(companion,world,player,dt,reduced,threat,optionalBusy||!!hide))return null;
  if(companion.altarWait&&companion.stage==='following'&&!hide)player=ALTAR_THRESHOLD;
  // "hold" is a safe, quiet companion state, distinct from the story's
  // initial "waiting" and physical "hiding". Only a short local refuge path,
@@ -708,12 +832,12 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
 
  }
  companion.restTime=walking?0:(companion.restTime||0)+dt;
- if(walking){companion.fatigue=Math.min(1,(companion.fatigue||0)+dt*.008);companion.mood=cat.alarm>.28?'scared':'calm';}
+ if(walking){companion.curiosity=null;companion.fatigue=Math.min(1,(companion.fatigue||0)+dt*.008);companion.mood=cat.alarm>.28?'scared':'calm';}
  if(cat.alarm>.28)companion.mood='scared';
  const mode=cat.reaction>0?'purr':walking?'walk':cat.alarm>.28?'alert':companion.restTime<.65?'idle':'sit';
  if(cat.reaction>0)cat.reaction=Math.max(0,cat.reaction-dt);
  if(!walking&&cat.reaction<=0&&companion.restTime>=.65){
-  companionIdle(companion,dt,{reduced,lookAt:player});
+  companionIdle(companion,dt,{reduced,lookAt:player,world,watchful:!!(optionalBusy||companion.altarWait||(threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2)),quiet:!!hide});
  }else{
   companion.idleAge=0;
   cat.phase=mode;poseEmy(cat,{mode,walking,reduced,phase:cat.age,blend:1-Math.exp(-dt*10)});

@@ -5,7 +5,7 @@ const fs=require('node:fs');
  const {createHouse,HEIGHT}=await import('../src/lab/world.js');
  const {ENVIRONMENT_DECOR_IDS}=await import('../src/lab/house-ambient-details.js');
  const world=createHouse();
- assert.equal(ENVIRONMENT_DECOR_IDS.length,10,'bounded decorative budget');
+ assert.equal(ENVIRONMENT_DECOR_IDS.length,6,'bounded decorative budget');
  const unique=new Set(ENVIRONMENT_DECOR_IDS);
  assert.equal(unique.size,ENVIRONMENT_DECOR_IDS.length);
  const details=ENVIRONMENT_DECOR_IDS.map(id=>{
@@ -16,7 +16,8 @@ const fs=require('node:fs');
   return box;
  });
  assert.equal(details.filter(b=>b.dynamic).length,0,'stay within saturated WebGL1 dynamic vertex budget');
- assert.equal(details.filter(b=>b.ambient==='curtain-sway').length,4);
+ assert.equal(details.filter(b=>b.ambient==='curtain-sway').length,0,'Only one curtain system');
+ assert(!world.boxes.some(b=>/^v[23]-curtain-/.test(b.id)),'No duplicate static curtains');
  assert(!world.boxes.some(b=>b.ambient==='floating-dust'||b.atmosphere==='dust'||b.atmosphere==='steam'||/beam-dust|v2-dust|bath-steam/.test(b.id)),'No airborne particles in either floor');
  assert(details.some(b=>b.y>HEIGHT),'details on upper floor');
  assert(details.some(b=>b.y<HEIGHT),'details on ground floor');
@@ -24,8 +25,16 @@ const fs=require('node:fs');
  const {HOLIDAY_TREE,HOLIDAY_GIFT_OFFSET,HOLIDAY_SWITCH_OFFSET,holidayTreePoint}=await import('../src/lab/holiday-tree.js');
  const {geometry}=await import('../src/lab/renderer.js');
  const {roomAt,blocked,setDrawer}=await import('../src/lab/world.js');
- const tree=world.boxes.filter(b=>b.id.startsWith('holiday-'));
- assert(tree.length>=35&&tree.length<80,'Rich but bounded holiday decoration');
+ const {installNoiseProps}=await import('../src/lab/noise-props.js');
+ const {installPortableHoliday,advancePortableHoliday}=await import('../src/lab/portable-holiday.js');
+ const props=installNoiseProps(world);installPortableHoliday(world,props);
+ const portable=props.filter(p=>p.holidayMount),tree=world.boxes.filter(b=>b.id.startsWith('holiday-'));
+ const giftGeometry=portable.flatMap(p=>[p.box,...p.parts.map(q=>q.box)]);
+ assert.equal(portable.filter(p=>p.holidayMount.kind==='ornament').length,6);
+ assert.equal(portable.filter(p=>p.holidayMount.kind==='gift').length,3);
+ assert(portable.every(p=>!world.boxes.includes(p.box)));
+ assert(giftGeometry.every(b=>!b.solid));
+ assert(tree.length>=28&&tree.length<80,'Rich but bounded holiday decoration');
  assert(tree.filter(b=>b.dynamic).every(b=>b.holidayPower||b.id.startsWith('holiday-gift-')),'Only lamps and interactive gift lid may update');
  assert.equal(roomAt(HOLIDAY_TREE.x,HOLIDAY_TREE.z,HEIGHT),'Distribuidor y descansillo');
  assert(HOLIDAY_TREE.x>6.5&&HOLIDAY_TREE.x<7.0&&HOLIDAY_TREE.z<1.0,'Agreed corner A');
@@ -34,13 +43,13 @@ const fs=require('node:fs');
  assert(tree.every(b=>b.x-b.w/2>4.5&&b.x+b.w/2<7.4&&b.z-b.d/2>.1),'Tree and packages stay outside both walls');
  for(let z=.55;z<=4.6;z+=.15)assert(!blocked(world.boxes,5.45,HEIGHT,z,.32,1.64),'Clear central passage at '+z);
  const giftPoint=holidayTreePoint(HOLIDAY_GIFT_OFFSET.x,HOLIDAY_GIFT_OFFSET.z),switchPoint=holidayTreePoint(HOLIDAY_SWITCH_OFFSET.x,HOLIDAY_SWITCH_OFFSET.z);
- const giftBox=tree.find(b=>b.id==='holiday-gift-0'),giftTarget=world.holiday.plushes[0],switchTarget=world.objects.find(o=>o.id==='holiday-tree-switch');
+ const giftBox=portable.find(p=>p.id==='holiday-gift-0').box,giftTarget=world.holiday.plushes[0],switchTarget=world.objects.find(o=>o.id==='holiday-tree-switch');
  assert.deepEqual([giftBox.x,giftBox.z],[giftPoint.x,giftPoint.z]);
  assert.deepEqual([giftTarget.x,giftTarget.z],[giftPoint.x,giftPoint.z]);
  assert.deepEqual([switchTarget.x,switchTarget.z],[switchPoint.x,switchPoint.z]);
  assert(giftTarget.x<HOLIDAY_TREE.x&&giftTarget.z>HOLIDAY_TREE.z,'Gift faces into the corridor');
  assert.equal(tree.filter(b=>b.holidayBulb).length,13,'Twelve lights and switchable star');
- assert(tree.some(b=>b.id==='holiday-star')&&tree.some(b=>b.id==='holiday-gift-0'));
+ assert(tree.some(b=>b.id==='holiday-star')&&portable.some(p=>p.id==='holiday-gift-0'));
  assert(blocked(world.boxes,HOLIDAY_TREE.x,HEIGHT,HOLIDAY_TREE.z,.20,1.64),'Solid tree core');
  assert(!blocked(world.boxes,11.5,HEIGHT,2.1,.32,1.64),'Keep original music-room route anchor clear');
  assert(!tree.some(b=>b.x>=7.5),'No tree pieces remain in the music room');
@@ -54,7 +63,7 @@ const fs=require('node:fs');
  const ids=world.holiday.plushes.map(p=>p.id);assert.deepEqual(ids,['plush-gift','plush-stairs','plush-altar']);
  // Search genuine walkable player poses near each new interaction, using
  // exactly the same LOS and aiming evaluator as the live game.
- for(const item of [...world.holiday.plushes,world.objects.find(o=>o.id==='holiday-tree-switch')]){
+ for(const item of [world.holiday.gift.portable,...world.holiday.plushes.slice(1),world.objects.find(o=>o.id==='holiday-tree-switch')]){
   const floor=item.y>HEIGHT?HEIGHT:0;let reachable=false;
   for(const eye of [1.48,.85])for(let d=.5;d<=1.9&&!reachable;d+=.2)for(let i=0;i<24&&!reachable;i++){
    const a=i*Math.PI/12,x=item.x+d*Math.sin(a),z=item.z+d*Math.cos(a);
@@ -64,9 +73,9 @@ const fs=require('node:fs');
   }
   assert(reachable,'Reachable optional interaction '+item.id);
  }
- const lid=world.holiday.gift.parts[0].box,original=lid.y;
+ const lid=world.holiday.gift.portable.parts.find(p=>p.giftLid).box,original=lid.y;
  assert(beginGift(world.holiday));assert(!beginGift(world.holiday));
- assert.equal(advanceGift(world.holiday,.3),null);assert(lid.y>original);
+ assert.equal(advanceGift(world.holiday,.3),null);advancePortableHoliday(world,props,.3);assert(lid.y>original);
  assert.equal(advanceGift(world.holiday,.5).id,ids[0]);assert(!beginGift(world.holiday));
  for(const item of world.holiday.plushes.slice(1)){assert(collectPlush(world.holiday,item));assert(!collectPlush(world.holiday,item));}
  assert.deepEqual(collectedPlushes(world.holiday),ids);
@@ -80,7 +89,8 @@ const fs=require('node:fs');
  const staticMesh=geometry(world.boxes.filter(b=>!b.dynamic&&!b.hiddenGeometry));
  const treeMesh=geometry(tree);
  assert(staticMesh.vertices.length/16<=65530,'Existing WebGL1 world batch remains within 16-bit indices: '+staticMesh.vertices.length/16);
- assert(treeMesh.vertices.length/16<2000,'Bounded holiday mesh');
+ assert(treeMesh.vertices.length/16<2000,'Bounded static holiday mesh');
+ assert(geometry(giftGeometry).vertices.length/16<10000,'Bounded portable holiday mesh');
  const cabinet=world.objects.find(o=>o.id==='landing-cabinet'),torch=world.objects.find(o=>o.id==='media-flashlight');
  assert.equal(torch.x,cabinet.origin.x,'Torch follows the relocated cabinet');
  assert(Math.abs(torch.z-cabinet.origin.z)<.31,'Torch rests on top of cabinet');

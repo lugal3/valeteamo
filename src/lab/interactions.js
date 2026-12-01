@@ -15,7 +15,12 @@ export function interactionTarget(world,camera,previous=null){
   const lateral=Math.sqrt(Math.max(0,distance*distance-forward*forward));
   const width=object.kind==='door'?.81:object.kind==='bed'?.83:object.kind==='light-switch'?.28:.57;
   if(lateral>width)continue;
-  if(lineBlocked(world.boxes,camera,object,['door','safe','cupboard'].includes(object.kind)?object.box?.id||'door-'+object.id:''))continue;
+  if(object.holidayMount?.kind==='ornament'&&object.mounted){
+   const h=object.holidayMount,cx=6.75,cz=.875;
+   if((camera.x-cx)*(h.x-cx)+(camera.z-cz)*(h.z-cz)<.07||distance>1.75)continue;
+  }
+  const occluders=object.holidayMount&&object.mounted?world.holidayOccluders||world.boxes:world.boxes;
+  if(lineBlocked(occluders,camera,object,['door','safe','cupboard'].includes(object.kind)?object.box?.id||'door-'+object.id:''))continue;
   const score=lateral*.95+distance*.2-(previous?.id===object.id?.14:0);
   if(score<bestScore){best=object;bestScore=score;}
  }

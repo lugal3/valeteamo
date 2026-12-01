@@ -19,11 +19,11 @@ const dockIcon=kind=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 export class PhoneUI{
  constructor(root,onEquip,onClose,{canUse=()=>true,canEquip=canUse,onEdit=()=>{},onPhoto=()=>{},onMap=()=>{},onAppChange=()=>{},onHint=()=>{},onMusic=()=>{},onManual=()=>{},manualHTML=()=>'',postprocessing=()=>null,onEmyModel=async()=>{throw Error('No disponible');}}={}){
   this.getPostprocessing=postprocessing;
-  this.emyModel='original';this.emyDraft='original';this.emyFull=false;this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
+  this.emyModel='original';this.emyDraft='original';this.emyFull=false;this.emyBusy=false;this.emyStatus='';this.root=root;this.open=false;this.app='home';this.last='';this.readCount=0;this.readMessages=new WeakSet();this.score=0;this.direction=[1,0];this.pending=[1,0];this.resetSnake();
   this.gallery=[...gallerySprites];this.selectedPhoto=null;this.photoCount=0;this.messageTimes=new WeakMap();this.messageCount=0;this.latestNotice=null;this.clockMinute=-1;this.history=earlierMessages();
   this.canUse=canUse;this.onEdit=onEdit;this.onAppChange=onAppChange;this.onMusic=onMusic;this.manualHTML=manualHTML;this.homePage=0;this.flash=true;this.musicPlaying=false;this.notes=[];this.objective='';this.hint='';this.photoFlashTimer=0;this.editing=false;this.preview=false;this.onPresentationChange=()=>{};
   try{this.layout=readHUD(window.localStorage);}catch{this.layout={...DEFAULT_HUD};}
-  const host=document.createElement('div');host.className='house-equipment';host.innerHTML=`<nav class="house-hotbar" aria-label="Objetos equipados"><button data-equip="flashlight" aria-label="Equipar linterna" title="Linterna"><span></span><small></small></button><button data-equip="phone" aria-label="Equipar teléfono" title="Teléfono"><span></span><small></small><b class="phone-badge" hidden>●</b></button></nav><button class="phone-notice" type="button" hidden></button>
+  const host=document.createElement('div');host.className='house-equipment';host.innerHTML=`<nav class="house-hotbar" aria-label="Objetos equipados"><button data-equip="flashlight" aria-label="Equipar linterna" title="Linterna"><span></span><small></small></button><button data-equip="phone" aria-label="Equipar teléfono" title="Teléfono"><span></span><small></small><b class="phone-badge" hidden aria-hidden="true">0</b></button></nav><button class="phone-notice" type="button" hidden></button>
   <section class="phone-screen" hidden role="dialog" aria-modal="true" aria-label="Teléfono de Kitty"><div class="phone-shell" data-page="home"><div class="phone-status"><time></time><i aria-hidden="true"></i><svg viewBox="0 0 44 14" aria-hidden="true"><path fill="currentColor" d="M1 10h2v3H1zm4-3h2v6H5zm4-3h2v9H9zm4-3h2v12h-2zm8 3h17v6H21z"/><rect x="19" y="2" width="21" height="10" rx="2" stroke="currentColor" fill="none"/><path d="M42 5v4" stroke="currentColor"/></svg></div><header><button data-app="home" aria-label="Volver al inicio del teléfono">‹</button><b></b><button data-app="close" aria-label="Guardar teléfono">×</button></header><main tabindex="-1"></main><button class="phone-home-indicator" data-app="home" aria-label="Inicio del teléfono"></button></div></section>
   <section class="hud-editor" hidden role="dialog" aria-label="Editar controles"><h2>Coloca tu hotbar</h2><p>La casa queda en pausa mientras ajustas.</p><label>Anclaje <select data-hud="anchor"><option value="left">Izquierda</option><option value="right">Derecha</option><option value="bottom">Abajo</option><option value="top">Arriba</option></select></label><label>Tamaño <input data-hud="size" type="range" min="40" max="64" step="2"></label><label>Desplazar X <input data-hud="x" type="range" min="-180" max="180" step="1"></label><label>Desplazar Y <input data-hud="y" type="range" min="-120" max="120" step="1"></label><label>Opacidad <input data-hud="opacity" type="range" min=".25" max=".9" step=".05"></label><output class="hud-measure"></output><div><button data-layout="copy">Copiar ajuste</button><button data-layout="reset">Restablecer</button><button data-layout="preview">Vista previa</button><button data-layout="done">Listo</button></div><small class="hud-copy-status" role="status"></small></section><div class="hud-preview-tools" hidden><output></output><button data-layout="back">Volver al editor</button><button data-layout="done">Listo</button></div>`;root.append(host);this.host=host;
   this.settings=root.querySelector('#lab-camera-settings');
@@ -68,7 +68,7 @@ export class PhoneUI{
    const b=e.target.closest('[data-app]');if(b){if(b.dataset.app==='maps'){onMap();return;}if(b.dataset.app==='close'){this.close();onClose();}else{this.setApp(b.dataset.app);}}
    if(e.target.closest('[data-photo=take]'))onPhoto();
    if(e.target.closest('[data-photo=flash]')){this.flash=!this.flash;this.last='';this.update(this.events,0);}
-   if(e.target.closest('[data-phone-hint]')){this.hint=onHint()||'Revisa las pistas que ya tienes.';this.last='';this.update(this.events,0);}
+   if(e.target.closest('[data-phone-hint]')&&this.open&&this.app==='messages'){if(this.events?.requestHint(onHint())){this.last='';this.update(this.events,0);}return;}
    if(e.target.closest('[data-phone-music]')){this.musicPlaying=!!onMusic(!this.musicPlaying);this.last='';this.update(this.events,0);}
    const photo=e.target.closest('[data-photo-index]');if(photo){this.selectedPhoto=this.gallery[Number(photo.dataset.photoIndex)];this.last='';}
    if(e.target.classList.contains('phone-screen')){this.close();onClose();}
@@ -121,7 +121,7 @@ export class PhoneUI{
   if(!this.carousel){this.carousel=document.createElement('div');this.carousel.className='pad-equipment-carousel';this.carousel.setAttribute('aria-hidden','true');this.root.append(this.carousel);}
   this.carousel.replaceChildren();
   const track=document.createElement('div');track.className='pad-equipment-track';
-  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('svg')||source.querySelector('span');if(icon)item.append(icon.cloneNode(true));else item.textContent=(source.getAttribute('aria-label')||'?').slice(0,1);track.append(item);}
+  for(const offset of [-1,0,1]){if(offset&&slots.length<2)continue;if(offset===1&&slots.length===2)continue;const source=slots[(i+offset+slots.length)%slots.length],item=document.createElement('div');item.className='pad-equipment-item'+(offset===0?' active':'');const icon=source.querySelector('svg')||source.querySelector('span');if(icon)item.append(icon.cloneNode(true));else item.textContent=(source.getAttribute('aria-label')||'?').slice(0,1);const badge=source.querySelector('.phone-badge:not([hidden])');if(badge)item.append(badge.cloneNode(true));track.append(item);}
   const name=document.createElement('small');name.textContent=slots[i].title||slots[i].getAttribute('aria-label')||'';
   const controls=document.createElement('span');controls.className='pad-equipment-controls';controls.textContent='L1 / R1 · Cambiar objeto';
   this.carousel.append(track,name,controls);this.root.classList.add('house-equipment-reveal');clearTimeout(this.equipmentRevealTimer);
@@ -151,11 +151,15 @@ export class PhoneUI{
   if(!this.postprocessingPreview){const button=document.createElement('button');button.className='pp-return';button.textContent='↩ Postprocesado';button.addEventListener('click',()=>this.show('postprocessing'));this.root.append(button);this.postprocessingPreview=button;}
   this.postprocessingPreview.hidden=false;
  }
+ get unreadCount(){return Math.max(0,this.messageCount-this.readCount);}
+ snapshotChat(events){return events.snapshotChat(message=>this.readMessages.has(message));}
+ restoreChat(events,saved){this.readMessages=new WeakSet(events.restoreChat(saved)||[]);this.messageTimes=new WeakMap();this.latestNotice=null;this.last='';this.update(events,0);}
  show(app='home'){
   if(!this.canUse()||this.editing||this.open)return;
   if(this.postprocessingPreview)this.postprocessingPreview.hidden=true;
   this.open=true;this.root.classList.add('house-phone-open');this.app=app;if(app==='emy')this.emyDraft=this.emyModel;this.selectedPhoto=null;this.last='';this.previousFocus=document.activeElement;this.syncAppMode();
   this.host.querySelector('.phone-screen').hidden=false;
+  if(this.motionAllowed()){const shell=this.host.querySelector('.phone-shell');shell.animate?.([{opacity:0,translate:'0 28px',scale:'.96'},{opacity:1,translate:'0 0',scale:'1'}],{duration:260,easing:'cubic-bezier(.22,.7,.3,1)'});}
   if(this.events)this.update(this.events,0);
   this.host.querySelector('[data-app=close]').focus();if(app==='postprocessing'&&this.postprocessingFocus){this.root.querySelector('#'+this.postprocessingFocus)?.focus();this.postprocessingFocus=null;}this.onPresentationChange();
  }
@@ -215,11 +219,16 @@ export class PhoneUI{
   this.events=events;
   const incoming=events.messages.filter(message=>message.from!=='Tú');
   this.messageCount=incoming.length;
-  if(!this.messageCount)this.readCount=0;
-  if(this.open&&this.app==='messages')this.readCount=this.messageCount;
+  if(this.open&&this.app==='messages')for(const message of incoming)this.readMessages.add(message);
+  this.readCount=incoming.filter(message=>this.readMessages.has(message)).length;
   for(const message of events.messages)if(!this.messageTimes.has(message))this.messageTimes.set(message,formatPhoneTime());
   const latest=incoming.at(-1),unread=this.messageCount>this.readCount;
+  const count=this.unreadCount,label=count>9?'9+':String(count);
   const badge=this.nav.querySelector('.phone-badge');if(badge.hidden===unread)badge.hidden=!unread;
+  if(badge.textContent!==label)badge.textContent=label;
+  const phoneSlot=this.nav.querySelector('[data-equip=phone]'),accessible=count?'Equipar teléfono · '+count+(count===1?' mensaje sin leer':' mensajes sin leer'):'Equipar teléfono';
+  if(phoneSlot.getAttribute('aria-label')!==accessible){phoneSlot.setAttribute('aria-label',accessible);phoneSlot.title=accessible;}
+  const carouselBadge=this.carousel?.querySelector('.phone-badge');if(carouselBadge){carouselBadge.hidden=!unread;if(carouselBadge.textContent!==label)carouselBadge.textContent=label;}
   const notice=this.host.querySelector('.phone-notice');
   const noticeHidden=!unread||this.open;if(!this.managedNotice&&notice.hidden!==noticeHidden)notice.hidden=noticeHidden;
   if(latest&&latest!==this.latestNotice){notice.innerHTML=phoneNotice(latest,this.messageTimes.get(latest));this.latestNotice=latest;}
@@ -233,8 +242,8 @@ export class PhoneUI{
   // controls while a player is pressing them. The unread dots update in
   // place, independently of the page and the actual app grid.
   const stamp=this.app==='home'?'home|'+this.homePage:
-   [this.app,this.homePage,events.messages.length,events.replyAt!==null,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyDraft+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
-  if(stamp!==this.last){this.last=stamp;this.renderApp(events,unread);this.homeUnread=unread;}
+   [this.app,this.homePage,events.messages.length,events.typing,!!events.hintReply,this.score,this.dead,this.photoCount,this.flash,this.musicPlaying,this.hint,this.app==='journal'?this.notes.length+':'+this.objective:'',this.app==='progress'?this.progress?.mask:0,this.app==='emy'?this.emyModel+':'+this.emyDraft+':'+this.emyBusy+':'+this.emyStatus:''].join('|');
+  if(stamp!==this.last){const hintFocused=this.app==='messages'&&document.activeElement?.matches('[data-phone-hint]');this.last=stamp;this.renderApp(events,unread);this.homeUnread=unread;if(hintFocused)this.host.querySelector('[data-phone-hint]')?.focus({preventScroll:true});}
   if(this.app==='home'&&this.homeUnread!==unread){
    for(const icon of this.host.querySelectorAll('.phone-app-icon.messages')){
     const dot=icon.querySelector('i');
@@ -260,13 +269,13 @@ export class PhoneUI{
   main.hidden=this.app==='settings';
   if(this.app==='postprocessing'){const controller=this.getPostprocessing();if(controller&&this.postprocessingApp?.controller!==controller){this.postprocessingApp?.dispose();this.postprocessingApp=mountPostprocessingApp(main,controller,{phone:this});}}
   if(this.app==='progress')main.innerHTML=this.progress?.html||'';
-  shell.querySelector('header b').innerHTML={postprocessing:'Postprocesado',home:'',messages:'<span class="phone-avatar">L</span> Mi Luis ❤️',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo',emy:'Emi 🐾'}[this.app]||'';
+  shell.querySelector('header b').innerHTML={postprocessing:'Postprocesado',home:'',messages:'<span class="phone-avatar">☺</span> Amigos :)',snake:'Snake · '+this.score,photos:'Fotos',camera:'Cámara',settings:'Settings',progress:'Progreso',journal:'Diario',music:'Música',clock:'Reloj',calendar:'Calendario',weather:'Tiempo',calculator:'Calculadora',contacts:'Contactos',heart:'Recuerdos',manual:'Manual de campo',emy:'Emi 🐾'}[this.app]||'';
   shell.querySelector('header [data-app=home]').hidden=this.app==='home';
   if(this.app==='home')main.innerHTML=phoneHome(unread,this.homePage);
   if(this.app==='messages'){
-   main.innerHTML=phoneChat(events.messages,events.replyAt!==null,message=>this.messageTimes.get(message),this.history);
+   main.innerHTML=phoneChat(events.messages,events.typing,message=>this.messageTimes.get(message),this.history,!!events.hintReply);
    const chat=main.querySelector('.phone-chat');chat.scrollTop=chat.scrollHeight;
-   const hint=document.createElement('div');hint.className='phone-hint';const ask=document.createElement('button');ask.dataset.phoneHint='';ask.textContent='Pedir una pista a Luis';hint.append(ask);if(this.hint){const reply=document.createElement('p');reply.textContent=this.hint;hint.append(reply);}main.append(hint);
+
   }
   if(this.app==='snake')main.innerHTML=`<canvas width="240" height="240" aria-label="Tablero de Snake"></canvas>${this.dead?'<button data-app="snake">Reintentar Snake</button>':''}<div class="snake-controls"><button data-dir="0" aria-label="Arriba">↑</button><button data-dir="3" aria-label="Izquierda">←</button><button data-dir="2" aria-label="Abajo">↓</button><button data-dir="1" aria-label="Derecha">→</button></div>`;
   if(this.app==='photos')main.innerHTML=this.selectedPhoto?`<button data-app="photos">‹ Todas las fotos</button><img class="phone-full-photo" src="${this.selectedPhoto.url}" alt="${this.selectedPhoto.label}">`:`<div class="phone-gallery">${this.gallery.map((photo,i)=>`<button data-photo-index="${i}"><img loading="lazy" src="${photo.url}" alt=""><span>${photo.label}</span></button>`).join('')}</div>`;
@@ -279,7 +288,7 @@ export class PhoneUI{
   }
   if(this.app==='music')main.innerHTML='<div class="phone-music"><div class="phone-album">♫</div><h2>Una melodía para Kitty</h2><p>Melodía original · caja musical</p><button data-phone-music aria-pressed="'+this.musicPlaying+'">'+(this.musicPlaying?'Ⅱ Pausar':'▶ Reproducir')+'</button></div>';
   if(['weather','clock','calendar','calculator','contacts','heart'].includes(this.app)){
-   const descriptions={weather:'Noche tranquila · sin conexión meteorológica',clock:formatPhoneTime(),calendar:'Un día especial ♡',calculator:'Calculadora · vista decorativa',contacts:'Mi Luis ❤️ · Lois · Emy ♡',heart:'Cada recuerdo cuenta ♡'};
+   const descriptions={weather:'Noche tranquila · sin conexión meteorológica',clock:formatPhoneTime(),calendar:'Un día especial ♡',calculator:'Calculadora · vista decorativa',contacts:'Amigos :) · Lois · Emy ♡',heart:'Cada recuerdo cuenta ♡'};
    main.innerHTML='<div class="phone-quiet-app"><strong>'+descriptions[this.app]+'</strong></div>';
   }
   if(previous!==this.app)main.focus({preventScroll:true});

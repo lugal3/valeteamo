@@ -31,11 +31,12 @@ export function holidayPowered(holiday){return !!(holiday?.tree.on&&holiday.tree
 export function collectedPlushes(holiday){return holiday.plushes.filter(item=>item.taken).map(item=>item.id);}
 export function beginGift(holiday,reduced=false){
  const item=holiday.plushes[0];
- if(item.taken||holiday.gift.opening)return false;
- holiday.gift.opening=true;holiday.gift.age=reduced?.72:0;item.interactable=false;return true;
+ if(item.taken||holiday.gift.opening||holiday.gift.portable?.held||holiday.gift.portable?.flight||holiday.gift.portable?.holidayMotion)return false;
+ holiday.gift.opening=true;holiday.gift.age=reduced?.72:0;item.interactable=false;if(holiday.gift.portable)holiday.gift.portable.interactable=false;return true;
 }
 function poseGift(holiday){
  const gift=holiday.gift,t=Math.min(1,gift.age/.72),e=t*t*(3-2*t);
+ if(gift.portable){gift.portable.giftOpenAmount=e;return;}
  // Move and tilt the gift lid in the new local tree frame, not toward
  // the old music-room coordinates. The renderer applies world-space deltas.
  const a=HOLIDAY_TREE.yaw,c=Math.cos(a),s=Math.sin(a),phi=-1.22*e;
@@ -51,7 +52,7 @@ export function advanceGift(holiday,dt){
  const gift=holiday.gift;if(!gift.opening)return null;
  gift.age=Math.min(.72,gift.age+Math.max(0,dt));poseGift(holiday);
  if(gift.age<.72)return null;
- gift.opening=false;gift.opened=true;holiday.plushes[0].taken=true;return holiday.plushes[0];
+ gift.opening=false;gift.opened=true;holiday.plushes[0].taken=true;if(gift.portable)gift.portable.interactable=true;return holiday.plushes[0];
 }
 export function collectPlush(holiday,item){
  if(item.kind!=='collectible'||!holiday.plushes.includes(item)||item.taken||item.interactable===false)return false;

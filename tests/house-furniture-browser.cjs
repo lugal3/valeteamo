@@ -13,17 +13,28 @@ const {chromium}=require('playwright');
   const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),errors=[],posters=[];
   page.setDefaultTimeout(90000);page.on('pageerror',error=>errors.push(error.message));
   page.on('response',response=>{if(/poster-(titanes|archivo)\.jpg$/.test(response.url()))posters.push(response.status());});
-  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/');await passBirthdayCountdown(page);
-  await page.getByRole('button',{name:'Casa 3D',exact:true}).click();
-  await page.locator('[data-act=start]').click();await page.locator('[data-act=skip-intro]').click();
+  await page.clock.setFixedTime(new Date('2026-11-16T15:00:00Z'));
+  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/',{waitUntil:'domcontentloaded'});await passBirthdayCountdown(page);
+  await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor();
+  await page.locator('#lp-tres-d details').evaluateAll(groups=>groups.forEach(group=>{group.open=true;}));
+  await page.getByRole('button',{name:/^Casa 3D(?:\s|·|$)/}).click();
+  await page.locator('#lab-dialog [data-act=start]').click();
+  const skip=page.locator('[data-act=skip-intro]');if(await skip.isVisible())await skip.click();
+  const guide=page.locator('.field-overlay:not([hidden])');
+  await guide.getByRole('heading',{name:'Primeros pasos',exact:true}).waitFor();
+  await guide.locator('[data-field-close]').click();
+  await page.waitForFunction(()=>window.__rescueHouse&&!window.__rescueHouse.snapshot().paused);
+  console.log('PASS furniture QA: current LP entry, movement guide and real 3D startup');
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
+  const waitState=async(fn,label,timeout=180000)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
   const pose=(x,z,yaw=0,pitch=0)=>page.evaluate(({x,z,yaw,pitch})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch}),{x,z,yaw,pitch});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
    if(!process.env.HOUSE_QA_DIR)return;
-   fs.mkdirSync(process.env.HOUSE_QA_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.HOUSE_QA_DIR,name+'.png')});
+   fs.mkdirSync(process.env.HOUSE_QA_DIR,{recursive:true});
+   const session=await page.context().newCDPSession(page);try{const {data}=await session.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});fs.writeFileSync(path.join(process.env.HOUSE_QA_DIR,name+'.png'),Buffer.from(data,'base64'));}finally{await session.detach();}
   };
 
   assert(await page.locator('[data-equip=flashlight]').isHidden());
@@ -34,8 +45,16 @@ const {chromium}=require('playwright');
   await require('./helpers/solve-mirror-safe.cjs')(page);await use('piano-sheet');await close();
   await use('piano');await page.getByRole('dialog',{name:'Piano antiguo'}).waitFor();
   assert((await snapshot()).view.y>4,'The piano seat is upstairs');
-  for(const letter of ['w','t','y','h','y','t','s','j','j','h','y','h','y','t'])await page.keyboard.press(letter);
+  await require('./helpers/play-piano-phrase.cjs')(page,['w','t','y','h','y','t','s','j','j','h','y','h','y','t'],0);
+  await page.waitForFunction(()=>window.__rescueHouse.pianoPuzzle().solved,null,{timeout:180000,polling:250});
   await page.getByRole('dialog',{name:'Piano antiguo'}).waitFor({state:'hidden'});await shot('piano');
+  console.log('PASS furniture piano and secret compartment');
+  // The piano auto-equips the score. Re-equip the lamp via the real hotbar
+  // before expecting battery drain, and verify its beam is enabled.
+  if(await page.evaluate(()=>window.__rescueHouse.story().equipment!=='flashlight'))await require('./helpers/press-slot.cjs')(page,'flashlight');
+  await page.waitForFunction(()=>window.__rescueHouse.story().equipment==='flashlight');
+  if(!(await snapshot()).flashlight)await page.keyboard.press('f');
+  assert((await snapshot()).flashlight,'Battery scenario requires the active flashlight');
   const spares=(await amenities()).battery.spares;
   await page.evaluate(()=>{
    const {position,camera}=window.__rescueHouse.snapshot();
@@ -43,8 +62,9 @@ const {chromium}=require('playwright');
   });
   await page.waitForFunction(()=>window.__rescueHouse.amenities().battery.swap!==null);
   assert.equal((await amenities()).battery.spares,spares-1);
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().battery.charge>50);
+  await waitState(()=>{const b=window.__rescueHouse.amenities().battery;return b.charge>50&&b.swap===null;},'completed battery swap');
   assert.equal((await amenities()).battery.swap,null);
+  console.log('PASS furniture battery depletion and replacement');
   await use('hide-trunk');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='trunk');
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
 
@@ -65,6 +85,9 @@ const {chromium}=require('playwright');
   await use('house-power');assert.equal((await amenities()).power,true);assert((await amenities()).lights.includes('recibidor'));
   await pose(6.05,1.35,Math.PI,.19);
   const {clock}=await amenities();
+  // The LP gate uses a fixed calendar date. Advance the actual Date source
+  // explicitly here so the real clock and its tick cue can be exercised.
+  await page.clock.setFixedTime(new Date((clock.second+2)*1000));
   await page.waitForFunction(second=>window.__rescueHouse.amenities().clock.second>second,clock.second);
   assert.notDeepEqual((await amenities()).clock.hands,clock.hands);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'clock-tick');await shot('reloj-del-pasillo');
@@ -72,7 +95,7 @@ const {chromium}=require('playwright');
   await require('./helpers/press-slot.cjs')(page,'phone');await page.keyboard.press('p');
   await page.getByRole('button',{name:'WhatsApp',exact:true}).click();
   await page.getByText('Hace varias horas').waitFor();await page.getByText(/Ten cuidado cuando llegues/).waitFor();
-  assert.equal(await page.locator('.phone-composer').getAttribute('aria-hidden'),'true');await shot('telefono-chat-previo');
+  assert(await page.locator('.phone-composer [data-phone-hint]').isVisible());await shot('telefono-chat-previo');
   await close();await require('./helpers/press-slot.cjs')(page,'flashlight');
 
   await pose(23.5,8);await page.keyboard.down('Shift');await page.keyboard.down('w');
@@ -136,5 +159,9 @@ const {chromium}=require('playwright');
   assert.deepEqual(errors,[]);
   assert.deepEqual(posters,[200,200]);
   console.log('PASS casa 3D: tele, corriente, reloj, carrera PC/táctil, escondite, trampilla, teléfono y muebles');
+ }catch(error){
+  const page=browser?.contexts()[0]?.pages()[0];
+  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities()})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
+  throw error;
  }finally{await browser?.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

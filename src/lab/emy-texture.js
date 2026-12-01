@@ -1,5 +1,7 @@
 // Generated albedo only; no reference photographs are shipped.
 export const EMY_COAT_URL=new URL('./assets/emy/coat-v2.jpg',import.meta.url).href;
+const coatTransforms=new Map(),refinedCoats=new Map();
+export function registerEmyCoatTransform(url,transform){coatTransforms.set(url,transform);}
 export function createEmyCoatTexture(gl){
  const texture=gl.createTexture();let selected,disposed=false;
  const decoded=new Map(),pending=new Map();
@@ -14,7 +16,7 @@ export function createEmyCoatTexture(gl){
   if(decoded.has(url))return Promise.resolve(decoded.get(url));
   if(!pending.has(url))pending.set(url,new Promise((resolve,reject)=>{
    const image=new Image();
-   image.onload=()=>{if(disposed){reject(Error('Textura destruida'));return;}decoded.set(url,image);resolve(image);};
+   image.onload=async()=>{if(disposed){reject(Error('Textura destruida'));return;}try{const transform=coatTransforms.get(url);let result=image;if(transform){if(!refinedCoats.has(url))refinedCoats.set(url,Promise.resolve().then(()=>transform(image,url)).catch(error=>{refinedCoats.delete(url);throw error;}));result=await refinedCoats.get(url);}if(disposed)throw Error('Textura destruida');decoded.set(url,result);resolve(result);}catch(error){reject(error);}};
    image.onerror=()=>reject(Error('No se pudo cargar el pelaje de Emy'));
    image.src=url;
   }).finally(()=>pending.delete(url)));
@@ -23,7 +25,7 @@ export function createEmyCoatTexture(gl){
  const upload=(url,image)=>{
   if(disposed||selected!==url||gl.isContextLost?.())return;
   const active=gl.getParameter(gl.ACTIVE_TEXTURE),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),premult=gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
-  try{bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);state.ready=true;state.failed=false;}
+  try{bind();gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);if(image.pixels){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,image.width,image.height,0,gl.RGBA,gl.UNSIGNED_BYTE,image.pixels);}else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);state.ready=true;state.failed=false;}
   catch(error){state.failed=true;state.error=String(error);throw error;}
   finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premult);gl.activeTexture(active);}
  };

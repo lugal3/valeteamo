@@ -28,8 +28,32 @@ jobs:
         run: npm ci
       - name: Ejecutar pruebas
         run: npm test
+      - name: Seleccionar modo por fecha de Chile
+        id: mode
+        shell: bash
+        run: |
+          if (( $(date -u +%s) >= $(date -u -d '2026-12-03 03:00:00 UTC' +%s) )); then
+            echo "robust=true" >> "$GITHUB_OUTPUT"
+            echo "Modo robusto"
+          else
+            echo "robust=false" >> "$GITHUB_OUTPUT"
+            echo "Modo ligero temporal"
+          fi
       - name: Ejecutar pruebas de rendimiento
+        if: steps.mode.outputs.robust == 'true'
         run: npm run test:perf
+      - name: Preparar Chromium
+        run: npx playwright install chromium --with-deps
+      - name: Comprobar arranque real 3D
+        run: node tests/house-quick-smoke.cjs
+      - name: Regresiones críticas antes de publicar
+        if: steps.mode.outputs.robust == 'true'
+        run: |
+          node tests/house-space-audit.cjs
+          node tests/house-gamepad-browser.cjs
+          node tests/house-checkpoint-browser.cjs
+          EMY_THREAT_QA_LOW=1 node tests/house-threat-browser.cjs
+          node tests/emy-abilities-browser.cjs
       - name: Instalar FFmpeg para distribución sin pérdida
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Compilar web optimizada

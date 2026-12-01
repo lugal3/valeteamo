@@ -208,6 +208,9 @@ async function run(){
   await clickTrialButton(page.locator('.phone-shell [data-app=close]'));
   await page.waitForFunction(()=>!window.__rescueHouse.snapshot().paused,null,{timeout:30000});
   await require('./helpers/fetch-ribbon.cjs')(page);
+  await dismissField('phone-chat');
+  await page.waitForFunction(()=>window.__rescueHouse.story().phoneOpen&&window.__rescueHouse.story().phoneApp==='messages');
+  await page.locator('.phone-shell [data-app=close]').click();
   await dismissField('threat');
   assert.equal((await snapshot()).puzzle.note,false,'The study key needs no hall note');
   // Torch is on top of the landing cabinet; this drawer contains no quest item.
@@ -326,13 +329,13 @@ async function run(){
   await page.getByText(/Nota equivocada/).waitFor();
   await page.keyboard.press('w');
   await page.getByText(/Se acabó el tiempo/).waitFor();
-  for(const key of ['w','t','y','h','y','t','s'])await page.keyboard.press(key);
+  await require('./helpers/play-piano-phrase.cjs')(page,['w','t','y','h','y','t','s'],0);
   await page.getByText('Hoja 2 de 2',{exact:true}).waitFor();
   assert.equal(await page.locator('[data-piano-mode="intro"]').count(),1);
   await page.keyboard.press('s');
   await page.getByText(/Nota equivocada/).waitFor();
   await page.getByText('Hoja 2 de 2',{exact:true}).waitFor();
-  for(const key of ['j','j','h','y','h','y','t'])await page.keyboard.press(key);
+  await require('./helpers/play-piano-phrase.cjs')(page,['j','j','h','y','h','y','t'],7);
   await page.locator('[data-piano-mode="recital"]').waitFor();
   assert.notEqual((await checkpoint()).pianoSolved,true,'The red key waits for the performance');
   // Reveal is a short animation and may be skipped between SwiftShader frames.

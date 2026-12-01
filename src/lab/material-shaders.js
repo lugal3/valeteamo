@@ -38,7 +38,7 @@ uniform float uFlash,uOcclude;
 uniform float uShot,uFasciaReady,uPursuerSkinReady;
 uniform float uHasShadows;
 uniform vec4 uLamps[${VISIBLE_LAMPS}];
-uniform float uTime,uHolidayMotion,uHolidayPower;
+uniform float uTime,uHolidayMotion,uHolidayPower,uFridgeLight;
 uniform float uTVSignal,uRain,uDawn,uAltarPulse;
 uniform float uMirrorPass,uHeld,uScanOutline,uFocusAlpha;
 uniform float uAtlasSize,uTileSize,uGutter,uInner;
@@ -127,6 +127,49 @@ void main(){
  if(uFocusAlpha>0.0){gl_FragColor=vec4(.98,.94,.97,uFocusAlpha);return;}
  if(uScanOutline>.5){gl_FragColor=uScanOutline>1.5?vec4(.19,.82,.67,.28):vec4(.66,1.0,.88,.96);return;}
  if(uMirrorPass>.5&&vWorld.x<9.8375)discard;
+ // Transparent props use a separate depth-tested pass, with no depth writes.
+ if(vStyle>117.5&&vStyle<118.5){
+  float edge=(1.0-smoothstep(.15,.5,abs(vUV.x-.5)))*(1.0-smoothstep(.06,.5,abs(vUV.y-.5)));
+  gl_FragColor=vec4(vColor*.62,edge*.16);return;
+ }
+ if(vStyle>116.5&&vStyle<117.5){
+  float r=length((vUV-vec2(.5))*2.0),edge=1.0-smoothstep(.68,1.0,r);
+  float glint=pow(max(0.0,dot(normalize(vNormal),normalize(normalize(uEye-vWorld)+normalize(uLightEye-vWorld+vec3(.001))))),20.0)*uFlash;
+  gl_FragColor=vec4(mix(vColor*.31,vec3(.75,.85,.88),clamp(glint,0.0,.5)),edge*.24);return;
+ }
+ if(vStyle>115.5&&vStyle<116.5){
+  float r=length((vUV-vec2(.5))*2.0);
+  float alpha=.30*(1.0-smoothstep(.05,1.0,r));
+  gl_FragColor=vec4(vColor,alpha);return;
+ }
+ if(vStyle>112.5&&vStyle<115.5){
+  // Stable clear glass: no fake animated texture on the vessel itself.
+  vec3 normal=normalize(vNormal),toEye=normalize(uEye-vWorld);
+  float fresnel=pow(1.0-clamp(abs(dot(normal,toEye)),0.0,1.0),3.0);
+  float glass=1.0-step(.45,abs(vStyle-114.0));
+  float meniscus=step(114.5,vStyle);
+  vec3 lightDir=normalize(uLightEye-vWorld+vec3(.001));
+  vec3 beamDelta=vWorld-uLightEye;float depth=max(.001,dot(beamDelta,uForward));
+  float cone=dot(normalize(beamDelta+vec3(.001)),uForward);
+  float incident=uFlash*smoothstep(.63,.94,cone)/(1.0+.053*dot(beamDelta,beamDelta));
+  if(incident>.002){vec2 uv=vec2(dot(beamDelta,uRight),dot(beamDelta,uUp))/depth;
+   incident*=visibility(0.0,uv/${(2*FLASH_SPREAD).toFixed(2)}+.5,depth,${FLASH_REACH.toFixed(1)},abs(dot(normal,lightDir)));}
+  float spec=incident*pow(max(0.0,abs(dot(normal,normalize(lightDir+toEye+vec3(.001))))),42.0);
+  float nearby=0.0;
+  for(int i=0;i<${VISIBLE_LAMPS};i++){
+   vec3 delta=uLamps[i].xyz-vWorld;
+   float reach=lampLight(uLamps[i],vWorld,normal,normal);
+   nearby=max(nearby,reach);
+   spec+=reach*pow(max(0.0,abs(dot(normal,normalize(normalize(delta+vec3(.001))+toEye+vec3(.001))))),54.0);
+  }
+  float highlight=clamp(spec,0.0,1.0);
+  float fill=.12+.43*nearby+.30*clamp(incident,0.0,1.0);
+  vec3 tint=mix(vColor*fill,vec3(.79,.88,.94),clamp(fresnel*.66+highlight*.75,0.0,1.0));
+  float alpha=mix(.11+.16*fresnel,.035+.21*fresnel,glass);
+  alpha=mix(alpha,.14+.31*fresnel,meniscus);
+  alpha=clamp(alpha+highlight*.26,0.0,.65);
+  gl_FragColor=vec4(tint,alpha);return;
+ }
  // Window-local procedural streaks: no texture lookup, emitter or new pass.
  if(vStyle>111.5&&vStyle<112.5){
   if(uRain<.01||abs(vNormal.y)>.5)discard;
@@ -153,6 +196,11 @@ void main(){
  float iSize=uInner>0.0?uInner:${INNER.toFixed(1)};
  vec2 atlasUV=(vec2(mod(tile,4.0),floor(tile/4.0))*tSize+gSize+fract(vUV)*iSize)/aSize;
  vec4 material=texture2D(uMaterials,atlasUV);
+ // Stable per-tile kiln variation in the same atlas, no extra texture sample.
+ if(abs(tile-4.0)<.1&&vStyle<15.5){
+  float shade=surfaceHash(floor(vUV)+vec2(19.0,37.0));
+  material.r*=.965+.065*shade;
+ }
  vec3 surfaceNormal=normalize(vNormal),N=surfaceNormal,T=vTangent;
  if(uOcclude>.5 && vArt<.5 && vDistance<5.0 && vStyle<63.5){
   vec2 xy=material.gb*2.0-1.0;vec3 detail=vec3(xy,1.0-.5*dot(xy,xy));
@@ -391,14 +439,14 @@ void main(){
  ambient+=outdoors*uDawn*vec3(.54,.43,.35);
  ambient=mix(ambient,vec3(.056,.048,.047),smoothstep(.18,1.1,-world.y));
  // Local, power-gated warmth around the small Christmas tree. Restrict it
- // to the upstairs music room: no leak through its south wall or the floor.
+ // to the actual upstairs hall corner: no leak into adjacent rooms or the floor.
  // This is a bounded diffuse fill in the existing batch, not a new lamp,
  // shadow pass, screen overlay or source of gameplay visibility.
- if(uHolidayPower>.5&&world.y>${HEIGHT.toFixed(2)}&&world.y<${(HEIGHT+2.8).toFixed(2)}&&world.x>11.2&&world.z<3.0&&world.z>0.0){
+ if(uHolidayPower>.5&&world.y>${HEIGHT.toFixed(2)}&&world.y<${(HEIGHT+2.8).toFixed(2)}&&world.x>4.5&&world.x<7.4&&world.z<2.45&&world.z>.12){
   vec3 offset=world-vec3(${HOLIDAY_TREE.x.toFixed(2)},${(HEIGHT+1.13).toFixed(2)},${HOLIDAY_TREE.z.toFixed(2)});
   float nearTree=(1.0-smoothstep(.25,1.0,length(offset*vec3(1.0,.65,1.0))));
-  nearTree*=smoothstep(0.0,.14,world.y-${HEIGHT.toFixed(2)})*(1.0-smoothstep(2.85,3.0,world.z));
-  ambient+=vec3(.34,.25,.20)*nearTree;
+  nearTree*=smoothstep(0.0,.14,world.y-${HEIGHT.toFixed(2)})*(1.0-smoothstep(2.2,2.45,world.z));
+  ambient+=vec3(.30,.23,.19)*nearTree;
  }
  // Candle spill is a small local diffuse term in the existing pass. It
  // cannot cross the music-room walls or floor and adds no shadow source.
@@ -408,7 +456,14 @@ void main(){
   float pulse=.96+.04*uHolidayMotion*sin(uTime*7.2);
   ambient+=vec3(.27,.125,.058)*reach*pulse*uAltarPulse;
  }
- vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
+ vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.86,.70)*warmth;
+  // Refrigerator-local fill. No additional shadow tile or scene-wide lamp.
+  if(uFridgeLight>.5&&world.x>12.87&&world.x<13.72&&world.y>.035&&world.y<1.22&&world.z>.14&&world.z<1.14){
+   vec3 deltaFridge=vec3(13.29,1.17,.32)-world;
+   float attenuation=1.0/(1.0+3.4*dot(deltaFridge,deltaFridge));
+   float diffuse=.45+.55*max(0.0,dot(N,normalize(deltaFridge+vec3(0.0,.001,0.0))));
+   lighting+=vec3(.73,.84,.91)*attenuation*diffuse*uFridgeLight;
+  }
  if(neuralEmy()&&vArt>20.3){
   // Preserve authored RGB including iris, pupil, nose and tabby markings.
   // Alpha remains an eye mask, not a substitute for painted iris colour.
@@ -491,7 +546,7 @@ void main(){
  if(photoLois){
   float form=.74+.26*max(0.0,dot(surfaceNormal,normalize(vec3(.30,.80,.40))));
   lighting=(ambient*1.30+uShot*vec3(.72,.78,.88))*form
-    +vec3(.94,.97,1.0)*beam*.82+vec3(1.0,.82,.60)*warmth*.88;
+    +vec3(.94,.97,1.0)*beam*.82+vec3(1.0,.86,.70)*warmth*.88;
  }
  vec3 color=vColor*material.rrr*1.075;
  if(vArt>.5&&vArt<1.5){vec4 painted=texture2D(uAtlas,vUV);color=mix(color,painted.rgb,painted.a*.96);}
@@ -510,7 +565,7 @@ void main(){
   float h=max(0.0,dot(N,-direction)),s2=h*h,s4=s2*s2,s8=s4*s4;
   shine=mix(s8*s8,s4,rough)*(1.0-rough)*beam*.14;
  }
- color=color*lighting/(1.0+.24*lighting)+vec3(1.0,.91,.79)*shine;
+ color=color*lighting/(1.0+.24*lighting)+vec3(1.0,.95,.88)*shine;
  if(vStyle>31.5&&vStyle<47.5){
   color=mix(color,vColor*(.55+material.r*.40),.82);
   // Existing altar flame cores only: no new lights, meshes, or shadow passes.

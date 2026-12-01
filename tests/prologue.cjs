@@ -115,6 +115,6 @@ const assert=require('node:assert/strict');
  assert(bridge.includes('onRescue:')&&bridge.includes("setMode('house')"),
   'the 2D scenes must still connect to the original 3D house');
  const phone=fs.readFileSync('src/lab/phone-content.js','utf8');
- assert(phone.includes('Mi Luis ❤️'),'the boyfriend is the person sending messages later');
+ assert(phone.includes('Amigos :)'),'the boyfriend uses the requested saved contact name');
  console.log('PASS: coherent Acts I–II, three clues, protected classic mode, phone bridge and 3D transition.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

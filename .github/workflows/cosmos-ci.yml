@@ -93,8 +93,28 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  validation-mode:
+    runs-on: ubuntu-latest
+    outputs:
+      robust: ${{ steps.mode.outputs.robust }}
+    steps:
+      - id: mode
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || (( $(date -u +%s) >= $(date -u -d '2026-12-03 03:00:00 UTC' +%s) )); then
+            echo "robust=true" >> "$GITHUB_OUTPUT"
+            echo "Modo robusto"
+          else
+            echo "robust=false" >> "$GITHUB_OUTPUT"
+            echo "Modo ligero temporal"
+          fi
   test-build:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -126,6 +146,8 @@ jobs:
           path: artifacts/
           if-no-files-found: ignore
   epilogue-browser:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

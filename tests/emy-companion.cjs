@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
  const {Pursuer}=await import('../src/lab/pursuer.js');
  const {petEmy,emyLandmarks}=await import('../src/lab/emy-cat.js');
  const {EMY_ENTRANCE_SECONDS,FOLLOW_STOP,FOLLOW_RESUME,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,
-  updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion}=await import('../src/lab/emy-companion.js');
+  updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,commandEmyStay,releaseEmyStay}=await import('../src/lab/emy-companion.js');
  const world=createHouse();
  for(const id of ['salon','estudio','dormitorio'])setDoor(world.objects.find(o=>o.id===id),true);
  const player={x:5.3,y:0,z:7.1,yaw:2,hidden:null},companion=createEmyCompanion(world.emy);
@@ -39,9 +39,20 @@ const assert=require('node:assert/strict');
   assert.deepEqual(signals,['jump','touchdown','landed'],'Each cue occurs once in order');
   assert.equal(slowWorld.emy.y,0);
  }
+ // Petting requires physical proximity, just as the real interaction does.
+ const beforePet={...player};Object.assign(player,{x:world.emy.x+.5,y:world.emy.y,z:world.emy.z});
  assert(petEmy(world.emy));
  updateEmyCompanion(companion,1/60,{world,player});assert.equal(world.emy.phase,'purr');
  world.emy.reaction=0;
+ assert(commandEmyStay(companion),'Emy can receive a stay command');
+ assert(petEmy(world.emy),'A stationary Emy can be petted');
+ updateEmyCompanion(companion,1/60,{world,player});
+ assert.equal(companion.stage,'stay','Petting never cancels an explicit stay command');
+ assert.equal(world.emy.phase,'purr','Stay must not overwrite the petting pose');
+ assert(world.emy.reaction>3,'The pet reaction lasts instead of being discarded');
+ assert(petEmy(world.emy));Object.assign(player,beforePet);
+ updateEmyCompanion(companion,1/60,{world,player});assert.equal(world.emy.reaction,0,'Petting cancels when Kitty moves out of reach');
+ assert(releaseEmyStay(companion));
  // Emy preserves a comfortable resting ring: circling close to her must not
  // turn her into a compass needle or make her shuffle after Kitty.
  const personalWorld=createHouse();

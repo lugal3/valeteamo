@@ -1,0 +1,75 @@
+name: Warentina - validacion final ampliada
+on:
+  push:
+    branches: [warentina]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/warentina-final-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: warentina-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scenarios:
+    if: github.ref == 'refs/heads/warentina'
+    name: ${{ matrix.scenario }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - scenario: furniture
+            script: tests/house-furniture-browser.cjs
+            browsers: chromium
+          - scenario: checkpoints
+            script: tests/house-checkpoint-browser.cjs
+            browsers: chromium
+          - scenario: gamepad
+            script: tests/house-gamepad-browser.cjs
+            browsers: chromium
+          - scenario: touch-multitouch
+            script: tests/house-touch-hud-browser.cjs
+            browsers: chromium webkit
+          - scenario: rc-finale
+            script: tests/rc-browser.cjs
+            browsers: chromium
+          - scenario: performance
+            script: ""
+            browsers: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install browser
+        if: matrix.browsers != ''
+        run: npx playwright install ${{ matrix.browsers }} --with-deps
+      - name: Run browser scenario
+        if: matrix.script != ''
+        env:
+          RC_QA_DIR: artifacts/final/rc
+          CHECKPOINT_QA_DIR: artifacts/final/checkpoints
+        run: node ${{ matrix.script }}
+      - name: Performance and route checks
+        if: matrix.scenario == 'performance'
+        run: |
+          npm run test:perf
+          node tests/house-space-audit.cjs
+      - name: Capture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: warentina-final-${{ matrix.scenario }}
+          path: |
+            artifacts/
+            docs/capturas/rc-finale/
+          if-no-files-found: ignore

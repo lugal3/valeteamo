@@ -1,0 +1,47 @@
+name: Warentina - revalidacion focalizada
+on:
+  push:
+    branches: [warentina]
+    paths:
+      - '.github/workflows/warentina-targeted-qa.yml'
+      - 'src/lab/phone-*.js'
+      - 'src/lab/story-events.js'
+      - 'src/lab/field-manual.js'
+      - 'tests/phone-chat-browser.cjs'
+      - 'src/lab/house.js'
+      - 'src/lab/house.css'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: warentina-targeted-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  retry:
+    if: github.ref == 'refs/heads/warentina'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    name: ${{ matrix.scenario }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: phone-chat
+            script: tests/phone-chat-browser.cjs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - name: Run independent browser scenario
+        run: node ${{ matrix.script }}
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-${{ matrix.scenario }}
+          path: artifacts/targeted/
+          if-no-files-found: ignore

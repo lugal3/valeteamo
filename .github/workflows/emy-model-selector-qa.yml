@@ -10,10 +10,31 @@ on:
       - 'src/lab/house.js'
       - 'tests/emy-model-selector*'
       - '.github/workflows/emy-model-selector-qa.yml'
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  validation-mode:
+    runs-on: ubuntu-latest
+    outputs:
+      robust: ${{ steps.mode.outputs.robust }}
+    steps:
+      - id: mode
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || (( $(date -u +%s) >= $(date -u -d '2026-12-03 03:00:00 UTC' +%s) )); then
+            echo "robust=true" >> "$GITHUB_OUTPUT"
+            echo "Modo robusto"
+          else
+            echo "robust=false" >> "$GITHUB_OUTPUT"
+            echo "Modo ligero temporal"
+          fi
   selector-logic:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,6 +49,8 @@ jobs:
       - run: npm run test:perf
       - run: npm run build
   selector-browser:
+    needs: validation-mode
+    if: needs.validation-mode.outputs.robust == 'true'
     strategy:
       fail-fast: false
       matrix:

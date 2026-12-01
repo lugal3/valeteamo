@@ -47,17 +47,17 @@ export function phoneJournal(notes=[],objective=''){
 }
 export function earlierMessages(date=deviceTime()){
  return [
-  {from:'Mi Luis ❤️',text:'Vi las marcas de ruedas cerca de la casa. La puerta principal está cerrada; te estaré avisando si vuelve ese hombre.',time:formatPhoneTime(new Date(date.getTime()-4*3600000))},
+  {from:'Amigos :)',text:'Vi las marcas de ruedas cerca de la casa. La puerta principal está cerrada; te estaré avisando si vuelve ese hombre.',time:formatPhoneTime(new Date(date.getTime()-4*3600000))},
   {from:'Tú',text:'Encontré la ventana entreabierta. Voy a buscar a Louis, quédate pendiente ❤️.',time:formatPhoneTime(new Date(date.getTime()-4*3600000+120000))}
  ];
 }
 
-export function phoneChat(messages,typing,timeFor,history){
+export function phoneChat(messages,typing,timeFor,history,hintPending=false){
  const bubble=(message,time)=>{
   const outgoing=message.from==='Tú';
   return `<p class="${outgoing?'outgoing':'incoming'}">${escape(message.text)} <span class="phone-message-meta"><time>${time}</time>${outgoing?'<span aria-label="Entregado"> ✓✓</span>':''}</span></p>`;
  };
- return `<div class="phone-chat"><span class="phone-chat-date">Hace varias horas</span>${history.map(message=>bubble(message,message.time)).join('')}${messages.length?'<span class="phone-chat-date">Ahora</span>':''}${messages.map(message=>bubble(message,timeFor(message))).join('')}${typing?'<p class="phone-typing">Escribiendo…</p>':''}</div><div class="phone-composer" aria-hidden="true"><span>☺</span><span>Mensaje</span><span>📎</span><b>🎙</b></div>`;
+ return `<div class="phone-chat"><span class="phone-chat-date">Hace varias horas</span>${history.map(message=>bubble(message,message.time)).join('')}${messages.length?'<span class="phone-chat-date">Ahora</span>':''}${messages.map(message=>bubble(message,timeFor(message))).join('')}${typing?'<p class="phone-typing">Escribiendo…</p>':''}</div><div class="phone-composer"><button type="button" data-phone-hint aria-label="Pedir pista" aria-disabled="${hintPending}"><span>☺</span><span>${hintPending?'Esperando respuesta…':'Pedir pista'}</span><b aria-hidden="true">➤</b></button></div>`;
 }
 export function phoneNotice(message,time){
  return `<span class="phone-notice-icon">${phoneIcon('messages')}</span><span class="phone-notice-copy"><span class="phone-notice-app">WhatsApp <time>${time}</time></span><strong>${escape(message.from)}</strong><span>${escape(message.text)}</span></span>`;

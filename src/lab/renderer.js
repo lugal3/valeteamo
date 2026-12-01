@@ -22,6 +22,7 @@ import {BATH_MIRROR,mirrorVisible,kittyMirrorPieces,reflectedBathroom,reflectMes
 import {ART_SIZE,ART_COLUMNS,ART_ROWS,POSTER_IMAGES,artTile,createArtworkCanvas} from './artwork.js';
 import {climbingHandPieces} from './first-person.js';
 import {samplePianoPose} from './piano-recital.js';
+import {propGrip} from './prop-grip.js';
 import {drawViewModel} from './viewmodel.js';
 import {pursuerPieces,posePursuer} from './pursuer-model.js';
 import {pursuerShadowPieces,shadowRelevant,shadowNeedsUpdate} from './pursuer-shadow.js';
@@ -96,7 +97,7 @@ export function geometry(boxes){
  for(const box of boxes){
   const baseColor=box.color||colors[box.mat]||colors.cream;
   const color=box.ao?[baseColor[0]*box.ao,baseColor[1]*box.ao,baseColor[2]*box.ao]:baseColor;
-  const style=box.weatherPane?112:(box.atmosphere==='steam'?11:materialStyle(box))+(box.chibi?(box.emissive?96:64):(box.atmosphere?16:box.holidayBulb?48:box.glow?32:0)),first=vertices.length;
+  const style=box.liquidStyle|| (box.weatherPane?112:(box.atmosphere==='steam'?11:materialStyle(box))+(box.chibi?(box.emissive?96:64):(box.atmosphere?16:box.holidayBulb?48:box.glow?32:0))),first=vertices.length;
   const range={start:first,end:first,indexStart:indices.length,indexEnd:indices.length};ranges.push(range);
   const projectReference=()=>{
    if(!box.photoMapped)return;
@@ -154,6 +155,21 @@ export function geometry(boxes){
    for(let i=first;i<vertices.length;i+=16){const dx=vertices[i]-box.x,dy=vertices[i+1]-box.y,x=dx*cr-dy*sr,y=dx*sr+dy*cr,z=vertices[i+2]-box.z,pz=y*sp+z*cp;vertices[i]=box.x+x*c-pz*s;vertices[i+1]=box.y+y*cp-z*sp;vertices[i+2]=box.z+x*s+pz*c;for(const offset of [6,13]){const ax=vertices[i+offset],ay=vertices[i+offset+1],nx=ax*cr-ay*sr,ny=ax*sr+ay*cr,nz=vertices[i+offset+2],rz=ny*sp+nz*cp;vertices[i+offset]=nx*c-rz*s;vertices[i+offset+1]=ny*cp-nz*sp;vertices[i+offset+2]=nx*s+rz*c;}}
    projectReference();
   };
+  if(box.shape==='liquid-clipped'){
+   const count=box.meshCapacity;
+   for(let i=0;i<count;i++){vertices.push(box.x,box.y,box.z,...color,0,1,0,.5,.5,0,style,1,0,0);indices.push(offset+i);}
+   offset+=count;rotateMesh();continue;
+  }
+  if(box.shape==='prop-contact'){
+   const sides=16;
+   vertices.push(box.x,box.y,box.z,...color,0,1,0,.5,.5,0,style,1,0,0);
+   for(let i=0;i<=sides;i++){
+    const a=i*Math.PI*2/sides,c=Math.cos(a),s=Math.sin(a);
+    vertices.push(box.x+c*box.w/2,box.y,box.z+s*box.d/2,...color,0,1,0,.5+c*.5,.5+s*.5,0,style,1,0,0);
+   }
+   for(let i=0;i<sides;i++)indices.push(offset,offset+i+2,offset+i+1);
+   offset+=sides+2;rotateMesh();continue;
+  }
   if(box.shape==='lois-tee-torso'){
    // Single tapered T-shirt shell: broader at the shoulders, softened
    // chest and narrower waist. Prevents the conspicuous rectangular
@@ -417,7 +433,7 @@ export class HouseRenderer {
   this.locations={};
   for(const [quality,p] of Object.entries(this.programs)){
    const atrib={},uniform={};for(const key of ['aPos','aCol','aNormal','aUV','aArt','aStyle','aTangent'])atrib[key]=gl.getAttribLocation(p,key);
-   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
+   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uFridgeLight','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
    uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');
    uniform.uLamps=gl.getUniformLocation(p,'uLamps[0]');
    this.locations[quality]={atrib,uniform};
@@ -454,10 +470,12 @@ export class HouseRenderer {
   this.dynamicEyeScale=new Float32Array(this.dynamicBoxes.length);this.dynamicEyeScale.fill(-1);
   gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamicVbo);gl.bufferData(gl.ARRAY_BUFFER,this.dynamicVertices,gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.dynamicIbo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,dynamic.indices,gl.STATIC_DRAW);
-  this.vertexCount=(vertices.length+dynamic.vertices.length)/16;this.triangleCount=(indices.length+dynamic.indices.length)/3;
+  this.baseVertexCount=(vertices.length+dynamic.vertices.length)/16;this.baseTriangleCount=(indices.length+dynamic.indices.length)/3;
+  this.vertexCount=this.baseVertexCount;this.triangleCount=this.baseTriangleCount;
   this.occluders=boxes.filter(b=>b.solid||b.doorLeaf);this.lightPose='';
   this.holidayPower=boxes.find(b=>b.holidayPower)?.holidayPower;
   this.fixtures=boxes.flatMap(box=>box.fixture?[box.fixture]:[]);
+   this.fridgeLamp=boxes.find(box=>box.id==='fridge-interior-lamp');
   this.dirtyLampShadows=new Set(this.fixtures);
   this.dynamicCasters=this.dynamicBoxes.map(castsShadow);
   const staticShadowIndices=filteredIndices(mesh,staticBoxes.map(castsShadow));
@@ -473,61 +491,138 @@ export class HouseRenderer {
  // A dedicated tiny dynamic batch avoids exceeding UNSIGNED_SHORT indices in
  // the already dense Emy/Lois buffer (WebGL1 on mobile has no guaranteed uint extension).
  setNoiseProps(props=[]){
-  this.noiseProps=props;
-  this.focusTarget=null;this.noiseCount=0;
-  if(!props.length)return;
+  this.focusTarget=null;
+  // Story visibility rebuilds reuse the same environmental objects. Their
+  // templates and GPU buffers remain valid until a new world is installed.
+  if(this.noiseProps===props&&this.noiseCount&&this.noiseRenderParts.length===props.length+(props.renderExtras?.length||0)+props.reduce((n,p)=>n+(p.shards?.length||0)+(p.parts?.length||0),0)){
+   this.vertexCount=this.baseVertexCount+this.noiseVertexCount;
+   this.triangleCount=this.baseTriangleCount+this.noiseCount/3;
+   return;
+  }
+  this.noiseProps=props;this.noisePropById=new Map(props.map(p=>[p.id,p]));
+  this.noiseCount=0;this.noiseVertexCount=0;
+  if(!props.length){this.noiseRenderParts=[];this.noiseLiquidIndices=[];this.noiseContactIndices=[];this.vertexCount=this.baseVertexCount??0;this.triangleCount=this.baseTriangleCount??0;return;}
   const gl=this.gl;
   this.noiseVbo??=gl.createBuffer();
   this.noiseIbo??=gl.createBuffer();
-  const mesh=geometry(props.map(prop=>({...prop.box,yaw:0,pitch:0,roll:0})));
+  this.noiseRenderParts=[...props,...props.flatMap(prop=>[...(prop.shards||[]),...(prop.parts||[])]),...(props.renderExtras||[])];
+  const mesh=geometry(this.noiseRenderParts.map(({box})=>{
+   // Existing lathe and cylinder primitives use Z as their longitudinal
+   // axis. Bake a vertical template once; physics keeps true world dimensions.
+   if(box.shape==='upright-torus')return {...box,shape:'torus',yaw:0,pitch:Math.PI/2,roll:0};
+   if(box.shape==='upright-lathe'||box.shape==='upright-cylinder')return {...box,shape:box.shape==='upright-lathe'?'lathe':'cylinder',h:box.d,d:box.h,yaw:0,pitch:-Math.PI/2,roll:0};
+   return {...box,yaw:0,pitch:0,roll:0};
+  }));
+  this.noiseOpaqueRuns=[];this.noiseLiquidIndices=[];this.noiseContactIndices=[];
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const range=mesh.ranges[i],box=this.noiseRenderParts[i].box;
+   if(box.liquidStyle===116){this.noiseContactIndices.push(i);continue;}
+   if(box.liquidStyle){this.noiseLiquidIndices.push(i);continue;}
+   const last=this.noiseOpaqueRuns[this.noiseOpaqueRuns.length-1];
+   if(last&&last.end===range.indexStart)last.end=range.indexEnd;
+   else this.noiseOpaqueRuns.push({start:range.indexStart,end:range.indexEnd});
+  }
   if(mesh.vertices.length/16>65530)throw Error('Demasiados objetos ruidosos para WebGL1');
   this.noiseTemplate=mesh.vertices;
   this.noiseVertices=new Float32Array(mesh.vertices);
   this.noiseRanges=mesh.ranges;
-  this.noiseOrigins=props.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
-  this.noiseSignatures=props.map(()=>null);
+  this.noiseOrigins=this.noiseRenderParts.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
+  this.noiseSignatures=new Float64Array(this.noiseRenderParts.length*13);this.noiseSignatures.fill(NaN);
+  this.noiseSignatureScratch=new Float64Array(13);
+  this.noiseLiquidDistances=new Float64Array(this.noiseRenderParts.length);
+  this.noiseUploadViews=mesh.ranges.map(({start,end})=>this.noiseVertices.subarray(start,end));
   this.noiseCount=mesh.indices.length;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   gl.bufferData(gl.ARRAY_BUFFER,this.noiseVertices,gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.noiseIbo);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
-  this.vertexCount+=mesh.vertices.length/16;
-  this.triangleCount+=mesh.indices.length/3;
+  this.noiseVertexCount=mesh.vertices.length/16;
+  this.vertexCount=(this.baseVertexCount??0)+this.noiseVertexCount;
+  this.triangleCount=(this.baseTriangleCount??0)+mesh.indices.length/3;
  }
  drawNoiseProps(){
   if(!this.noiseCount)return;
   const gl=this.gl;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
-  for(let i=0;i<this.noiseProps.length;i++){
-   const prop=this.noiseProps[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held)].join(',');
-   if(signature===this.noiseSignatures[i])continue;
-   this.noiseSignatures[i]=signature;
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const prop=this.noiseRenderParts[i],box=prop.box;
+   const v=this.noiseSignatureScratch,base=i*13,cache=this.noiseSignatures;
+   v[0]=box.x;v[1]=box.y;v[2]=box.z;v[3]=box.roll||0;v[4]=box.pitch||0;v[5]=box.yaw||0;
+   v[6]=prop.held?1:0;v[7]=prop.broken?1:0;v[8]=prop.carryHidden?1:0;
+   v[9]=box.scaleX??1;v[10]=box.scaleY??1;v[11]=box.scaleZ??1;v[12]=box.meshRevision||0;
+   // Hidden parts have no draw range submitted. Keep the last uploaded
+   // signature so a returning part is updated before it is drawn.
+   if(prop.broken||prop.carryHidden||prop.concealed||box.y<=-50)continue;
+   let changed=false;
+   for(let j=0;j<13;j++)if(cache[base+j]!==v[j]){changed=true;break;}
+   if(!changed)continue;
+   cache.set(v,base);
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
    const roll=box.roll||0,pitch=box.pitch||0,yaw=box.yaw||0;
    const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
-   const rotate=(x,y,z)=>{
+   const rotate=(x,y,z,out,k)=>{
     const rx=x*cr-y*sr,ry=x*sr+y*cr;
-    const px=rx,py=ry*cp-z*sp,pz=ry*sp+z*cp;
-    return [px*cy-pz*sy,py,px*sy+pz*cy];
+    const py=ry*cp-z*sp,pz=ry*sp+z*cp;
+    out[k]=rx*cy-pz*sy;out[k+1]=py;out[k+2]=rx*sy+pz*cy;
    };
+   if(box.shape==='liquid-clipped'){
+    const mesh=box.liquidVertices||[];
+    for(let k=start,j=0;k<end;k+=16,j+=6){
+     this.noiseVertices[k]=box.x+(mesh[j]||0);
+     this.noiseVertices[k+1]=box.y+(mesh[j+1]||0);
+     this.noiseVertices[k+2]=box.z+(mesh[j+2]||0);
+     this.noiseVertices[k+6]=mesh[j+3]||0;
+     this.noiseVertices[k+7]=mesh[j+4]??1;
+     this.noiseVertices[k+8]=mesh[j+5]||0;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);continue;
+   }
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
-    const pos=rotate(dx,dy,dz);
-    this.noiseVertices[k]=box.x+pos[0];
-    this.noiseVertices[k+1]=box.y+pos[1];
-    this.noiseVertices[k+2]=box.z+pos[2];
+    rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1),this.noiseVertices,k);
+    this.noiseVertices[k]+=box.x;this.noiseVertices[k+1]+=box.y;this.noiseVertices[k+2]+=box.z;
     // Only the equipped object gets an unlit view-model fill. Keep tile UVs intact.
-    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held?96:0);
-    for(const offset of [6,13]){
-     const norm=rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2]);
-     for(let j=0;j<3;j++)this.noiseVertices[k+offset+j]=norm[j];
-    }
+    this.noiseVertices[k+12]=this.noiseTemplate[k+12]+(prop.held&&!box.liquidStyle&&!box.noHeldFill?96:0);
+    for(let offset=6;offset<=13;offset+=7)rotate(this.noiseTemplate[k+offset],this.noiseTemplate[k+offset+1],this.noiseTemplate[k+offset+2],this.noiseVertices,k+offset);
    }
-   gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));
+   gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);
   }
   this.bind(this.noiseVbo,this.noiseIbo);
-  gl.drawElements(gl.TRIANGLES,this.noiseCount,gl.UNSIGNED_SHORT,0);
+  // Coalesce adjacent visible ranges; hidden pooled fragments and props
+  // must not submit triangles merely because they share the same buffer.
+  let start=-1,end=-1;
+  const flush=()=>{if(start>=0&&end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);start=end=-1;};
+  for(let i=0;i<this.noiseRenderParts.length;i++){
+   const p=this.noiseRenderParts[i],b=p.box,r=this.noiseRanges[i];
+   if(b.liquidStyle||p.broken||p.carryHidden||p.concealed||b.y<=-50){flush();continue;}
+   if(r.indexEnd<=r.indexStart)continue;
+   if(end!==r.indexStart){flush();start=r.indexStart;}
+   end=r.indexEnd;
+  }
+  flush();
+ }
+ drawNoiseLiquids(camera){
+  if(!this.noiseCount||!this.noiseLiquidIndices?.length)return;
+  const gl=this.gl;
+  const indices=this.noiseVisibleLiquids??=[];indices.length=0;
+  const distances=this.noiseLiquidDistances;
+  for(const i of this.noiseLiquidIndices){
+   const p=this.noiseRenderParts[i],box=p.box;
+   if(p.broken||p.carryHidden||p.concealed||box.y<=-50)continue;
+   const group=box.liquidGroup?this.noisePropById.get(box.liquidGroup)?.box||box:box;
+   distances[i]=(group.x-camera.x)**2+(group.y-camera.y)**2+(group.z-camera.z)**2;
+   indices.push(i);
+  }
+  const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
+  indices.sort((a,b)=>{
+   const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
+   return distances[b]-distances[a]||order(pa)-order(pb)||a-b;
+  });
+  if(!indices.length)return;
+  this.bind(this.noiseVbo,this.noiseIbo);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  for(const i of indices){const {indexStart,indexEnd}=this.noiseRanges[i];gl.drawElements(gl.TRIANGLES,indexEnd-indexStart,gl.UNSIGNED_SHORT,indexStart*2);}
+  gl.depthMask(true);gl.disable(gl.BLEND);
  }
  updateVisibility(){
   // Pickups and the hatch lock already have vertex data. Remove only their
@@ -788,7 +883,16 @@ export class HouseRenderer {
   for(const [name,size,start] of layout){const at=this.atrib[name];if(at<0)continue;gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,stride,start*4);}
  }
  drawFirstPerson(camera,right,up,forward,time,flash,motion={}){
-  drawViewModel(this,motion.equipment||'flashlight',{camera,right,up,forward,time,flash,motion});
+  const kind=motion.equipment||'flashlight',state={camera,right,up,forward,time,flash,motion};
+  drawViewModel(this,kind,state);
+  if(motion.carryingProp&&kind==='empty'&&!motion.heldProp?.carryHidden){
+   const b=motion.heldProp?.box;
+   drawViewModel(this,'prop-paw',{...state,keepDepth:true});
+   if(b&&propGrip(motion.heldProp).wide)drawViewModel(this,'prop-paw-left',{...state,keepDepth:true});
+   else if(motion.freeSwitchPaw)drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
+  }
+  else if(motion.petAction>0&&motion.petTarget)drawViewModel(this,'switch-free-paw',{...state,keepDepth:kind!=='empty'});
+   else if(motion.freeSwitchPaw&&kind!=='switch-paw'&&kind!=='empty')drawViewModel(this,'switch-free-paw',{...state,keepDepth:true});
  }
  drawClimbingHands(hands,basis=null){
   const gl=this.gl;gl.uniform1f(this.uniform.uFlash,0);
@@ -949,7 +1053,7 @@ export class HouseRenderer {
   const draw=width=>{
    let dynamic=null;
    for(const p of parts){
-    if(p.box.hiddenGeometry||p.box.source?.taken)continue;
+    if(p.box.hiddenGeometry||p.box.source?.taken||p.dynamic==='noise'&&(target.held||target.spent||target.broken||target.concealed||target.carryHidden||p.box.y<=-50))continue;
     if(dynamic!==p.dynamic){dynamic=p.dynamic;this.bind(dynamic==='noise'?this.noiseVbo:dynamic?this.dynamicVbo:this.vbo,dynamic==='noise'?this.noiseIbo:dynamic?this.dynamicIbo:this.ibo);}
     gl.uniform4f(this.uniform.uFocusShell,p.box.x,p.box.y,p.box.z,width);
     gl.drawElements(gl.TRIANGLES,p.indexEnd-p.indexStart,gl.UNSIGNED_SHORT,p.indexStart*2);
@@ -1059,7 +1163,7 @@ export class HouseRenderer {
   this.lastProjection=projection;
   gl.uniform2f(this.uniform.uProjection,projection*this.canvas.height/this.canvas.width,projection);
   gl.uniform1f(this.uniform.uNear,motion.grasp ? .032 : .07);gl.uniform1f(this.uniform.uFar,45);
-  gl.uniform1f(this.uniform.uFlash,beamPower);gl.uniform1f(this.uniform.uTime,time);gl.uniform1f(this.uniform.uHolidayMotion,motion.reduced?0:1);gl.uniform1f(this.uniform.uHolidayPower,this.holidayPower&&!this.holidayPower.on||this.holidayPower&&!this.holidayPower.supply?.on?0:1);
+  gl.uniform1f(this.uniform.uFlash,beamPower);gl.uniform1f(this.uniform.uTime,time);gl.uniform1f(this.uniform.uHolidayMotion,motion.reduced?0:1);gl.uniform1f(this.uniform.uFridgeLight,this.fridgeLamp?.power?.on?1:0);gl.uniform1f(this.uniform.uHolidayPower,this.holidayPower&&!this.holidayPower.on||this.holidayPower&&!this.holidayPower.supply?.on?0:1);
   gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   gl.uniform1f(this.uniform.uRain,motion.weather?.rain??0);gl.uniform1f(this.uniform.uDawn,motion.weather?.dawn??0);gl.uniform1f(this.uniform.uAltarPulse,motion.altarPulse??0);
   gl.uniform3fv(this.uniform.uPursuerKey,motion.pursuerKey||[0,0,0]);
@@ -1075,6 +1179,13 @@ export class HouseRenderer {
   this.staticDrawCalls=runs.length;this.staticSubmitted=0;
   for(const [start,end] of runs){this.staticSubmitted+=end-start;gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);}
   this.drawNoiseProps();
+  if(this.noiseCount&&this.noiseContactIndices?.length){
+   this.bind(this.noiseVbo,this.noiseIbo);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+   let start=-1,end=-1;
+   const flush=()=>{if(start>=0&&end>start)gl.drawElements(gl.TRIANGLES,end-start,gl.UNSIGNED_SHORT,start*2);start=end=-1;};
+   for(const i of this.noiseContactIndices){const p=this.noiseRenderParts[i],r=this.noiseRanges[i];if(p.box.y<=-50||p.broken||p.carryHidden||p.concealed){flush();continue;}if(end!==r.indexStart){flush();start=r.indexStart;}end=r.indexEnd;}flush();
+   gl.depthMask(true);gl.disable(gl.BLEND);
+  }
   if(motion.pursuer?.active){
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.pursuerLight);
    this.drawPursuer(motion.pursuer,false,motion.reduced);
@@ -1082,6 +1193,7 @@ export class HouseRenderer {
    if(motion.pursuerLight!==undefined)gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   }
   if(!motion.thirdPerson)this.drawMirror(camera,motion);else this.drawActor(motion.thirdPerson,motion);
+  this.drawNoiseLiquids(camera);
   const processingWorld=this.postprocessing.active;
   if(this.postprocessing.active){this.postprocessing.renderContactShadows(this,camera,basis,projection,motion.grasp?.032:.07);this.restorePostprocessingState();}
   if(this.postprocessing.active){this.postprocessing.renderVolumetrics(this,camera,basis,projection,motion.grasp?.032:.07,beamPower,this.postprocessing.visualTime??time);this.restorePostprocessingState();}

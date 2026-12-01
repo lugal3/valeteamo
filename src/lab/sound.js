@@ -19,7 +19,7 @@ const captureLevels={'capture-bite':.60,'capture-swallow':.40,'capture-snare':.3
  'capture-tear':.38,'capture-breath':.26,'capture-grab':.32,'capture-pulse':.15};
 const effectChannel=kind=>{
  if(/^(door|closet|latch|unlock|trying|knock|keys|hatch)/.test(kind))return 'doors';
- if(['wood','stair','tile','grass','dirt','stone','footstep'].includes(kind))return 'steps';
+ if(['wood','stair','tile','carpet','grass','dirt','stone','footstep'].includes(kind))return 'steps';
  if(kind==='floor-groan'||kind==='house-creak')return 'creaks';
  return ['notification','alert','danger-alert'].includes(kind)?'alerts':'objects';
 };
@@ -185,6 +185,30 @@ export class HouseSound {
   voice.gain.gain.setTargetAtTime(Math.min(.16,Math.max(0,level)),ctx.currentTime,.12);
   voice.source.playbackRate.setTargetAtTime(Math.max(.65,Math.min(1.5,rate)),ctx.currentTime,.09);
  }
+ faucet(profile=0){
+  const level=typeof profile==='number'?profile:profile.level,impact=typeof profile==='number'?'basin':profile.impact;
+  const fill=typeof profile==='number'?0:Math.max(0,Math.min(1,profile.fill||0)),stereo=typeof profile==='number'?0:Math.max(-.85,Math.min(.85,profile.pan||0));
+  const ctx=this.context;
+  const enabled=ctx?.state==='running'&&!this.paused&&!this.settings.muted&&level>.002&&this.atmosphere?.noise;
+  if(!enabled){
+   const voice=this.faucetVoice;if(!voice)return;
+   this.faucetVoice=null;
+   if(ctx){voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.035);try{voice.source.stop(ctx.currentTime+(this.paused?0:.18));}catch{}}
+   else{try{voice.source.stop();}catch{}}
+   return;
+  }
+  if(!this.faucetVoice){
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
+   source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.channels.objects);
+   source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
+   source.start();this.faucetVoice={source,filter,gain,pan};
+  }
+  this.faucetVoice.pan.pan.setTargetAtTime(stereo,ctx.currentTime,.10);
+  this.faucetVoice.filter.frequency.setTargetAtTime(impact==='glass'?2600+fill*2100:2050,ctx.currentTime,.10);
+  this.faucetVoice.filter.Q.setTargetAtTime(impact==='glass'?.65+fill*.55:.48,ctx.currentTime,.10);
+  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*(impact==='glass'?.085-fill*.022:.11)),ctx.currentTime,.065);
+ }
  stopPolishLoops(){for(const slot of this.polishLoops?.keys()||[])this.sampleLoop(slot,null);}
  preparePiano(){
   if(!this.context||this.pianoLoading)return;
@@ -307,7 +331,8 @@ export class HouseSound {
   const distance=origin?Math.hypot(origin.x-listener.x,origin.y-listener.y,origin.z-listener.z):0;
   const atten=origin?1/(1+.15*distance*distance):1;
   const floorMask=origin&&Math.abs(origin.y-listener.y)>1.85?.55:1;
-  const gain=.20*atten*floorMask*(occluded?.38:1)*Math.max(0,Math.min(1.5,level));
+  const safeLevel=Number.isFinite(level)?Math.max(0,Math.min(1.5,level)):0;
+  const gain=.20*atten*floorMask*(occluded?.38:1)*safeLevel;
   if(gain<.0007)return;
   const yaw=listener.yaw||0,dx=origin?origin.x-listener.x:0,dz=origin?origin.z-listener.z:0;
   const stereo=Math.max(-.85,Math.min(.85,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,distance)));
@@ -343,27 +368,89 @@ export class HouseSound {
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
+  if(/^(fridge|drawer|safe)-(open|close)$/.test(kind)){
+   const [type,direction]=kind.split('-'),closing=direction==='close',at=ctx.currentTime;
+   const profiles={fridge:[95,420,.32],drawer:[145,310,.24],safe:[180,980,.34]};
+   const [low,high,duration]=profiles[type];
+   this.impactVoices??=new Set();
+   for(const [i,hz] of [low,high].entries()){
+    if(this.impactVoices.size>=16)break;
+    const osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+    const start=at+(closing?duration*.65:0)+i*.018,end=start+(i?.065:duration*.30);
+    osc.type=i?'sine':'triangle';osc.frequency.setValueAtTime(hz,start);
+    osc.frequency.exponentialRampToValueAtTime(hz*(closing?.65:.88),end);
+    amp.gain.setValueAtTime(.0001,start);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(i?.23:closing?.85:.48)),start+.008);
+    amp.gain.exponentialRampToValueAtTime(.0001,end);
+    pan.pan.value=stereo;osc.connect(amp);amp.connect(pan);pan.connect(output);
+    this.impactVoices.add(osc);this.sequenceNodes.add(osc);
+    osc.onended=()=>{this.impactVoices.delete(osc);this.sequenceNodes.delete(osc);osc.disconnect();amp.disconnect();pan.disconnect();};
+    osc.start(start);osc.stop(end+.01);
+   }
+   this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
+  if(kind==='curtain-slide'||kind==='window-board'){
+   if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
+   const cloth=kind==='curtain-slide',duration=cloth?.62:.17,at=ctx.currentTime;
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.setValueAtTime(cloth?920:240,at);filter.frequency.exponentialRampToValueAtTime(cloth?420:135,at+duration);filter.Q.value=cloth?.55:2.2;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(cloth?.6:.55)),at+(cloth?.09:.008));amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);
+   this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
+   source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
+  if(kind==='cat-lap'||kind==='water-spill'){
+   if(!this.atmosphere?.noise||this.sequenceNodes.size>=40)return;
+   const spill=kind==='water-spill',soft=spill&&/fabric|carpet|rug|velvet/.test(origin?.surface||''),duration=spill?.20:.075;
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner(),at=ctx.currentTime;
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=spill?(soft?650:1850):1450;filter.Q.value=spill?.55:.85;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain*(spill?(soft?.33:.85):.45)),at+.012);amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   pan.pan.value=stereo;source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);
+   this.sequenceNodes.add(source);source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};
+   source.start(at);source.stop(at+duration+.01);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
-   const timbre=material==='glass'?1.32:material==='metal'?.78:material==='wood'?.55:1;
-   const softness=surface==='soft'?.42:surface==='wood'?.78:1;
+   const softness=surface==='soft'?.32:surface==='wood'?.72:surface==='metal'?1.06:1;
    // PROVISIONAL crash for falling glass/ceramic: sharp attack, low impact
    // and two bright rattles. No samples/downloads or unbounded timers.
    // It must be audible through nearby walls, without becoming global.
-   const impact=Math.min(.8,.60/(1+.06*distance*distance)*
-    (occluded?.68:1)*(floorMask*.75+.25)*Math.max(0,Math.min(1.5,level))*softness);
+   const activeVoices=this.impactVoices?.size||0;
+   const headroom=1/Math.sqrt(1+activeVoices*.35);
+   const impact=Math.min(.42,.48/(1+.09*distance*distance)*
+    (occluded?.48:1)*(floorMask*.75+.25)*safeLevel*softness)*headroom;
+   if(impact<.001)return;
    const now=ctx.currentTime;
-   for(const [i,hz] of [180,1250,1810,2560].entries()){
-    const at=now+(i===0?0:i*.036),osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   const profiles={
+    glass:{tones:[240,2650,3820,5170],tail:.19,spacing:.023},
+    ceramic:{tones:[180,1350,2210,3020],tail:.12,spacing:.028},
+    metal:{tones:[210,980,1870,2940],tail:.24,spacing:.032},
+    wood:{tones:[115,390,720],tail:.075,spacing:.018},
+    plastic:{tones:[155,720,1260],tail:.065,spacing:.021},
+    fruit:{tones:[95,230],tail:.045,spacing:.012},
+    food:{tones:[85,180],tail:.04,spacing:.012},
+    egg:{tones:[110,1600,2300],tail:.045,spacing:.014},
+    carton:{tones:[125,460],tail:.055,spacing:.015},
+    paper:{tones:[160,650],tail:.035,spacing:.012},
+    fabric:{tones:[85,180],tail:.035,spacing:.012}
+   };
+   const breakProfiles={glass:{tones:[310,3050,4810,6350,4030,5520],tail:.22,spacing:.027},ceramic:{tones:[165,970,1830,2830,1550],tail:.13,spacing:.025},egg:{tones:[95,310,1540,2250],tail:.055,spacing:.012}};
+   const contactProfiles={glass:{tones:[320,2750],tail:.085,spacing:.014},ceramic:{tones:[210,1420],tail:.07,spacing:.015},egg:{tones:[115,380],tail:.04,spacing:.012}};
+   const profile=surface==='soft'?{tones:[100,260],tail:.045,spacing:.012}:(origin?.breaking?breakProfiles[material]:contactProfiles[material])||profiles[material]||profiles.ceramic;
+   this.impactVoices??=new Set();
+   for(const [i,hz] of profile.tones.entries()){
+    if(this.impactVoices.size>=16)break;
+    const at=now+i*profile.spacing,osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+    const tail=profile.tail*(i===0?.65:1),pitch=hz*(surface==='wood'?.83:surface==='metal'?1.08:1);
     osc.type=i===0?'triangle':'sine';
-    osc.frequency.setValueAtTime(hz*timbre,at);
-    osc.frequency.exponentialRampToValueAtTime(hz*timbre*(i===0?.61:.56),at+.14);
+    osc.frequency.setValueAtTime(pitch,at);
+    osc.frequency.exponentialRampToValueAtTime(pitch*(i===0?.65:material==='metal'?.98:.88),at+tail);
     amp.gain.setValueAtTime(.0001,at);
-    amp.gain.exponentialRampToValueAtTime(Math.max(.0002,impact*(i===0?.8:1-i*.16)),at+.005);
-    amp.gain.exponentialRampToValueAtTime(.0001,at+(i===0?.16:.21+i*.025));
+    amp.gain.exponentialRampToValueAtTime(Math.max(.0002,impact*(i===0?.65:.42/i)),at+.003);
+    amp.gain.exponentialRampToValueAtTime(.0001,at+tail);
     pan.pan.value=stereo;osc.connect(amp);amp.connect(pan);pan.connect(output);
-    osc.onended=()=>{osc.disconnect();amp.disconnect();pan.disconnect();};
-    osc.start(at);osc.stop(at+.30);
+    this.impactVoices.add(osc);this.sequenceNodes.add(osc);
+    osc.onended=()=>{this.impactVoices.delete(osc);this.sequenceNodes.delete(osc);osc.disconnect();amp.disconnect();pan.disconnect();};
+    osc.start(at);osc.stop(at+tail+.01);
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
@@ -406,9 +493,9 @@ export class HouseSound {
    this.foleyVoices??=new Set();if(this.foleyVoices.size>=12)return;
    const voice=spookyFoley(ctx,output,this.atmosphere.noise,kind,gain*(kind.startsWith('door')?2:kind==='floor-groan'?1.5:1),stereo,v=>this.foleyVoices.delete(v));this.foleyVoices.add(voice);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
-  if(['wood','tile','grass','dirt','stone','door','drawer','window','latch','cloth','land'].includes(kind)){
+  if(['wood','tile','carpet','grass','dirt','stone','door','drawer','window','latch','cloth','land'].includes(kind)){
    const foley={door:'creak',drawer:'wood',land:'wood'}[kind]||kind;
-   playFoley(ctx,output,this.atmosphere.noise,foley,gain*2,(Math.random()-.5)*.18);return;
+   playFoley(ctx,output,this.atmosphere.noise,foley,gain*(kind==='carpet'?1.05:2),origin?stereo:(Math.random()-.5)*.18);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   const now=ctx.currentTime,vol=ctx.createGain(),pan=ctx.createStereoPanner();
   pan.pan.value=stereo;
@@ -490,7 +577,7 @@ export class HouseSound {
   tick();this.phoneMusicTimer=window.setInterval(tick,75);
  }
  stopPhoneMusic(){if(this.phoneMusicTimer!=null){window.clearInterval(this.phoneMusicTimer);this.phoneMusicTimer=null;}for(const node of this.phoneMusicVoices||[])try{node.stop();}catch{}this.phoneMusicVoices?.clear();}
- pause(){this.stopPhoneMusic();this.paused=true;this.carEngine(null);this.rcMotor(0);this.stopPolishLoops();this.recordings?.pause(this.emoteVoice);this.stopMusic();for(const node of this.sequenceNodes||[])try{node.stop();}catch{}for(const voice of this.foleyVoices||[])voice.stop();this.atmosphere?.pause();try{if(this.context?.state==='running')void this.context.suspend().catch(()=>{});}catch{}}
+ pause(){this.stopPhoneMusic();this.paused=true;this.carEngine(null);this.rcMotor(0);this.faucet(0);this.stopPolishLoops();this.recordings?.pause(this.emoteVoice);this.stopMusic();for(const node of this.sequenceNodes||[])try{node.stop();}catch{}for(const voice of this.foleyVoices||[])voice.stop();this.atmosphere?.pause();try{if(this.context?.state==='running')void this.context.suspend().catch(()=>{});}catch{}}
  async resume(){
   const ctx=this.context;if(!ctx)return false;
   this.paused=false;

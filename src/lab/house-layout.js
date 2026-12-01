@@ -1,3 +1,4 @@
+import {alignDecorationGroup} from './prop-settlement.js';
 import {installVentCover,screwdriverModel,VENT_BASE,VENT_X,VENT_FACE} from './study-vent.js';
 import {BATH_MIRROR,MIRROR_SPAWN} from './mirror.js';
 import {BALUSTER_PROFILE,CUP_PROFILE,CANDLE_PROFILE,CLOCK_PROFILE} from './chibi-geometry.js';
@@ -65,6 +66,16 @@ export function buildHouse(spawn='ground'){
     if(!gap.intro){
      add(id+'-cross-'+low,x,floor+sill+height/2,z,vertical?.12:.055,height,vertical?.055:.12,'cream',false);
      const out=coordinate===0?-1:1;
+     // Every boarded exterior window has opaque interior fabric.
+     // Preserve the original four IDs, the entry sash and the vent.
+     const inside=-out*.175;
+     const color=vertical&&coordinate===0
+      ?floor===0?(gap.center<4?[.59,.67,.58]:[.71,.42,.50]):(gap.center<4?[.79,.52,.60]:[.60,.56,.70])
+      :floor===0?[.64,.59,.48]:[.66,.53,.61];
+     const inward=inside+Math.sign(inside)*.065;
+     obj('curtain-'+id+'-'+low,'curtain','Cortina',x+(vertical?inward:0),floor+sill+height/2,z+(vertical?0:inward),{
+      window:{x,y:floor+sill+height/2,z,vertical,width:gap.width,height,inside,color},open:false,amount:0});
+
      for(const [i,level] of [.39,.68].entries()){
       const width=gap.width+.27,py=floor+sill+height*level,bx=x+(vertical?out*.115:0),bz=z+(vertical?0:out*.115);
       const planks=['board-low','board-high'];
@@ -190,14 +201,19 @@ export function buildHouse(spawn='ground'){
  }
  function orient(first,x,z,yaw){if(!yaw)return;const c=Math.cos(yaw),s=Math.sin(yaw);for(const b of boxes.slice(first)){const dx=b.x-x,dz=b.z-z;b.x=x+dx*c-dz*s;b.z=z+dx*s+dz*c;b.yaw=(b.yaw||0)+yaw;}}
  function chair(id,x,y,z,yaw=0){const first=boxes.length;add(id,x,y+.36,z,.60,.13,.58,'velvet',true,{shape:'rounded-box',roundness:.32});add(id+'-back',x,y+.72,z+.25,.60,.65,.08,'pink',true,{shape:'rounded-box',roundness:.35});for(const sx of [-1,1])for(const sz of [-1,1])add(id+'-leg-'+sx+sz,x+sx*.22,y+.17,z+sz*.20,.07,.34,.07,'wood');orient(first,x,z,yaw);}
- function shelf(id,x,y,z,yaw=0){const first=boxes.length;add(id+'-back',x,y+1,z,.70,2,.15,'wood');for(let i=0;i<4;i++){add(id+'-shelf-'+i,x,y+.2+i*.5,z+.18,.72,.08,.50,'wood');for(let j=0;j<4;j++)add(id+'-book-'+i+j,x-.23+j*.15,y+.4+i*.5,z+.18,.1,.30,.26,j%2?'pink':'paper',false);}orient(first,x,z,yaw);}
+ function shelf(id,x,y,z,yaw=0){const first=boxes.length;add(id+'-back',x,y+1,z,.70,2,.15,'wood');for(let i=0;i<4;i++){add(id+'-shelf-'+i,x,y+.2+i*.5,z+.18,.72,.08,.50,'wood');for(let j=0;j<4;j++)add(id+'-book-'+i+j,x-.23+j*.15,y+.39+i*.5,z+.18,.1,.30,.26,j%2?'pink':'paper',false);}orient(first,x,z,yaw);}
  function lamp(id,x,y,z){add(id+'-base',x,y+.035,z,.24,.07,.24,'brass',false,{shape:'round'});add(id+'-stem',x,y+.24,z,.04,.35,.04,'brass',false,{shape:'cylinder'});add(id+'-shade',x,y+.38,z,.28,.20,.28,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:6,pitch:Math.PI});add(id+'-glass',x,y+.30,z,.10,.12,.10,'paper',false,{shape:'round'});add(id+'-cap',x,y+.49,z,.05,.04,.05,'brass',false,{shape:'round'});}
  function plant(id,x,y,z){
   add(id+'-pot',x,y+.22,z,.40,.44,.40,'terracotta');add(id+'-lip',x,y+.44,z,.44,.07,.44,'brass',false);add(id+'-stem',x,y+.70,z,.03,.53,.03,'stem',false);
   for(let n=0;n<7;n++){const angle=n*Math.PI*2/7;add(id+'-leaf-'+n,x+Math.cos(angle)*.18,y+.67+.12*(n%3),z+Math.sin(angle)*.18,.24,.48,.08,'foliage',false,{shape:'leaf',yaw:angle,lean:.16});}
  }
  function frame(id,x,y,z,dir,art,{width=.76,height=.81,label=art===1?'Cuadro del corazón · One Direction':'Cuadro de One Direction',text=art===1?'Un corazón rojo está marcado junto al escenario. Parece una pista.':'Un cartel original inspirado en One Direction: música, viajes y recuerdos.'}={}){
-  const vertical=dir==='west'||dir==='east';add('frame-'+id,x,y,z,vertical?.10:width+.12,height+.12,vertical?width+.12:.10,'wood',false);
+  // These two decorative pictures are intentionally not puzzle pictures.
+   if(['living-tour','reading'].includes(id)){
+    obj('picture-'+id,'picture',label,x,y,z,{art,text,portableFrame:{dir,width,height,x,y,z,secret:id==='living-tour'}});
+    return;
+   }
+   const vertical=dir==='west'||dir==='east';add('frame-'+id,x,y,z,vertical?.10:width+.12,height+.12,vertical?width+.12:.10,'wood',false);
   add('picture-'+id,x+(dir==='east'?.06:dir==='west'?-.06:0),y,z+(dir==='south'?.06:dir==='north'?-.06:0),vertical?.02:width,height,vertical?width:.02,'paper',false,{art,front:dir});
   obj('picture-'+id,'picture',label,x,y,z,{art,text});
  }
@@ -205,14 +221,14 @@ export function buildHouse(spawn='ground'){
  const sofaStart=boxes.length;
  add('sofa',2.15,.35,9.5,2.2,.55,.85,'velvet',true,{shape:'rounded-box',roundness:.35});add('sofa-back',2.15,.76,9.95,2.3,.76,.17,'pink',true,{shape:'rounded-box',roundness:.35});
  for(const x of [.98,3.32])add('sofa-arm-'+x,x,.62,9.5,.18,.35,.94,'velvet',true,{shape:'rounded-box',roundness:.35});
- add('sofa-pillow-l',1.25,.58,9.5,.35,.32,.15,'pink',false,{shape:'rounded-box',roundness:.4,yaw:.25});
- add('sofa-pillow-r',3.05,.58,9.5,.35,.32,.15,'bow',false,{shape:'rounded-box',roundness:.4,yaw:-.25});
+ add('sofa-pillow-l',1.33,.78,9.64,.35,.32,.15,'pink',false,{shape:'rounded-box',roundness:.4,yaw:.25});
+ add('sofa-pillow-r',2.97,.78,9.64,.35,.32,.15,'bow',false,{shape:'rounded-box',roundness:.4,yaw:-.25});
  orient(sofaStart,2.15,9.5,Math.PI/2);
  for(const box of boxes.slice(sofaStart)){box.x-=1.49;box.z-=.30;}
  table('coffee-table',2.10,0,9.2,.83,1.08);add('table-runner',2.10,.918,9.2,.54,.012,.90,'velvet',false);
- add('cup-saucer',2.0,.930,8.9,.14,.016,.14,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
- add('cup-coffee',2.0,.976,8.9,.10,.09,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
- obj('sofa-note','inspect','Sofá',1.09,.67,9.20,{text:'La tela está gastada justo frente a la tele. Alguien pasaba mucho tiempo sentado aquí.'});
+ add('cup-saucer',2.0,.932,8.9,.14,.016,.14,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
+ add('cup-coffee',2.0,.985,8.9,.10,.09,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
+ obj('sofa-note','seat','Sentarse en el sofá',1.09,.78,9.20,{seat:{floor:0,stand:{x:1.38,z:9.20},camera:{x:.73,y:1.29,z:9.20},yaw:Math.PI/2}});
  obj('coffee-cup','inspect','Taza de café',2.0,.99,8.9,{text:'Todavía queda café en el fondo. La taza está fría.'});
  add('living-rug',2.05,.014,9.12,3.55,.025,3.05,'carpet',false,{ao:.88});
  installCabinet(add,obj,{id:'media-cabinet',label:'Cajón de los mandos',x:2.63,z:5.04,w:1.56,h:.61,d:.46,
@@ -233,7 +249,7 @@ export function buildHouse(spawn='ground'){
  add('tv-remote-power',2.34,.965,8.995,.033,.014,.029,'bow',false);
  for(let i=0;i<6;i++)add('tv-remote-key-'+i,2.316+i%2*.048,.967,9.05+Math.floor(i/2)*.036,.025,.013,.022,'torchmetal',false);
  obj('television','television','Control remoto',2.34,.985,9.07,{power:tvPower});
- lamp('table-lantern',2.10,.92,9.5);plant('salon-plant',.38,0,11.55);frame('stain',3.65,1.8,4.84,'south',1);
+ lamp('table-lantern',2.98,.61,5.04);plant('salon-plant',.38,0,11.55);frame('stain',3.65,1.8,4.84,'south',1);
  frame('living-tour',.15,1.8,5.35,'east',12,{width:.65,height:1.16,label:'Starfire y Robin',text:'Starfire y Robin en la portada de un cómic de los Jóvenes Titanes.'});
  // Study with the same existing drawer/key progression.
  const studyStart=boxes.length,deskOffset=1.565;
@@ -244,7 +260,7 @@ export function buildHouse(spawn='ground'){
  const parts=[add('drawer-bottom',2.6,.64,2.61,.70,.035,.44,'wood',true,{dynamic:true}),add('drawer-left',2.25,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-right',2.95,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-back',2.6,.73,2.83,.70,.18,.035,'wood',true,{dynamic:true}),add('drawer-handle',2.6,.73,2.315,.19,.055,.055,'brass',false,{dynamic:true})];
  const drawer=obj('drawer','drawer','Cajón del escritorio',2.6,.73,2.335,{box:front,parts:parts.map(box=>({box,origin:{x:box.x,z:box.z}})),origin:{x:2.6,z:2.365},slideAxis:'z',slideDistance:-.42,open:false,amount:0,state:'closed'});
  const key=obj('key','key','Llave con lazo',2.58,.68,2.58,{dynamic:true,concealed:true,interactable:false});drawer.contents=[{object:key,origin:{x:key.x,z:key.z}}];
- add('study-papers',2.65,.94,2.75,.38,.06,.27,'paper',false);lamp('study-lamp',2.15,.92,2.72);
+ add('study-papers',2.65,.923,2.75,.38,.026,.27,'paper',false);lamp('study-lamp',2.13,.91,2.88);
  for(const box of boxes.slice(studyStart))box.z+=deskOffset;
  for(const item of [drawer,key,drawer.origin,drawer.contents[0].origin,...drawer.parts.map(part=>part.origin)])item.z+=deskOffset;
  const driver=screwdriverModel((id,x,y,z,w,h,d,mat,extra)=>add('working-driver-'+id,0,-100,0,w,h,d,mat,false,{...extra,dynamic:true,offset:[x,y,z]}));
@@ -259,7 +275,7 @@ export function buildHouse(spawn='ground'){
  shelf('study-shelf',.19,0,3.6,-Math.PI/2);plant('study-plant',4.00,0,4.32);
  frame('study',.95,1.8,.15,'south',15,{label:'Letrero del estudio',text:STUDY_SIGN});
  // Kitchen and bathroom are recognizable rooms, not corridor props.
- floorAroundHatch(add,'kitchen-floor',.012,.024,7.65,13.85,.15,4.25,'tile',false,{ao:.91});
+ floorAroundHatch(add,'kitchen-floor',.012,.024,7.60,13.90,.10,4.30,'tile',false,{ao:.97,surface:'kitchen-tile',color:[.69,.70,.64]});
  const quartz={surface:'counter-stone',color:[.55,.53,.51]};
  add('kitchen-counter',8.875,.925,.48,1.69,.075,.73,'stone',true,quartz);
  add('kitchen-counter-east',11.37,.925,.48,2,.075,.73,'stone',true,quartz);
@@ -288,25 +304,30 @@ export function buildHouse(spawn='ground'){
  add('tap-spout',10.05,1.236,.33,.043,.046,.25,'torchmetal',false);
  add('tap-aerator',10.05,1.216,.447,.042,.055,.042,'dark',false,{shape:'round',segments:8});
  add('tap-lever',10.13,1.065,.214,.105,.027,.028,'torchmetal',false);
+ obj('kitchen-tap','tap','Llave de la cocina',10.05,1.15,.447,{on:false,flowOrigin:{x:10.05,y:1.189,z:.447},basinY:.905});
  installKitchenBar(add,obj);
  decorateKitchen(add);
- add('kitchen-mug-a',11.5,1.01,.46,.09,.09,.09,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:9});
- add('kitchen-mug-b',11.7,1.01,.46,.09,.09,.09,'pink',false,{shape:'lathe',profile:CUP_PROFILE,segments:9});
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
  const rug=[add('hatch-rug',8.55,.120,rugZ,1.48,.030,1.81,'carpet',false,{dynamic:true,color:[.62,.17,.30]})];
  for(const offset of [-.74,.74])rug.push(add('hatch-rug-band-'+offset,8.55,.137,rugZ+offset,1.44,.009,.125,'velvet',false,{dynamic:true,color:[.84,.56,.32]}));
  for(let i=0;i<5;i++)rug.push(add('hatch-rug-diamond-'+i,8.15+i*.2,.139,rugZ,.10,.010,.10,'velvet',false,{dynamic:true,yaw:Math.PI/4,color:[.83,.52,.52]}));
  const hatchRug=obj('hatch-rug','rug','Tapete bordado',8.55,.15,rugZ,{amount:0,aside:false,
   parts:rug.map(box=>({box,x:box.x,y:box.y}))});
- add('bath-floor',8.75,.012,5.9,2.25,.024,2.75,'tile',false,{ao:.96,surface:'glaze',color:[.51,.63,.64]});add('toilet-base',9.25,.27,6.55,.45,.54,.65,'cream',true,{shape:'round'});add('toilet-seat',9.25,.56,6.5,.52,.08,.63,'cream',false,{shape:'round'});add('toilet-tank',9.25,.70,7.0,.50,.56,.22,'cream');
+ add('bath-floor',8.75,.012,5.9,2.30,.024,2.80,'tile',false,{ao:.97,surface:'bath-tile',color:[.64,.74,.74],worldUV:true,walkSurface:true});
+ // Thin porcelain wall cladding on the bathroom side only; no new collision.
+ add('bath-wall-tile-east',9.895,.70,5.9,.012,1.40,2.79,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ add('bath-wall-tile-north',8.75,.70,4.505,2.28,1.40,.012,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ add('bath-wall-tile-south',8.75,.70,7.295,2.28,1.40,.012,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
+ for(const [id,x,z,w,d] of [['east',9.89,5.90,.026,2.79],['north',8.75,4.51,2.28,.026],['south',8.75,7.29,2.28,.026]])add('bath-tile-trim-'+id,x,1.405,z,w,.025,d,'ceramica',false,{color:[.57,.68,.67]});add('toilet-base',9.25,.27,6.55,.45,.54,.65,'cream',true,{shape:'round',surface:'porcelain'});add('toilet-seat',9.25,.56,6.5,.52,.08,.63,'cream',false,{shape:'round',surface:'porcelain'});add('toilet-tank',9.25,.70,7.0,.50,.56,.22,'cream',true,{surface:'porcelain'});
  installCabinet(add,obj,{id:'basin-cabinet',label:'Gabinete bajo el lavamanos',x:8.66,z:4.8,w:.89,h:.86,d:.57,color:[.37,.45,.47],
   items:[{id:'bath-battery',kind:'battery',label:'Pila del lavamanos',dx:.235},{id:'bath-note',kind:'note',label:'Papel bajo el lavamanos',dx:-.17,text:'W. mandó quitar el pestillo de la sala de música. Desde entonces la cierra por fuera.'}]});
- add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:16,surface:'glaze',color:[.9,.92,.88]});
+ add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:20,surface:'porcelain',color:[.92,.94,.91]});
  add('bath-drain',8.66,.889,4.81,.071,.012,.071,'torchmetal',false,{shape:'round',segments:7,rings:4});
- add('bath-tap',8.66,1.014,4.57,.056,.30,.056,'brass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:10});
+ add('bath-tap',8.66,1.014,4.57,.056,.056,.30,'brass',false,{shape:'cylinder',pitch:-Math.PI/2,segments:12});
+ add('bath-tap-lever',8.74,1.062,4.57,.115,.026,.032,'brass',false,{shape:'rounded-box',segments:6,rings:3});
  add('bath-tap-spout',8.66,1.14,4.69,.059,.047,.25,'brass',false,{shape:'rounded-box',roundness:.45,segments:8,rings:5});
  const water=add('bath-water',8.66,-100,4.795,.027,.211,.025,'glass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:9,dynamic:true,color:[.46,.66,.79]});
- obj('bath-tap','tap','Llave del lavamanos',8.66,1.15,4.81,{water,on:false});
+ obj('bath-tap','tap','Llave del lavamanos',8.66,1.15,4.815,{water,on:false,flowOrigin:{x:8.66,y:1.1165,z:4.815},basinY:.905});
  boxes.push({...BATH_MIRROR});
  for(const z of [4.77,6.33])add('mirror-frame-'+z,9.83,1.48,z,.07,1.96,.07,'brass',false);
  for(const y of [.52,2.44])add('mirror-frame-'+y,9.83,y,5.55,.07,.07,1.63,'brass',false);
@@ -331,17 +352,18 @@ export function buildHouse(spawn='ground'){
  add('bed-bow-right',bedX+.09,HEIGHT+1.35,.31,.12,.13,.06,'pink',false,{shape:'round',roll:.2});
  add('pillow-1',bedX,HEIGHT+.87,.61,.73,.14,.44,'paper',false,{shape:'rounded-box',roundness:.4});
  const bedsideX=2.70,bedsideZ=.385;
- add('bedside',bedsideX,HEIGHT+.36,bedsideZ,.55,.72,.55,'wood');lamp('night-light',bedsideX,HEIGHT+.74,bedsideZ-.05);
+ add('bedside',bedsideX,HEIGHT+.36,bedsideZ,.55,.72,.55,'wood');lamp('night-light',bedsideX+.07,HEIGHT+.72,bedsideZ-.12);
  add('candle-holder',bedsideX-.16,HEIGHT+.73,bedsideZ,.10,.025,.10,'brass',false,{shape:'round'});
  add('candle-stick',bedsideX-.16,HEIGHT+.80,bedsideZ,.035,.12,.035,'cream',false,{shape:'lathe',profile:CANDLE_PROFILE,segments:8});
  add('candle-flame',bedsideX-.16,HEIGHT+.88,bedsideZ,.025,.04,.025,'torchglass',false,{shape:'round',glow:true});
- add('plush-body',bedsideX,HEIGHT+.79,bedsideZ+.15,.14,.16,.14,'cream',false,{shape:'round'});
+ add('plush-body',bedsideX,HEIGHT+.80,bedsideZ+.15,.14,.16,.14,'cream',false,{shape:'round'});
  add('plush-head',bedsideX,HEIGHT+.91,bedsideZ+.15,.13,.12,.13,'cream',false,{shape:'round'});
  for(const side of [-1,1])add('plush-ear-'+side,bedsideX+side*.05,HEIGHT+.98,bedsideZ+.15,.045,.06,.045,'pink',false,{shape:'round'});
  add('plush-bow',bedsideX+.03,HEIGHT+.94,bedsideZ+.208,.05,.04,.03,'bow',false,{shape:'round'});
  obj('bedside-plush','inspect','Peluche del velador',bedsideX,HEIGHT+.94,bedsideZ+.17,{text:'El peluche está mirando hacia la puerta. En la etiqueta está bordado el nombre de Louis.'});
  // Face the open side of the bedroom so the leaf can swing clear of the bed and wardrobe.
  const safeX=3.98,safeZ=4.18,safeFront=3.68;
+ add('safe-plinth',safeX,HEIGHT+.02,safeZ,.59,.04,.69,'dark',false);
  add('safe-bottom',safeX,HEIGHT+.10,safeZ,.60,.12,.70,'dark');
  add('safe-top',safeX,HEIGHT+.91,safeZ,.60,.10,.70,'torchmetal');
  for(const side of [-1,1])add('safe-side-'+side,safeX,HEIGHT+.50,safeZ+side*.32,.60,.74,.06,'torchmetal');
@@ -385,12 +407,13 @@ export function buildHouse(spawn='ground'){
  obj('record-player','inspect','Tocadiscos · escuchar',9.78,HEIGHT+1.05,.42,{text:'El vinilo está rayado en el mismo surco. Al lado, alguien escribió «Otra vez, desde el principio».'});
  shelf('music-books',13.80,HEIGHT,2.03,Math.PI/2);chair('music-chair',8.24,HEIGHT,1.33,.98);
  add('guitar-body',10.92,HEIGHT+1.13,.20,.35,.48,.10,'wood',false,{shape:'round'});add('guitar-neck',10.92,HEIGHT+1.6,.20,.055,.65,.08,'wood',false);
+ add('guitar-wall-hanger',10.92,HEIGHT+1.91,.17,.16,.045,.12,'brass',false);
  obj('guitar','inspect','Guitarra de la sala',10.92,HEIGHT+1.39,.32,{text:'Una cuerda está rota. En la caja quedó un adhesivo de One Direction.'});
  installLouisAltar(add,obj,HEIGHT);
  const holiday=installHolidayCollectibles(add,obj,HEIGHT,null);
  installHolidayTree(add,HEIGHT,holiday);
  frame('archive',12.45,HEIGHT+1.71,2.86,'north',13,{width:1.36,height:.745,label:'Afiche de archivo',text:'Un afiche de campaña viejo, guardado junto a los recortes de la casa.'});
- chair('reading-chair',.67,HEIGHT,7.55,-Math.PI/2);table('reading-table',1.50,HEIGHT,7.92,.72,.62);lamp('reading-light',1.50,HEIGHT+.92,7.92);shelf('reading-books',.19,HEIGHT,9.8,-Math.PI/2);plant('reading-plant',4.02,HEIGHT,5.33);frame('reading',3.75,HEIGHT+1.9,11.83,'north',2);
+ chair('reading-chair',.67,HEIGHT,7.55,-Math.PI/2);table('reading-table',1.50,HEIGHT,7.92,.72,.62);lamp('reading-light',1.30,HEIGHT+.91,7.76);shelf('reading-books',.19,HEIGHT,9.8,-Math.PI/2);plant('reading-plant',4.02,HEIGHT,5.33);frame('reading',3.75,HEIGHT+1.9,11.83,'north',2);
  obj('reading-books','inspect','Biblioteca de la planta alta',.47,HEIGHT+1.16,9.8,{text:'Los anuarios tienen los lomos gastados. Entre ellos hay entradas de conciertos archivadas por fecha.'});
  installCabinet(add,obj,{id:'reading-cabinet',label:'Cajón de la sala de lectura',x:2.05,y:HEIGHT,z:5.12,w:1.28,d:.60,
   items:[{id:'reading-battery',kind:'battery',label:'Pila de la sala de lectura',dx:.27}]});
@@ -402,10 +425,8 @@ export function buildHouse(spawn='ground'){
  add('reading-rug',1.92,HEIGHT+.012,8.0,2.9,.024,4,'carpet',false,{ao:.88});add('upper-bench',4.95,HEIGHT+.43,11.65,1.15,.18,.48,'velvet');for(const x of [4.55,5.35])add('bench-leg-'+x,x,HEIGHT+.20,11.65,.08,.4,.35,'wood');plant('landing-plant',8.3,HEIGHT,11.54);frame('landing',8.0,HEIGHT+1.85,11.83,'north',0);
  const piano=installPiano(add,obj,{x:4.84,z:10.40,floor:HEIGHT});
  const pianoSheet=objects.find(item=>item.id===PIANO_SHEET_ID);
- add('reading-tea-saucer',1.69,HEIGHT+.927,7.98,.18,.018,.18,'ceramica',false,{shape:'round'});
- add('reading-tea-cup',1.69,HEIGHT+.98,7.98,.10,.10,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:9});
- add('living-folded-throw',.85,.66,8.59,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
- add('living-magazine',2.00,.946,9.41,.22,.025,.31,'paper',false,{color:[.68,.51,.42],yaw:-.23});
+ add('living-folded-throw',.81,.6575,9.18,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
+ add('living-magazine',1.98,.9365,9.19,.19,.025,.23,'paper',false,{color:[.68,.51,.42],yaw:-.23});
  // Exterior is built geometry, with a grounded garden and recognizable neighborhood.
  add('front-path',5.9,-.005,16.25,1.65,.025,8.5,'stone',false);add('road',8,-.005,23,36,.025,3.4,'asphalt',false);add('pavement',8,0,20.5,36,.04,1.3,'stone',false);
  for(const x of [-4.8,19.5]){
@@ -429,7 +450,7 @@ export function buildHouse(spawn='ground'){
   add('decal-dust-nw',.12,.005,8.5,.12,.01,3.0,'stain',false);
   add('decal-sink-stain',9.9,.013,.62,.55,.01,.35,'stain',false);
   add('decal-basin-stain',8.5,.013,4.88,.70,.01,.40,'stain',false);
-  add('decal-cobweb-a',7.9,.52,4.0,.28,.01,.12,'cobweb',false);
+  add('decal-cobweb-a',7.635,.52,4.0,.008,.28,.12,'cobweb',false);
   add('decal-cobweb-b',7.9,.005,4.0,.28,.01,.18,'cobweb',false);
   add('decal-finger-a',5.0,1.08,11.94,.22,.18,.01,'stain',false);
   add('decal-finger-b',6.5,0.92,11.94,.14,.12,.01,'stain',false);
@@ -439,6 +460,9 @@ export function buildHouse(spawn='ground'){
   // V2 ambience uses only decorative non-collision geometry.
   installLivingHouseDetails(add,HEIGHT);
   installHolidayAmbience(add,obj,HEIGHT);
+  for(const [id,support] of [['study','study-desk'],['reading','reading-cabinet-top']])alignDecorationGroup(boxes,['back','face','foot','prop'].map(part=>'v3-photo-'+part+'-'+id),'v3-photo-foot-'+id,support);
+  alignDecorationGroup(boxes,['v3-kettle-body','v3-kettle-lid','v3-kettle-spout','v3-kettle-handle'],'v3-kettle-body','kitchen-counter-east');
+  alignDecorationGroup(boxes,['v3-toaster','v3-toaster-slot-11.85','v3-toaster-slot-11.97'],'v3-toaster','kitchen-counter-east');
   const spawns={mirror:{...MIRROR_SPAWN},ground:{x:5.95,y:0,z:10.65,yaw:Math.PI},upstairs:{x:12,y:HEIGHT,z:4.15,yaw:-Math.PI/2,items:{key:1}},sound:{x:2.2,y:0,z:11.0,yaw:Math.PI},interactions:{x:3.3,y:0,z:3.6,yaw:-2.8,items:{key:1,batteries:1}}};
  const lights=installHouseLights(add,obj,HEIGHT);
  holiday.tree.supply=lights.power;
