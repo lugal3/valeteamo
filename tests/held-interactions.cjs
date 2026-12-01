@@ -15,6 +15,8 @@ const assert=require('node:assert/strict');
  const camera={x:0,y:1.6,z:0,yaw:0,pitch:-.5};
  assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},p,camera),t);
  assert.equal(heldFaucetPose(t,p,camera).x,0);
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},p,{...camera,pitch:Math.atan2(t.flow.origin.y-camera.y,1)}),t);
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p,{x:0,y:1,z:1,held:false}]},p,camera),null);
  assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},{...p},{...camera,yaw:Math.PI}),null);
  for(let i=0;i<7;i++)assert.equal(advanceDrinkGesture(p,.9,.05),null);
  let cue;for(let i=0;i<3;i++)cue=advanceDrinkGesture(p,.9,.05);

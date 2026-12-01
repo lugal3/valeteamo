@@ -34,7 +34,7 @@ export function matchaAction(world,prop,camera,unlocked){
  if(['glass','cup'].includes(prop.form)){
   const tin=world.objects.find(o=>o.id==='matcha-tin');
   if(Number.isFinite(aimScore(world,camera,tin))&&milkFraction(prop)===0){
-   return scoopsOf(prop)<3?{kind:'matcha-scoop',target:tin,label:'Poner cucharada'}:{kind:'matcha-full',target:tin,label:'Matcha 3/3'};
+   return scoopsOf(prop)<3?{kind:'matcha-scoop',target:tin,label:'Poner cucharada · '+scoopsOf(prop)+'/3'}:{kind:'matcha-full',target:tin,label:'Matcha 3/3'};
   }
  }
  if(prop.id==='noise-food-milk'){

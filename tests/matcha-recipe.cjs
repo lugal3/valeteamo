@@ -11,6 +11,11 @@ const assert=require('node:assert/strict');(async()=>{
  const world={objects:[tin,board],noiseProps:[cup]};
  assert.equal(m.matchaGuidance(world,null,'Cocina').target,cup);
  assert.equal(m.matchaGuidance(world,null,'Estudio'),null);
+ const tinTarget={id:'matcha-tin',x:0,y:1,z:1},aim={x:0,y:1.5,z:0,yaw:0,pitch:-.46},recipeWorld={objects:[tinTarget],boxes:[],noiseProps:[]},heldCup={form:'cup',held:true,waterAmount:.4};
+ assert.equal(m.matchaAction(recipeWorld,heldCup,aim,false),null);
+ assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).label,'Poner cucharada · 0/3');
+ m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).label,'Poner cucharada · 1/3');
+ m.addScoop(heldCup);m.addScoop(heldCup);assert.equal(m.matchaAction(recipeWorld,heldCup,aim,true).kind,'matcha-full');
  cup.held=true;assert.equal(m.matchaGuidance(world,cup,'Cocina').target,tin);
  const a=await import('../src/lab/matcha-preparation.js');
  const p2={form:'cup',held:true,waterAmount:0},anim=a.beginPreparation('matcha-scoop',p2,{x:0,y:1,z:0});assert(anim);

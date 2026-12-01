@@ -74,12 +74,17 @@ export function heldFaucetTarget(world,prop,camera){
  let best=null,score=Infinity;
  for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
   const o=tap.flow?.origin;if(!o)continue;
-  const x=o.x-camera.x,y=(o.y+basin(tap))*.5-camera.y,z=o.z-camera.z;
-  const distance=Math.hypot(x,y,z),along=x*dx+y*dy+z*dz;
-  if(distance<.35||distance>1.72||along/distance<.88)continue;
+  const x=o.x-camera.x,z=o.z-camera.z;
+  // Accept gaze at the spout OR the basin; the same resolver powers HUD and filling.
+  const targets=[o.y,(o.y+basin(tap))*.5,basin(tap)+prop.box.h*.5];
+  let rank=Infinity;
+  for(const height of targets){const y=height-camera.y,distance=Math.hypot(x,y,z),along=x*dx+y*dy+z*dz;
+   if(distance>=.30&&distance<=1.85&&along/distance>=.85)rank=Math.min(rank,distance-along*.75);
+  }
+  if(!Number.isFinite(rank))continue;
   if(lineBlocked(world.boxes,camera,{x:o.x,y:o.y,z:o.z}))continue;
   if((world.noiseProps||[]).some(p=>p!==prop&&!p.held&&!p.broken&&Math.hypot(p.x-o.x,p.z-o.z)<.14&&Math.abs(p.y-basin(tap))<.3))continue;
-  const rank=distance-along*.75;if(rank<score){best=tap;score=rank;}
+  if(rank<score){best=tap;score=rank;}
  }
  return best;
 }

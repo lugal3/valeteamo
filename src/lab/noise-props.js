@@ -181,7 +181,7 @@ export function placementOccupied(world,prop,pose,supportId=''){
  }
  return propPoseBlocked(obstacles,prop,pose);
 }
-export function surfacePlacement(world,prop,camera){
+export function surfacePlacement(world,prop,camera,boardAssist=false){
  if(!prop?.held)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  const w=prop.box.w,h=prop.portableFrame?prop.box.d:prop.box.h,d=prop.portableFrame?prop.box.h:prop.box.d;
@@ -191,8 +191,11 @@ export function surfacePlacement(world,prop,camera){
   if((!b.solid&&b.id!=='table-runner')||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
   if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top|prep-top|drawer-top|bedside/.test(b.id))continue;
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
-  if(t<.25||t>1.6||t>=bestT)continue;
-  const aimX=camera.x+dx*t,aimZ=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
+  const board=boardAssist&&b.id==='matcha-board-counter'&&isDrinkVessel(prop);
+  const bx=b.x-camera.x,by=y-camera.y,bz=b.z-camera.z,bd=Math.hypot(bx,by,bz);
+  const snap=board&&bd>=.25&&bd<=1.65&&(bx*dx+by*dy+bz*dz)/bd>=.90;
+  if(!snap&&(t<.25||t>1.6||t>=bestT))continue;
+  const aimX=snap?b.x:camera.x+dx*t,aimZ=snap?b.z:camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
   const localX=(aimX-b.x)*c+(aimZ-b.z)*ss,localZ=-(aimX-b.x)*ss+(aimZ-b.z)*c;
   // Allow a small edge correction only when the entire footprint fits.
   // The final pose still passes line-of-sight, obstacle and puzzle checks.
@@ -206,6 +209,7 @@ export function surfacePlacement(world,prop,camera){
   if(placementOccupied(world,prop,{...at,roll:0},b.id))continue;
   // Leave story pickups and the controls of existing puzzles unobstructed.
   if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;
+  if(snap)return at;
   best=at;bestT=t;
  }
  return best;
@@ -231,8 +235,8 @@ export function placeGlassOnFloor(world,prop,camera){
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null,carefulWater:prop.waterAmount>.12});
  Object.assign(prop.box,at);prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;syncFoodParts(prop);return true;
 }
-export function placeOnSurface(world,prop,camera){
- const at=surfacePlacement(world,prop,camera);if(!at)return false;
+export function placeOnSurface(world,prop,camera,boardAssist=false){
+ const at=surfacePlacement(world,prop,camera,boardAssist);if(!at)return false;
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
  prop.floor=groundHeight(at.x,at.z,camera.y-1.2,world.hatch?.amount>.92);
  Object.assign(prop.box,at,{roll:0});prop.frameLift=null;prop.pickupLift=null;prop.mountLift=null;syncFoodParts(prop);return true;

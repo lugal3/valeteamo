@@ -761,9 +761,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const prop=heldNoise;if(!prop)return null;
  if(matchaPrep)return {kind:'matcha-busy',label:matchaPrep.kind==='matcha-scoop'?'Añadiendo matcha…':'Echando leche…'};
  const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
- const at=surfacePlacement(world,prop,cam),board=world.boxes.find(b=>b.id==='matcha-board-counter');
+ const boardAssist=hasRecipe(s)&&isDrinkVessel(prop),at=surfacePlacement(world,prop,cam,boardAssist),board=world.boxes.find(b=>b.id==='matcha-board-counter');
  return resolveHeldAction({prop,target,freePaw:canUseFreePaw(prop),allowed:events.phase!=='hide',
-  tap:heldFaucetTarget(world,prop,cam)||(isDrinkVessel(prop)&&target?.kind==='tap'&&target.flow?target:null),
+  tap:heldFaucetTarget(world,prop,cam),
   mount:!!(framePlacement(world,prop,cam)||holidayPlacement(world,prop,cam)),
   store:!!fridgePlacement(world,prop,cam),
   surface:!!(faucetPlacement(world,prop,cam)||at),
@@ -1453,7 +1453,7 @@ function runAction(act,node){
     const mounted=act==='noise:drop'&&(beginFrameMount(world,prop,camera,reducedMotion.matches)||beginHolidayMount(world,prop,camera,reducedMotion.matches));
     const stored=act==='noise:drop'&&!mounted&&storeNoiseProp(world,prop,camera);
     const placed=act==='noise:drop'&&!mounted&&!stored&&placeGlassAtTap(world,prop,camera);
-    const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera);
+    const onSurface=act==='noise:drop'&&!mounted&&!stored&&!placed&&placeOnSurface(world,prop,camera,hasRecipe(s)&&isDrinkVessel(prop));
     const onFloor=act==='noise:drop'&&!mounted&&!stored&&!placed&&!onSurface&&placeGlassOnFloor(world,prop,camera);
     if(!mounted&&!stored&&!placed&&!onSurface&&!onFloor){
      if(prop.pickupLift||prop.frameLift||prop.mountLift)holdNoiseProp(prop,camera,0,0,true,world);
@@ -1688,7 +1688,7 @@ function runAction(act,node){
   const giftAction=!throwing&&events.phase!=='hide'&&canOpenPortableGift(world,target);
   const canStore=throwing&&!canMount&&!!fridgePlacement(world,heldNoise,cameraOf(s));
   const canPlaceGlass=throwing&&!!faucetPlacement(world,heldNoise,cameraOf(s));
-  const canPlaceSurface=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s));
+  const canPlaceSurface=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!!surfacePlacement(world,heldNoise,cameraOf(s),hasRecipe(s)&&isDrinkVessel(heldNoise));
   const canPlaceFloor=throwing&&!canMount&&!canStore&&!canPlaceGlass&&!canPlaceSurface&&!!floorGlassPlacement(world,heldNoise,cameraOf(s));
   if(throwing){const label=canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceSurface?'Colocar objeto':canPlaceFloor?'Dejar vaso':'Dejar objeto';const light=$('house-light');if(light.getAttribute('aria-label')!==label)light.setAttribute('aria-label',label);const small=light.querySelector('small');const short=canMount?'Colgar':canStore?'Guardar':canPlaceGlass||canPlaceSurface?'Colocar':'Dejar';if(small.textContent!==short)small.textContent=short;}
   const heldAction=throwing?currentHeldAction(target):null;
@@ -1703,7 +1703,7 @@ function runAction(act,node){
   root.classList.toggle('house-action-ready',canInteract);
    const padHints=$('pad-context-hints'),useHint=$('pad-use-hint'),emoteHint=$('pad-emote-hint');
    const hintVisible=padSession.mode==='gamepad'&&showAction&&!poseTransition&&$('house-emotes').hidden;
-   const useLabel=throwing?(canMount?mountLabel:canStore?'Guardar objeto':canPlaceGlass?'Colocar vaso':canPlaceFloor?'Dejar vaso con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.unreadCount?'Leer mensajes':phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
+   const useLabel=throwing?(heldAction?.kind==='place'?'':canPlaceGlass?'Apoyar recipiente':canPlaceFloor?'Dejar con cuidado':canPlaceSurface?'Colocar objeto':'Dejar objeto'):canPetEmy(target)?'Acariciar a Emy':giftAction?'Abrir regalo':equipment==='phone'&&!noteLift?(phone.unreadCount?'Leer mensajes':phone.postprocessingPreview&&!phone.postprocessingPreview.hidden?'Volver a postprocesado':'Abrir teléfono'):!s.hidden&&!s.lying?(equipment==='flashlight'&&batterySwap===null?(s.flashlight?'Apagar linterna':'Encender linterna'):equipment==='paper'&&!noteLift?'Leer nota':equipment==='rc'?'Usar auto RC':''):'';
    const messageHint=$('pad-message-hint'),unread=phone.unreadCount;
    const showMessageHint=unread>0&&canUseHotbar()&&!notePresentation&&!s.hidden&&!s.lying&&!s.seated&&events.phase!=='hide';
    messageHint.hidden=!showMessageHint;
@@ -3192,7 +3192,7 @@ function runAction(act,node){
   }
   if(e.key.toLowerCase()==='g'&&heldNoise&&!e.repeat&&canLook()&&throwChargeStart===null){throwChargeStart=performance.now();throwChargeSource='keyboard';e.preventDefault();}
    if(!e.repeat&&(e.key==='k'||e.key==='K'))runAction('noise:kick');
-  if(e.key==='e'||e.key==='E')runAction('interact');
+  if(!e.repeat&&(e.key==='e'||e.key==='E'))runAction('interact');
   if(e.key==='f'||e.key==='F')runAction('flash');
   if(e.key==='c'||e.key==='C')runAction('crouch');
   if(e.code==='Space'||e.key===' ')runAction('hop');
