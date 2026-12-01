@@ -22,7 +22,11 @@ const assert=require('node:assert/strict');
  assert(knockout.beginMatchaKnockout(player));assert(!knockout.caught);assert(!knockout.beginMatchaKnockout(player));assert(!knockout.stun(2));
  const koSignals=[];for(let i=0;i<330;i++)koSignals.push(...knockout.update(.05,player));
  assert.equal(knockout.mode,'matcha-ko');assert.equal(koSignals.filter(x=>x==='matcha-hit').length,1);assert.equal(koSignals.filter(x=>x==='matcha-ground').length,1);assert(koSignals.includes('matcha-snore'));assert(!koSignals.includes('caught'));
- for(let i=0;i<32&&knockout.mode==='matcha-ko';i++)knockout.update(.05,player);
+ // 330 + 32 ticks of .05 total 18.10 s, but MATCHA_STAND is
+ // 18.11 s. Derive the deadline from the actual animation constants.
+ const {MATCHA_STAND:standDeadline}=await import('../src/lab/matcha-knockout.js');
+ for(let i=0,steps=Math.ceil((standDeadline-knockout.matchaAge)/.05)+1;i<steps&&knockout.mode==='matcha-ko';i++)knockout.update(.05,player);
+ assert(knockout.matchaAge>=standDeadline&&knockout.matchaAge<=standDeadline+.051,'Wake must occur within one simulation step of its configured deadline');
  assert.equal(knockout.mode,'matcha-retreat');assert.equal(knockout.matchaRetreatFloor,0);assert(!knockout.caught);
  // Isolated fixture: no unrelated house geometry can hide a regression.
  const wall={id:'wall-fixture',x:6,y:1.5,z:8,w:5,h:3,d:.2,mat:'wallpaper',solid:true};
