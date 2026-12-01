@@ -51,6 +51,29 @@ const assert=require('node:assert/strict');
   if(fixture.playerBlocks)assert.equal(actor.snapshot().matchaTravel,0);
 
  }
+ // Watchdog regression: invalid transforms, delayed solid overlap, blocked
+ // retreat, impossible maps and scripted/companion exclusions.
+ const safeWorld={boxes:[],objects:[],lights:{power:{on:true},meter:{x:9,z:7}}},safeKitty={x:1,y:0,z:1,hidden:true};
+ const safeActor=()=>{const q=new Pursuer(safeWorld);Object.assign(q,{x:6,y:0,z:6,mode:'matcha-retreat',matchaRetreatFloor:0});return q;};
+ const usable=q=>assert(q.recoveryClear(q,true),'Recovery must end at a navigable position');
+ let rescued=safeActor();rescued.recoverySafe={x:6,y:0,z:6};rescued.x=NaN;
+ assert(rescued.update(.05,safeKitty).includes('matcha-recovered'));usable(rescued);assert.equal(rescued.recoveryCount,1);assert.equal(rescued.mode,'matcha-retreat');
+ assert(Math.hypot(rescued.x-safeKitty.x,rescued.z-safeKitty.z)>=1.65);
+ rescued=safeActor();rescued.mode='chase';assert(rescued.beginMatchaKnockout(safeKitty));rescued.matchaAge=NaN;
+ assert(rescued.update(.05,safeKitty).includes('matcha-recovered'));assert.equal(rescued.matchaAge,1.56);assert.equal(rescued.mode,'matcha-ko');assert(!rescued.matchaWallCue);usable(rescued);
+ rescued=safeActor();let recovery=null;
+ for(let i=0;i<16&&!recovery;i++)recovery=rescued.recoveryTick(.35,safeKitty);
+ assert.equal(recovery,'recovered');assert.equal(rescued.recoveryReason,'retreat-stalled');usable(rescued);
+ const obstruction={boxes:[],objects:[]};rescued=new Pursuer(obstruction);Object.assign(rescued,{x:6,y:0,z:6,mode:'chase'});assert(rescued.beginMatchaKnockout(safeKitty));rescued.matchaAge=5;
+ obstruction.boxes.push({id:'moved-cabinet',x:6,y:1,z:6,w:1,h:2,d:1,solid:true,mat:'wood'});
+ assert.equal(rescued.recoveryTick(.35,safeKitty),null);assert.equal(rescued.recoveryTick(.35,safeKitty),'recovered');assert.equal(rescued.matchaAge,5);usable(rescued);
+ const impossible={boxes:[{id:'everything-blocked',x:7,y:1.5,z:9,w:100,h:12,d:100,solid:true,mat:'wood'}],objects:[]};
+ rescued=new Pursuer(impossible);Object.assign(rescued,{x:NaN,y:0,z:6,mode:'matcha-ko',matchaAge:NaN});
+ assert.deepEqual(rescued.update(.05,safeKitty),[]);assert(rescued.recoveryQuarantined);assert(!rescued.snapshot().active);assert(!rescued.caught);
+ impossible.boxes.length=0;let restored=false;for(let i=0;i<30;i++){if(rescued.update(.1,safeKitty).includes('matcha-recovered')){restored=true;break;}}
+ assert(restored);assert(rescued.snapshot().active);usable(rescued);assert.equal(rescued.matchaAge,1.56);
+ rescued=new Pursuer(safeWorld,{radius:.12,height:.45});Object.assign(rescued,{mode:'matcha-retreat',x:NaN});assert.equal(rescued.recoveryTick(1,safeKitty),null);
+ rescued=safeActor();rescued.mode='trapped';rescued.x=NaN;assert.equal(rescued.recoveryTick(1,safeKitty),null);
  assert(!p.hearNoise({x:6,y:0,z:11}),'Asleep or dormant pursuer ignores loud objects');
  p.mode='search';Object.assign(p,{x:6,y:3.15,z:2.8,yaw:-Math.PI/2,facing:-Math.PI/2});
  const visible={x:5.4,y:3.15,z:2.8,hidden:false,crouched:false,flashlight:false};
