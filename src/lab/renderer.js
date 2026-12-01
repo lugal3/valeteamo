@@ -518,7 +518,8 @@ export class HouseRenderer {
   this.noiseVertices=new Float32Array(mesh.vertices);
   this.noiseRanges=mesh.ranges;
   this.noiseOrigins=this.noiseRenderParts.map(prop=>({x:prop.box.x,y:prop.box.y,z:prop.box.z}));
-  this.noiseSignatures=this.noiseRenderParts.map(()=>null);
+  this.noiseSignatures=new Float64Array(this.noiseRenderParts.length*13);this.noiseSignatures.fill(NaN);
+  this.noiseSignatureScratch=new Float64Array(13);
   this.noiseCount=mesh.indices.length;
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   gl.bufferData(gl.ARRAY_BUFFER,this.noiseVertices,gl.DYNAMIC_DRAW);
@@ -533,9 +534,14 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const prop=this.noiseRenderParts[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),Number(prop.carryHidden),box.scaleX??1,box.scaleY??1,box.scaleZ??1,box.meshRevision||0].join(',');
-   if(signature===this.noiseSignatures[i])continue;
-   this.noiseSignatures[i]=signature;
+   const v=this.noiseSignatureScratch,base=i*13,cache=this.noiseSignatures;
+   v[0]=box.x;v[1]=box.y;v[2]=box.z;v[3]=box.roll||0;v[4]=box.pitch||0;v[5]=box.yaw||0;
+   v[6]=prop.held?1:0;v[7]=prop.broken?1:0;v[8]=prop.carryHidden?1:0;
+   v[9]=box.scaleX??1;v[10]=box.scaleY??1;v[11]=box.scaleZ??1;v[12]=box.meshRevision||0;
+   let changed=false;
+   for(let j=0;j<13;j++)if(cache[base+j]!==v[j]){changed=true;break;}
+   if(!changed)continue;
+   cache.set(v,base);
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
    const roll=box.roll||0,pitch=box.pitch||0,yaw=box.yaw||0;
    const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
