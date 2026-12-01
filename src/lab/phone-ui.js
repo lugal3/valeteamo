@@ -152,6 +152,8 @@ export class PhoneUI{
   this.postprocessingPreview.hidden=false;
  }
  get unreadCount(){return Math.max(0,this.messageCount-this.readCount);}
+ snapshotChat(events){return events.snapshotChat(message=>this.readMessages.has(message));}
+ restoreChat(events,saved){this.readMessages=new WeakSet(events.restoreChat(saved)||[]);this.messageTimes=new WeakMap();this.latestNotice=null;this.last='';this.update(events,0);}
  show(app='home'){
   if(!this.canUse()||this.editing||this.open)return;
   if(this.postprocessingPreview)this.postprocessingPreview.hidden=true;
