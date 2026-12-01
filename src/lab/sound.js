@@ -187,6 +187,7 @@ export class HouseSound {
  }
  faucet(profile=0){
   const level=typeof profile==='number'?profile:profile.level,impact=typeof profile==='number'?'basin':profile.impact;
+  const fill=typeof profile==='number'?0:Math.max(0,Math.min(1,profile.fill||0)),stereo=typeof profile==='number'?0:Math.max(-.85,Math.min(.85,profile.pan||0));
   const ctx=this.context;
   const enabled=ctx?.state==='running'&&!this.paused&&!this.settings.muted&&level>.002&&this.atmosphere?.noise;
   if(!enabled){
@@ -196,15 +197,16 @@ export class HouseSound {
    return;
   }
   if(!this.faucetVoice){
-   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner();
    source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
-   source.connect(filter);filter.connect(gain);gain.connect(this.channels.objects);
-   source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
-   source.start();this.faucetVoice={source,filter,gain};
+   source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.channels.objects);
+   source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
+   source.start();this.faucetVoice={source,filter,gain,pan};
   }
-  this.faucetVoice.filter.frequency.setTargetAtTime(impact==='glass'?3400:2050,ctx.currentTime,.10);
-  this.faucetVoice.filter.Q.setTargetAtTime(impact==='glass'?.9:.48,ctx.currentTime,.10);
-  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*(impact==='glass'?.085:.11)),ctx.currentTime,.065);
+  this.faucetVoice.pan.pan.setTargetAtTime(stereo,ctx.currentTime,.10);
+  this.faucetVoice.filter.frequency.setTargetAtTime(impact==='glass'?2600+fill*2100:2050,ctx.currentTime,.10);
+  this.faucetVoice.filter.Q.setTargetAtTime(impact==='glass'?.65+fill*.55:.48,ctx.currentTime,.10);
+  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*(impact==='glass'?.085-fill*.022:.11)),ctx.currentTime,.065);
  }
  stopPolishLoops(){for(const slot of this.polishLoops?.keys()||[])this.sampleLoop(slot,null);}
  preparePiano(){
