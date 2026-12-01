@@ -10,7 +10,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   await server.listen();browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});page.setDefaultTimeout(90000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__matcha');await page.click('#launch');await page.locator('[data-act=start]').click();
+  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__matcha');await page.locator('#launch').tap();
+  const start=page.locator('#lab-dialog [data-act=start]');
+  // Demo launch can enter the house directly; do not wait for a nonexistent dialog.
+  await page.waitForFunction(()=>window.__rescueHouse||document.querySelector('#lab-dialog [data-act=start]'));
+  if(await start.isVisible())await start.tap();
   await page.waitForFunction(()=>window.__rescueHouse&&!window.__rescueHouse.snapshot().paused);
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const aim=(kind,id)=>page.evaluate(([kind,id])=>window.__rescueHouse.aimMatchaAction(kind,id),[kind,id]);
