@@ -160,13 +160,14 @@ export function installNoiseProps(world){
   const support=world.boxes.find(b=>b.id===supportId);
   const y=support?support.y+support.h/2+size[1]/2+.0015:oldY;
   const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
-   shape:form==='plate'?'round':form==='metal'?'upright-cylinder':'upright-lathe',segments:12,color:form==='glass'?[.70,.87,.93]:form==='metal'?[.64,.69,.71]:[.94,.86,.79]};
+   shape:form==='plate'?'upright-lathe':form==='metal'?'upright-cylinder':'upright-lathe',segments:20,surface:form==='cup'||form==='plate'?'porcelain':undefined,color:form==='glass'?[.89,.94,.97]:form==='metal'?[.62,.66,.68]:[.91,.87,.83]};
+  if(form==='plate')box.profile=[[-.5,0],[-.5,.53],[-.37,.60],[.18,.87],[.38,.98],[.49,1],[.5,.96],[.3,.85],[-.10,.57],[-.14,0]];
   if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2};
-  prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
-  if(form==='cup')prop.parts=[foodPart(prop,'handle-top',[.080,.035,0],[.048,.016,.023],'rounded-box',box.color),foodPart(prop,'handle-bottom',[.080,-.035,0],[.048,.016,.023],'rounded-box',box.color),foodPart(prop,'handle-outer',[.102,0,0],[.017,.076,.024],'rounded-box',box.color)];
+  prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,liquidStyle:form==='glass'?114:undefined,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
+  if(form==='cup')prop.parts=[foodPart(prop,'handle',[.077,0,0],[.075,.087,.020],'torus',box.color,{majorRadius:.032,tubeRadius:.009,segments:16,tubeSegments:6,surface:'porcelain'})];
   world.objects.push(prop);props.push(prop);
  }
  if(fridgeDoor(world))for(const [id,label,slotIndex,form,size,shape,color,breakThreshold] of FOODS){

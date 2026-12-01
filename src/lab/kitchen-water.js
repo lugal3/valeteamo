@@ -20,12 +20,20 @@ export function installKitchenWater(world,props){
  for(const prop of props.filter(p=>p.form==='glass')){
   prop.waterAmount=0;
   prop.box.shape='upright-lathe';prop.box.liquidStyle=114;
-  prop.box.profile=[[-.5,0],[-.5,.79],[-.43,.82],[.5,1],[.5,.85],[-.39,.69],[-.39,0]];
-  prop.waterVisual=part(prop.id+'-water',prop.x,prop.z,prop.box.w*.76,prop.box.h*.78,prop.box.d*.76,'upright-cylinder',113,[.38,.70,.86]);
+  // Closed base, gently tapered walls, rounded lip and a true hollow interior.
+  prop.box.segments=24;prop.box.color=[.89,.94,.97];prop.box.liquidGroup=prop.id;
+  prop.box.profile=[[-.5,0],[-.5,.72],[-.485,.79],[-.45,.82],[.46,.98],[.49,1],[.5,.97],[.5,.91],[.485,.88],[.455,.88],[-.36,.70],[-.385,.65],[-.385,0]];
+  prop.waterVisual=part(prop.id+'-water',prop.x,prop.z,prop.box.w*.69,prop.box.h*.79,prop.box.d*.69,'upright-lathe',113,[.73,.87,.91]);
+  prop.waterVisual.box.liquidGroup=prop.id;
+  prop.waterVisual.box.profile=[[-.5,0],[-.5,1],[.44,1],[.49,.98],[.5,.90],[.5,0]];
+  prop.waterVisual.box.segments=20;
+  // Meniscus is independent from the volume, so a nearly empty glass has a readable surface.
+  prop.meniscus=part(prop.id+'-meniscus',prop.x,prop.z,prop.box.w*.70,.002,prop.box.d*.70,'upright-cylinder',115,[.85,.94,.96]);
+  prop.meniscus.box.liquidGroup=prop.id;prop.meniscus.box.segments=20;
   prop.spillVisual=part(prop.id+'-spill',0,0,.22,.007,.18,'round',113,[.42,.66,.76]);
-  prop.spillTime=0;extras.push(prop.waterVisual,prop.spillVisual);
+  prop.spillTime=0;extras.push(prop.waterVisual,prop.meniscus,prop.spillVisual);
  }
- props.renderExtras=extras;
+ props.renderExtras=[...(props.renderExtras||[]),...extras];
 }
 export function faucetPlacement(world,prop,camera){
  if(!prop?.held||prop.form!=='glass')return null;
@@ -91,7 +99,9 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const w=prop.waterVisual.box,amount=prop.waterAmount,roll=prop.box.roll||0,pitch=prop.box.pitch||0,yaw=prop.box.yaw||0;
   const offset=-prop.box.h*.38+w.h*amount/2;
   const lx=-offset*Math.sin(roll),ly=offset*Math.cos(roll)*Math.cos(pitch),lz=offset*Math.cos(roll)*Math.sin(pitch);
-  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||prop.concealed||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw});
+  Object.assign(w,{x:prop.x+lx*Math.cos(yaw)-lz*Math.sin(yaw),y:prop.broken||prop.concealed||amount<.005?hidden:prop.y+ly,z:prop.z+lx*Math.sin(yaw)+lz*Math.cos(yaw),scaleY:amount,roll,pitch,yaw,scaleX:.96+.17*amount,scaleZ:.96+.17*amount});
+  const meniscus=prop.meniscus.box,top=offset+w.h*amount/2,dx=-top*Math.sin(roll),dy=top*Math.cos(roll)*Math.cos(pitch),dz=top*Math.cos(roll)*Math.sin(pitch);
+  Object.assign(meniscus,{x:prop.x+dx*Math.cos(yaw)-dz*Math.sin(yaw),y:w.y===hidden?hidden:prop.y+dy+.0008,z:prop.z+dx*Math.sin(yaw)+dz*Math.cos(yaw),roll,pitch,yaw,scaleX:.96+.17*amount,scaleZ:.96+.17*amount});
  }
 }
 export function faucetSoundLevel(world,camera){

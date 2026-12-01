@@ -28,7 +28,7 @@ function addParts(p,kind){
   add('handle',[0,0,-.05],[.017,.014,.13],'rounded-box',[.71,.74,.77],{mat:'torchmetal'});
   add('bowl',[0,0,.048],[.043,.016,.065],'round',[.74,.77,.80],{mat:'torchmetal'});
  }else if(kind==='jar'){
-  b.profile=[[-.5,0],[-.5,.9],[-.42,1],[.34,1],[.42,.8],[.5,.8],[.5,0]];
+  b.profile=[[-.5,0],[-.5,.90],[-.42,1],[.30,1],[.42,.81],[.5,.81],[.5,0]];b.liquidStyle=114;b.liquidGroup=p.id;b.segments=20;b.mat='glass';b.color=[.76,.88,.79];
   add('lid',[0,b.h*.49,0],[.078,.024,.078],'upright-cylinder',[.66,.43,.31]);
   add('label',[0,0,b.d*.48],[.054,.045,.009],'rounded-box',[.92,.86,.71]);
  }else if(kind==='toy'){

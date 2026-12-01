@@ -550,9 +550,11 @@ export class HouseRenderer {
   const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&p.box.y>-50;});
   indices.sort((a,b)=>{
    const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
-   const d=p=>(p.x-camera.x)**2+(p.y-camera.y)**2+(p.z-camera.z)**2;
-   // Same-depth water goes before the glass shell that contains it.
-   return Math.abs(d(pb)-d(pa))<.03?(pa.liquidStyle-pb.liquidStyle):d(pb)-d(pa);
+   const group=p=>p.liquidGroup?this.noiseProps.find(q=>q.id===p.liquidGroup)?.box||p:p;
+   const d=p=>{const b=group(p);return (b.x-camera.x)**2+(b.y-camera.y)**2+(b.z-camera.z)**2;};
+   const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
+   // Keep each glass, its water volume and meniscus together when sorting.
+   return pa.liquidGroup&&pa.liquidGroup===pb.liquidGroup?order(pa)-order(pb):d(pb)-d(pa);
   });
   if(!indices.length)return;
   this.bind(this.noiseVbo,this.noiseIbo);

@@ -128,13 +128,28 @@ void main(){
  if(uScanOutline>.5){gl_FragColor=uScanOutline>1.5?vec4(.19,.82,.67,.28):vec4(.66,1.0,.88,.96);return;}
  if(uMirrorPass>.5&&vWorld.x<9.8375)discard;
  // Transparent props use a separate depth-tested pass, with no depth writes.
- if(vStyle>112.5&&vStyle<114.5){
-  vec3 normal=normalize(vNormal),toEye=normalize(uLightEye-vWorld);
-  float edge=pow(1.0-abs(dot(normal,toEye)),2.0);
-  float glass=step(113.5,vStyle);
-  float shimmer=.92+.08*sin(vWorld.y*85.0-uTime*8.0);
-  vec3 tint=mix(vColor*shimmer,vec3(.83,.94,1.0),edge*.58);
-  gl_FragColor=vec4(tint,mix(.42+.18*edge,.15+.29*edge,glass));return;
+ if(vStyle>112.5&&vStyle<115.5){
+  // Stable clear glass: no fake animated texture on the vessel itself.
+  vec3 normal=normalize(vNormal),toEye=normalize(uEye-vWorld);
+  float fresnel=pow(1.0-clamp(abs(dot(normal,toEye)),0.0,1.0),3.0);
+  float glass=1.0-step(.45,abs(vStyle-114.0));
+  float meniscus=step(114.5,vStyle);
+  vec3 lightDir=normalize(uLightEye-vWorld+vec3(.001));
+  float spec=uFlash*pow(max(0.0,abs(dot(normal,normalize(lightDir+toEye+vec3(.001))))),42.0);
+  float nearby=0.0;
+  for(int i=0;i<${VISIBLE_LAMPS};i++){
+   vec3 delta=uLamps[i].xyz-vWorld;
+   float reach=step(.5,uLamps[i].w)/(1.0+1.8*dot(delta,delta));
+   nearby=max(nearby,reach);
+   spec+=reach*pow(max(0.0,abs(dot(normal,normalize(normalize(delta+vec3(.001))+toEye+vec3(.001))))),54.0);
+  }
+  float highlight=clamp(spec,0.0,1.0);
+  float fill=.27+.38*nearby+.24*clamp(uFlash,0.0,1.0);
+  vec3 tint=mix(vColor*fill,vec3(.79,.88,.94),clamp(fresnel*.66+highlight*.75,0.0,1.0));
+  float alpha=mix(.14+.15*fresnel,.045+.21*fresnel,glass);
+  alpha=mix(alpha,.14+.31*fresnel,meniscus);
+  alpha=clamp(alpha+highlight*.26,0.0,.65);
+  gl_FragColor=vec4(tint,alpha);return;
  }
  // Window-local procedural streaks: no texture lookup, emitter or new pass.
  if(vStyle>111.5&&vStyle<112.5){
