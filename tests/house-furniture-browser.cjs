@@ -28,11 +28,13 @@ const {chromium}=require('playwright');
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
+  const waitState=async(fn,label,timeout=180000)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
   const pose=(x,z,yaw=0,pitch=0)=>page.evaluate(({x,z,yaw,pitch})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch}),{x,z,yaw,pitch});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
    if(!process.env.HOUSE_QA_DIR)return;
-   fs.mkdirSync(process.env.HOUSE_QA_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.HOUSE_QA_DIR,name+'.png')});
+   fs.mkdirSync(process.env.HOUSE_QA_DIR,{recursive:true});
+   const session=await page.context().newCDPSession(page);try{const {data}=await session.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});fs.writeFileSync(path.join(process.env.HOUSE_QA_DIR,name+'.png'),Buffer.from(data,'base64'));}finally{await session.detach();}
   };
 
   assert(await page.locator('[data-equip=flashlight]').isHidden());
@@ -60,8 +62,9 @@ const {chromium}=require('playwright');
   });
   await page.waitForFunction(()=>window.__rescueHouse.amenities().battery.swap!==null);
   assert.equal((await amenities()).battery.spares,spares-1);
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().battery.charge>50);
+  await waitState(()=>{const b=window.__rescueHouse.amenities().battery;return b.charge>50&&b.swap===null;},'completed battery swap');
   assert.equal((await amenities()).battery.swap,null);
+  console.log('PASS furniture battery depletion and replacement');
   await use('hide-trunk');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='trunk');
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
 
