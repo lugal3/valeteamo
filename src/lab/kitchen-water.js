@@ -1,4 +1,5 @@
 import {lineBlocked} from './world.js';
+import {floorOverlay} from './floor-sounds.js';
 // Water simulation uses the existing small prop batch. No emitter allocation per frame.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const hidden=-100;
@@ -30,7 +31,7 @@ export function installKitchenWater(world,props){
   // Meniscus is independent from the volume, so a nearly empty glass has a readable surface.
   prop.meniscus=part(prop.id+'-meniscus',prop.x,prop.z,prop.box.w*.70,.002,prop.box.d*.70,'upright-cylinder',115,[.85,.94,.96]);
   prop.meniscus.box.liquidGroup=prop.id;prop.meniscus.box.segments=20;
-  prop.spillVisual=part(prop.id+'-spill',0,0,.22,.007,.18,'round',113,[.42,.66,.76]);
+  prop.spillVisual=part(prop.id+'-spill',0,0,.22,.001,.18,'prop-contact',117,[.48,.65,.71]);
   prop.spillTime=0;extras.push(prop.waterVisual,prop.meniscus,prop.spillVisual);
  }
  props.renderExtras=[...(props.renderExtras||[]),...extras];
@@ -65,7 +66,8 @@ function spill(prop,amount,world){
  prop.waterAmount=clamp(prop.waterAmount-amount,0,1);
  const p=prop.spillVisual.box;
  // Pick the uppermost real support under the spill, or the current floor.
- let y=prop.floor+.008;
+ const overlay=floorOverlay({x:prop.x,y:prop.floor,z:prop.z},world);
+ let y=Math.max(prop.floor,overlay?overlay.y+overlay.h/2:prop.floor)+.003;
  for(const b of world.boxes){
   if(!b.solid||Math.abs(prop.x-b.x)>b.w/2||Math.abs(prop.z-b.z)>b.d/2)continue;
   const top=b.y+b.h/2;if(top<prop.y&&top>y)y=top+.008;
@@ -79,11 +81,11 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const f=tap.flow,o=f.origin;f.amount+=(Number(tap.on)-f.amount)*Math.min(1,d*10);f.time+=d;
   if(!tap.on&&f.amount<.005)f.amount=0;
   const cup=glasses.find(p=>underTap(p,tap));
-  const bottom=cup?cup.y+cup.box.h*.47:basin(tap),length=Math.max(.01,o.y-bottom);
+  const bottom=cup?cup.y-cup.box.h*.38+cup.box.h*.79*cup.waterAmount:basin(tap),length=Math.max(.01,o.y-bottom);
   Object.assign(f.stream.box,{y:f.amount>.012?o.y-length*f.amount/2:hidden,scaleY:length*f.amount,scaleX:reduced?1:.85+.15*Math.sin(f.time*12),scaleZ:1});
   for(const [i,drop] of f.drops.entries()){
    const a=(i*2.399+f.time*2),phase=(f.time*2.1+i*.21)%1;
-   Object.assign(drop.box,{x:o.x+Math.sin(a)*phase*.065,z:o.z+Math.cos(a)*phase*.065,y:f.amount>.2&&!reduced?bottom+Math.sin(phase*Math.PI)*.035:hidden});
+   Object.assign(drop.box,{x:o.x+Math.sin(a)*phase*.065,z:o.z+Math.cos(a)*phase*.065,y:f.amount>.2&&!reduced?bottom+Math.sin(phase*Math.PI)*.025:hidden});
   }
   if(cup&&tap.on)cup.waterAmount=clamp(cup.waterAmount+d*.46,0,1);
  }

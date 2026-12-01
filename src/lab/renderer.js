@@ -485,7 +485,7 @@ export class HouseRenderer {
  // A dedicated tiny dynamic batch avoids exceeding UNSIGNED_SHORT indices in
  // the already dense Emy/Lois buffer (WebGL1 on mobile has no guaranteed uint extension).
  setNoiseProps(props=[]){
-  this.noiseProps=props;
+  this.noiseProps=props;this.noisePropById=new Map(props.map(p=>[p.id,p]));
   this.focusTarget=null;this.noiseCount=0;
   if(!props.length)return;
   const gl=this.gl;
@@ -563,7 +563,7 @@ export class HouseRenderer {
   const indices=this.noiseLiquidIndices.filter(i=>{const p=this.noiseRenderParts[i];return !p.broken&&p.box.y>-50;});
   indices.sort((a,b)=>{
    const pa=this.noiseRenderParts[a].box,pb=this.noiseRenderParts[b].box;
-   const group=p=>p.liquidGroup?this.noiseProps.find(q=>q.id===p.liquidGroup)?.box||p:p;
+   const group=p=>p.liquidGroup?this.noisePropById.get(p.liquidGroup)?.box||p:p;
    const d=p=>{const b=group(p);return (b.x-camera.x)**2+(b.y-camera.y)**2+(b.z-camera.z)**2;};
    const order=p=>p.liquidStyle===114?2:p.liquidStyle===115?1:0;
    // Keep each glass, its water volume and meniscus together when sorting.

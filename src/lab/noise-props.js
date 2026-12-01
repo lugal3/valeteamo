@@ -131,7 +131,7 @@ export function surfacePlacement(world,prop,camera){
  if(dy>-.12)return null;
  let best=null,bestT=Infinity;
  for(const b of world.boxes){
-  if(!b.solid||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
+  if((!b.solid&&b.id!=='table-runner')||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
   if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top|prep-top|drawer-top|bedside/.test(b.id))continue;
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
   if(t<.25||t>1.6||t>=bestT)continue;
@@ -141,7 +141,7 @@ export function surfacePlacement(world,prop,camera){
   if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
   if(world.noiseProps.some(p=>{
    const at=p.placementMotion?.to||p;
-   return p!==prop&&!p.held&&!p.broken&&Math.abs(x-at.x)<(p.box.w+w)/2+.012&&Math.abs(z-at.z)<(p.box.d+d)/2+.012&&Math.abs(y-at.y)<(p.box.h+h)/2+.012;
+   return p!==prop&&!p.held&&!p.broken&&!p.concealed&&Math.abs(x-at.x)<(p.box.w+w)/2+.012&&Math.abs(z-at.z)<(p.box.d+d)/2+.012&&Math.abs(y-at.y)<(p.box.h+h)/2+.012;
   }))continue;
   // Leave story pickups and the controls of existing puzzles unobstructed.
   if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;
@@ -155,10 +155,13 @@ export function floorGlassPlacement(world,prop,camera){
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  const floor=prop.floor,half=prop.box.h/2,t=(floor+half+.003-camera.y)/dy;
  if(t<.30||t>2.5)return null;
- const x=camera.x+dx*t,z=camera.z+dz*t,y=floor+half+.003,r=prop.box.w/2;
+ const x=camera.x+dx*t,z=camera.z+dz*t,r=prop.box.w/2;
+ const overlay=floorOverlay({x,y:floor,z},world),top=overlay?overlay.y+overlay.h/2:floor;
+ if(top-floor>.035)return null; // Do not balance drinking glasses on the hatch cover.
+ const y=Math.max(floor,top)+half+.003;
  const ground=groundHeight(x,z,floor,world.hatch?.amount>.92);
  if(!Number.isFinite(ground)||Math.abs(ground-floor)>.035||Math.hypot(x-camera.x,z-camera.z)<.35)return null;
- if(blocked(world.boxes,x,floor+.003,z,r+.025,prop.box.h)||lineBlocked(world.boxes,camera,{x,y,z}))return null;
+ if(blocked(world.boxes,x,y-half,z,r+.025,prop.box.h)||lineBlocked(world.boxes,camera,{x,y,z}))return null;
  if((world.noiseProps||[]).some(p=>p!==prop&&!p.held&&!p.broken&&!p.concealed&&Math.abs(p.y-y)<(p.box.h+prop.box.h)/2+.025&&Math.hypot(p.x-x,p.z-z)<Math.max(p.box.w,p.box.d)/2+r+.03))return null;
  return {x,y,z,floor,yaw:camera.yaw,roll:0,pitch:0};
 }

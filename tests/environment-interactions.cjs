@@ -96,6 +96,13 @@ const assert=require('node:assert/strict');
  // Both real fixtures must admit a reachable, unobstructed placement ray.
  const {installPropContactShadows,advancePropContactShadows}=await import('../src/lab/prop-contact-shadows.js');
  installPropContactShadows(world,all);advancePropContactShadows(world,all);
+ const runner=world.boxes.find(b=>b.id==='table-runner');
+ for(const id of ['noise-glass-living','noise-plate-living','noise-room-living-tin']){
+  const p=all.find(p=>p.id===id);
+  assert(Math.abs(p.y-p.box.h/2-(runner.y+runner.h/2))<.006,id+' rests on the textile rather than intersecting it');
+ }
+ const photoFoot=world.boxes.find(b=>b.id==='v3-photo-foot-reading'),cabinetTop=world.boxes.find(b=>b.id==='reading-cabinet-top');
+ assert(Math.abs(photoFoot.y-photoFoot.h/2-(cabinetTop.y+cabinetTop.h/2))<.008,'Photo stand rests on reading cabinet');
  const anchored=all.find(p=>p.id==='noise-glass-kitchen');
  assert(anchored.contactShadow.box.y>0,'Glass has a support contact shadow');
  const {faucetPlacement}=await import('../src/lab/kitchen-water.js');

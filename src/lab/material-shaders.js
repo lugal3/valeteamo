@@ -128,6 +128,11 @@ void main(){
  if(uScanOutline>.5){gl_FragColor=uScanOutline>1.5?vec4(.19,.82,.67,.28):vec4(.66,1.0,.88,.96);return;}
  if(uMirrorPass>.5&&vWorld.x<9.8375)discard;
  // Transparent props use a separate depth-tested pass, with no depth writes.
+ if(vStyle>116.5&&vStyle<117.5){
+  float r=length((vUV-vec2(.5))*2.0),edge=1.0-smoothstep(.68,1.0,r);
+  float glint=pow(max(0.0,dot(normalize(vNormal),normalize(normalize(uEye-vWorld)+normalize(uLightEye-vWorld+vec3(.001))))),20.0)*uFlash;
+  gl_FragColor=vec4(mix(vColor*.31,vec3(.75,.85,.88),clamp(glint,0.0,.5)),edge*.24);return;
+ }
  if(vStyle>115.5&&vStyle<116.5){
   float r=length((vUV-vec2(.5))*2.0);
   float alpha=.30*(1.0-smoothstep(.05,1.0,r));
