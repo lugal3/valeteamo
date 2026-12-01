@@ -48,11 +48,11 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
   const travel=t<.22?0:t<.65?smooth((t-.22)/.43):t<.80?1:1-smooth((t-.80)/.20);
   const dip=t<.22?Math.sin(Math.PI*t/.22)*.085:0;
   const x=mix(a.target.x,cup.x,travel),z=mix(a.target.z,cup.z,travel),y=mix(a.target.y+.075-dip,cup.y+cup.box.h*.5+.09,travel)+(reduced?0:Math.sin(Math.PI*travel)*.10),roll=t>.65&&t<.82?Math.sin(Math.PI*(t-.65)/.17)*.90:0;
-  Object.assign(v.spoon.box,{x,y,z,yaw,roll});Object.assign(v.handle.box,{x:x-Math.sin(yaw)*.088,y,z:z-Math.cos(yaw)*.088,yaw,roll});
+  Object.assign(v.spoon.box,{x,y,z,yaw,roll});Object.assign(v.handle.box,{x:x-Math.sin(yaw)*.088*Math.cos(roll),y:y+.088*Math.sin(roll),z:z-Math.cos(yaw)*.088*Math.cos(roll),yaw,pitch:roll,roll:0});
   if(t>.17&&t<.70)Object.assign(v.powder.box,{x,y:y+.012,z,yaw,roll});
   if(!reduced&&t>=.69&&t<.83)for(const [i,g] of v.grains.entries()){const f=clamp((t-.69-i*.008)/.10);if(f>0&&f<1)Object.assign(g.box,{x:mix(x,cup.x,f)+(i-2)*.006,y:mix(y,cup.y+cup.box.h*.25,f*f),z:mix(z,cup.z,f)+Math.sin(i*2)*.008});}
   return {x:v.handle.box.x,y,z:v.handle.box.z,reach:smooth(t/.12)*(1-smooth((t-.86)/.14))};
  }
- if(t>.28&&t<.86){const bottom=cup.y+(cup.liquidLevel??cup.box.h*.25),len=Math.max(.025,a.held.y-.055-bottom),flow=smooth((t-.28)/.08)*(1-smooth((t-.79)/.07));Object.assign(v.stream.box,{x:cup.x,y:bottom+len*.5,z:cup.z,scaleY:len,scaleX:.35+.55*flow,scaleZ:.35+.55*flow});if(!reduced)for(const [i,p] of v.swirls.entries()){const angle=t*8+i*2.094,r=.012+.014*flow;Object.assign(p.box,{x:cup.x+Math.cos(angle)*r,y:bottom+.002,z:cup.z+Math.sin(angle)*r,yaw:-angle,scaleX:.5+flow,scaleZ:.6+flow*.4});}}
+ if(t>.28&&t<.86){const bottom=cup.y+(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*(cup.waterAmount||0))),len=Math.max(.025,a.held.y+.025-bottom),flow=smooth((t-.28)/.08)*(1-smooth((t-.79)/.07));Object.assign(v.stream.box,{x:cup.x,y:bottom+len*.5,z:cup.z,scaleY:len,scaleX:.35+.55*flow,scaleZ:.35+.55*flow});if(!reduced)for(const [i,p] of v.swirls.entries()){const angle=t*8+i*2.094,r=.012+.014*flow;Object.assign(p.box,{x:cup.x+Math.cos(angle)*r,y:bottom+.002,z:cup.z+Math.sin(angle)*r,yaw:-angle,scaleX:.5+flow,scaleZ:.6+flow*.4});}}
  return null;
 }
