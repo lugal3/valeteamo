@@ -16,12 +16,20 @@ export function propExtent(prop){
  }
  return {radius:Math.max(.018,Math.max(b.w,b.d)/2),half:Math.max(.005,b.h/2)};
 }
-function sweepBox(from,to,b,r,h){
+function sweepBox(from,to,b,r,h,recoverOverlap=false){
  const a=b.yaw||0,c=Math.cos(a),s=Math.sin(a);
  const sx=from.x-b.x,sz=from.z-b.z,dx=to.x-from.x,dz=to.z-from.z;
  const start=[sx*c+sz*s,from.y-b.y,-sx*s+sz*c];
  const delta=[dx*c+dz*s,to.y-from.y,-dx*s+dz*c];
  const extent=[b.w/2+r,b.h/2+h,b.d/2+r];
+ if(recoverOverlap&&start.every((v,i)=>Math.abs(v)<extent[i]-EPS)){
+  let axis=0;for(let i=1;i<3;i++)if(extent[i]-Math.abs(start[i])<extent[axis]-Math.abs(start[axis]))axis=i;
+  const sign=start[axis]===0?(delta[axis]>0?1:-1):Math.sign(start[axis]);
+  // Moving furniture or a rotating prop may create an initial overlap.
+  // Push to the nearest face, without turning the correction into an impact.
+  const normal=axis===0?{x:sign*c,y:0,z:sign*s}:axis===1?{x:0,y:sign,z:0}:{x:-sign*s,y:0,z:sign*c};
+  return {t:0,normal,box:b,penetration:extent[axis]-Math.abs(start[axis])};
+ }
  let near=-Infinity,far=1,axis=0,sign=0;
  for(let i=0;i<3;i++){
   if(Math.abs(delta[i])<1e-8){
@@ -38,7 +46,7 @@ function sweepBox(from,to,b,r,h){
  const n=axis===0?{x:sign*c,y:0,z:sign*s}:axis===1?{x:0,y:sign,z:0}:{x:-sign*s,y:0,z:sign*c};
  return {t:Math.max(0,near),normal:n,box:b};
 }
-export function sweepProp(boxes,from,to,r,h){
+export function sweepProp(boxes,from,to,r,h,recoverOverlap=false){
  let best=null;
  // Conservative swept AABB: cheaper than a radial distance for every collider.
  const minX=Math.min(from.x,to.x)-r-EPS,maxX=Math.max(from.x,to.x)+r+EPS;
@@ -50,15 +58,15 @@ export function sweepProp(boxes,from,to,r,h){
   // Include the rotated local expansion used by sweepBox.
   const ex=(b.w*c+b.d*s)/2+r*(c+s-1),ez=(b.w*s+b.d*c)/2+r*(c+s-1);
   if(b.x+ex<minX||b.x-ex>maxX||b.z+ez<minZ||b.z-ez>maxZ)continue;
-  const hit=sweepBox(from,to,b,r,h);
-  if(hit&&(!best||hit.t<best.t)){best=hit;if(hit.t===0)break;}
+  const hit=sweepBox(from,to,b,r,h,recoverOverlap);
+  if(hit&&(!best||hit.t<best.t||hit.t===best.t&&hit.penetration&&!best.penetration)){best=hit;if(hit.t===0&&!recoverOverlap)break;}
  }
  return best;
 }
 export function contactPosition(from,to,hit){
- const n=hit.normal,t=hit.t;
- return {x:from.x+(to.x-from.x)*t+n.x*.003,
-  y:from.y+(to.y-from.y)*t+n.y*.003,z:from.z+(to.z-from.z)*t+n.z*.003};
+ const n=hit.normal,t=hit.t,offset=.003+(hit.penetration||0);
+ return {x:from.x+(to.x-from.x)*t+n.x*offset,
+  y:from.y+(to.y-from.y)*t+n.y*offset,z:from.z+(to.z-from.z)*t+n.z*offset};
 }
 export function reflectVelocity(f,n,restitution,friction=.82){
  const dot=f.vx*n.x+f.vy*n.y+f.vz*n.z;
