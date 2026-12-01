@@ -8,7 +8,7 @@ function snapshot(p){
  const b=p.box;
  return {id:p.id,x:p.x,y:p.y,z:p.z,floor:p.floor,yaw:b.yaw||0,roll:b.roll||0,pitch:b.pitch||0,
   broken:!!p.broken,fridgeSlot:p.fridgeSlot||null,hung:!!p.hung,mounted:!!p.mounted,
-  frameSecretOf:p.frameSecretOf||null,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),
+  frameSecretOf:p.frameSecretOf||null,carefulWater:!!p.carefulWater,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),
   shards:p.broken?(p.shards||[]).map(({box})=>({x:box.x,y:box.y,z:box.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0})).filter(validPosition):undefined};
 }
 export function rememberEnvironmentalProps(props){
@@ -38,7 +38,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
-  if(p.form==='glass')p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));
+  if(p.form==='glass'){p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
   if(broken&&Array.isArray(record.shards))for(const [i,shard] of p.shards.entries()){
    const q=record.shards[i];if(q&&validPosition(q)){Object.assign(shard.box,{x:q.x,y:q.y,z:q.z,yaw:finite(q.yaw)?q.yaw:0,roll:finite(q.roll)?q.roll:0,pitch:finite(q.pitch)?q.pitch:0});shard.active=false;}
   }

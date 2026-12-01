@@ -104,6 +104,35 @@ const assert=require('node:assert/strict');
   assert(testGlass.meniscus.box.y>testGlass.waterVisual.box.y,'Readable upper water surface');
   tap.on=false;assert(grabNoiseProp(testGlass));
  }
+ // Use a genuine open floor patch with the companion's existing rig and navigation.
+ const {floorGlassPlacement,placeGlassOnFloor}=await import('../src/lab/noise-props.js');
+ const {createEmyCompanion,updateEmyCompanion,restoreEmyCompanion}=await import('../src/lab/emy-companion.js');
+ let placement=null,pose=null,catPose=null;
+ for(const x of [5.3,5.7,6.0,6.4])for(const z of [8.0,8.6,9.0,9.6,10.2]){
+  if(placement)continue;
+  const camera={x,y:1.03,z,yaw:0,pitch:-.95};
+  const candidate=floorGlassPlacement(world,testGlass,camera);
+  if(!candidate||blocked(world.boxes,x,0,z,.22,1.12))continue;
+  const c={x:x-.32,y:0,z:z+1.3,yaw:Math.PI};
+  if(blocked(world.boxes,c.x,0,c.z,.16,.62))continue;
+  placement=candidate;pose=camera;catPose=c;
+ }
+ assert(placement,'Reachable open floor placement');
+ testGlass.waterAmount=1;
+ assert(placeGlassOnFloor(world,testGlass,pose));
+ assert(testGlass.carefulWater&&testGlass.waterAmount===1&&!testGlass.flight);
+ const companion=createEmyCompanion(world.emy,{waiting:false});restoreEmyCompanion(companion,{stage:'following',...catPose});
+ const player={x:pose.x,y:0,z:pose.z,yaw:0,eye:1.03};
+ let drank=false;
+ for(let i=0;i<600;i++){
+  updateEmyCompanion(companion,1/60,{world,player,reduced:true});
+  if(testGlass.waterAmount<.995){drank=true;break;}
+ }
+ assert(drank,'Emy reaches and drinks from a carefully placed glass');
+ assert(companion.drink);
+ updateEmyCompanion(companion,1/60,{world,player,reduced:true,optionalBusy:true});
+ assert(!companion.drink&&companion.stage==='following','Explicit abilities interrupt drinking without changing following stage');
+ console.log('PASS careful floor glass placement and interruptible Emy drinking');
  console.log('PASS both real house faucets fill glass and meniscus follows level');
  console.log('PASS environmental real house integration and WebGL1 prop mesh budget');
 })().catch(e=>{console.error(e);process.exitCode=1});

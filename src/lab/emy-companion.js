@@ -468,7 +468,7 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
  const waterY=p.y-p.box.h*.38+p.box.h*.79*p.waterAmount;
  cat.phase='drink';companion.mood='calm';
  poseEmy(cat,{mode:'crouch',phase:cat.age,reduced,blend:1-Math.exp(-dt*12),drink:{amount,lick:reduced?0:lick,target:{x:p.x,y:waterY+.006,z:p.z}}});
- if(lick>.25)p.waterAmount=Math.max(0,p.waterAmount-dt*.075);
+ if(lick>.25&&p.waterAmount>.07)p.waterAmount=Math.max(.07,p.waterAmount-dt*.075);
  if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
  return true;
 }
@@ -478,7 +478,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  // Story priority also applies after a restore or an interrupted command.
  // Once the hatch opens, Emy must retire; Kitty below ground is never a follow target.
  if((world.hatch?.open||player?.y<-.02)&&!['waiting','trunk','trunk-run','trunk-enter'].includes(companion.stage))sendEmyToTrunk(companion);
- if(companion.stage==='waiting'||companion.stage==='trunk')return null;
+ if(companion.stage==='waiting'||companion.stage==='trunk'){stopDrink(companion);return null;}
  companion.age+=dt;cat.age+=dt;
  if(companion.drink&&companion.stage!=='following')stopDrink(companion);
  if(['bed-entry','bed-exit'].includes(companion.stage)){
@@ -527,6 +527,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   return previous<.3&&t>=.3?'jump':null;
  }
  if(cat.dodge){
+  stopDrink(companion);
   const dodge=cat.dodge,t=Math.min(1,(dodge.elapsed+=dt)/dodge.duration),u=smooth(t);
   cat.x=dodge.from.x+(dodge.to.x-dodge.from.x)*u;
   cat.z=dodge.from.z+(dodge.to.z-dodge.from.z)*u;

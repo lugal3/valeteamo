@@ -233,7 +233,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
   Object.assign(prop,{x:goal.x,y:goal.y,z:goal.z});Object.assign(prop.box,goal);syncFoodParts(prop);return;
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-(wide?.29:.22)+.09*ease;
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,.05-.28*ease+Math.min(0,pitch+.62)*2.25)):.05-.28*ease,yaw:Math.PI-yaw};
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:.16-.26*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,.05-.28*ease+Math.min(0,pitch+.90)*5.0)):.05-.28*ease,yaw:Math.PI-yaw};
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
