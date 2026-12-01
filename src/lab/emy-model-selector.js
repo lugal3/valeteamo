@@ -16,6 +16,7 @@ const loaders={
    import('./emy-variants/mega/emy-surface.js'),
    import('./emy-variants/mega/emy-coat.js')
   ]);
+  await model.prepareMegaMesh();
   const atlas=new URL('./emy-variants/mega/assets/emy/mega-coat.png',import.meta.url);
   // Bundlers may deduplicate identical PNG sources between variants.
   atlas.searchParams.set('variant','mega');

@@ -1,20 +1,19 @@
+import {emyNeuralSurface} from './mesh.js';
+export {prepareMegaMesh} from './mesh.js';
 import {blendFrame} from './joints.js';
-import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget,emySkinFrames} from './emy-sculpt.js';
-import {rotateEmy,emyTailSurface,tailPoint} from './emy-surface.js';
+import {EMY_SKIN_BONES,EMY_SKIN_REST,emyRetarget} from './emy-sculpt.js';
+import {rotateEmy,tailPoint} from './emy-surface.js';
 import {emyBlink,smoothEmy} from './emy-motion.js';
-import {framePivots,EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks,emyNeuralSurface} from './emy-neural-rig.js';
-// Anatomical proportions from Emy's photos; silver long coat, tabby M,
-// almond green eyes, pink nose, tall tufted ears and a continuous plume tail.
+import {framePivots,EMY_FACE_YAW,EMY_EYE_OFFSETS,EMY_NEURAL_SCALE,EMY_NEURAL_BIND,emyNeuralFrames,emyNeuralLandmarks} from './emy-neural-rig.js';
 export const EMY_COLORS=Object.freeze({fur:[.45,.46,.47],dark:[.25,.26,.27],silver:[.60,.61,.60],ruff:[.64,.65,.62],ear:[.62,.43,.42],eye:[.61,.68,.35],nose:[.68,.42,.35]});
-export function installEmyModel(add,{prefix='emy',hidden=false,neural=false}={}){
+export function installEmyModel(add,{prefix='emy',hidden=false}={}){
  const parts=[],p=EMY_COLORS;
  const part=(id,pos,size,color,joint,extra={})=>{
-  if(hidden&&!extra.asset)extra={...extra,segments:Math.max(4,Math.floor((extra.segments||14)*.5)),rings:Math.max(3,Math.floor((extra.rings||9)*.5))};
+  if(hidden&&!extra.neural)extra={...extra,segments:Math.max(4,Math.floor((extra.segments||14)*.5)),rings:Math.max(3,Math.floor((extra.rings||9)*.5))};
   const spec={w:size[0],h:size[1],d:size[2],color,...extra};
   const box=add(prefix+'-'+id,...pos,...size,'plaster',false,{shape:'emy-surface',color,dynamic:true,hiddenGeometry:hidden,castShadow:true,chibi:true,emySpec:spec,emyPose:{pos,rot:[0,0,0],scale:[1,1,1]}});
   parts.push({id,box,x:pos[0],y:pos[1],z:pos[2],joint,base:pos});
  };
- if(neural){
   part('coat',[0,0,0],[.39,.63,1],p.fur,'skin',{neural:true});
   parts[0].box.emyMesh=emyNeuralSurface();
   part('tongue',EMY_NEURAL_BIND.tongue,[.018,.025,.006],[.70,.34,.39],'tongue');
@@ -30,28 +29,6 @@ export function installEmyModel(add,{prefix='emy',hidden=false,neural=false}={})
    parts.at(-1).box.emyMesh=attachment;
    parts.at(-1).box.castShadow=false;
   }
-  return parts;
- }
- // A fused sculpt replaces the separate torso, joints, cheek and muzzle balls.
- part('coat',[0,0,0],[.40,.63,.85],p.fur,'skin',{asset:hidden?'coatLow':'coat',fibres:hidden?150:1650});
- part('head',[0,0,0],[.38,.43,.25],p.fur,'head',{asset:hidden?'headLow':'head',fibres:hidden?80:750});
- for(const side of [-1,1]){
-  part('concha'+side,[side*.107,.131,0],[.077,.128,.003],p.ear,'head',{form:'concha',side,segments:16,rings:12});
-  part('socket'+side,[side*.065,.018,.095],[.079,.046,.010],p.dark,'head',{form:'eye',side,segments:20,rings:10});
-  part('iris'+side,[side*.065,.018,.102],[.073,.043,.009],p.eye,'eye',{form:'eye',side,segments:32,rings:14});
-  part('lid'+side,[side*.065,.018,.108],[.081,.049,.007],p.fur,'lid',{form:'eye',side,fur:'head',uvOrigin:[side*.065,.018],segments:18,rings:10});
-  part('closed-eye'+side,[side*.065,.018,.117],[.062,.002,.003],p.dark,'lid',{roll:side*.11,segments:12,rings:6});
-  // Fine curved whiskers grow out of the fused muzzle rather than cheek balls.
-  for(let n=0;n<6;n++)for(let j=0;j<4;j++){
-   part('whisker'+side+n+'-'+j,[side*(.055+j*.031),-.066+(n-2.5)*.008+(j*j)*.0016*(n-2.5),.156-j*.009],[.037,.0007,.0007],[.73,.73,.69],'head',{segments:4,rings:3,roll:side*(n-2.5)*.09});
-  }
- }
- part('nose',[0,-.046,.150],[.035,.025,.015],p.nose,'head',{form:'nose',segments:24,rings:14});
- for(const side of [-1,1])part('nostril'+side,[side*.010,-.048,.162],[.004,.0014,.001],[.25,.16,.15],'head',{segments:8,rings:5,roll:side*.25});
- part('philtrum',[0,-.063,.160],[.0018,.017,.002],p.dark,'head',{segments:8,rings:6});
- for(const side of [-1,1])part('mouth'+side,[side*.016,-.077,.156],[.029,.002,.002],p.dark,'head',{roll:side*.10,segments:10,rings:6});
- part('tongue',[0,-.086,.163],[.018,.025,.006],[.70,.34,.39],'tongue');
- part('tail',[0,0,0],[.55,.62,.9],p.silver,'tail',{form:'tail',fibres:hidden?100:520});
  return parts;
 }
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -335,7 +312,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     }
    }
    p=[0,0,0];
-   const next=neural?emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,twitch,mode,phase:reduced?0:phase,tailState:box.megaTail??={},dt:live&&!reduced&&distance<=.45?dt:null},rotateEmy,tailPoint):emySkinFrames(l,rotateEmy);
+   const next=emyNeuralFrames(visualLandmarks,headRotation,{turn,flatten,alarm,twitch,mode,phase:reduced?0:phase,tailState:box.megaTail??={},dt:live&&!reduced&&distance<=.45?dt:null},rotateEmy,tailPoint);
    const old=box.emySkinFrames;
    if(!old||next.some((f,i)=>f.some((v,k)=>Math.abs(v-old[i][k])>1e-6))){
     const amount=live?skinBlend:blend;
@@ -356,45 +333,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     const show=drink?Math.max(.01,drink.lick*drink.amount):l.groom?(neural?Math.max(.01,smoothEmy((lick-.1)/.48)):lick>.10?1:.01):.01;
     scale=show>.01?[show,show*(.65+.35*lick),show]:[.01,.01,.01];
    }
-  }else if(joint==='body-fur'){
-   const local=base.map((v,i)=>v-[0,.31,-.12][i]);const pitch=l.sleep?.12:l.stretch?.25:l.sit?-.65:0;
-   p=rotateEmy(local,pitch,0,0).map((v,i)=>v+l.body[i]);rot[0]=pitch;
-  }else if(joint==='chest-fur'){
-   const center=l.sleep?[.09,.17,.12]:l.stretch?[0,.18,.26]:l.sit?[0,.40,.12]:[0,.35,.22];
-   p=base.map((v,i)=>v-[0,.35,.22][i]+center[i]);if(l.sleep)scale=[.9,.6,.9];
-  }else if(joint==='body'){
-   p=l.body;rot[0]=l.sleep?.12:l.stretch?.25:l.sit?-.65:0;
-   scale=l.sleep?[1.1,.78,1.03]:l.stretch?[1,.88,1.22]:[1,1,1];
-  }else if(joint==='pelvis')p=l.sleep?[-.055,.16,-.27]:l.stretch?[0,.34,-.33]:l.sit?[0,.16,-.26]:[0,.29,-.31];
-  else if(joint==='shoulders')p=l.sleep?[.04,.17,.04]:l.stretch?[0,.20,.19]:l.sit?[0,.40,.06]:[0,.35,.09];
-  else if(joint==='neck'||joint==='chest'){
-   const chest=joint==='chest';p=l.sleep?[.09,.17,.12]:l.stretch?[0,chest?.18:.22,.26]:l.sit?[0,chest?.40:.49,.12]:base;
-   if(l.sleep)scale=[.9,.65,.9];
-  }else if(joint==='tail'){
-   p=[0,0,0];
-   const tailMode=alarm>.28?'alert':mode;
-   const key=tailMode+':'+(['sleep','crouch'].includes(tailMode)||reduced?0:Math.floor(phase*(['sit','groom'].includes(tailMode)?8:12)))+':'+alarm;
-   if(box.emyTailMode!==tailMode){box.emyTailMode=tailMode;box.emyTailBlend=1;}
-   if(key!==box.emyTailKey||box.emyTailBlend>.002){
-   box.emyTailKey=key;box.emyTailBlend*=1-blend;box.emyTailRevision=(box.emyTailRevision||0)+1;
-   const next=emyTailSurface(tailMode,reduced?0:phase,box.emySpec.fibres,alarm),old=box.emyTailMesh;
-   if(old&&blend<1){for(let i=0;i<next.vertices.length;i+=16){for(let k=0;k<3;k++)next.vertices[i+k]=old.vertices[i+k]+(next.vertices[i+k]-old.vertices[i+k])*blend;}}
-   box.emyTailMesh=next;
-   }
-  }else{
-   const key=joint.replace(/-(upper|lower|paw|toe|joint)$/,''),leg=l.legs[key];
-   if(leg){
-    if(joint.endsWith('joint')){p=[...leg.knee];}
-    else if(joint.endsWith('upper')||joint.endsWith('lower')){
-     const upper=joint.endsWith('upper'),a=upper?leg.hip:leg.knee,b=upper?leg.knee:leg.paw;
-     p=lerp(a,b,.5);const d=b.map((v,i)=>v-a[i]);scale[1]=Math.hypot(...d);
-     // Ellipsoid's local Y aligns with this skeletal segment.
-     rot=[Math.atan2(d[2],d[1]),0,-Math.atan2(d[0],Math.hypot(d[1],d[2]))];
-    }else{p=[...leg.paw];if(joint.endsWith('toe')){p[2]+=.045;}}
-   }
   }
-  // Toe offsets retain the original spacing, without affecting the foot rig.
-  if(joint.endsWith('-toe')){const side=joint.includes('-1')?-1:1;p[0]=l.legs[joint.slice(0,-4)].paw[0]+base[0]-side*.10;}
   if(neural)scale=scale.map(v=>v*size);
   const desired={pos:root(p),rot:[rot[0],rot[1]+cat.yaw,rot[2]],scale};
   const old=box.emyPose;
