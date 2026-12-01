@@ -108,7 +108,7 @@ export function decorateKitchen(add){
  for(const [i,x,z,color] of [[0,10.96,3.20,[.69,.24,.23]],[1,11.09,3.20,[.91,.47,.18]],[2,11.025,3.33,[.55,.60,.25]]])
   add('island-fruit-'+i,x,1.196,z,.105,.105,.105,'paper',false,
    {shape:'round',segments:10,rings:6,color});
- for(let i=0;i<2;i++)add('island-towel-'+i,11.12,1.1065+i*.018,2.84,
+ for(let i=0;i<2;i++)add('island-towel-'+i,11.24,1.1065+i*.018,3.73,
   .22-i*.016,.018,.25-i*.018,'velvet',false,
   {color:i%2?[.74,.62,.49]:[.42,.51,.45]});
  add('prep-recipe-book',13.56,1.002,1.79,.26,.040,.21,'wood',false,{color:[.43,.26,.28],yaw:.11});
