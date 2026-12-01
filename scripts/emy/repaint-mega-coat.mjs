@@ -39,6 +39,19 @@ function normal(a,b,c){
  return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
 }
 const nv=scan.length/3,nt=indices.length/3;
+// The packer keeps the scan vertex order. Read its quantized influences once.
+const mesh=await readFile(new URL(atlasPath+'mega/assets/emy/mega-mesh.bin',import.meta.url));
+if(mesh.toString('ascii',0,4)!=='MEMI'||mesh.readUInt32LE(4)!==1||mesh.readUInt32LE(8)!==nv)
+ throw Error('Mega mesh does not match the scan vertex layout');
+const limbByVertex=new Float32Array(nv),tailByVertex=new Float32Array(nv);
+for(let i=0;i<nv;i++){
+ const offset=16+i*48;
+ for(let slot=0;slot<4;slot++){
+  const bone=mesh[offset+28+slot],weight=mesh.readUInt16LE(offset+32+2*slot)/65535;
+  if(bone>=5&&bone<=16)limbByVertex[i]+=weight;
+  if(bone>=20)tailByVertex[i]+=weight;
+ }
+}
 const scanNormals=new Float64Array(scan.length);
 const parent=Int32Array.from({length:nt},(_,i)=>i);
 function root(i){while(i!==parent[i]){parent[i]=parent[parent[i]];i=parent[i];}return i;}
@@ -61,6 +74,7 @@ for(let j=0;j<nt;j++){
 for(let i=0;i<nv;i++){const v=i*3,len=Math.hypot(...scanNormals.subarray(v,v+3))||1;for(let k=0;k<3;k++)scanNormals[v+k]/=len;}
 
 const uvChart=new Int32Array(n).fill(-1),coverage=new Float32Array(n).fill(-Infinity);
+const limbs=new Float32Array(n),tails=new Float32Array(n);
 const pos=new Float32Array(3*n),facing=new Float32Array(n),ny=new Float32Array(n),footprint=new Float32Array(n);
 for(let j=0;j<nt;j++){
  const ids=indices.subarray(3*j,3*j+3);
@@ -79,6 +93,8 @@ for(let j=0;j<nt;j++){
    for(let k=0;k<3;k++)pos[3*i+k]=inter(scan,k);
    const nx=inter(scanNormals,0),up=inter(scanNormals,1),nz=inter(scanNormals,2),len=Math.hypot(nx,up,nz)||1;
    facing[i]=(nx*fx+nz*fz)/len;ny[i]=up/len;footprint[i]=px;
+   limbs[i]=u*limbByVertex[ids[0]]+v*limbByVertex[ids[1]]+w*limbByVertex[ids[2]];
+   tails[i]=u*tailByVertex[ids[0]]+v*tailByVertex[ids[1]]+w*tailByVertex[ids[2]];
    uvChart[i]=chart;coverage[i]=min;
   }
  }
@@ -98,11 +114,12 @@ for(let i=0;i<n;i++)if(uvChart[i]>=0&&rgba[4*i+3]===255){
  noseX+=w*x;noseY+=w*y;noseW+=w;
 }
 noseX=noseW>1?noseX/noseW:0;noseY=noseW>1?noseY/noseW:-.47;
+function eyeCoverage(i){return 1-smooth(.79,.99,rgba[4*i+3]/255);}
 function anatomy(i){
  const [X,Y,Z]=facePoint(i),x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2],a=Math.abs(X);
  const front=smooth(-.98,-.33,Z)*smooth(-.52,.25,facing[i]);
  const face=front*band(Y,-1.00,1.04,.28)*(1-smooth(1.18,1.72,a));
- const aperture=(1-smooth(.79,.99,rgba[4*i+3]/255))*ellipse(a-.50,Y,.32,.255)*smooth(-.59,-.23,Z);
+ const aperture=ellipse(a-.50,Y,.32,.255)*smooth(-.59,-.23,Z);
  const ear=band(a,.48,1.38,.27)*band(Y,.64,1.67,.28)*smooth(-.55,.42,facing[i])*smooth(-1.55,-.78,Z);
  const bib=smooth(.162,.261,z)*(1-smooth(.108,.175,Math.abs(x-.010)))*band(y,.165,.38,.07);
  const noseZone=ellipse(X-noseX,Y-noseY,.19,.13)*front*smooth(-.26,.03,Z);
@@ -112,7 +129,7 @@ const group=new Uint8Array(n),value=new Float32Array(n);
 for(let i=0;i<n;i++){
  value[i]=lum(i*4);if(uvChart[i]<0)continue;
  const s=anatomy(i);
- group[i]=s.aperture>.05||rgba[i*4+3]<245?1:s.noseZone>.52?2:s.ear>.24?3:s.face>.34?4:s.bib>.38?5:6;
+ group[i]=s.aperture*eyeCoverage(i)>.05||rgba[i*4+3]<245?1:s.noseZone>.52?2:s.ear>.24?3:s.face>.34?4:s.bib>.38?5:6;
 }
 // Chart- and anatomy-aware taps retain medium-scale coat detail without
 // borrowing darkness from a neighbouring UV island or the eye aperture.
@@ -138,6 +155,20 @@ function blur(input,radii){
 const fine=blur(value,[1,2]),broad=blur(fine,[3,6,10]);
 const painted=new Uint8Array(rgba);
 const fan=[[.18,.84,-.055,.12],[.25,1.04,-.020,.055],[.30,1.14,.014,-.018],[.27,1.04,.061,-.095],[.24,.91,.090,-.17]];
+// UV islands may rotate. Use scan height to choose the lid above each opening.
+function upperLid(i,region,eyeHeight,Y){
+ if(region<.04||Y<eyeHeight-.045||rgba[i*4+3]<250)return 0;
+ const col=i%W,row=Math.floor(i/W);
+ let edge=0;
+ for(const [dx,dy] of taps){
+  const u=col+dx,v=row+dy;
+  if(u<0||u>=W||v<0||v>=H)continue;
+  const j=v*W+u;
+  if(uvChart[j]!==uvChart[i]||pos[3*j+1]>=pos[3*i+1])continue;
+  edge=Math.max(edge,eyeCoverage(j)/Math.hypot(dx,dy));
+ }
+ return edge*smooth(.04,.38,region)*smooth(-.045,.035,Y-eyeHeight);
+}
 function paint(i){
  const {X,Y,Z,x,y,z,a,front,face,aperture,ear,bib,noseZone}=anatomy(i);
  const raw=4*i,bright=value[i],side=X<0?-1:1;
@@ -145,62 +176,69 @@ function paint(i){
  glaze(c,P.side,.74*lateral+.14*(1-ny[i]));
  glaze(c,P.root,.36*smooth(.28,.39,y)*(1-lateral)*smooth(.09,-.13,z));
  glaze(c,P.silver,.22*lateral*(1-smooth(.22,.34,y)));
- const leg=(1-smooth(.17,.285,y))*smooth(-.22,-.125,z);
+ // Broad value changes follow the swept-back shoulder and descend along the flank.
+ const body=(1-Math.max(face,ear,bib,limbs[i],tails[i]))*smooth(.13,.28,y);
+ const drop=lateral*(1-smooth(-.02,.22,z));
+ const across=y-z*mix(.12,.68,drop)+.10*Math.abs(x);
+ const sweep=.66*Math.sin(53*across+.65*Math.sin(12*z))+
+  .34*Math.sin(29*across-1.2*Math.sin(9*x+5*z));
+ for(let k=0;k<3;k++)c[k]+=5*body*sweep;
+ const leg=limbs[i]*(1-smooth(.17,.285,y));
  glaze(c,P.silver,.85*leg);
- const ring=Math.cos(y*147+2.2*Math.sin(20*x)+1.0*Math.sin(21*z));
- glaze(c,P.root,.24*leg*smooth(.15,.92,ring)*smooth(.025,.064,y)*(.35+.65*lateral));
+ const ring=Math.cos(y*85+2.2*Math.sin(20*x)+1.0*Math.sin(21*z));
+ glaze(c,P.root,.13*leg*smooth(.15,.92,ring)*smooth(.025,.064,y)*(.35+.65*lateral));
  glaze(c,P.cheek,.78*leg*(1-smooth(.027,.103,y)));
- const tail=smooth(.145,.25,-z)*(1-smooth(.24,.32,y));
+ const tail=tails[i]*(1-limbs[i]);
  glaze(c,P.back,tail*(.59+.24*Math.max(0,ny[i])));
  glaze(c,P.side,.46*tail*(1-Math.max(0,ny[i])));
- glaze(c,P.root,.22*tail*smooth(.18,.98,Math.cos(-z*65+5*x+1.4*Math.sin(16*z))));
+ glaze(c,P.root,.12*tail*smooth(.18,.98,Math.cos(-z*38+5*x+1.4*Math.sin(16*z))));
  const bibCore=bib*(1-smooth(.028,.108,Math.abs(x-.01)));
  glaze(c,P.silver,bib);glaze(c,P.cheek,.88*bib);glaze(c,P.bib,.88*bibCore);
- const flow=.5+.5*Math.sin(154*x+3*Math.sin(13*y+z*11));
- glaze(c,P.tips,.23*bibCore*flow*smooth(90,190,fine[i]));
+ const drape=x-.01-(x-.01)*1.6*(y-.26);
+ const flow=.50+.31*Math.cos(57*drape+1.2*Math.sin(9*y+4*z))+
+  .19*Math.cos(33*drape-.8*Math.sin(12*y-5*z));
+ glaze(c,P.tips,.13*bibCore*flow*smooth(90,190,fine[i]));
  if(face>.0001){
   const f=P.side.slice(),ax=Math.abs(X-noseX);
   glaze(f,P.back,smooth(.02,.64,Y)+.40*smooth(.70,1.30,a));
   glaze(f,P.cheek,.90*ellipse(a-.59,Y+.26,.56,.37));
-  const split=.025*Math.sin(13*Y+side*.84)+side*.012;
+  const split=.012*Math.sin(7*Y+side*.84)+side*.012;
   const browZone=band(Y,.21,.88,.18);
   const inner=.12+.18*Y+.055*Math.sin(4.1*Y+.3)+split;
   const outer=.42+.21*Y+.04*Math.sin(5.3*Y)+split;
-  const fold=Math.max(bell(a-inner,.047),.85*bell(a-outer,.065),.48*bell(a-(.07+.31*Math.abs(Y-.56)),.041));
-  glaze(f,P.tabby,.85*browZone*fold*(.90+.10*Math.sin(19*Y+side)));
+  const fold=Math.max(bell(a-inner,.047),.85*bell(a-outer,.065),.38*bell(a-(.025+.11*Math.abs(Y-.56)),.030));
+  const foreheadStrength=mix(.55,.90,smooth(.24,.75,Y));
+  glaze(f,P.tabby,foreheadStrength*browZone*fold);
   const eyeY=side*(right[1]-left[1])/(2*D);
-  glaze(f,P.bridge,.88*ellipse(a-.47,Y-eyeY-.19,.32,.10));
+  glaze(f,P.bridge,.88*(1-.18*smooth(.46,.79,a))*ellipse(a-.47,Y-eyeY-.19,.32,.085));
   glaze(f,P.cheek,.57*ellipse(a-.39,Y-eyeY-.16,.19,.071));
   for(let k=0;k<3;k++){
    const path=eyeY-.075-.13*k-.22*(a-.70)+.21*(a-.95)**2;
    glaze(f,P.tabby,(.55-k*.09)*band(a,.72,1.20-.05*k,.14)*bell(Y-path,.032+.011*k));
   }
   const bridge=band(Y,noseY+.065,.07,.15)*bell(X-noseX,mix(.094,.148,smooth(noseY,0,Y)));
-  glaze(f,P.bridge,.96*bridge);
-  const pads=ellipse(ax-.265,Y-noseY+.10,.206,.159);
+  glaze(f,P.bridge,.86*bridge);
+  const pads=ellipse(ax-.265,Y-noseY+.10,.220,.175);
   glaze(f,P.muzzle,.98*pads);
   glaze(f,P.chin,.95*ellipse(X-noseX,Y-noseY+.34,.36,.15));
   // A short philtrum and two restrained lateral splits under the pads.
   const phil=band(Y,noseY-.21,noseY-.08,.027)*bell(X-noseX,.016);
   const mouth=band(ax,.015,.30,.045)*bell(Y-(noseY-.216+.049*ax),.014);
-  glaze(f,P.mouth,.62*Math.max(phil,mouth));
+  glaze(f,P.mouth,.48*Math.max(phil,mouth));
   for(let k=0;k<fan.length;k++){
    const [start,end,at,slope]=fan[k],t=(ax-start)/(end-start),tc=sat(t);
    const yy=noseY-.12+at+slope*tc+.046*tc*tc+side*.008*Math.sin(tc*4+k);
-   const width=mix(.0068,.0037,tc),pixel=Math.min(.040,footprint[i]*.32);
+   const width=mix(.009,.0045,tc),pixel=Math.min(.040,footprint[i]*.32);
    const hair=bell(Y-yy,Math.hypot(width,pixel))*width/Math.hypot(width,pixel);
-   glaze(f,P.whisker,.88*band(t,.025,.94,.06)*hair);
+   glaze(f,P.whisker,.94*band(t,.025,.94,.06)*hair);
    glaze(f,P.root,.31*ellipse(ax-start,Y-(noseY-.12+at),.012,.011));
   }
   // The dark stroke follows the source aperture edge (upper lashes only).
-  const eyeDistance=(a-.50)/.255;
-  const upper=eyeY+.112*Math.sqrt(Math.max(0,1-eyeDistance*eyeDistance))+.035*(a-.50);
-  const liner=bell(Y-upper,.025)*band(a,.27,.75,.04)*smooth(164,78,bright);
-  glaze(f,P.liner,.83*liner);
+  glaze(f,P.liner,.83*upperLid(i,aperture,eyeY,Y));
   glaze(c,f,face);
  }
  const pinkSignal=smooth(3,22,rgba[raw]-rgba[raw+1])*smooth(1,15,rgba[raw]-rgba[raw+2]);
- const noseMask=smooth(.14,.60,noseZone)*smooth(.06,.74,.88*pinkSignal+.24*smooth(121,68,bright));
+ const noseMask=smooth(.20,.60,noseZone)*smooth(.10,.74,.88*pinkSignal+.18*smooth(121,68,bright));
  if(noseMask>0){
   const nose=P.nose.slice();glaze(nose,P.nostril,.81*(1-smooth(57,126,bright)));
   glaze(c,nose,noseMask);
@@ -209,27 +247,38 @@ function paint(i){
   const t=sat((Y-.70)/1.05),centre=.81+.22*t+side*.036;
   const interior=ear*bell(a-centre,.25-.105*t);
   const warm=smooth(2,24,rgba[raw]-rgba[raw+2]);
-  glaze(c,P.ear,interior*(.48+.48*warm));
-  const fringe=.5+.5*Math.sin(80*(a-centre)+8*t+side*.8);
+  glaze(c,P.ear,interior*(.36+.36*warm));
+  const acrossEar=a-centre;
+  const fringe=.5+.5*Math.sin(38*acrossEar+1.5*Math.sin(3.8*t+side*.8)+.65*Math.sin(16*acrossEar-2*t));
+  const innerRim=smooth(.35,.88,Math.abs(acrossEar)/(.25-.105*t));
   glaze(c,P.cheek,interior*(.65-.31*t));
-  glaze(c,P.bib,interior*sat(.57*(1-t)+.63*smooth(.48,.93,fringe)*(.32+.68*(1-warm))));
+  glaze(c,P.bib,interior*sat(.63*(1-t)+.17*innerRim+.46*smooth(.48,.93,fringe)*(.32+.68*(1-warm))));
  }
  const medium=fine[i]-broad[i],high=bright-fine[i];
  const faceWeight=face*(1-ear),smoothArea=Math.max(bib,ear);
- const detail=medium*mix(.53,.73,faceWeight)+high*mix(.32,.49,faceWeight)+
+ const mediumGain=mix(mix(.48,.73,faceWeight),.46,smoothArea);
+ const highGain=mix(mix(.24,.49,faceWeight),.20,smoothArea);
+ const detail=medium*mediumGain+high*highGain+
   .16*Math.max(-39,Math.min(39,broad[i]-133));
  const sourceDetail=mix(detail,.70*(bright-broad[i]),noseMask);
- const valueShift=sourceDetail*(1-.07*smoothArea);
+ const valueShift=sourceDetail;
  for(let k=0;k<3;k++)c[k]+=valueShift;
  if(rgba[raw+3]<255){
   // Outside the active eye, hidden RGB belongs to the source data.
   if(aperture<.001)return;
-  const iris=P.olive.slice();
-  glaze(iris,P.iris,smooth(47,143,bright));glaze(iris,P.honey,smooth(143,218,bright));
-  glaze(iris,P.pupil,1-smooth(28,76,bright));
-  for(let k=0;k<3;k++)iris[k]+=.33*(bright-fine[i])+.24*(rgba[raw+k]-bright);
-  const exposure=(1-smooth(.79,.99,rgba[raw+3]/255))*smooth(.04,.39,aperture);
-  for(let k=0;k<3;k++)c[k]=mix(rgba[raw+k],iris[k],exposure);
+  const alphaEye=eyeCoverage(i);
+  const exposure=alphaEye*smooth(.04,.39,aperture);
+  const tint=P.olive.slice();
+  glaze(tint,P.iris,smooth(47,143,bright));
+  glaze(tint,P.honey,smooth(143,218,bright));
+  const tintValue=.299*tint[0]+.587*tint[1]+.114*tint[2];
+  // Tint chroma separately so the source's iris striations and pupil survive.
+  const colourStrength=.42*smooth(28,85,bright);
+  for(let k=0;k<3;k++){
+   const original=rgba[raw+k];
+   const corrected=bright+(tint[k]-tintValue)+.18*(tintValue-bright);
+   c[k]=mix(original,corrected,exposure*colourStrength);
+  }
  }
  for(let k=0;k<3;k++)painted[raw+k]=Math.max(0,Math.min(255,Math.round(c[k])));
 }
