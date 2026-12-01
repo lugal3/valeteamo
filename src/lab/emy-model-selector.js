@@ -1,4 +1,5 @@
 import {installEmyModel,poseEmy} from './emy-cat.js';
+import {registerEmyCoatTransform} from './emy-texture.js';
 
 export const EMY_MODELS=Object.freeze([
  {id:'original',label:'🐱 Original',description:'Modelo actual del juego · predeterminado'},
@@ -8,7 +9,7 @@ export const EMY_MODELS=Object.freeze([
 export const ORIGINAL_EMY=Object.freeze({id:'original',model:null,surface:null,url:undefined});
 const loaded=new Map([['original',Promise.resolve(ORIGINAL_EMY)]]);
 const loaders={
- polish:async()=>{const [model,surface]=await Promise.all([import('./emy-variants/polish/emy-cat.js'),import('./emy-variants/polish/emy-surface.js')]);return {id:'polish',model,surface,url:new URL('./emy-variants/polish/assets/emy/neural-coat.png',import.meta.url).href};},
+ polish:async()=>{const [model,surface,coat]=await Promise.all([import('./emy-variants/polish/emy-cat.js'),import('./emy-variants/polish/emy-surface.js'),import('./emy-variants/polish/emy-coat-refine.js')]);const url=new URL('./emy-variants/polish/assets/emy/neural-coat.png',import.meta.url).href;registerEmyCoatTransform(url,coat.preparePolishCoat);return {id:'polish',model,surface,url};},
  corrected:async()=>{const [model,surface]=await Promise.all([import('./emy-variants/corrected/emy-cat.js'),import('./emy-variants/corrected/emy-surface.js')]);return {id:'corrected',model,surface,url:new URL('./emy-variants/corrected/assets/emy/neural-coat.png',import.meta.url).href};}
 };
 export function loadEmyVariant(id){
