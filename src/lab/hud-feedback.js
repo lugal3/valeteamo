@@ -34,7 +34,9 @@ export function createHaptics({vibrate=()=>false,now=()=>0,enabled=()=>true}={})
  return {pulse(kind){
   if(!enabled()||!patterns[kind])return false;
   const time=now(),p=priority[kind];
-  if(time-last<(p>=3?1100:180)&&p<=lastPriority)return false;
+  const matcha=kind.startsWith('matcha-');
+  const cooldown=matcha&&lastPriority<=3?100:p>=3?1100:180;
+  if(time-last<cooldown&&p<=lastPriority)return false;
   try{if(vibrate([...patterns[kind]])===false)return false;last=time;lastPriority=p;return true;}catch{return false;}
  },stop(){try{vibrate(0);}catch{}last=-Infinity;lastPriority=-1;}};
 }
