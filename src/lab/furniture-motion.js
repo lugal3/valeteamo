@@ -2,6 +2,25 @@ import {poseFurniture,overlaps} from './world.js';
 export const FURNITURE_SECONDS=.42;
 
 const ease=t=>t*t*(3-2*t);
+// Preserve the story door clock; only environmental furniture has a heavier profile.
+export function furnitureDuration(object,from=0,target=1){
+ const base=object.kind==='cupboard'?.58:object.kind==='safe'?.62:object.kind==='drawer'?.46:FURNITURE_SECONDS;
+ return object.kind==='door'?base:Math.max(.16,base*Math.abs(target-from));
+}
+function furnitureEase(object,u,opening){
+ if(object.kind==='door')return doorEase(u,opening);
+ if(object.kind==='drawer'){
+  // Short release from the runners, then a damped stop.
+  const t=opening?u:1-u;
+  const v=t*t*t*(4-3*t);
+  return opening?v:1-v;
+ }
+ // Heavy hinged leaves accelerate slowly and settle without overshooting.
+ return u*u*u*(10+u*(-15+6*u));
+}
+function newMotion(object,from,target){
+ return {from,target,elapsed:0,speed:0,duration:furnitureDuration(object,from,target)};
+}
 
 function doorEase(u,opening){
  if(!opening){
@@ -57,7 +76,7 @@ export function animateFurniture(object,open,{player=null,reducedMotion=false,ac
   object.state=open?'open':'closed';
   return {started:true,complete:true};
  }
- object.motion={from,target,elapsed:0,speed:0};
+ object.motion=newMotion(object,from,target);
  object.state=open?'opening':'closing';
  if(object.kind==='door')object.box.solid=false;
  return {started:true,complete:false};
@@ -68,20 +87,21 @@ export function updateFurniture(objects,delta,player=null,actors=[]){
  const dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
  for(const object of objects){
   const motion=object.motion;if(!motion)continue;
-  const elapsed=Math.min(FURNITURE_SECONDS,motion.elapsed+dt);
-  const u=elapsed/FURNITURE_SECONDS;
-  const factor=object.kind==='door'?doorEase(u,motion.target===1):ease(u);
+  const duration=motion.duration??furnitureDuration(object,motion.from,motion.target);
+  const elapsed=Math.min(duration,motion.elapsed+dt);
+  const u=elapsed/duration;
+  const factor=furnitureEase(object,u,motion.target===1);
   const amount=motion.from+(motion.target-motion.from)*factor;
   if(object.kind==='door'){
-   if(motion.target===0&&elapsed>=FURNITURE_SECONDS&&!doorClosingClear(object,[player,...actors])){
-    object.motion={from:object.amount,target:1,elapsed:0,speed:0};object.state='opening';object.open=true;object.box.solid=false;continue;
+   if(motion.target===0&&elapsed>=duration&&!doorClosingClear(object,[player,...actors])){
+    object.motion=newMotion(object,object.amount,1);object.state='opening';object.open=true;object.box.solid=false;continue;
    }
-   }else if(!sweepClear(object,object.amount,amount,player,actors)){
+  }else if(!sweepClear(object,object.amount,amount,player,actors)){
    motion.speed=0;motion.blockedFor=(motion.blockedFor||0)+dt;
    // Return to the original endpoint only if that entire path is clear.
    const fallback=motion.target===1?0:1;
    if(motion.blockedFor>=.65&&sweepClear(object,object.amount,fallback,player,actors)){
-    object.motion={from:object.amount,target:fallback,elapsed:0,speed:0};
+    object.motion=newMotion(object,object.amount,fallback);
     object.state=fallback?'opening':'closing';
    }
    continue;
@@ -92,7 +112,7 @@ export function updateFurniture(objects,delta,player=null,actors=[]){
   motion.elapsed=elapsed;
   poseFurniture(object,amount);
   changed=true;
-  if(elapsed>=FURNITURE_SECONDS){
+  if(elapsed>=duration){
    object.open=motion.target===1;
    object.state=object.open?'open':'closed';
    object.motion=null;
