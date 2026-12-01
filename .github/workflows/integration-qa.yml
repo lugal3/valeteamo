@@ -33,6 +33,9 @@ jobs:
           - name: Muebles y entorno
             engine: chromium
             script: tests/house-furniture-browser.cjs
+          - name: Matcha físico y controles
+            engine: chromium
+            script: tests/matcha-browser.cjs
           - name: Checkpoints
             engine: chromium
             script: tests/house-checkpoint-browser.cjs
@@ -52,6 +55,8 @@ jobs:
           EMY_MODEL_QA_DIR: artifacts/emy-model-selector
           EMY_QA_DIR: artifacts/emy-abilities
           CHECKPOINT_QA_DIR: artifacts/checkpoints
+          HOUSE_QA_DIR: artifacts/furniture
+          MATCHA_QA_DIR: artifacts/matcha
       - uses: actions/upload-artifact@v4
         if: always()
         with:

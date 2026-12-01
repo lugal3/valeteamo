@@ -3310,6 +3310,27 @@ function runAction(act,node){
       goal:{...emyCompanion.distraction.goal}}:null}),
    noiseProps:()=>noiseProps.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,held:p.held,spent:p.spent,broken:p.broken,waterAmount:p.waterAmount,fridgeSlot:p.fridgeSlot,flight:!!p.flight,interactable:p.interactable!==false,concealed:!!p.concealed,hung:!!p.hung,mounted:!!p.mounted})),
    environment:()=>({held:heldNoise?.id??null,power:housePowered(world.lights.power),interactionAge:performance.now()-lastInteraction,lastInteractionTarget,charging:throwChargeSource,chargePointer,seat:s.seated?.phase??null,petAction,drink:emyCompanion?.drink?{id:emyCompanion.drink.prop.id,time:emyCompanion.drink.time}:null,switchAction,fridge:world.objects.find(o=>o.id==='fridge')?.amount,taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:o.on,flow:o.flow?.amount})),curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:o.open,amount:o.amount})),frame:qaRenderedFrames}),
+   // DEV-only camera setup; the test still uses the actual HUD action and input handlers.
+   matcha:()=>({unlocked:hasRecipe(s),used:matchaPower.used,remaining:matchaPower.remaining,lives:s.lives,held:heldNoise?.id??null,preparing:matchaPrep?.kind??null,action:heldNoise?currentHeldAction(closestObject(world,s,focus))?.label:null,vessels:noiseProps.filter(isDrinkVessel).map(p=>({id:p.id,scoops:scoopsOf(p),water:p.waterAmount,milk:!!p.matchaMilk,held:p.held,broken:p.broken,placing:!!p.placementMotion,drinking:!!p.drinking,x:p.x,y:p.y,z:p.z}))}),
+   aimMatchaAction:(kind,id)=>{
+    if(!heldNoise)throw Error('A held prop is required');
+    const target=world.objects.find(o=>o.id===id)||noiseProps.find(o=>o.id===id);
+    if(!target)throw Error('Missing matcha target '+id);
+    const floor=target.floor??(target.y>HEIGHT?HEIGHT:0);
+    for(const eye of [1.63,1.03])for(const radius of [.65,.8,1.0,1.25,1.5,1.75])for(let i=0;i<32;i++){
+     const a=i*Math.PI*2/32,x=target.x+Math.cos(a)*radius,z=target.z+Math.sin(a)*radius;
+     if(blocked(world.boxes,x,floor,z,.2,eye+.07))continue;
+     for(const offset of [0,.08,-.08,.16,-.16]){
+      const yaw=Math.atan2(target.x-x,target.z-z),pitch=clamp(Math.atan2(target.y-floor-eye,radius)+offset,-1.10,1.10);
+      const cam={x,y:floor+eye,z,yaw,pitch};
+      const action=currentHeldAction(interactionTarget(world,cam,null),cam);
+      if(action?.kind!==kind||kind==='place'&&id==='matcha-board'&&action.label!=='Dejar taza con cuidado'||kind!=='place'&&action.target?.id!==id)continue;
+      Object.assign(s,{x,y:floor,z,yaw,pitch,cameraGround:floor,eye,crouched:eye<1.2});resetInput();focus=null;
+      return {label:action.label,x,y:floor,z,yaw,pitch};
+     }
+    }
+    throw Error('No reachable contextual matcha action: '+kind+' '+id);
+   },
    aimEnvironmentalPlacement:(kind,tapId='kitchen-tap')=>{
     if(!heldNoise)throw Error('No held prop');
     const targets=kind==='fridge'?world.objects.filter(o=>o.id==='fridge').map(o=>({x:13.29,y:.65,z:.55})):kind==='tap'?world.objects.filter(o=>o.id===tapId).map(o=>({x:o.flow.origin.x,y:o.basinY+heldNoise.box.h/2,z:o.flow.origin.z})):[];

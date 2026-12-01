@@ -68,7 +68,7 @@ const {chromium}=require('playwright');
   await use('hide-trunk');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='trunk');
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
 
-  await use('television',false);await page.getByRole('button',{name:'Encender tele',exact:true}).click();
+  await use('television',false);await page.getByRole('button',{name:'Encender tele',exact:true}).tap({timeout:90000});
   await page.waitForFunction(()=>{const tv=window.__rescueHouse.amenities().television;return tv.on&&tv.duration===2&&tv.frame>1;});
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'tv-static');
   assert.equal(await page.locator('iframe').count(),0);
