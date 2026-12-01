@@ -366,7 +366,6 @@ export class HouseSound {
   }
   if(kind==='clatter'){
    const material=origin?.material||'ceramic',surface=origin?.surface||'hard';
-   const timbre=material==='glass'?1.32:material==='metal'?.78:material==='fabric'?.30:material==='wood'?.55:material==='plastic'?.72:material==='carton'||material==='paper'?.48:material==='fruit'||material==='food'||material==='egg'?.37:1;
    const softness=surface==='soft'?.32:surface==='wood'?.72:surface==='metal'?1.06:1;
    // PROVISIONAL crash for falling glass/ceramic: sharp attack, low impact
    // and two bright rattles. No samples/downloads or unbounded timers.
@@ -374,19 +373,35 @@ export class HouseSound {
    const impact=Math.min(.8,.60/(1+.06*distance*distance)*
     (occluded?.68:1)*(floorMask*.75+.25)*Math.max(0,Math.min(1.5,level))*softness);
    const now=ctx.currentTime;
-   const softProp=['fruit','food','carton','egg','paper','fabric'].includes(material);
-   const tones=softProp||surface==='soft'?[130,410]:surface==='wood'?[155,740,1150]:surface==='metal'?[210,1420,2250,3180]:material==='plastic'?[190,880,1400]:[180,1250,1810,2560];
-   for(const [i,hz] of tones.entries()){
-    const at=now+(i===0?0:i*.036),osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   const profiles={
+    glass:{tones:[240,2650,3820,5170],tail:.19,spacing:.023},
+    ceramic:{tones:[180,1350,2210,3020],tail:.12,spacing:.028},
+    metal:{tones:[210,980,1870,2940],tail:.24,spacing:.032},
+    wood:{tones:[115,390,720],tail:.075,spacing:.018},
+    plastic:{tones:[155,720,1260],tail:.065,spacing:.021},
+    fruit:{tones:[95,230],tail:.045,spacing:.012},
+    food:{tones:[85,180],tail:.04,spacing:.012},
+    egg:{tones:[110,1600,2300],tail:.045,spacing:.014},
+    carton:{tones:[125,460],tail:.055,spacing:.015},
+    paper:{tones:[160,650],tail:.035,spacing:.012},
+    fabric:{tones:[85,180],tail:.035,spacing:.012}
+   };
+   const profile=surface==='soft'?{tones:[100,260],tail:.045,spacing:.012}:profiles[material]||profiles.ceramic;
+   this.impactVoices??=new Set();
+   for(const [i,hz] of profile.tones.entries()){
+    if(this.impactVoices.size>=16)break;
+    const at=now+i*profile.spacing,osc=ctx.createOscillator(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+    const tail=profile.tail*(i===0?.65:1),pitch=hz*(surface==='wood'?.83:surface==='metal'?1.08:1);
     osc.type=i===0?'triangle':'sine';
-    osc.frequency.setValueAtTime(hz*timbre,at);
-    osc.frequency.exponentialRampToValueAtTime(hz*timbre*(i===0?.61:.56),at+.14);
+    osc.frequency.setValueAtTime(pitch,at);
+    osc.frequency.exponentialRampToValueAtTime(pitch*(i===0?.65:material==='metal'?.98:.88),at+tail);
     amp.gain.setValueAtTime(.0001,at);
-    amp.gain.exponentialRampToValueAtTime(Math.max(.0002,impact*(i===0?.8:1-i*.16)),at+.005);
-    amp.gain.exponentialRampToValueAtTime(.0001,at+(i===0?.16:.21+i*.025));
+    amp.gain.exponentialRampToValueAtTime(Math.max(.0002,impact*(i===0?.65:.42/i)),at+.003);
+    amp.gain.exponentialRampToValueAtTime(.0001,at+tail);
     pan.pan.value=stereo;osc.connect(amp);amp.connect(pan);pan.connect(output);
-    osc.onended=()=>{osc.disconnect();amp.disconnect();pan.disconnect();};
-    osc.start(at);osc.stop(at+.30);
+    this.impactVoices.add(osc);this.sequenceNodes.add(osc);
+    osc.onended=()=>{this.impactVoices.delete(osc);this.sequenceNodes.delete(osc);osc.disconnect();amp.disconnect();pan.disconnect();};
+    osc.start(at);osc.stop(at+tail+.01);
    }
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
