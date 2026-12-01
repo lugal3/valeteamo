@@ -2430,7 +2430,7 @@ function runAction(act,node){
      if(magic&&activateMatchaPower(matchaPower)){say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.sequence('notification');haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
      else{say('Kitty: ¡Qué rico!',1.5);if(magic)saveCheckpoint();}
     }
-    const pose=matchaPrep?preparationPose(matchaPrep,cam):fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam):null;
+    const pose=matchaPrep?preparationPose(matchaPrep,cam):fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam,sip,prop,reducedMotion.matches):null;
     holdNoiseProp(prop,cam,reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),shotDelta,reducedMotion.matches,world,pose);
    }
    if(matchaPrep){

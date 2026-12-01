@@ -311,7 +311,13 @@ function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
 }
 export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null,specialPose=null){
  if(!prop?.held)return;
- if(specialPose){prop.pickupLift=null;applyCarry(prop,camera,{...specialPose},dt,reduced,world,true);return;}
+ if(specialPose){
+  prop.pickupLift=null;const {blend=1,...goal}=specialPose;
+  const k=reduced?1:Math.max(.025,Math.min(1,1-Math.exp(-Math.max(0,dt)*19))),a=reduced?1:Math.max(.10,Math.min(1,blend));
+  for(const axis of ['x','y','z','pitch','roll'])if(Number.isFinite(prop.box[axis]))goal[axis]=prop.box[axis]+(goal[axis]-prop.box[axis])*k*a;
+  if(Number.isFinite(prop.box.yaw))goal.yaw=prop.box.yaw+Math.atan2(Math.sin(goal.yaw-prop.box.yaw),Math.cos(goal.yaw-prop.box.yaw))*k*a;
+  applyCarry(prop,camera,goal,dt,reduced,world,true);prop.specialCarry=true;return;
+ }
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
@@ -332,6 +338,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-grip.drop+.09*ease;
  const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:isDrinkVessel(prop)?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
+ if(prop.specialCarry&&!reduced){const k=1-Math.exp(-Math.max(0,dt)*16);let error=0;for(const axis of ['x','y','z','pitch','roll']){const old=prop.box[axis]||0;error+=Math.abs(goal[axis]-old);goal[axis]=old+(goal[axis]-old)*k;}const delta=Math.atan2(Math.sin(goal.yaw-(prop.box.yaw||0)),Math.cos(goal.yaw-(prop.box.yaw||0)));goal.yaw=(prop.box.yaw||0)+delta*k;prop.specialCarry=error+Math.abs(delta)>.025;}else prop.specialCarry=false;
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
