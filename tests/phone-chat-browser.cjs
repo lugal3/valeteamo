@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
 (async()=>{
- const server=await(await import('vite')).createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0},plugins:[{name:'phone-chat-harness',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!='/__chat')return next();res.setHeader('Content-Type','text/html');res.end(`<html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><button id="launch">Entrar</button><script type="module">import {launchHouse} from "/src/lab/house.js";document.querySelector("#launch").onclick=()=>{window.stopHouse=launchHouse(()=>{},"ground",{demo:true,fieldTutorials:true,checkpointStore:{checkpoint:{version:2,stage:'explore',picked:['key'],tutorials:['movement','phone','threat']},save:value=>{window.savedCheckpoint=value;return true;}}});};</script></body></html>`);});}}]});
+ const server=await(await import('vite')).createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0},plugins:[{name:'phone-chat-harness',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!='/__chat')return next();res.setHeader('Content-Type','text/html');res.end(`<html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><button id="launch">Entrar</button><script type="module">import {launchHouse} from "/src/lab/house.js";document.querySelector("#launch").onclick=()=>{window.stopHouse=launchHouse(()=>{},"ground",{demo:true,fieldTutorials:true,checkpointStore:{checkpoint:JSON.parse(sessionStorage.getItem('qa-chat-save')||'null')||{version:2,stage:'explore',picked:['key'],tutorials:['movement','phone','threat']},save:value=>{window.savedCheckpoint=value;sessionStorage.setItem('qa-chat-save',JSON.stringify(value));return true;}}});};</script></body></html>`);});}}]});
  await server.listen();let browser,page;
  try{
   browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -28,6 +28,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   await wait(()=>window.__rescueHouse.story().unread===1,'unread response');
   assert.equal(await page.locator('.house-hotbar .phone-badge').textContent(),'1');
   assert(await page.locator('.house-hotbar .phone-badge').isVisible(),'unread badge remains visible with controller');
+  await wait(()=>{const saved=JSON.parse(sessionStorage.getItem('qa-chat-save')||'null');return saved?.chat?.messages.filter(m=>m.from!=='Tú'&&!m.read).length===1&&saved.tutorials.includes('phone-chat');},'chat saved with unread response');
+  const messages=(await story()).messages;
+  // Recreate the actual house from a serialized save rather than reusing
+  // the phone instance or its transient WeakSet of read message objects.
+  await page.reload();await page.click('#launch');
+  if(await page.locator('[data-act=start]').isVisible())await page.locator('[data-act=start]').click();
+  await wait(()=>window.__rescueHouse?.story().unread===1&&!window.__rescueHouse.snapshot().paused,'restored unread response');
+  assert.deepEqual((await story()).messages,messages,'Saved conversation is restored verbatim');
+  assert.equal((await story()).tutorial,null,'Previously seen phone tutorial does not replay');
   await press(15);await wait(()=>window.__rescueHouse.story().phoneOpen&&window.__rescueHouse.story().phoneApp==='messages','right D-pad opens unread conversation');
   await wait(()=>window.__rescueHouse.story().unread===0,'read clears badge');
   assert.equal((await story()).messages.at(-1).from,'Amigos :)');
