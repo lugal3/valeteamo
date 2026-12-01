@@ -321,7 +321,8 @@ export function buildHouse(spawn='ground'){
   items:[{id:'bath-battery',kind:'battery',label:'Pila del lavamanos',dx:.235},{id:'bath-note',kind:'note',label:'Papel bajo el lavamanos',dx:-.17,text:'W. mandó quitar el pestillo de la sala de música. Desde entonces la cierra por fuera.'}]});
  add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:20,surface:'porcelain',color:[.92,.94,.91]});
  add('bath-drain',8.66,.889,4.81,.071,.012,.071,'torchmetal',false,{shape:'round',segments:7,rings:4});
- add('bath-tap',8.66,1.014,4.57,.056,.30,.056,'brass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:10});
+ add('bath-tap',8.66,1.014,4.57,.056,.056,.30,'brass',false,{shape:'cylinder',pitch:-Math.PI/2,segments:12});
+ add('bath-tap-lever',8.74,1.062,4.57,.115,.026,.032,'brass',false,{shape:'rounded-box',segments:6,rings:3});
  add('bath-tap-spout',8.66,1.14,4.69,.059,.047,.25,'brass',false,{shape:'rounded-box',roundness:.45,segments:8,rings:5});
  const water=add('bath-water',8.66,-100,4.795,.027,.211,.025,'glass',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:9,dynamic:true,color:[.46,.66,.79]});
  obj('bath-tap','tap','Llave del lavamanos',8.66,1.15,4.815,{water,on:false,flowOrigin:{x:8.66,y:1.1165,z:4.815},basinY:.905});

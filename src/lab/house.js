@@ -803,7 +803,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }else if(o.kind==='curtain'){
     if(toggleCurtain(o,reducedMotion.matches)){play('cloth',o,.45);say(o.open?'Cortina abierta':'Cortina cerrada',2);}return;
    }else if(o.kind==='tap'){
-   o.on=!o.on;if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
+   o.on=!o.on;handAction=1;switchAction=1;if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
   }else if(o.kind==='door'||o.kind==='cupboard'){
    if(o.id==='salon'&&!o.open&&emyCompanion?.stage==='waiting'&&beginEmyShot(o))return;
    if(o.id==='entrada'&&o.sealed&&events.phase==='escape'){

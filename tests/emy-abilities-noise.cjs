@@ -188,7 +188,9 @@ const assert=require('node:assert/strict');
  assert.equal(pursuer.noiseGoal.x,nearbyNoise.x);
  const other=props[1];
  other.flight={vx:0,vy:0,vz:4,ttl:1,throwing:true,impacts:0};
- Object.assign(other,{x:pursuer.x,y:pursuer.y+1.0,z:pursuer.z});
+ // Projectile begins just outside the actor volume, crossing the front face.
+ Object.assign(other,{x:pursuer.x,y:pursuer.y+1.0,z:pursuer.z-.56});
+ Object.assign(other.box,{x:other.x,y:other.y,z:other.z});
  let cues=stepNoiseProps([other],.016,world,pursuer,null);
  assert(cues.some(cue=>cue.kind==='stun'));assert.equal(pursuer.mode,'stunned');
  pursuer.update(.5,{x:2,y:0,z:2,hidden:true});

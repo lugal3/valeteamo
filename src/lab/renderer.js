@@ -155,6 +155,11 @@ export function geometry(boxes){
    for(let i=first;i<vertices.length;i+=16){const dx=vertices[i]-box.x,dy=vertices[i+1]-box.y,x=dx*cr-dy*sr,y=dx*sr+dy*cr,z=vertices[i+2]-box.z,pz=y*sp+z*cp;vertices[i]=box.x+x*c-pz*s;vertices[i+1]=box.y+y*cp-z*sp;vertices[i+2]=box.z+x*s+pz*c;for(const offset of [6,13]){const ax=vertices[i+offset],ay=vertices[i+offset+1],nx=ax*cr-ay*sr,ny=ax*sr+ay*cr,nz=vertices[i+offset+2],rz=ny*sp+nz*cp;vertices[i+offset]=nx*c-rz*s;vertices[i+offset+1]=ny*cp-nz*sp;vertices[i+offset+2]=nx*s+rz*c;}}
    projectReference();
   };
+  if(box.shape==='liquid-clipped'){
+   const count=box.meshCapacity;
+   for(let i=0;i<count;i++){vertices.push(box.x,box.y,box.z,...color,0,1,0,.5,.5,0,style,1,0,0);indices.push(offset+i);}
+   offset+=count;rotateMesh();continue;
+  }
   if(box.shape==='prop-contact'){
    const sides=16;
    vertices.push(box.x,box.y,box.z,...color,0,1,0,.5,.5,0,style,1,0,0);
@@ -528,7 +533,7 @@ export class HouseRenderer {
   gl.bindBuffer(gl.ARRAY_BUFFER,this.noiseVbo);
   for(let i=0;i<this.noiseRenderParts.length;i++){
    const prop=this.noiseRenderParts[i],box=prop.box;
-   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),Number(prop.carryHidden),box.scaleX??1,box.scaleY??1,box.scaleZ??1].join(',');
+   const signature=[box.x,box.y,box.z,box.roll||0,box.pitch||0,box.yaw||0,Number(prop.held),Number(prop.broken),Number(prop.carryHidden),box.scaleX??1,box.scaleY??1,box.scaleZ??1,box.meshRevision||0].join(',');
    if(signature===this.noiseSignatures[i])continue;
    this.noiseSignatures[i]=signature;
    const {start,end}=this.noiseRanges[i],origin=this.noiseOrigins[i];
@@ -539,6 +544,18 @@ export class HouseRenderer {
     const px=rx,py=ry*cp-z*sp,pz=ry*sp+z*cp;
     return [px*cy-pz*sy,py,px*sy+pz*cy];
    };
+   if(box.shape==='liquid-clipped'){
+    const mesh=box.liquidVertices||[];
+    for(let k=start,j=0;k<end;k+=16,j+=6){
+     this.noiseVertices[k]=box.x+(mesh[j]||0);
+     this.noiseVertices[k+1]=box.y+(mesh[j+1]||0);
+     this.noiseVertices[k+2]=box.z+(mesh[j+2]||0);
+     this.noiseVertices[k+6]=mesh[j+3]||0;
+     this.noiseVertices[k+7]=mesh[j+4]??1;
+     this.noiseVertices[k+8]=mesh[j+5]||0;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseVertices.subarray(start,end));continue;
+   }
    for(let k=start;k<end;k+=16){
     const dx=this.noiseTemplate[k]-origin.x,dy=this.noiseTemplate[k+1]-origin.y,dz=this.noiseTemplate[k+2]-origin.z;
     const pos=rotate(dx*(box.scaleX??1),dy*(box.scaleY??1),dz*(box.scaleZ??1));
