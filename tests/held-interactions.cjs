@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
  assert.equal(resolveHeldAction({prop,tap,surface:true}).label,'Cerrar grifo');
  assert.equal(resolveHeldAction({prop,surface:true}).label,'Colocar vaso');
  assert.equal(resolveHeldAction({prop}).kind,'throw');
+ assert.equal(resolveHeldAction({prop:{...prop,drinking:true},tap,surface:true}).kind,'matcha-busy');
  assert.equal(resolveHeldAction({prop,tap,allowed:false}).kind,'throw');
  assert.equal(resolveHeldAction({prop,target:{kind:'light-switch'},freePaw:true,tap}).kind,'switch');
  const {advanceDrinkGesture,isDrinkVessel,resetDrinkGesture}=await import('../src/lab/held-interactions.js');

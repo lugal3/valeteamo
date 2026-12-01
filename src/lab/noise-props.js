@@ -291,7 +291,7 @@ export function grabNoiseProp(prop){
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
  if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
- prop.held=true;prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carryHidden=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
+ prop.held=true;prop.specialCarry=false;resetDrinkGesture(prop);prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carryHidden=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5;

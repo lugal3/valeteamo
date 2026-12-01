@@ -714,7 +714,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    }
   }
  }
- if(!sleepingEnemy)companion.matchaSniff=null;
+ if(!sleepingEnemy||companion.stage!=='following'||hide||optionalBusy||!player||distance(cat,player)>=2.4)companion.matchaSniff=null;
  if(companion.altarWait&&companion.stage==='following'&&!hide)player=ALTAR_THRESHOLD;
  // "hold" is a safe, quiet companion state, distinct from the story's
  // initial "waiting" and physical "hiding". Only a short local refuge path,

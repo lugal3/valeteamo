@@ -2,6 +2,7 @@ import {canFillVessel,scoopsOf} from './matcha-recipe.js';
 // Contextual held-object actions shared by HUD, keyboard, touch and controller.
 export function resolveHeldAction({prop,target,freePaw=false,allowed=true,tap=null,mount=false,store=false,surface=false,floor=false,board=false}){
  if(!prop)return null;
+ if(prop.drinking)return {kind:'matcha-busy',label:'Bebiendo…'};
  if(allowed&&freePaw&&['light-switch','power-switch'].includes(target?.kind))return {kind:'switch',target};
  if(allowed&&tap)return {kind:'tap',target:tap,label:canFillVessel(prop)&&scoopsOf(prop)>0?'Añadir agua':!tap.on?'Abrir grifo':!canFillVessel(prop)?'Cerrar grifo':'Llenar '+(prop.form==='cup'?'taza':'vaso')};
  if(mount)return {kind:'place',label:prop.portableFrame?'Colgar cuadro':prop.holidayMount?.kind==='gift'?'Guardar regalo':'Colgar adorno'};

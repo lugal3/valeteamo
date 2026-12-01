@@ -339,7 +339,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const houseMenu=createHouseMenu(),snakePad=createMenuRepeat(),pianoPad=createMenuRepeat();
  const padSession=createInputSession(root,mode=>{houseMenu.clear();snakePad.reset();resetInput();if(mode!=='keyboard')releaseMouse();syncPointerMode();});
  const remoteInUse=()=>['driving','deploying'].includes(rc?.mode);
- const canLook=()=>matchaPunch<=0&&!isPaused()&&!finalCutscene?.gardenView&&(!finalCutscene||finalCutscene.playable)&&(!phone.open||phone.canWalk)&&events.phase!=='arrival'&&!remoteInUse();
+ const canLook=()=>matchaPunch<=0&&!matchaPrep&&!isPaused()&&!finalCutscene?.gardenView&&(!finalCutscene||finalCutscene.playable)&&(!phone.open||phone.canWalk)&&events.phase!=='arrival'&&!remoteInUse();
  const canHop=()=>!s.seated&&canLook()&&!phone.open&&!finalCutscene&&!loisShotDirector&&!s.hidden&&!s.lying&&!s.crouched&&!animator.performing&&$('house-emotes').hidden&&
   !['safe','failed','rc-rescue','ending'].includes(events.phase)&&!isOnStairs(s,getStairDirection,inHatch)&&
   !(world.hatch.open&&inHatch(s.x,s.z,.14))&&!blocked(world.boxes,s.x,s.y,s.z,.2,1.83);
@@ -760,6 +760,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function currentHeldAction(target,cam=cameraOf(s)){
  const prop=heldNoise;if(!prop)return null;
  if(matchaPrep)return {kind:'matcha-busy',label:matchaPrep.kind==='matcha-scoop'?'Añadiendo matcha…':'Echando leche…'};
+ if(prop.drinking)return {kind:'matcha-busy',label:'Bebiendo…'};
  if(events.phase!=='hide'&&prop.portableFrame&&target?.id===MATCHA_NOTE_ID&&!target.taken&&!target.concealed&&target.interactable)return {kind:'matcha-note',target,label:'Leer receta secreta'};
   const secret=events.phase!=='hide'&&matchaAction(world,prop,cam,hasRecipe(s));if(secret)return secret;
  const boardAssist=hasRecipe(s)&&isDrinkVessel(prop),at=surfacePlacement(world,prop,cam,boardAssist),board=world.boxes.find(b=>b.id==='matcha-board-counter');
@@ -1453,7 +1454,7 @@ function runAction(act,node){
     return;
    }
    if(act.startsWith('noise:')){
-   if(matchaPrep||!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
+   if(matchaPrep||heldNoise?.drinking||!['noise:throw','noise:drop'].includes(act)||!heldNoise||!canLook()||finalCutscene||s.hidden||s.lying)return;
    if(switchAction>0){switchAction=0;switchTarget=null;handAction=0;}
    if(petAction>0)petAction=0;
    const prop=heldNoise;
@@ -1685,7 +1686,7 @@ function runAction(act,node){
   $('pad-kick-hint').hidden=!canKick;
   const hatchMoving=target?.kind==='hatch'&&target.amount!==Number(target.open);
   const ventMoving=target?.kind==='vent'&&target.unlatched&&target.coverAmount<1;
-  const canInteract=showAction&&!poseTransition&&matchaPunch<=0&&!matchaPrep&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
+  const canInteract=showAction&&!poseTransition&&matchaPunch<=0&&!matchaPrep&&!heldNoise?.drinking&&(throwing||s.hidden||s.lying||s.seated||!!target&&!target.motion&&!hatchMoving&&!ventMoving);
   interactButton.hidden=!showAction;
   interactButton.disabled=!canInteract;
   const vent=world.studyVent;
@@ -2050,7 +2051,7 @@ function runAction(act,node){
  }
  function beginMatchaCounter(){
   if(matchaPower.remaining<=0||!pursuer.beginMatchaKnockout(s))return false;
-  matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();
+  matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();resetDrinkGesture(heldNoise);switchAction=0;switchTarget=null;
   phone.close();
   if(rc?.mode==='driving'&&stopRC(rc)){equipment='rc';equipmentAge=0;phone.equip('rc');}
   resetInput();matchaPunch=MATCHA_PUNCH_SECONDS;handAction=1;
@@ -2062,7 +2063,7 @@ function runAction(act,node){
  function beginCapture(){
   if(captureShot)return;
   // Real capture interception, before captureLoss or the Emy rescue.
-  if(matchaPower.remaining>0&&events.phase!=='hide'&&pursuer.caught&&beginMatchaCounter())return;
+  if(matchaPower.remaining>0&&['patrol','hunt','evaded','rc-setup'].includes(events.phase)&&pursuer.caught&&beginMatchaCounter())return;
   countdown.hidden=true;for(const node of guides)node.hidden=true;
   haptics.pulse('capture');
   // Save the debit immediately so reloading during the cinematic cannot undo it.
@@ -3351,7 +3352,8 @@ function runAction(act,node){
    captureFixture:(qaTimes=[])=>{
     if(captureShot||!ready||manual.active||!pursuer.active||!lastSafeCheckpoint)throw Error('Capture fixture not ready');
     if(!['patrol','hunt','evaded','rc-setup'].includes(events.phase))throw Error('Capture fixture needs active pursuit');
-    pursuer.caught=true;events.phase='failed';beginCapture();
+    pursuer.caught=true;if(matchaPower.remaining<=0)events.phase='failed';beginCapture();
+    if(!captureShot)return {lives:s.lives,matcha:pursuer.mode==='matcha-ko',emyRescue:false};
     emergencyEvidence=[];
     if(captureShot.loss.emyRescue&&Array.isArray(qaTimes))captureShot.qaTimes=qaTimes.filter(t=>Number.isFinite(t)&&t>0&&t<EMY_RESCUE_BEATS.end).slice(0,8).sort((a,b)=>a-b);
     return {lives:s.lives,emyRescue:!!captureShot.loss.emyRescue,easy:!!captureShot.loss.easy};
