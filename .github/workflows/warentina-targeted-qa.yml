@@ -1,4 +1,4 @@
-name: Warentina - revalidar muebles y RC
+name: Warentina - revalidacion focalizada
 on:
   push:
     branches: [warentina]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: warentina-targeted-${{ github.ref }}
+  group: warentina-targeted-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   retry:
@@ -21,8 +21,8 @@ jobs:
         include:
           - scenario: furniture
             script: tests/house-furniture-browser.cjs
-          - scenario: rc-finale
-            script: tests/rc-browser.cjs
+          - scenario: checkpoints
+            script: tests/house-checkpoint-browser.cjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Run independent browser scenario
         env:
           HOUSE_QA_DIR: artifacts/targeted/furniture
-          RC_QA_DIR: artifacts/targeted/rc
+          CHECKPOINT_QA_DIR: artifacts/targeted/checkpoints
         run: node ${{ matrix.script }}
       - name: Evidence
         if: always()
