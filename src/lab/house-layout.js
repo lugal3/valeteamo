@@ -315,7 +315,7 @@ export function buildHouse(spawn='ground'){
  add('matcha-tin-rim',11.03,1.259,2.19,.17,.008,.17,'cream',false,{shape:'torus',majorRadius:.078,tubeRadius:.004,segments:32,tubeSegments:6,color:[.60,.68,.39]});
  add('matcha-tin-label',11.03,1.18,2.19,.172,.075,.172,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.85,.88,.62]});
  add('matcha-tin-label-band',11.03,1.156,2.19,.173,.009,.173,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.39,.53,.25]});
- obj('matcha-tin','inspect','Matcha en polvo',11.03,1.22,2.19,{interactable:false,text:'Matcha en polvo.',lid:matchaLid,lidRim:matchaLidRim,opened:false});
+ obj('matcha-tin','inspect','Matcha en polvo',11.03,1.22,2.19,{interactable:false,text:'Matcha en polvo.',lid:matchaLid,lidRim:matchaLidRim,lidRest:{x:11.27,y:1.110,z:2.19},spoonRest:{x:10.82,y:1.105,z:2.10,yaw:Math.PI,pitch:0,roll:0},opened:false});
  obj('matcha-board','inspect','Tabla de preparación',11.03,1.15,2.65,{interactable:false,text:'Tabla de madera.'});
  decorateKitchen(add);
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
