@@ -2180,6 +2180,12 @@ function runAction(act,node){
     const enteringHide=poseTransition?.entering?{objectId:poseTransition.object.id,returnX:poseTransition.outside.x,returnZ:poseTransition.outside.z}:null;
     updateEmySenses(emyCompanion,s,world,pursuer,objectives.active,shotDelta,flashlightBeam());
     const cue=updateEmyCompanion(emyCompanion,shotDelta,{world,player:s,enteringHide,reduced:reducedMotion.matches,finale:world.greyCat.active,threat:pursuer,distractCooldown:emyAbilities.distractCooldown,scriptedHide:events.phase==='hide'&&events.remaining>1.1,optionalBusy:!!(emyAbilities.scan>0||emyMenuOpen||petAction>0||events.phase==='hide'||world.emy.dodge||finalCutscene)});
+    // Optional companion foley never feeds the pursuer's hearing system.
+    const cat=world.emy,job=emyCompanion.drink;
+    if(job&&cat.phase==='drink'&&!cat.hidden&&!s.hidden&&!enteringHide&&cat.alarm<.20&&!finalCutscene&&!isPaused()){
+     const lap=Math.floor((job.time||0)*2);
+     if(lap!==job.audioLap){job.audioLap=lap;if(lap>0)play('cat-lap',{x:cat.x,y:cat.y+.18,z:cat.z},.24);}
+    }
     if(emyCompanion.stage==='closet-entry'&&emyCompanion.closetEntry.shared&&s.hidden?.objectId==='wardrobe'&&!poseTransition){
      poseFurniture(world.objects.find(o=>o.id==='wardrobe'),Math.sin(Math.PI*Math.min(1,emyCompanion.closetEntry.time/.76)));renderer.updateVisibility();
     }
