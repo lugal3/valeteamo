@@ -22,10 +22,15 @@ export function emyStairPose(cat,stair,height){
 const clamp=t=>Math.max(0,Math.min(1,t));
 export const smoothEmy=value=>{const t=clamp(value);return t*t*(3-2*t);};
 
-export function emyBlink(age,mode,phase,sleep){
+function blinkPulse(time,start,shut,hold,release){
+ return smoothEmy((time-start)/shut)*(1-smoothEmy((time-start-shut-hold)/release));
+}
+export function emyBlink(age,mode,phase,sleep,offset=0,alarm=0){
  if(sleep)return 1;
- const time=age%4.6;
- const blink=smoothEmy((time-4.40)/.075)*(1-smoothEmy((time-4.53)/.07));
- const purr=mode==='purr'?.34+.66*smoothEmy((Math.sin(phase*2.8)-.02)/.48):0;
- return Math.max(blink,purr);
+ const time=(age+offset)%13.7;
+ const blink=Math.max(blinkPulse(time,2.16,.085,.035,.14),
+  blinkPulse(time,7.02,.07,.035,.13),blinkPulse(time,7.34,.075,.018,.11)*.72,
+  blinkPulse(time,11.55,.082,.028,.15));
+ const slow=mode==='purr'?blinkPulse((phase+offset)%3.8,.82,.51,.21,.68)*.95:0;
+ return Math.max(blink*(1-.14*alarm),slow);
 }

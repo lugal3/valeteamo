@@ -53,7 +53,7 @@ export function emyNeuralSurface(){
  const reference=new Float32Array(decoded(EMY_NEURAL.skinReference));
  const indices=new Uint16Array(decoded(EMY_NEURAL.indices));
  const count=source.length/8;
- const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*2);
+ const vertices=new Float32Array(count*16),skin=new Float32Array(count*8),eye=new Float32Array(count*4);
  const head=EMY_REST.scanHead;
  const missingNormals=new Set();
  for(let i=0;i<count;i++){
@@ -88,11 +88,11 @@ export function emyNeuralSurface(){
   const height=(y-iris[1])/.014;
   const taper=Math.sqrt(Math.max(.21,1-height*height));
   vertices[i*16+3]=Math.max(-2,Math.min(3,.5+lateral/(.038*taper)));
-  for(const center of eyesInSource){
-   const distance=Math.hypot((x-center[0])/.036,(y-center[1])/.029,(z-center[2])/.042);
-   const influence=1-smooth(.47,1,distance);
-   if(influence>eye[i*2])eye.set([influence,center[1]+EMY_REST.head[1]-head[1]],i*2);
-  }
+  // Store scan-space aperture coordinates beside the bind; split UV seams agree.
+  const depth=(x-iris[0])*(-eyeRight[1])+(z-iris[2])*eyeRight[0];
+  const radius=Math.hypot(lateral/.029,(y-iris[1])/.021,depth/.033);
+  const influence=1-smooth(.42,1.22,radius);
+  eye.set([influence,Math.max(-2,Math.min(2,height)),lateral/.025,depth],i*4);
  }
  // A few welded source vertices have an averaged zero normal. Recover
  // them from the adjacent triangles in bind space before any pose.

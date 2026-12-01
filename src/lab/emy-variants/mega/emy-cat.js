@@ -257,6 +257,15 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  if(drink){headRotation[0]+=.48*drink.amount;}
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
  if(drink){const dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw),mouth=rotateEmy(neural?EMY_NEURAL_BIND.mouth:[0,-.063,.160],...headRotation),goal=[(dx*c-dz*s)/size,(drink.target.y-cat.y)/size,(dx*s+dz*c)/size];for(let k=0;k<3;k++)headPosition[k]+=Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-headPosition[k]))*drink.amount;}
+ // The two irises share one damped gaze target. The small shift moves the
+ // painted eye region with its pigment; the outer eyelid stays anchored.
+ const eyeClock=cat.parts[0].box.id.startsWith('grey-cat')?1.73:0;
+ const fixation=!l.sleep&&!l.groom&&!leap&&!drink;
+ const bearing=lookBearing??headYaw;
+ const glance=fixation&&!reduced?.11*Math.sin((phase+eyeClock)*.88)**9:0;
+ const eyeTarget=fixation?Math.max(-1,Math.min(1,Math.sin(bearing)*.85+glance)):0;
+ const eyeEase=live?1-Math.exp(-16*dt):1;
+ cat.megaGaze=(cat.megaGaze??eyeTarget)+(eyeTarget-(cat.megaGaze??eyeTarget))*eyeEase;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -267,10 +276,11 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(box.bristle!==alarm){box.bristle=alarm;box.emyRevision=(box.emyRevision||0)+1;}
    if(!neural)scale=[1+.32*alarm,1+.22*alarm,1+.035*alarm];
    else{
-    const closed=emyBlink(cat.age,mode,phase,l.sleep),glow=Number(!!cat.darkEyes),open=1+(.43*fear-(mode==='purr'?.35:0))*(1-closed);
+    const closed=emyBlink(cat.age,mode,phase,l.sleep,eyeClock,fear),glow=Number(!!cat.darkEyes),open=1+(.12*fear-(mode==='purr'?.14:0))*(1-closed);
     const onTreads=!!stair&&live;
     if(box.emyOnTreads!==onTreads){box.emyOnTreads=onTreads;box.emyRevision=(box.emyRevision||0)+1;}
-    if(box.emyClosed!==closed||box.emyGlow!==glow||box.emyOpen!==open){
+    if(box.emyClosed!==closed||box.emyGlow!==glow||box.emyOpen!==open||box.megaGaze!==cat.megaGaze){
+     box.megaGaze=cat.megaGaze;
      box.emyClosed=closed;box.emyGlow=glow;box.emyOpen=open;box.emyRevision=(box.emyRevision||0)+1;
     }
    }
