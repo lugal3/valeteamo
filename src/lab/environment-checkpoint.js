@@ -1,6 +1,8 @@
 // Optional environmental checkpoint data. No transient animation or input
 // state enters the narrative checkpoint. Held/in-flight props restore at
 // their last stable position instead of being attached to a respawned player.
+import {settleMatchaLid} from './matcha-preparation.js';
+import {resetDrinkGesture} from './held-interactions.js';
 const finite=v=>Number.isFinite(v);
 const validPosition=p=>!!p&&finite(p.x)&&finite(p.y)&&finite(p.z)&&p.x>=-10&&p.x<=26&&p.z>=-8&&p.z<=32&&p.y>=-8&&p.y<=7;
 const stable=p=>!p.held&&!p.flight&&!p.mountMotion&&!p.holidayMotion&&!p.placementMotion;
@@ -30,7 +32,8 @@ export function captureEnvironment(world,props){
  return {version:1,props:props.map(p=>p.environmentRest).filter(Boolean),
   curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:!!o.open})),
   taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:!!o.on})),
-  fridge:world.objects.find(o=>o.id==='fridge')?.open===true};
+  fridge:world.objects.find(o=>o.id==='fridge')?.open===true,
+  matchaTinOpen:world.objects.find(o=>o.id==='matcha-tin')?.opened===true};
 }
 export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtain}={}){
  if(saved?.version!==1||!Array.isArray(saved.props))return false;
@@ -44,14 +47,14 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   const slot=!broken&&typeof record.fridgeSlot==='string'&&/^[0-2]-[0-2]-[01]$/.test(record.fridgeSlot)&&x>12.85&&x<13.73&&z>.25&&z<1.02?record.fridgeSlot:null;
   Object.assign(p,{x:at.x,y:at.y,z:at.z,floor:finite(record.floor)&&record.floor>=-8&&record.floor<=3.15?record.floor:p.floor,
    held:false,flight:null,placementMotion:null,mountMotion:null,holidayMotion:null,frameLift:null,pickupLift:null,mountLift:null,
-   carryHidden:false,carryObstructed:false,carryLag:null,carryCamera:null,broken,spent:broken,interactable:!broken,hung:isHung,mounted:isMounted,fridgeSlot:slot});
+   carryHidden:false,carryObstructed:false,carryLag:null,carryCamera:null,matchaPouring:false,broken,spent:broken,interactable:!broken,hung:isHung,mounted:isMounted,fridgeSlot:slot});
   Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw:finite(at.yaw)?at.yaw:finite(record.yaw)?record.yaw:0,roll:isHung||isMounted?0:finite(record.roll)?record.roll:0,pitch:isHung||isMounted?0:finite(record.pitch)?record.pitch:0});
   const secretHome=p.frameSecretHome||p.frameSecretOf;
   if(secretHome)p.frameSecretOf=record.frameSecretOf===secretHome?secretHome:null;
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
-  if(['glass','cup'].includes(p.form)){p.drinking=false;p.drinkLook=0;p.matchaScoops=broken?0:Math.max(0,Math.min(3,Math.floor(Number(record.matchaScoops)||0)));p.matchaMilk=!broken&&record.matchaMilk===true;p.matchaMilkFraction=broken?0:p.matchaMilk?1:Math.max(0,Math.min(1,Number(record.matchaMilkFraction)||0));p.matchaSipped=broken?0:Math.max(0,Math.min(1,Number(record.matchaSipped)||0));p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;p.overflowLoss=0;for(const puddle of p.spillPool||[p.spillVisual])if(puddle){puddle.box.y=-100;puddle.life=0;puddle.volume=0;}p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
+  if(['glass','cup'].includes(p.form)){resetDrinkGesture(p);p.matchaScoops=broken?0:Math.max(0,Math.min(3,Math.floor(Number(record.matchaScoops)||0)));p.matchaMilk=!broken&&record.matchaMilk===true;p.matchaMilkFraction=broken?0:p.matchaMilk?1:Math.max(0,Math.min(1,Number(record.matchaMilkFraction)||0));p.matchaSipped=broken?0:Math.max(0,Math.min(1,Number(record.matchaSipped)||0));p.waterSlosh=null;p.waterPrevious=null;p.liquidKey=null;p.liquidFill=null;p.appliedLiquidFill=null;p.spillTime=0;p.spillVolume=0;p.spillSoundPending=0;p.spillSoundCooldown=0;p.overflowLoss=0;for(const puddle of p.spillPool||[p.spillVisual])if(puddle){puddle.box.y=-100;puddle.life=0;puddle.volume=0;}p.waterAmount=broken?0:Math.max(0,Math.min(1,finite(record.waterAmount)?record.waterAmount:0));p.carefulWater=!broken&&!slot&&record.carefulWater===true&&p.waterAmount>.07&&Math.abs(p.y-p.floor-p.box.h/2)<.035;}
   for(const [i,shard] of (p.shards||[]).entries()){
    const q=broken&&Array.isArray(record.shards)?record.shards[i]:null;shard.active=false;
    // Keep indices stable; airborne debris is transient and must not freeze in midair.
@@ -64,6 +67,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
  for(const o of world.objects){
   if(o.kind==='curtain'&&curtains.has(o.id)&&o.open!==curtains.get(o.id))toggleCurtain?.(o,true);
   if(o.kind==='tap'&&taps.has(o.id))o.on=taps.get(o.id);
+  if(o.id==='matcha-tin')settleMatchaLid(o,typeof saved.matchaTinOpen==='boolean'?saved.matchaTinOpen:props.some(p=>p.matchaScoops>0||p.matchaMilk));
   if(o.id==='fridge'&&poseFurniture&&typeof saved.fridge==='boolean'){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
  }
  rememberEnvironmentalProps(props);
