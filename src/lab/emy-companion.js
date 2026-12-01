@@ -99,6 +99,13 @@ function nearbyCuriosity(companion,world,lookAt){
  return null;
 }
 // Uses the existing rig; no extra meshes or animation systems.
+// Brief local attention only: never send the companion into a new task.
+export function noticeEnvironmentalEvent(companion,world,at,kind){
+ const cat=companion?.cat;
+ if(!cat||cat.hidden||cat.reaction>0||cat.alarm>.20||!['following','stay'].includes(companion.stage)||companion.drink||companion.altarWait)return false;
+ if(Math.abs(cat.y-(at.floor??at.y))>1.8||distance(cat,at)>3.2||lineBlocked(world.boxes,{x:cat.x,y:cat.y+.40,z:cat.z},{x:at.x,y:Math.max(cat.y+.20,at.y),z:at.z}))return false;
+ companion.environmentAttention={x:at.x,y:at.y,z:at.z,kind,until:companion.age+(kind==='break'?1.9:1.4)};return true;
+}
 function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world=null,watchful=false}={}){
  const cat=companion.cat;
  companion.idleAge=(companion.idleAge||0)+dt;
@@ -113,7 +120,11 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world
  if(watchful&&!quiet&&alarm<=.28)mode='idle';
  if(reduced&&['groom','stretch'].includes(mode))mode='sit';
  let headYaw=0;
- const target=alarm>.28?cat.senseTarget:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||lookAt);
+ const attention=companion.environmentAttention;
+ const observing=attention&&companion.age<attention.until&&!quiet&&!watchful&&alarm<.20&&!cat.reaction&&!companion.drink;
+ if(!observing)companion.environmentAttention=null;
+ if(observing){mode=attention.kind==='break'?'alert':'idle';companion.mood='curious';}
+ const target=alarm>.28?cat.senseTarget:observing?attention:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||lookAt);
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
   headYaw=Math.max(-.72,Math.min(.72,deltaAngle(cat.yaw,Math.atan2(target.x-cat.x,target.z-cat.z))));
  }
@@ -308,7 +319,7 @@ export function snapshotEmyCompanion(companion){
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
  const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
+ companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
