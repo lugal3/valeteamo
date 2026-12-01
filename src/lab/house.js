@@ -971,8 +971,25 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   dialog.querySelector('.lab-paper').classList.add('mirror-note-modal');
  }
  function showSafe(object){
+  if(mirrorSafe.opened){
+   // Unlocking is permanent, even if an actor obstructed the door and the
+   // furniture controller returned it to the closed position.
+   if(object.amount<.98||object.motion){
+    if(object.motion){
+     if(object.motion.blockedFor>=.65&&object.motion.target===0){
+      const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+      if(result.started){play('safe-open',object);say('Abriendo la caja…');return;}
+     }
+     say('Espera a que la puerta quede libre.');return;
+    }
+    const result=animateFurniture(object,true,{player:s,reducedMotion:reducedMotion.matches,actors:doorActors()});
+    if(result.started){play('safe-open',object);say('Abriendo la caja…');}
+    else say('Deja un poco de espacio delante de la caja.');
+    return;
+   }
+   showModal('Dentro de la caja fuerte',world.pianoSheet.taken?'<p>La caja está vacía.</p>':'<p>Dentro hay una partitura doblada.</p>');return;
+  }
   if(object.motion){say('La caja se está abriendo…');return;}
-  if(mirrorSafe.opened){showModal('Dentro de la caja fuerte',world.pianoSheet.taken?'<p>La caja está vacía.</p>':'<p>Dentro hay una partitura doblada.</p>');return;}
   activeSafe=object;safeInput='';
   showModal('Caja fuerte','<p class="safe-instruction">Introduce la combinación de cuatro cifras.</p><output id="safe-code" class="safe-code" aria-label="Combinación introducida" aria-live="polite">· · · ·</output><div class="safe-keypad" role="group" aria-label="Teclado de la caja fuerte">'+[1,2,3,4,5,6,7,8,9,'clear',0,'back'].map(n=>`<button data-act="safe:${n}"${n==='back'?' aria-label="Borrar última cifra"':n==='clear'?' aria-label="Borrar combinación"':''}>${n==='clear'?'C':n==='back'?'⌫':n}</button>`).join('')+'</div><p id="safe-feedback" class="safe-feedback" role="status"></p>',[['Abrir caja','safe:submit'],['Cerrar','close']]);
   dialog.querySelector('.lab-paper').classList.add('safe-paper');
@@ -988,7 +1005,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(result==='blocked'){uiSound('error');feedback.textContent='Deja un poco de espacio delante de la caja para abrirla.';return;}
    if(result==='opened'){
     if(demo)puzzle=puzzleEvent(puzzle,'symbol');
-     world.pianoSheet.concealed=false;world.pianoSheet.interactable=true;renderer.updateVisibility();saveCheckpoint();
+     syncSafeContents();saveCheckpoint();
     modalClose();uiSound('success');play('keys',object);play('safe-open',object);say('Caja abierta · recoge la partitura',4);return;
    }
   }else{feedback.textContent='';if(action==='clear'){safeInput='';uiSound('erase');}else if(action==='back'){safeInput=safeInput.slice(0,-1);uiSound('erase');}else if(/^\d$/.test(action)&&safeInput.length<4){safeInput+=action;uiSound('digit',Number(action));}}
@@ -1771,9 +1788,18 @@ function runAction(act,node){
   if(rc&&['driving','deployed','broken','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
   return others;
  }
+ function syncSafeContents(){
+  if(!mirrorSafe.opened||world.pianoSheet.taken)return;
+  const safe=world.objects.find(o=>o.id==='mirror-safe');
+  const visible=!!safe&&safe.amount>=.98&&(!safe.motion||safe.motion.target===1);
+  const sheet=world.pianoSheet;
+  if(sheet.concealed===!visible&&sheet.interactable===visible)return;
+  sheet.concealed=!visible;sheet.interactable=visible;renderer.updateVisibility();
+ }
  function tick(dt){
   if(isPaused()||finalCutscene&&!finalCutscene.playable)return;
   updateFurniture(world.objects,dt,s,doorActors());
+  syncSafeContents();
   const gifted=advanceGift(world.holiday,dt);if(gifted)showPlush(gifted);
   const wasUntying=louis?.phase==='untying',previousUntie=louis?.age||0;
   const louisCue=updateLouisEscape(louis,dt,s,finalCutscene?.playable?finaleLouisGoal(s):null);
