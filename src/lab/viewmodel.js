@@ -150,6 +150,19 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
    }
   }
   Object.assign(offset,{x:dx*reach,y:dy*reach,z:dz*reach,pitch:.24*reach,roll:(left?.16:-.12)*reach});
+  if(left&&target?.preparationGrip&&[target.x,target.y,target.z].every(Number.isFinite)){
+   // Put the centre of the actual gripping palm on the utensil anchor.
+   // The same pitch-then-roll transform is used below for the mesh.
+   const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z];
+   const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   if(dot(forward)>.15){
+    const pitch=bound(.24+(target.pitch||0)*.65,-.75,.95),roll=bound(.12+(target.roll||0),-.60,.60);
+    const px=-.005*.85,py=-.095*.85,pz=-.125*.85,ly=py*Math.cos(pitch)-pz*Math.sin(pitch),lz=py*Math.sin(pitch)+pz*Math.cos(pitch);
+    const palmX=px*Math.cos(roll)-ly*Math.sin(roll),palmY=px*Math.sin(roll)+ly*Math.cos(roll);
+    const x=bound(dot(right)-base[0]-palmX,-.95,1.20),y=bound(dot(up)-base[1]-palmY,-.85,1.15),z=bound(dot(forward)-base[2]-lz,-.48,1.22);
+    Object.assign(offset,{x:x*reach,y:y*reach,z:z*reach,pitch:pitch*reach,roll:roll*reach});
+   }
+  }
  }
  if(Number.isFinite(motion.keyTurn)&&!reduced){
   const turn=Math.sin(Math.PI*motion.keyTurn/.52);offset.z+=.16*turn;offset.roll+=.85*turn;
