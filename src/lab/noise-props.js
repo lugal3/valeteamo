@@ -170,8 +170,9 @@ export function storeNoiseProp(world,prop,camera){
 export function placementOccupied(world,prop,pose,supportId=''){
  const obstacles=[];
  for(const b of world.boxes){
-  if(b.id===supportId||b.hiddenGeometry||b.dynamic||b.solid)continue;
-  if(!/^(v2-|v3-|living-magazine|cup-coffee|cup-saucer|study-papers|study-lamp|reading-light|bedroom-writing-book|prep-recipe|island-towel|island-fruit-dish|island-fruit-rim|record-deck|record-player|record-arm|pantry-jar|pantry-lid)/.test(b.id))continue;
+  const matchaObstacle=/^matcha-tin-(body|lid)$/.test(b.id);
+  if(b.id===supportId||b.hiddenGeometry||b.solid||(b.dynamic&&!matchaObstacle))continue;
+  if(!matchaObstacle&&!/^(v2-|v3-|living-magazine|cup-coffee|cup-saucer|study-papers|study-lamp|reading-light|bedroom-writing-book|prep-recipe|island-towel|island-fruit-dish|island-fruit-rim|record-deck|record-player|record-arm|pantry-jar|pantry-lid)/.test(b.id))continue;
   if(Math.abs(b.x-pose.x)>1||Math.abs(b.z-pose.z)>1||Math.abs(b.y-pose.y)>1)continue;
   obstacles.push({...b,solid:true});
  }
