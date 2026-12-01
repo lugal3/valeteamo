@@ -21,12 +21,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   await wait(()=>document.activeElement?.matches('[data-phone-hint]'),'hint receives controller focus');
   const before=(await story()).messages.length;
   await press(0);
-  await wait(()=>window.__rescueHouse.story().messages.length>=before+1,'controller sends hint request');
+  await wait(()=>window.__rescueHouse.story().messages.some(m=>m.from==='Tú'&&m.text.includes('llave')),'controller sends hint request');
   state=await story();assert.equal(state.messages[before].from,'Tú');assert(state.messages[before].text.includes('llave'));
   await press(1);await press(1);
   await wait(()=>!window.__rescueHouse.story().phoneOpen,'controller closes phone');
   await wait(()=>window.__rescueHouse.story().unread===1,'unread response');
   assert.equal(await page.locator('.house-hotbar .phone-badge').textContent(),'1');
+  assert(await page.locator('.house-hotbar .phone-badge').isVisible(),'unread badge remains visible with controller');
   await press(15);await wait(()=>window.__rescueHouse.story().phoneOpen&&window.__rescueHouse.story().phoneApp==='messages','right D-pad opens unread conversation');
   await wait(()=>window.__rescueHouse.story().unread===0,'read clears badge');
   assert.equal((await story()).messages.at(-1).from,'Amigos :)');
