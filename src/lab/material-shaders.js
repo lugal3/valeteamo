@@ -145,18 +145,23 @@ void main(){
   float glass=1.0-step(.45,abs(vStyle-114.0));
   float meniscus=step(114.5,vStyle);
   vec3 lightDir=normalize(uLightEye-vWorld+vec3(.001));
-  float spec=uFlash*pow(max(0.0,abs(dot(normal,normalize(lightDir+toEye+vec3(.001))))),42.0);
+  vec3 beamDelta=vWorld-uLightEye;float depth=max(.001,dot(beamDelta,uForward));
+  float cone=dot(normalize(beamDelta+vec3(.001)),uForward);
+  float incident=uFlash*smoothstep(.63,.94,cone)/(1.0+.053*dot(beamDelta,beamDelta));
+  if(incident>.002){vec2 uv=vec2(dot(beamDelta,uRight),dot(beamDelta,uUp))/depth;
+   incident*=visibility(0.0,uv/${(2*FLASH_SPREAD).toFixed(2)}+.5,depth,${FLASH_REACH.toFixed(1)},abs(dot(normal,lightDir)));}
+  float spec=incident*pow(max(0.0,abs(dot(normal,normalize(lightDir+toEye+vec3(.001))))),42.0);
   float nearby=0.0;
   for(int i=0;i<${VISIBLE_LAMPS};i++){
    vec3 delta=uLamps[i].xyz-vWorld;
-   float reach=step(.5,uLamps[i].w)/(1.0+1.8*dot(delta,delta));
+   float reach=lampLight(uLamps[i],vWorld,normal,normal);
    nearby=max(nearby,reach);
    spec+=reach*pow(max(0.0,abs(dot(normal,normalize(normalize(delta+vec3(.001))+toEye+vec3(.001))))),54.0);
   }
   float highlight=clamp(spec,0.0,1.0);
-  float fill=.27+.38*nearby+.24*clamp(uFlash,0.0,1.0);
+  float fill=.12+.43*nearby+.30*clamp(incident,0.0,1.0);
   vec3 tint=mix(vColor*fill,vec3(.79,.88,.94),clamp(fresnel*.66+highlight*.75,0.0,1.0));
-  float alpha=mix(.14+.15*fresnel,.045+.21*fresnel,glass);
+  float alpha=mix(.11+.16*fresnel,.035+.21*fresnel,glass);
   alpha=mix(alpha,.14+.31*fresnel,meniscus);
   alpha=clamp(alpha+highlight*.26,0.0,.65);
   gl_FragColor=vec4(tint,alpha);return;

@@ -50,12 +50,16 @@ function rotate(p,box){
  const x=p[0]*cr-p[1]*sr,yy=p[0]*sr+p[1]*cr,z=yy*sp+p[2]*cp;
  return [x*cy-z*sy,yy*cp-p[2]*sp,x*sy+z*cy];
 }
-export function liquidGeometry(box,amount){
- const v=vessel(box),r=box.roll||0,t=box.pitch||0;
- const n=unit([Math.sin(r)*Math.cos(t),Math.cos(r)*Math.cos(t),-Math.sin(t)]);
+const vessels=new Map();
+export function liquidGeometry(box,amount,sloshX=0,sloshZ=0){
+ const key=[box.w,box.h,box.d].join(',');
+ let v=vessels.get(key);if(!v){v=vessel(box);v.full=clip(v,[0,1,0],box.h).volume;vessels.set(key,v);}
+ const up=unit([sloshX,1,sloshZ]);
+ // Inverse rotation via dot products with the vessel's rotated basis.
+ const n=unit([[1,0,0],[0,1,0],[0,0,1]].map(axis=>dot(rotate(axis,box),up)));
  const dots=[...v.bottom,...v.rim].map(p=>dot(p,n)),min=Math.min(...dots),max=Math.max(...dots);
- const full=clip(v,n,max+.001).volume;
- const limit=Math.min(...v.rim.map(p=>dot(p,n)))-.0006;
+ const full=v.full;
+ const limit=Math.min(...v.rim.map(p=>dot(p,n)))-.00015;
  const capacity=clamp(clip(v,n,limit).volume/full,0,1);
  const wanted=clamp(amount,0,capacity)*full;
  let lo=min,hi=Math.max(min,limit);
@@ -71,5 +75,5 @@ export function liquidGeometry(box,amount){
   for(const face of fill.faces){const normal=unit(cross(sub(face[1],face[0]),sub(face[2],face[0])));triangulate(face,normal,shell);}
   triangulate(fill.cap,n,surface);
  }
- return {capacity,level,shell,surface};
+ return {capacity,level,shell,surface,normal:up};
 }

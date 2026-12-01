@@ -101,7 +101,16 @@ export function fitCarriedPose(world,prop,camera,goal){
 // Swept character volume, compared with the first wall contact by caller.
 export function sweepActor(from,to,actor,r,h,{width=.80,bottom=.20,height=1.80}={}){
  if(!actor||!Number.isFinite(actor.y))return null;
- return sweepBox(from,to,{x:actor.x,y:actor.y+bottom+height/2,z:actor.z,w:width,h:height,d:width,yaw:actor.yaw||0},r,h);
+ const b={x:actor.x,y:actor.y+bottom+height/2,z:actor.z,w:width,h:height,d:width,yaw:actor.yaw||0};
+ const hit=sweepBox(from,to,b,r,h);if(hit)return hit;
+ // Actor movement can put a projectile inside the hit volume between ticks.
+ // Count this as an immediate contact rather than tunneling out of the actor.
+ const c=Math.cos(b.yaw),s=Math.sin(b.yaw),x=from.x-b.x,z=from.z-b.z;
+ if(Math.abs(x*c+z*s)<width/2+r&&Math.abs(-x*s+z*c)<width/2+r&&Math.abs(from.y-b.y)<height/2+h){
+  const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z,len=Math.hypot(dx,dy,dz)||1;
+  return {t:0,normal:{x:-dx/len,y:-dy/len,z:-dz/len},box:b};
+ }
+ return null;
 }
 export function safeReleaseOrigin(world,prop,camera){
  // Sweep from the player's eye to the held object; never release it on

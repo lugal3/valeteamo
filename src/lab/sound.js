@@ -185,7 +185,8 @@ export class HouseSound {
   voice.gain.gain.setTargetAtTime(Math.min(.16,Math.max(0,level)),ctx.currentTime,.12);
   voice.source.playbackRate.setTargetAtTime(Math.max(.65,Math.min(1.5,rate)),ctx.currentTime,.09);
  }
- faucet(level=0){
+ faucet(profile=0){
+  const level=typeof profile==='number'?profile:profile.level,impact=typeof profile==='number'?'basin':profile.impact;
   const ctx=this.context;
   const enabled=ctx?.state==='running'&&!this.paused&&!this.settings.muted&&level>.002&&this.atmosphere?.noise;
   if(!enabled){
@@ -201,7 +202,9 @@ export class HouseSound {
    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
    source.start();this.faucetVoice={source,filter,gain};
   }
-  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*.11),ctx.currentTime,.065);
+  this.faucetVoice.filter.frequency.setTargetAtTime(impact==='glass'?3400:2050,ctx.currentTime,.10);
+  this.faucetVoice.filter.Q.setTargetAtTime(impact==='glass'?.9:.48,ctx.currentTime,.10);
+  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*(impact==='glass'?.085:.11)),ctx.currentTime,.065);
  }
  stopPolishLoops(){for(const slot of this.polishLoops?.keys()||[])this.sampleLoop(slot,null);}
  preparePiano(){

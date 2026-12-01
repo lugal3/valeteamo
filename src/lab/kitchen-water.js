@@ -95,9 +95,17 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
  }
  for(const prop of glasses){
   const box=prop.box,amount=prop.waterAmount;
+  const slosh=prop.waterSlosh??={x:0,z:0,vx:0,vz:0};
+  const previous=prop.waterPrevious;
+  if(d>0&&previous&&prop.held&&!reduced&&!prop.placementMotion){
+   const vx=(prop.x-previous.x)/d,vz=(prop.z-previous.z)/d;
+   for(const [axis,v] of [['x',vx],['z',vz]]){const k='v'+axis,acc=clamp((v-slosh[k])/Math.max(d,.016),-12,12);slosh[axis]=clamp(slosh[axis]*Math.exp(-d*5)+acc*d*.045,-.06,.06);slosh[k]+=(v-slosh[k])*Math.min(1,d*12);}
+  }else {slosh.x*=Math.exp(-d*10);slosh.z*=Math.exp(-d*10);slosh.vx=slosh.vz=0;}
+  if(reduced){slosh.x=slosh.z=0;}
+  prop.waterPrevious={x:prop.x,z:prop.z};
   const visible=!prop.broken&&!prop.concealed&&!prop.carryHidden&&amount>.004;
-  const key=[Math.round(amount*250),Math.round((box.roll||0)*150),Math.round((box.pitch||0)*150),Math.round((box.yaw||0)*120)].join(',');
-  if(amount>0&&(key!==prop.liquidKey||!prop.liquidFill)){prop.liquidFill=liquidGeometry(box,amount);prop.liquidKey=key;}
+  const key=[Math.round(amount*250),Math.round((box.roll||0)*150),Math.round((box.pitch||0)*150),Math.round((box.yaw||0)*120),Math.round(slosh.x*100),Math.round(slosh.z*100)].join(',');
+  if(amount>0&&(key!==prop.liquidKey||!prop.liquidFill)){prop.liquidFill=liquidGeometry(box,amount,slosh.x,slosh.z);prop.liquidKey=key;}
   if(amount>0){
    const capacity=prop.liquidFill?.capacity??1;
    if(prop.broken)spill(prop,amount,world);
@@ -113,7 +121,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   }
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
   if(!visible||!fill||prop.waterAmount<.004){w.y=m.y=hidden;continue;}
-  prop.liquidLevel=fill.level;
+  prop.liquidLevel=fill.level/Math.max(.99,fill.normal[1]);
   const center=fill.level-.025;
   Object.assign(w,{x:prop.x,y:prop.y+center,z:prop.z,roll:0,pitch:0,yaw:0});
   Object.assign(m,{x:prop.x,y:prop.y+fill.level+.0004,z:prop.z,roll:0,pitch:0,yaw:0});
@@ -125,11 +133,14 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   }
  }
 }
-export function faucetSoundLevel(world,camera){
- let level=0;
+export function faucetSoundProfile(world,camera){
+ let level=0,impact='basin';
  for(const tap of world.objects.filter(o=>o.kind==='tap'&&o.flow)){
   const o=tap.flow.origin,d=Math.hypot(camera.x-o.x,camera.y-o.y,camera.z-o.z);
-  level=Math.max(level,tap.flow.amount*Math.max(0,1-d/4.2));
+  const gain=tap.flow.amount*Math.max(0,1-d/4.2)*(lineBlocked(world.boxes,camera,o)?.48:1);
+  if(gain>level){level=gain;impact=tap.flow.impact;}
  }
- return level;
+ return {level,impact};
 }
+export function faucetSoundLevel(world,camera){return faucetSoundProfile(world,camera).level;}
+

@@ -1,6 +1,16 @@
 const assert=require('node:assert/strict');
 (async()=>{
  const {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,animatePropPlacement}=await import('../src/lab/noise-props.js');
+ const {liquidGeometry}=await import('../src/lab/liquid-geometry.js');
+ const vessel={w:.105,h:.18,d:.105,roll:.08,yaw:.7};
+ let last=1;
+ for(const pitch of [0,.25,.6,1,1.4,2]){
+  const mesh=liquidGeometry({...vessel,pitch},.8),ys=mesh.surface.filter((_,i)=>i%6===1);
+  assert(mesh.capacity<=last+.001,'Overflow capacity decreases with tilt');last=mesh.capacity;
+  assert(mesh.shell.length/6<=240&&mesh.surface.length/6<=96);
+  assert([...mesh.shell,...mesh.surface].every(Number.isFinite));
+  assert(!ys.length||Math.max(...ys)-Math.min(...ys)<1e-6,'At rest water surface is horizontal');
+ }
  const {installKitchenWater,advanceKitchenWater,placeGlassAtTap}=await import('../src/lab/kitchen-water.js');
  const {installCurtains,toggleCurtain,advanceCurtains}=await import('../src/lab/house-curtains.js');
  const {installMovableFrames,beginFrameMount,advanceMovableFrames}=await import('../src/lab/movable-frames.js');
