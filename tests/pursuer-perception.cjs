@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {canHearNoise,searchAroundLastSeen,TRAIL_SEARCH_SECONDS}=await import('../src/lab/pursuer-perception.js');
  const {Pursuer}=await import('../src/lab/pursuer.js');
- const {createHouse}=await import('../src/lab/world.js');
+ const {createHouse,blocked}=await import('../src/lab/world.js');
  const a={x:0,y:0,z:0};
  assert(canHearNoise(a,{x:3,y:0,z:0},.4),'Close impacts should be audible');
  assert(!canHearNoise(a,{x:30,y:0,z:0},2.5),'Noise can never reveal events across the entire map');
@@ -24,6 +24,27 @@ const assert=require('node:assert/strict');
  assert.equal(knockout.mode,'matcha-ko');assert.equal(koSignals.filter(x=>x==='matcha-hit').length,1);assert.equal(koSignals.filter(x=>x==='matcha-ground').length,1);assert(koSignals.includes('matcha-snore'));assert(!koSignals.includes('caught'));
  for(let i=0;i<32&&knockout.mode==='matcha-ko';i++)knockout.update(.05,player);
  assert.equal(knockout.mode,'matcha-retreat');assert.equal(knockout.matchaRetreatFloor,0);assert(!knockout.caught);
+ // Isolated fixture: no unrelated house geometry can hide a regression.
+ const wall={id:'wall-fixture',x:6,y:1.5,z:8,w:5,h:3,d:.2,mat:'wallpaper',solid:true};
+ const furniture={id:'cabinet-fixture',x:6,y:1.25,z:7.05,w:5,h:2.5,d:.45,mat:'wood',solid:true};
+ for(const fixture of [
+  {boxes:[wall],wall:true},
+  {boxes:[{...wall,yaw:.65}],wall:true},
+  {boxes:[furniture,{...wall,w:1}],wall:false},
+  {boxes:[],wall:false},
+  {boxes:[wall],wall:false,playerBlocks:true},
+  {boxes:[{...wall,w:1}],objects:[{kind:'door',box:{...furniture,id:'door-leaf',solid:false}}],wall:false}
+ ]){
+  const actor=new Pursuer({boxes:fixture.boxes,objects:fixture.objects||[]});
+  Object.assign(actor,{mode:'chase',x:6,y:0,z:6});
+  let kitty={x:6,y:0,z:5.4};assert(actor.beginMatchaKnockout(kitty));
+  if(fixture.playerBlocks)kitty={x:actor.x+Math.sin(actor.matchaFlightYaw)*.5,y:0,z:actor.z+Math.cos(actor.matchaFlightYaw)*.5};
+  const cues=[];
+  for(let j=0;j<40;j++){cues.push(...actor.update(.05,kitty));assert.equal(actor.y,0);assert(!blocked(fixture.boxes,actor.x,actor.y,actor.z,.36,2.24));}
+  assert.equal(cues.filter(c=>c==='matcha-wall').length,Number(fixture.wall));
+  assert.equal(cues.filter(c=>c==='matcha-ground').length,1);
+  assert.equal(actor.snapshot().matchaWallCue,fixture.wall);
+ }
  assert(!p.hearNoise({x:6,y:0,z:11}),'Asleep or dormant pursuer ignores loud objects');
  p.mode='search';Object.assign(p,{x:6,y:3.15,z:2.8,yaw:-Math.PI/2,facing:-Math.PI/2});
  const visible={x:5.4,y:3.15,z:2.8,hidden:false,crouched:false,flashlight:false};
