@@ -43,8 +43,8 @@ export function installKitchenWater(world,props){
   // Three pooled puddles per glass. Existing puddles stay where water landed.
   prop.spillPool=[prop.spillVisual,...[1,2].map(i=>part(prop.id+'-spill-'+i,0,0,.22,.001,.18,'prop-contact',117,[.48,.65,.71]))];
   for(const puddle of prop.spillPool){puddle.life=0;puddle.volume=0;}
-  prop.dryMatcha=part(prop.id+'-powder',prop.x,prop.z,prop.box.w*.48,.007,prop.box.d*.48,'upright-cylinder',0,[.40,.54,.17]);
-  prop.dryMatcha.box.mat='cream';
+  prop.dryMatcha=part(prop.id+'-powder',prop.x,prop.z,prop.box.w*.62,.014,prop.box.d*.62,'round',0,[.47,.65,.19]);
+  Object.assign(prop.dryMatcha.box,{mat:'cream',segments:16,rings:6});
   prop.spillTime=0;prop.spillVolume=0;extras.push(prop.waterVisual,prop.meniscus,prop.dryMatcha,...prop.spillPool);
  }
  props.renderExtras=[...(props.renderExtras||[]),...extras];
@@ -208,7 +208,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const tint=matchaColor(prop),tone=tint||[.73,.87,.91],toneKey=tone.join(',');
   if(prop.liquidTone!==toneKey){prop.liquidTone=toneKey;w.color=tone;m.color=tint?tint.map(v=>Math.min(1,v+.08)):[.85,.94,.96];w.meshRevision=(w.meshRevision||0)+1;m.meshRevision=(m.meshRevision||0)+1;}
   if(prop.dryMatcha){const powder=prop.dryMatcha.box,n=scoopsOf(prop);
-   if(n&&prop.waterAmount<.004&&!prop.broken&&!prop.concealed&&!prop.carryHidden)Object.assign(powder,{x:prop.x,y:prop.y-box.h*.34,z:prop.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0,scaleX:.65+.12*n,scaleZ:.65+.12*n,scaleY:n});
+   if(n&&prop.waterAmount<.004&&!prop.broken&&!prop.concealed&&!prop.carryHidden)Object.assign(powder,{x:prop.x,y:prop.y-box.h*.36+.006*n,z:prop.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0,scaleX:.66+.11*n,scaleZ:.66+.11*n,scaleY:.55+.55*n});
    else powder.y=-100;
   }
   if(prop.broken||prop.concealed||prop.carryHidden||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=-box.h*.355;continue;}
