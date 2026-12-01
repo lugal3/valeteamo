@@ -74,6 +74,26 @@ const assert=require('node:assert/strict');
  assert(restored);assert(rescued.snapshot().active);usable(rescued);assert.equal(rescued.matchaAge,1.56);
  rescued=new Pursuer(safeWorld,{radius:.12,height:.45});Object.assign(rescued,{mode:'matcha-retreat',x:NaN});assert.equal(rescued.recoveryTick(1,safeKitty),null);
  rescued=safeActor();rescued.mode='trapped';rescued.x=NaN;assert.equal(rescued.recoveryTick(1,safeKitty),null);
+ // Checkpoint during flight/sleep: restore a grounded pose, no second
+ // impact or capture, preserve remaining sleep rather than resetting it.
+ const savedActor=new Pursuer(safeWorld);Object.assign(savedActor,{mode:'chase',x:6,y:0,z:6});
+ assert(savedActor.beginMatchaKnockout(safeKitty));
+ savedActor.update(.05,safeKitty);
+ const flightSave=JSON.parse(JSON.stringify(savedActor.checkpoint())),loadedFlight=new Pursuer(safeWorld);
+ assert(loadedFlight.restorePatrol(flightSave,false));assert.equal(loadedFlight.mode,'matcha-ko');assert.equal(loadedFlight.matchaAge,1.56);
+ for(let i=0;i<130;i++)savedActor.update(.05,safeKitty);
+ const sleepSave=JSON.parse(JSON.stringify(savedActor.checkpoint())),loadedSleep=new Pursuer(safeWorld);
+ assert(loadedSleep.restorePatrol(sleepSave,false));assert.equal(loadedSleep.mode,'matcha-ko');assert.equal(loadedSleep.matchaAge,sleepSave.knockout.age);
+ let loadedCues=[];for(let i=0;i<20;i++)loadedCues.push(...loadedSleep.update(.05,safeKitty));
+ assert(!loadedCues.some(c=>['matcha-hit','matcha-wall','matcha-ground','caught'].includes(c)));assert.equal(loadedSleep.mode,'matcha-ko');
+ assert(Math.abs(loadedSleep.matchaAge-sleepSave.knockout.age-1)<1e-6);
+ const legacy=new Pursuer(safeWorld);const oldSave={...sleepSave};delete oldSave.knockout;
+ assert(legacy.restorePatrol(oldSave,false));assert.equal(legacy.mode,'cooldown');
+ const corrupted=new Pursuer(safeWorld);assert(corrupted.restorePatrol({...sleepSave,knockout:{age:'broken',yaw:0}},false));assert.equal(corrupted.mode,'cooldown');
+ const retreated=new Pursuer(safeWorld);assert(retreated.restorePatrol({...oldSave,retreatFloor:0},false));assert.equal(retreated.mode,'matcha-retreat');assert.equal(retreated.matchaRetreatFloor,0);
+ const inPlace=new Pursuer(safeWorld);Object.assign(inPlace,{mode:'chase',x:6,y:0,z:6});
+ assert(inPlace.beginMatchaKnockout(safeKitty));inPlace.matchaPoseSpace=NaN;
+ assert(inPlace.update(.05,safeKitty).includes('matcha-recovered'));assert.equal(inPlace.x,6);assert.equal(inPlace.z,6);assert(Number.isFinite(inPlace.matchaPoseSpace));
  // Articulated body, hierarchy and shadow regression. These probes share
  // the exact matrix hierarchy with the rendered rig, not a second animation.
  const {visitMatchaBody,posePursuer}=await import('../src/lab/pursuer-model.js');
