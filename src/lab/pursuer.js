@@ -197,7 +197,7 @@ export class Pursuer{
   const floor=Number.isFinite(base?.y)?base.y:0,choices=[];
   const add=q=>{
    if(!finitePosition(q)||q.x<.22||q.x>HOUSE.width-.22||q.z<.22||q.z>HOUSE.depth-.22||!this.recoveryClear(q,true))return;
-   if(old&&Math.hypot(q.x-old.x,q.z-old.z)<.22&&Math.abs(q.y-old.y)<.12)return;
+   if(reason!=='invalid-position'&&old&&Math.hypot(q.x-old.x,q.z-old.z)<.22&&Math.abs(q.y-old.y)<.12)return;
    if(finitePosition(player)&&Math.abs(q.y-player.y)<.65&&Math.hypot(q.x-player.x,q.z-player.z)<1.65)return;
    if(choices.some(p=>Math.hypot(p.x-q.x,p.z-q.z)<.13&&Math.abs(p.y-q.y)<.1))return;
    const hidden=!finitePosition(player)||player.hidden||Math.abs(q.y-player.y)>1.9||lineBlocked(this.world.boxes,{x:player.x,y:player.y+1.35,z:player.z},{x:q.x,y:q.y+1,z:q.z});
@@ -210,6 +210,7 @@ export class Pursuer{
    const x=base.x+Math.sin(k*Math.PI/6)*radius,z=base.z+Math.cos(k*Math.PI/6)*radius;
    add({x,z,y:groundHeight(x,z,floor,this.world.hatch?.amount===1)});
   }
+  if(reason==='invalid-position')add(old);
   add(safe);for(const q of SEARCH_ROUTE)add(q);add(ENTRY_APPROACH);
   choices.sort((a,b)=>a.score-b.score);
   this.recoveryWait=RECOVERY_RETRY;this.recoveryStall=0;this.recoverySample=null;
@@ -241,7 +242,7 @@ export class Pursuer{
  recoveryTick(dt,player){
   if(this.navigationProfile||!RECOVERY_MODES.has(this.mode))return null;
   this.recoveryWait=Math.max(0,this.recoveryWait-dt);this.recoveryClock+=dt;
-  const invalid=!finitePosition(this)||!Number.isFinite(this.facing)||this.mode==='matcha-ko'&&(!Number.isFinite(this.matchaAge)||this.matchaAge<0||![this.matchaFlightYaw,this.matchaFallYaw,this.matchaFloor,this.matchaSlideLimit,this.matchaSlide,this.matchaRebound].every(Number.isFinite));
+  const invalid=!finitePosition(this)||![this.facing,this.yaw].every(Number.isFinite)||this.mode==='matcha-ko'&&(!Number.isFinite(this.matchaAge)||this.matchaAge<0||![this.matchaFlightYaw,this.matchaFallYaw,this.matchaFloor,this.matchaSlideLimit,this.matchaSlide,this.matchaRebound,this.matchaPoseSpace,this.matchaFallLimit].every(Number.isFinite)||this.matchaBodyYaw!=null&&!Number.isFinite(this.matchaBodyYaw));
   if(!invalid&&this.recoveryClock<RECOVERY_SAMPLE)return this.recoveryQuarantined?'waiting':null;
   const elapsed=this.recoveryClock;this.recoveryClock=0;
   const clear=!invalid&&this.recoveryClear(this);
