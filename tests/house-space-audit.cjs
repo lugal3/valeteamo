@@ -32,7 +32,7 @@ module.exports=async()=>{
  const routes=anchors.map(([name,x,z,y])=>({name,reachable:queue.some(p=>Math.abs(p.y-y)<.04&&Math.hypot(p.x-x,p.z-z)<.26)}));
  const interactions=['note-hall','drawer','key','emy-vent','rc-car','mirror-note','mirror-safe','picture-stain','dormitorio','wardrobe','underbed','basement-note','hatch-rug','basement-hatch','house-power',
   'television','media-cabinet','basin-cabinet','bath-tap','kitchen-drawer','fridge','reading-cabinet',
-  'landing-cabinet','media-flashlight','piano-sheet','piano','record-player','louis-altar','president-dossier'].map(id=>{
+  'landing-cabinet','media-flashlight','piano-sheet','piano','record-player','louis-altar','president-dossier','two-direction-newspaper'].map(id=>{
   const o=house.objects.find(o=>o.id===id);return {id,reachable:queue.some(p=>{const dy=o.y-p.y-1.63,dx=o.x-p.x,dz=o.z-p.z,d=Math.hypot(dx,dy,dz);return d<2.45&&interactionTarget(house,{x:p.x,y:p.y+1.63,z:p.z,yaw:Math.atan2(dx,dz),pitch:Math.atan2(dy,Math.hypot(dx,dz))})?.id===id;})};
  });
  const metrics={width:w.HOUSE.width,depth:w.HOUSE.depth,stairWidth:w.STAIR.xMax-w.STAIR.xMin,flight:w.STAIR.zBottom-w.STAIR.zTop,bottomLanding:11.9-w.STAIR.zBottom,topLanding:w.STAIR.zTop-3,railToEastWall:13.9-(13.45+.095/2),bathWidth:2.5,bodyWidth:radius*2,reachableSamples:queue.length,routes,interactions};
