@@ -488,7 +488,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);matchaVisuals=installPreparationVisuals(noiseProps);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
+  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);matchaVisuals=installPreparationVisuals(noiseProps,world);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
