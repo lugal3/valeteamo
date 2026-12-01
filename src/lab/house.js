@@ -2249,7 +2249,7 @@ function runAction(act,node){
    const hiding=s.hidden?world.objects.find(o=>o.id===s.hidden.objectId):poseTransition?.object;
    const previousMode=pursuer.mode;
    const deferredDoorSounds=[];
-   const pursuitSignals=pursuer.update(Math.min(.055,delta),{x:s.x,y:s.y,z:s.z,crouched:s.crouched,flashlight:flashlightBeam(),dark:!housePowered(power),hidden:!!s.hidden&&!poseTransition,entering:!!poseTransition?.entering,hideId:hiding?.id,hideExit:hiding?{x:poseTransition?.outside.x??s.hidden?.returnX??hiding.returnX,y:s.y,z:poseTransition?.outside.z??s.hidden?.returnZ??hiding.returnZ}:null},door=>{if(door.id!=='entrada'&&!door.sealed&&!door.locked&&!door.motion){const result=animateFurniture(door,true,{player:s,reducedMotion:reducedMotion.matches});if(result.started){deferredDoorSounds.push(door);return true;}}},decoy);
+   const pursuitSignals=pursuer.update(Math.min(.055,delta),{x:s.x,y:s.y,z:s.z,reducedMotion:s.reduceBob,crouched:s.crouched,flashlight:flashlightBeam(),dark:!housePowered(power),hidden:!!s.hidden&&!poseTransition,entering:!!poseTransition?.entering,hideId:hiding?.id,hideExit:hiding?{x:poseTransition?.outside.x??s.hidden?.returnX??hiding.returnX,y:s.y,z:poseTransition?.outside.z??s.hidden?.returnZ??hiding.returnZ}:null},door=>{if(door.id!=='entrada'&&!door.sealed&&!door.locked&&!door.motion){const result=animateFurniture(door,true,{player:s,reducedMotion:reducedMotion.matches});if(result.started){deferredDoorSounds.push(door);return true;}}},decoy);
    // Priority: start the loud chase warning BEFORE any footstep, door, UI or capture cue.
    if(pursuitSignals.includes('spotted')){sound.playDangerAlert();phone.close();}
    for(const door of deferredDoorSounds)play('door-open',door);
@@ -2267,10 +2267,11 @@ function runAction(act,node){
      if(signal==='matcha-flight')play('matcha-flight',pursuer,.58);
      if(signal==='matcha-wall'){play('matcha-wall',pursuer,.95);caption('¡PLOF!');haptics.pulse('matcha-wall');}
      if(signal==='matcha-rebound')play('matcha-rebound',pursuer,.52);
-     if(signal==='matcha-ground'){play('matcha-ground',pursuer,.82);haptics.pulse('matcha-ground');caption('El secuestrador quedó fuera de combate');}
+     if(signal==='matcha-ground'){play('matcha-ground',pursuer,.82);haptics.pulse('matcha-ground');caption('El secuestrador quedó fuera de combate');saveCheckpoint();}
      if(signal==='matcha-snore')play('matcha-snore',{x:pursuer.x+Math.sin(pursuer.matchaFallYaw)*.8,y:pursuer.y+.35,z:pursuer.z+Math.cos(pursuer.matchaFallYaw)*.8},.65);
      if(signal==='matcha-stir')play('cloth',pursuer,.48);
-     if(signal==='matcha-wake'){play('matcha-wake',pursuer,.36);say('Kitty: Parece que ha decidido irse…',2.5);}
+     if(signal==='matcha-recovered')saveCheckpoint();
+     if(signal==='matcha-wake'){play('matcha-wake',pursuer,.36);say('Kitty: Parece que ha decidido irse…',2.5);saveCheckpoint();}
      if(signal==='stood')play('wood',pursuer,.9);
     if(signal==='rc-hit'){
      rcStaticLeft=.85;play('rc-signal-loss',null,.85);play('rc-damage',null,.70);
