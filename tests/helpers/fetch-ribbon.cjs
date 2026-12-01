@@ -61,7 +61,8 @@ module.exports=async page=>{
   const result=await handle.jsonValue();await handle.dispose();
   if(result!=='delivered')throw Error('Ribbon mission: '+result);
  }catch(error){console.log('RIBBON_FETCH_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({emy:window.__rescueHouse.emy(),story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot()}))));throw error;}
- await page.locator('.house-hotbar').waitFor({state:'visible'});
- await page.locator('.house-hotbar [data-equip=key]').waitFor({state:'visible'});
+ // The first-message tutorial legitimately hides the hotbar. Require the
+ // inventory slot to exist, not that it is visible behind the phone overlay.
+ await page.locator('.house-hotbar [data-equip=key]').waitFor({state:'attached'});
  return {puzzle:(await page.evaluate(()=>window.__rescueHouse.snapshot())).puzzle};
 };
