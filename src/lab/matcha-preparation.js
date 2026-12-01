@@ -10,7 +10,8 @@ export function preparationOffset(box,x,y,z){
  return {x:rx*cy-pz*sy,y:py,z:rx*sy+pz*cy};
 }
 function localPoint(box,x,y,z){const o=preparationOffset(box,x,y,z);return {x:box.x+o.x,y:box.y+o.y,z:box.z+o.z};}
-function milkMouth(box){return localPoint(box,.025,.128,0);}
+function milkMouth(box){return box?localPoint(box,.025,.128,0):null;}
+function milkAligned(a){const mouth=milkMouth(a.held.box),cup=a.target;return !!(mouth&&cup.box&&!a.held.carryHidden&&!a.held.carryObstructed&&Math.hypot(mouth.x-cup.x,mouth.z-cup.z)<Math.min(cup.box.w,cup.box.d)*.42&&mouth.y>cup.y+cup.box.h*.5);}
 export function settleMatchaLid(tin,opened=!!tin?.opened){
  if(!tin?.lid)return;
  tin.opened=!!opened;
@@ -31,7 +32,7 @@ export function installPreparationVisuals(props){
 export function hidePreparationVisuals(v){if(v)for(const p of [v.spoon,v.handle,v.powder,v.stream,...v.swirls,...v.grains])p.box.y=-100;}
 export function beginPreparation(kind,held,target){
  if(kind==='matcha-scoop'&&target?.lid&&held?.held&&!held.broken&&scoopsOf(held)<3&&milkFraction(held)===0)return {kind,held,target,age:0,duration:1.24,opening:(target.lid&&!target.opened) ? .86 : 0,openAge:0,applied:false};
- if(kind==='matcha-milk'&&held?.held&&held.id==='noise-food-milk'&&canMilk(target))return {kind,held,target,age:0,duration:1.85,applied:false,milkStart:milkFraction(target)};
+ if(kind==='matcha-milk'&&held?.held&&held.id==='noise-food-milk'&&held.box&&target?.box&&canMilk(target))return {kind,held,target,age:0,duration:1.85,applied:false,milkStart:milkFraction(target),pourTime:0,pourWait:0,flowTime:0,flowing:false};
  return null;
 }
 export function advancePreparation(a,dt){
@@ -40,17 +41,26 @@ export function advancePreparation(a,dt){
   return {done:true,success:false};
  }
  if(a.opening&&a.openAge<a.opening){a.openAge=Math.min(a.opening,a.openAge+Math.max(0,Math.min(.1,dt||0)));if(a.openAge>=a.opening)settleMatchaLid(a.target,true);return {done:false,success:false,cues:[]};}
- a.age=Math.min(a.duration,a.age+Math.max(0,Math.min(.1,dt||0)));
+ const d=Math.max(0,Math.min(.1,dt||0));
+ a.age=Math.min(a.duration,a.age+d);
+ if(a.kind==='matcha-milk'&&!a.applied&&a.age>a.duration*.80&&a.pourWait<.9){a.age=a.duration*.80;a.pourWait+=d;}
  const t=a.age/a.duration;
  if(a.kind==='matcha-scoop'){if(!a.applied&&t>=.72)a.applied=addScoop(a.held);}
  else if(!a.applied){
-  const fraction=a.milkStart+(1-a.milkStart)*clamp((t-.28)/.58),delta=fraction-milkFraction(a.target);
-  const mouth=milkMouth(a.held.box),cup=a.target;
-  const aligned=!a.held.carryHidden&&!a.held.carryObstructed&&Math.hypot(mouth.x-cup.x,mouth.z-cup.z)<Math.min(cup.box.w,cup.box.d)*.42&&mouth.y>cup.y+cup.box.h*.5;
-  if(delta>0&&aligned)pourMilk(cup,delta);
+  a.flowing=t>=.28&&t<=.86&&milkAligned(a);
+  if(a.flowing){
+   // Count actual aligned pouring time, not elapsed animation time.
+   // Obstructions cannot create a sudden catch-up in volume.
+   a.pourTime+=d;a.flowTime+=d;
+   const fraction=a.milkStart+(1-a.milkStart)*clamp(a.pourTime/(a.duration*.58)),delta=fraction-milkFraction(a.target);
+   if(delta>0)pourMilk(a.target,delta);
+  }
   a.applied=a.target.matchaMilk===true;
- }
- const cues=[];for(const [name,at] of (a.kind==='matcha-scoop'?[['matcha-scoop',.18],['matcha-dust',.71]]:[['matcha-pour',.29],['matcha-drip',.86]])){a.cues??=new Set();if(t>=at&&!a.cues.has(name)){a.cues.add(name);cues.push(name);}}
+ }else a.flowing=false;
+ const cues=[];a.cues??=new Set();
+ const emit=(name,when)=>{if(when&&!a.cues.has(name)){a.cues.add(name);cues.push(name);}};
+ if(a.kind==='matcha-scoop'){emit('matcha-scoop',t>=.18);emit('matcha-dust',t>=.71);}
+ else{emit('matcha-pour',a.flowing);emit('matcha-drip',a.pourTime>0&&(a.applied||t>=.86));}
  if(t>=1)cancelPreparation(a);
  return {done:t>=1,success:a.applied,t,cues};
 }
@@ -81,6 +91,6 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
   if(!reduced&&t>=.69&&t<.83)for(const [i,g] of v.grains.entries()){const f=clamp((t-.69-i*.008)/.10);if(f>0&&f<1)Object.assign(g.box,{x:mix(x,cup.x,f)+(i-2)*.006,y:mix(y,cup.y+cup.box.h*.25,f*f),z:mix(z,cup.z,f)+Math.sin(i*2)*.008});}
   return {x:v.handle.box.x,y:v.handle.box.y,z:v.handle.box.z,reach:smooth(t/.12)*(1-smooth((t-.86)/.14))};
  }
- if(t>.28&&t<.86){const bottom=cup.y+(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*(cup.waterAmount||0))),mouth=milkMouth(a.held.box),dx=mouth.x-cup.x,dy=mouth.y-bottom,dz=mouth.z-cup.z,len=Math.hypot(dx,dy,dz),flow=smooth((t-.28)/.08)*(1-smooth((t-.79)/.07));if(a.held.carryHidden||a.held.carryObstructed||dy<=0||Math.hypot(dx,dz)>=Math.min(cup.box.w,cup.box.d)*.42)return null;Object.assign(v.stream.box,{x:cup.x+dx*.5,y:bottom+dy*.5,z:cup.z+dz*.5,roll:Math.atan2(-dx,Math.hypot(dy,dz)),pitch:Math.atan2(dz,dy),yaw:0,scaleY:len,scaleX:.35+.55*flow,scaleZ:.35+.55*flow});if(!reduced)for(const [i,p] of v.swirls.entries()){const angle=t*8+i*2.094,r=.012+.014*flow;Object.assign(p.box,{x:cup.x+Math.cos(angle)*r,y:bottom+.002,z:cup.z+Math.sin(angle)*r,yaw:-angle,scaleX:.5+flow,scaleZ:.6+flow*.4});}}
+ if(a.flowing){const bottom=cup.y+(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*(cup.waterAmount||0))),mouth=milkMouth(a.held.box),dx=mouth.x-cup.x,dy=mouth.y-bottom,dz=mouth.z-cup.z,len=Math.hypot(dx,dy,dz),flow=smooth(a.pourTime/.10)*Math.max(.15,smooth((1-milkFraction(cup))/.12));if(a.held.carryHidden||a.held.carryObstructed||dy<=0||Math.hypot(dx,dz)>=Math.min(cup.box.w,cup.box.d)*.42)return null;Object.assign(v.stream.box,{x:cup.x+dx*.5,y:bottom+dy*.5,z:cup.z+dz*.5,roll:Math.atan2(-dx,Math.hypot(dy,dz)),pitch:Math.atan2(dz,dy),yaw:0,scaleY:len,scaleX:.35+.55*flow,scaleZ:.35+.55*flow});if(!reduced)for(const [i,p] of v.swirls.entries()){const angle=a.flowTime*8+i*2.094,r=.012+.014*flow;Object.assign(p.box,{x:cup.x+Math.cos(angle)*r,y:bottom+.002,z:cup.z+Math.sin(angle)*r,yaw:-angle,scaleX:.5+flow,scaleZ:.6+flow*.4});}}
  return null;
 }
