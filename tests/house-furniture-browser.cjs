@@ -60,7 +60,9 @@ const {chromium}=require('playwright');
    const {position,camera}=window.__rescueHouse.snapshot();
    window.__rescueHouse.setPose({...position,yaw:camera.yaw,pitch:camera.pitch,battery:.02});
   });
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().battery.swap!==null);
+  // The replacement can finish between browser polls on a loaded runner.
+  // Accept either the active swap or its completed state, but require consumption.
+  await waitState(()=>{const b=window.__rescueHouse.amenities().battery;return b.swap!==null||b.charge>50;},'battery replacement started or completed');
   assert.equal((await amenities()).battery.spares,spares-1);
   await waitState(()=>{const b=window.__rescueHouse.amenities().battery;return b.charge>50&&b.swap===null;},'completed battery swap');
   assert.equal((await amenities()).battery.swap,null);
