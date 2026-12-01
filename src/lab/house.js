@@ -2767,7 +2767,7 @@ function runAction(act,node){
  function beginTouchLook(e){
   if(e.pointerType!=='touch'||!canLook()||mouseLocked()||lookPointer!==null||e.button!==0||e.pointerId===stickPointer)return;
   const target=e.target;if(!(target instanceof Element)||!root.contains(target))return;
-  if(target.closest('#lab-joystick,.house-hide-peek,.phone-shell,.hud-editor,.hud-preview-tools,.house-emotes,#lois-chat,[role="dialog"],input,select,textarea,summary,a'))return;
+  if(target.closest('#lab-joystick,#lab-charge-throw,.house-hide-peek,.phone-shell,.hud-editor,.hud-preview-tools,.house-emotes,#lois-chat,[role="dialog"],input,select,textarea,summary,a'))return;
   if(phone.open&&!target.closest('#lab-look'))return;
   const button=target.closest('button');
   if(button&&!button.closest('.lab-buttons,.house-hotbar,.house-noise-controls,.phone-notice,#lois-talk'))return;
@@ -2915,7 +2915,9 @@ function runAction(act,node){
   e.preventDefault();e.stopPropagation();chargePointer=e.pointerId;
   capture(chargeButton,e.pointerId);throwChargeStart=performance.now();throwChargeSource='touch';
  },{signal});
- for(const type of ['pointerup','pointercancel','lostpointercapture'])chargeButton.addEventListener(type,e=>{
+ // Charge is a dedicated hold gesture, not a tap-to-look HUD button.
+ // Window capture covers a release even if browser pointer capture fails.
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{
   if(e.pointerId!==chargePointer)return;
   e.preventDefault();e.stopPropagation();chargePointer=null;
   if(throwChargeSource!=='touch'||throwChargeStart===null)return;
@@ -2923,7 +2925,7 @@ function runAction(act,node){
   throwChargeStart=null;throwChargeSource=null;
   if(type==='pointerup'&&heldNoise&&canLook()){throwPower=power;runAction('noise:throw');}
   throwPower=1;
- },{signal});
+ },{signal,capture:true});
  window.addEventListener('keydown',e=>{
   if(!active||padSession.calibrating||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
   if(manual.key(e))return;
