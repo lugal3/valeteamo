@@ -88,6 +88,16 @@ const FOODS=[
 ];
 function fridgeDoor(world){return world.objects.find(o=>o.id==='fridge');}
 function fridgeOpen(world){const door=fridgeDoor(world);return !!door?.open&&door.amount>=.98&&!door.motion;}
+function makePropShards(prop){
+ const material=propMaterial(prop.form),glass=material==='glass',egg=material==='egg';
+ return prop.fragile?Array.from({length:7},(_,i)=>{
+  const box={id:prop.id+'-shard-'+i,x:0,y:-100,z:0,mat:prop.box.mat,color:prop.box.color,solid:false,dynamic:true,yaw:0,roll:0,pitch:0,shape:'gable'};
+  if(glass)Object.assign(box,{w:.014+(i%3)*.011,h:.004+(i%2)*.002,d:.028+(i%4)*.011,liquidStyle:114,color:[.84+i%3*.035,.92,.97]});
+  else if(egg)Object.assign(box,{w:.016+(i%3)*.009,h:.005,d:.019+(i%4)*.006,color:[.96,.88-(i%2)*.07,.73]});
+  else Object.assign(box,{w:.027+(i%3)*.014,h:.008,d:.025+(i%4)*.012,surface:'porcelain'});
+  return {box,active:false};
+ }):[];
+}
 export function fridgePlacement(world,prop,camera){
  if(!prop?.held||!fridgeOpen(world)||prop.box.w>.22||prop.box.d>.24||camera.z<1.10||Math.abs(camera.x-13.29)>1.4)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
@@ -221,7 +231,7 @@ export function installNoiseProps(world){
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2,spawnSupport:supportId};
-  prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.028+(i%3)*.012,h:.008,d:.055-(i%3)*.008,mat:box.mat,color:box.color,liquidStyle:form==='glass'?114:undefined,solid:false,dynamic:true,yaw:0,roll:0,pitch:0},active:false})):[];
+  prop.shards=makePropShards(prop);
   if(form==='cup')prop.parts=[foodPart(prop,'handle',[.077,0,0],[.082,.082,.018],'upright-torus',box.color,{majorRadius:.032,tubeRadius:.009,segments:16,tubeSegments:6,surface:'porcelain'})];
   world.objects.push(prop);props.push(prop);
  }
@@ -229,7 +239,7 @@ export function installNoiseProps(world){
   const slot=FRIDGE_SLOTS[slotIndex+1],x=slot.x,y=slot.surface+size[1]/2+.003,z=slot.z;
   const box={id:'noise-food-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='metal'?'torchmetal':'cream',shape,segments:10,rings:7,roundness:shape==='rounded-box'?.23:undefined,color,solid:false,dynamic:true};
   const prop={id:box.id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor:0,box,form,held:false,flight:null,spent:false,fragile:!!breakThreshold,broken:false,breakThreshold:breakThreshold||Infinity,fridgeSlot:slot.id,concealed:true,interactable:false,spawnSupport:slot.id[0]==='0'?'fridge-shelf-0.045':slot.id[0]==='1'?'fridge-shelf-0.51':'fridge-shelf-middle'};
-  prop.shards=prop.fragile?Array.from({length:7},(_,i)=>({box:{id:prop.id+'-shard-'+i,x:0,y:-100,z:0,w:.018,h:.006,d:.025,mat:box.mat,color,solid:false,dynamic:true},active:false})):[]; 
+  prop.shards=makePropShards(prop);
   decorateFood(prop,id);world.objects.push(prop);props.push(prop);
  }
  installRoomProps(world,props);
@@ -416,10 +426,6 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
      const energy=Math.min(1.5,Math.max(.65,incoming/prop.breakThreshold));
      const v=(.28+(i%4)*.18)*energy*(egg?.42:glass?1.3:.85);
      const b=shard.box;
-     // Keep the existing seven-piece budget; vary silhouettes and finishes.
-     if(glass)Object.assign(b,{w:.014+(i%3)*.011,h:.004+(i%2)*.002,d:.028+(i%4)*.011,shape:'gable',liquidStyle:114,color:[.84+i%3*.035,.92,.97]});
-     else if(egg)Object.assign(b,{w:.016+(i%3)*.009,h:.005,d:.019+(i%4)*.006,shape:'gable',color:[.96,.88-(i%2)*.07,.73]});
-     else Object.assign(b,{w:.027+(i%3)*.014,h:.008,d:.025+(i%4)*.012,shape:'gable',surface:'porcelain'});
      Object.assign(b,{x:prop.x,y:Math.max(floor+.025,prop.y),z:prop.z,yaw:a,roll:a*.3,pitch:0});
      Object.assign(shard,{active:true,floor,vx:Math.sin(a)*v,vz:Math.cos(a)*v,vy:(.45+(i%3)*.24)*(egg?.45:1),spin:(i%2?1:-1)*(3+i)*(glass?1.3:egg?.5:1)});
     }
