@@ -50,8 +50,9 @@ function decorateFood(prop,id){
   add('fold',[0,.122,0],[.096,.010,.023],'box',[.77,.85,.87]);
   add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74],{mat:'paper'});
   add('milk-mark',[0,-.021,.046],[.035,.046,.004],'round',[.93,.94,.88]);
-  add('cap-neck',[.025,.119,0],[.029,.018,.029],'upright-cylinder',[.87,.91,.88]);
+  add('cap-neck',[.025,.119,0],[.029,.018,.029],'upright-lathe',[.87,.91,.88],{segments:12,profile:[[-.5,0],[-.5,1],[.5,1],[.5,.64],[-.32,.64],[-.32,0]]});
   add('cap',[.025,.132,0],[.035,.014,.035],'upright-cylinder',[.32,.57,.68],{segments:16});
+  parts[parts.length-1].pourCap=true;
   add('label-stripe',[0,-.073,.046],[.075,.012,.004],'rounded-box',[.84,.91,.88]);
  }else if(id==='yogurt'){
   p.surface='paint';
@@ -79,13 +80,13 @@ function syncFoodParts(prop){
  const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0;
  const last=prop.partsPose??={};
  if(last.x===b.x&&last.y===b.y&&last.z===b.z&&last.roll===r&&last.pitch===p&&last.yaw===y&&
-    last.held===prop.held&&last.broken===prop.broken&&last.hidden===prop.carryHidden&&last.concealed===prop.concealed)return;
- Object.assign(last,{x:b.x,y:b.y,z:b.z,roll:r,pitch:p,yaw:y,held:prop.held,broken:prop.broken,hidden:prop.carryHidden,concealed:prop.concealed});
+    last.held===prop.held&&last.broken===prop.broken&&last.hidden===prop.carryHidden&&last.concealed===prop.concealed&&last.pouring===!!prop.matchaPouring)return;
+ Object.assign(last,{x:b.x,y:b.y,z:b.z,roll:r,pitch:p,yaw:y,held:prop.held,broken:prop.broken,hidden:prop.carryHidden,concealed:prop.concealed,pouring:!!prop.matchaPouring});
  const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
  for(const part of prop.parts){
   const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
-  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;part.concealed=!!prop.concealed;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;part.concealed=!!prop.concealed||!!(part.pourCap&&prop.matchaPouring);
  }
 }
 const FOODS=[
