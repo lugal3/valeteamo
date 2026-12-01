@@ -36,7 +36,10 @@ export function installKitchenWater(world,props){
   prop.meniscus=part(prop.id+'-meniscus',prop.x,prop.z,prop.box.w*.70,.002,prop.box.d*.70,'liquid-clipped',115,[.85,.94,.96]);
   prop.meniscus.box.liquidGroup=prop.id;prop.meniscus.box.meshCapacity=96;
   prop.spillVisual=part(prop.id+'-spill',0,0,.22,.001,.18,'prop-contact',117,[.48,.65,.71]);
-  prop.spillTime=0;prop.spillVolume=0;extras.push(prop.waterVisual,prop.meniscus,prop.spillVisual);
+  // Three pooled puddles per glass. Existing puddles stay where water landed.
+  prop.spillPool=[prop.spillVisual,...[1,2].map(i=>part(prop.id+'-spill-'+i,0,0,.22,.001,.18,'prop-contact',117,[.48,.65,.71]))];
+  for(const puddle of prop.spillPool){puddle.life=0;puddle.volume=0;}
+  prop.spillTime=0;prop.spillVolume=0;extras.push(prop.waterVisual,prop.meniscus,...prop.spillPool);
  }
  props.renderExtras=[...(props.renderExtras||[]),...extras];
 }
@@ -75,10 +78,9 @@ function underTap(prop,tap){
  const localZ=dx*(-cp*sy)-dy*sp+dz*cp*cy;
  return (localX/(b.w*.428))**2+(localZ/(b.d*.428))**2<=1;
 }
-function spill(prop,amount,world){
+function spill(prop,amount,world,overflow=false){
  if(amount<=0)return;
- prop.waterAmount=clamp(prop.waterAmount-amount,0,1);
- const p=prop.spillVisual.box;prop.spillVolume=clamp((prop.spillVolume||0)+amount,0,1);
+ if(!overflow)prop.waterAmount=clamp(prop.waterAmount-amount,0,1);
  // Pick the uppermost real support under the spill, or the current floor.
  const overlay=floorOverlay({x:prop.x,y:prop.floor,z:prop.z},world);
  let y=Math.max(prop.floor,overlay?overlay.y+overlay.h/2:prop.floor)+.003;prop.spillSurface=overlay?.mat||'hard';
@@ -88,7 +90,14 @@ function spill(prop,amount,world){
   if(Math.abs(dx*c+dz*s)>b.w/2||Math.abs(-dx*s+dz*c)>b.d/2)continue;
   const top=b.y+b.h/2;if(top<prop.y&&top>y){y=top+.008;prop.spillSurface=b.mat;}
  }
- Object.assign(p,{x:prop.x,y,z:prop.z,scaleX:.30+Math.sqrt(prop.spillVolume)*1.45,scaleZ:.25+Math.sqrt(prop.spillVolume)*1.25});prop.spillTime=8;
+ const pool=prop.spillPool;
+ const near=pool.find(p=>p.life>0&&Math.abs(p.box.y-y)<.06&&Math.hypot(p.box.x-prop.x,p.box.z-prop.z)<.17);
+ const puddle=near||pool.find(p=>p.life<=0)||pool.reduce((a,b)=>a.life<=b.life?a:b);
+ if(!near){puddle.volume=0;Object.assign(puddle.box,{x:prop.x,y,z:prop.z});}
+ puddle.volume=clamp(puddle.volume+amount,0,1);puddle.life=8;
+ const p=puddle.box;Object.assign(p,{scaleX:.30+Math.sqrt(puddle.volume)*1.45,scaleZ:.25+Math.sqrt(puddle.volume)*1.25});
+ prop.spillVisual=puddle;prop.spillTime=puddle.life;prop.spillVolume=puddle.volume;
+ if(overflow)prop.overflowLoss=(prop.overflowLoss||0)+amount;
 }
 function refreshLiquid(prop,slosh){
  const box=prop.box,amount=prop.waterAmount;
@@ -118,7 +127,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    const a=(i*2.399+f.time*2),phase=(f.time*2.1+i*.21)%1;
    Object.assign(drop.box,{x:o.x+Math.sin(a)*phase*(cup?.028:.065),z:o.z+Math.cos(a)*phase*(cup?.028:.065),y:f.amount>.2&&!reduced?bottom+Math.sin(phase*Math.PI)*(cup?.017:.035):hidden});
   }
-  if(cup&&f.amount>.012)cup.waterAmount=clamp(cup.waterAmount+d*.46*f.amount,0,1);
+  if(cup&&f.amount>.012){const incoming=d*.46*f.amount,next=cup.waterAmount+incoming;cup.waterAmount=clamp(next,0,1);if(next>1)spill(cup,next-1,world,true);}
  }
  for(const prop of glasses){
   const box=prop.box,amount=prop.waterAmount;
@@ -140,18 +149,20 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
     spill(prop,loss,world);
    }
   }
-  if(d>0&&amount>prop.waterAmount){
-   prop.spillSoundPending=(prop.spillSoundPending||0)+amount-prop.waterAmount;
+  const lost=Math.max(0,amount-prop.waterAmount)+(prop.overflowLoss||0);prop.overflowLoss=0;
+  if(d>0&&lost>0){
+   prop.spillSoundPending=(prop.spillSoundPending||0)+lost;
    if(!prop.spillSoundCooldown&&prop.spillSoundPending>=.025){
     const b=prop.spillVisual.box;(spillCues??=[]).push({x:b.x,y:b.y,z:b.z,surface:prop.spillSurface,level:Math.min(.8,.18+prop.spillSoundPending*1.5)});
     prop.spillSoundPending=0;prop.spillSoundCooldown=.28;
    }
   }else if(!prop.spillSoundCooldown)prop.spillSoundPending=0;
-  if(prop.spillTime>0){
-   prop.spillTime=Math.max(0,prop.spillTime-d);const b=prop.spillVisual.box;
-   if(!prop.spillTime){b.y=hidden;prop.spillVolume=0;}
-   else if(prop.spillTime<3){const scale=Math.sqrt(prop.spillTime/3);b.scaleX=(.30+Math.sqrt(prop.spillVolume)*1.45)*scale;b.scaleZ=(.25+Math.sqrt(prop.spillVolume)*1.25)*scale;}
+  for(const puddle of prop.spillPool){if(puddle.life<=0)continue;
+   puddle.life=Math.max(0,puddle.life-d);const b=puddle.box;
+   if(!puddle.life){b.y=hidden;puddle.volume=0;}
+   else if(puddle.life<3){const scale=Math.sqrt(puddle.life/3);b.scaleX=(.30+Math.sqrt(puddle.volume)*1.45)*scale;b.scaleZ=(.25+Math.sqrt(puddle.volume)*1.25)*scale;}
   }
+  prop.spillTime=prop.spillVisual.life;prop.spillVolume=prop.spillVisual.volume;
   // A spill changes the actual volume: refresh before submitting the mesh.
   if(prop.waterAmount!==amount&&prop.waterAmount>=.004&&!prop.broken)refreshLiquid(prop,slosh);
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
