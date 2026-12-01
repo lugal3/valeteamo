@@ -4,10 +4,10 @@ const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 function part(id,w,h,d,color,shape='round',mat='cream'){return {box:{id,x:0,y:-100,z:0,w,h,d,color,shape,mat,dynamic:true,solid:false,segments:14,rings:6}};}
 export function installPreparationVisuals(props){
- const v={spoon:part('matcha-spoon-bowl',.049,.013,.071,[.79,.65,.40],'round','wood'),handle:part('matcha-spoon-handle',.019,.012,.145,[.69,.49,.26],'rounded-box','wood'),powder:part('matcha-spoon-powder',.034,.014,.045,[.42,.58,.19]),stream:part('matcha-milk-stream',.013,1,.013,[.96,.95,.86],'upright-cylinder'),grains:Array.from({length:5},(_,i)=>part('matcha-grain-'+i,.009,.008,.009,[.40+i*.018,.54+i*.015,.18]))};
- props.renderExtras=[...(props.renderExtras||[]),v.spoon,v.handle,v.powder,v.stream,...v.grains];return v;
+ const v={spoon:part('matcha-spoon-bowl',.049,.013,.071,[.79,.65,.40],'round','wood'),handle:part('matcha-spoon-handle',.019,.012,.145,[.69,.49,.26],'rounded-box','wood'),powder:part('matcha-spoon-powder',.034,.014,.045,[.42,.58,.19]),stream:part('matcha-milk-stream',.013,1,.013,[.96,.95,.86],'upright-cylinder'),swirls:Array.from({length:3},(_,i)=>part('matcha-milk-swirl-'+i,.026,.0015,.008,[.83,.88,.65],'round')),grains:Array.from({length:5},(_,i)=>part('matcha-grain-'+i,.009,.008,.009,[.40+i*.018,.54+i*.015,.18]))};
+ props.renderExtras=[...(props.renderExtras||[]),v.spoon,v.handle,v.powder,v.stream,...v.swirls,...v.grains];return v;
 }
-export function hidePreparationVisuals(v){if(v)for(const p of [v.spoon,v.handle,v.powder,v.stream,...v.grains])p.box.y=-100;}
+export function hidePreparationVisuals(v){if(v)for(const p of [v.spoon,v.handle,v.powder,v.stream,...v.swirls,...v.grains])p.box.y=-100;}
 export function beginPreparation(kind,held,target){
  if(kind==='matcha-scoop'&&held?.held&&!held.broken&&scoopsOf(held)<3&&milkFraction(held)===0)return {kind,held,target,age:0,duration:1.24,applied:false};
  if(kind==='matcha-milk'&&held?.held&&held.id==='noise-food-milk'&&canMilk(target))return {kind,held,target,age:0,duration:1.85,applied:false,milkStart:milkFraction(target)};
@@ -48,6 +48,6 @@ export function samplePreparationVisuals(v,a,camera,reduced=false){
   if(!reduced&&t>=.69&&t<.83)for(const [i,g] of v.grains.entries()){const f=clamp((t-.69-i*.008)/.10);if(f>0&&f<1)Object.assign(g.box,{x:mix(x,cup.x,f)+(i-2)*.006,y:mix(y,cup.y+cup.box.h*.25,f*f),z:mix(z,cup.z,f)+Math.sin(i*2)*.008});}
   return {x:v.handle.box.x,y,z:v.handle.box.z,reach:smooth(t/.12)*(1-smooth((t-.86)/.14))};
  }
- if(t>.28&&t<.86){const bottom=cup.y+cup.box.h*.44,len=Math.max(.025,a.held.y-.055-bottom);Object.assign(v.stream.box,{x:cup.x,y:bottom+len*.5,z:cup.z,scaleY:len,scaleX:.8,scaleZ:.8});}
+ if(t>.28&&t<.86){const bottom=cup.y+(cup.liquidLevel??cup.box.h*.25),len=Math.max(.025,a.held.y-.055-bottom),flow=smooth((t-.28)/.08)*(1-smooth((t-.79)/.07));Object.assign(v.stream.box,{x:cup.x,y:bottom+len*.5,z:cup.z,scaleY:len,scaleX:.35+.55*flow,scaleZ:.35+.55*flow});if(!reduced)for(const [i,p] of v.swirls.entries()){const angle=t*8+i*2.094,r=.012+.014*flow;Object.assign(p.box,{x:cup.x+Math.cos(angle)*r,y:bottom+.002,z:cup.z+Math.sin(angle)*r,yaw:-angle,scaleX:.5+flow,scaleZ:.6+flow*.4});}}
  return null;
 }
