@@ -193,16 +193,17 @@ export function pursuerPose(actor,reduced=false){
   pursuerFacePose(joints,actor.captureFace);
  }else if(actor.mode==='matcha-ko'){
   const motion=sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced),{fall,flail,reach,recovering,compact,armLag,legLag,headLag}=motion;
+  const wallPhase=Math.max(0,1-Math.abs((actor.matchaAge||0)-1.02)/.19),splat=actor.matchaWall?wallPhase:0;
   const breathing=motion.asleep&&!reduced?Math.sin(actor.age*2.1)*.016:0;
-  joints.chest.pitch=-.12*fall+.15*reach+.26*recovering;joints.chest.y+=breathing;
-  joints.head.pitch=.20*fall-.16*reach+.23*recovering;joints.head.roll=.12*fall+.24*headLag;
+  joints.chest.pitch=-.12*fall+.15*reach+.26*recovering-.20*splat;joints.chest.y+=breathing;
+  joints.head.pitch=.20*fall-.16*reach+.23*recovering;joints.head.roll=.12*fall+.24*headLag+.27*splat;
   for(const side of [-1,1]){
    const lag=armLag*(side===1?1.05:-.68);
-   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering,roll:side*(.12+(.66-compact*.43)*fall)+lag*.27};
-   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.28*fall-lag*.4-(side===1?1.25:0)*recovering};
-   const thigh=-fall*(.14+compact*.78)+recovering*.27+legLag*(side===1?.43:-.28);
+   joints['arm'+side]={py:SHOULDER,pitch:-1.1*reach-.12*fall+lag*.44-(side===1?.85:0)*recovering-.65*splat,roll:side*(.12+(.66-compact*.43)*fall+.95*splat)+lag*.27};
+   joints['forearm'+side]={py:ELBOW,pitch:-.65*reach-.28*fall-lag*.4-.55*splat-(side===1?1.25:0)*recovering};
+   const thigh=-fall*(.14+compact*.78)+recovering*.27-.42*splat+legLag*(side===1?.43:-.28);
    const kneeY=HIP-Math.cos(thigh)*SEGMENT,kneeZ=Math.sin(-thigh)*SEGMENT;
-   joints['thigh'+side]={py:HIP,pitch:thigh,roll:side*.07*fall};
+   joints['thigh'+side]={py:HIP,pitch:thigh,roll:side*(.07*fall+.30*splat)};
    joints['shin'+side]={py:KNEE,y:kneeY-KNEE,z:kneeZ,pitch:thigh+.24*fall+compact*.36*fall};
    joints['foot'+side]={py:ANKLE,y:kneeY-KNEE,z:kneeZ,pitch:.14*fall};
   }
