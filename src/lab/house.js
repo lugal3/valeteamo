@@ -69,6 +69,7 @@ import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
+import {NEWSPAPER_ID,NEWSPAPER_TITLE,newspaperHTML} from './upstairs-reading.js';
 import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals,cancelPreparation} from './matcha-preparation.js';
@@ -1028,6 +1029,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   saveCheckpoint();say('Kitty: ¿Matcha secreto? Voy a buscar los ingredientes en la cocina.',4);showNote(o);
  }
  function showNote(note,back='close'){
+  if(note.id===NEWSPAPER_ID){showModal(NEWSPAPER_TITLE,newspaperHTML(),[[back==='bag'?'Volver a la mochila':'Cerrar',back]]);dialog.querySelector('.lab-paper').classList.add('newspaper-modal');return;}
   const original=world.objects.find(o=>o.id===note.id);
   if(original?.mirrored){showMirrorNote(back);return;}
   openInspection({...original,id:note.id,kind:'note',label:note.label},`<p class="house-note-sheet">${escapeHTML(note.text)}</p>`,back);
@@ -1846,6 +1848,7 @@ function runAction(act,node){
     const now=performance.now(),elapsed=Math.min(65,Math.max(0,now-mapPadLast));
     if(elapsed>=32){mapPadLast=now;const zoom=Number(!!pad.buttons?.[7])-Number(!!pad.buttons?.[6]);if(Math.abs(pad.aimX)>.08||Math.abs(pad.aimY)>.08||zoom){miniatureView=changeMiniatureView(miniatureView,{yaw:pad.aimX*elapsed*.0025,pitch:-pad.aimY*elapsed*.0016,zoom:Math.exp(zoom*elapsed*.0017)});scheduleMiniature();}}
    }
+   if(modal===NEWSPAPER_TITLE){const body=dialog.querySelector('.lab-paper-body');if(body&&Math.abs(pad.aimY)>.15)body.scrollTop+=pad.aimY*14;}
    const page=modal||intro?String(modal||'intro'):emyMenuOpen?String(emyMapFloor):phone.editing?'editor':phone.open?phone.app+':'+phone.homePage:'';
    if(pad.pressed[1]){
     houseMenu.clear();
