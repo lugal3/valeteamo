@@ -151,6 +151,20 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
   }
   Object.assign(offset,{x:dx*reach,y:dy*reach,z:dz*reach,pitch:.24*reach,roll:(left?.16:-.12)*reach});
   if(left&&target?.preparationGrip&&[target.x,target.y,target.z].every(Number.isFinite)){
+   // The spoon supplies the actual handle grip instead of a switch-button
+   // target. Rotate the palm with its tilt and solve the same contact
+   // offset used for carried objects in the camera's local basis.
+   const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z],dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   const gripPitch=bound((target.pitch||0)-(camera.pitch||0),-.95,.95),gripRoll=bound((target.roll||0)+.16,-.65,.65);
+   const py=-.095*.85,pz=-.125*.85,ry=py*Math.cos(gripPitch)-pz*Math.sin(gripPitch),rz=py*Math.sin(gripPitch)+pz*Math.cos(gripPitch);
+   if(dot(forward)>.15){
+    const x=bound(dot(right),-.85,.85)-base[0]+ry*Math.sin(gripRoll);
+    const y=bound(dot(up),-1.10,.50)-base[1]-ry*Math.cos(gripRoll);
+    const z=bound(dot(forward),.23,1.65)-base[2]-rz;
+    Object.assign(offset,{x:x*reach,y:y*reach,z:z*reach,pitch:gripPitch*reach,roll:gripRoll*reach});
+   }
+  }
+  if(left&&target?.preparationGrip&&[target.x,target.y,target.z].every(Number.isFinite)){
    // Put the centre of the actual gripping palm on the utensil anchor.
    // The same pitch-then-roll transform is used below for the mesh.
    const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z];
