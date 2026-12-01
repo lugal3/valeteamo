@@ -335,7 +335,8 @@ export function posePursuer(base,out,groups,actor,reduced=false,groundOffset=nul
  const t=inBed?bedTime/RISE_SECONDS:1,sit=ease(t/.46),turn=ease((t-.32)/.36),stand=ease((t-.62)/.38);
  const ko=actor.mode==='matcha-ko',knockout=ko?sampleMatchaFall(actor.matchaAge||0,actor.matchaFallLimit??1,reduced,!!actor.matchaWallCue,actor.matchaTravel??1):null;
  const normalFacing=actor.facing??actor.yaw;
- const koYaw=actor.matchaFallYaw??normalFacing;
+ const flightYaw=actor.matchaFallYaw??normalFacing,bodyYaw=actor.matchaBodyYaw??flightYaw;
+ const koYaw=ko?flightYaw+Math.atan2(Math.sin(bodyYaw-flightYaw),Math.cos(bodyYaw-flightYaw))*ease(((actor.matchaAge||0)-MATCHA_HIT-.42)/.34):flightYaw;
  const facing=inBed?turn*BED_EXIT.yaw:ko?normalFacing+Math.atan2(Math.sin(koYaw-normalFacing),Math.cos(koYaw-normalFacing))*knockout.faceTurn:normalFacing,c=Math.cos(facing),s=Math.sin(facing);
  const pitchRoot=inBed?-(1-sit)*Math.PI/2:ko?knockout.angle:0,cpRoot=Math.cos(pitchRoot),spRoot=Math.sin(pitchRoot);
  const breath=actor.mode==='sleeping'&&!reduced?Math.sin(actor.age*2)*.009:0;
