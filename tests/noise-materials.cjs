@@ -10,12 +10,12 @@ const assert=require('node:assert/strict');
  assert.equal(surfaceMaterial('carpet'),'soft');assert.equal(surfaceMaterial('wood'),'wood');
  const glassHard=impactResponse('glass','hard',7),glassSoft=impactResponse('glass','soft',7);
  assert(glassHard.alert>glassSoft.alert,'carpet absorbs noise');
- assert(glassHard.level>=glassSoft.level);
+ assert(glassHard.level>glassSoft.level,'Carpet reduces audible impact, not just AI alert');
  assert(impactResponse('metal','hard',7).alert>impactResponse('wood','hard',7).alert,'metal louder');
  for(const form of ['glass','plate','cup','metal','wood']){
   for(const surface of ['hard','wood','metal','soft']){
    const a=impactResponse(form,surface,8);
-   assert(Number.isFinite(a.level)&&a.level>=.9&&a.level<=1.5);
+   assert(Number.isFinite(a.level)&&a.level>=(surface==='soft'?.08:surface==='wood'?.18:.9)&&a.level<=1.5);
    assert(Number.isFinite(a.alert)&&a.alert>0&&a.alert<=1.7);
   }
  }

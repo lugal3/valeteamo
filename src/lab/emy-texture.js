@@ -16,7 +16,7 @@ export function createEmyCoatTexture(gl){
   if(decoded.has(url))return Promise.resolve(decoded.get(url));
   if(!pending.has(url))pending.set(url,new Promise((resolve,reject)=>{
    const image=new Image();
-   image.onload=()=>{if(disposed){reject(Error('Textura destruida'));return;}try{const transform=coatTransforms.get(url);let result=image;if(transform){if(!refinedCoats.has(url))refinedCoats.set(url,transform(image));result=refinedCoats.get(url);}decoded.set(url,result);resolve(result);}catch(error){reject(error);}};
+   image.onload=async()=>{if(disposed){reject(Error('Textura destruida'));return;}try{const transform=coatTransforms.get(url);let result=image;if(transform){if(!refinedCoats.has(url))refinedCoats.set(url,Promise.resolve().then(()=>transform(image,url)).catch(error=>{refinedCoats.delete(url);throw error;}));result=await refinedCoats.get(url);}if(disposed)throw Error('Textura destruida');decoded.set(url,result);resolve(result);}catch(error){reject(error);}};
    image.onerror=()=>reject(Error('No se pudo cargar el pelaje de Emy'));
    image.src=url;
   }).finally(()=>pending.delete(url)));

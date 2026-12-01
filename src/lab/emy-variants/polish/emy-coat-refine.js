@@ -70,12 +70,51 @@ export function regradePixel(r,g,b,alpha,low,face,muzzle,guard){
  return [...out.map((v,i)=>Math.round(clamp(mix(v,[r,g,b][i],preserve*.85),0,255))),alpha];
 }
 let faceMask;
-export function preparePolishCoat(image){
+// Decode the approved PNG without canvas premultiplication. Eye alpha stores
+// a data mask, so its hidden RGB values are part of the texture, too.
+export async function decodeCoatPNG(buffer){
+ const bytes=new Uint8Array(buffer),view=new DataView(buffer);
+ if(bytes.length<33||view.getUint32(0)!==0x89504e47||view.getUint32(4)!==0x0d0a1a0a)throw Error('Invalid coat PNG');
+ const width=view.getUint32(16),height=view.getUint32(20),depth=bytes[24],type=bytes[25],interlace=bytes[28],channels=type===6?4:type===2?3:0;
+ if(!width||!height||width>4096||height>4096||depth!==8||!channels||interlace!==0)throw Error('Unsupported coat PNG format');
+ const chunks=[];
+ for(let at=8;at+12<=bytes.length;){
+  const len=view.getUint32(at),tag=view.getUint32(at+4);if(at+12+len>bytes.length)throw Error('Invalid PNG chunk');
+  if(tag===0x49444154)chunks.push(bytes.subarray(at+8,at+8+len));
+  at+=12+len;if(tag===0x49454e44)break;
+ }
+ const stream=new Blob(chunks).stream().pipeThrough(new DecompressionStream('deflate'));
+ const raw=new Uint8Array(await new Response(stream).arrayBuffer()),stride=width*channels;
+ if(raw.length!==(stride+1)*height)throw Error('Invalid coat scanlines');
+ const rgba=new Uint8ClampedArray(width*height*4),rows=new Uint8Array(stride*2);
+ const paeth=(a,b,c)=>{const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;};
+ for(let y=0;y<height;y++){
+  const start=y*(stride+1),filter=raw[start],row=(y%2)*stride,prev=(1-y%2)*stride;
+  if(filter>4)throw Error('Invalid PNG filter');
+  for(let x=0;x<stride;x++){
+   const a=x>=channels?rows[row+x-channels]:0,b=y?rows[prev+x]:0,c=y&&x>=channels?rows[prev+x-channels]:0;
+   rows[row+x]=(raw[start+x+1]+(filter===1?a:filter===2?b:filter===3?Math.floor((a+b)/2):filter===4?paeth(a,b,c):0))&255;
+  }
+  for(let x=0;x<width;x++){const i=(y*width+x)*4,j=row+x*channels;rgba[i]=rows[j];rgba[i+1]=rows[j+1];rgba[i+2]=rows[j+2];rgba[i+3]=channels===4?rows[j+3]:255;}
+ }
+ return {width,height,data:rgba};
+}
+
+export async function preparePolishCoat(image,url){
  const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
  if(!width||!height)throw Error('Invalid Emy V4 coat dimensions');
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
- const original=ctx.getImageData(0,0,width,height),data=original.data;
+ let original=ctx.getImageData(0,0,width,height);
+ // Preserve source alpha and RGB exactly on normal modern browsers. The
+ // fallback remains available for older WebKit without DecompressionStream.
+ if(typeof DecompressionStream==='function'&&url){
+  const response=await fetch(url);if(!response.ok)throw Error('Could not read Emy V4 coat');
+  const decoded=await decodeCoatPNG(await response.arrayBuffer());
+  if(decoded.width!==width||decoded.height!==height)throw Error('Coat dimensions differ');
+  original=decoded;
+ }
+ const data=original.data;
  const small=document.createElement('canvas');small.width=Math.max(1,Math.round(width/4));small.height=Math.max(1,Math.round(height/4));
  const sc=small.getContext('2d',{willReadFrequently:true});sc.imageSmoothingQuality='high';sc.drawImage(canvas,0,0,small.width,small.height);
  // Resampling is restricted to the albedo; retain the original alpha exactly.
