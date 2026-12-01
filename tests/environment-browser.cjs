@@ -64,9 +64,16 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=requ
   console.log('PASS environmental gamepad throw and disconnect cancellation');
   // Touch: cancellation does not throw. Another input may safely release.
   await aim('noise-cup-study');await page.keyboard.press('e');await held('noise-cup-study');
-  await page.locator('#lab-charge-throw').dispatchEvent('pointerdown',{pointerId:91,pointerType:'touch',button:0,buttons:1});
+  // Enter touch mode with a real trusted touch before interacting with the touch-only button.
+  await page.evaluate(()=>{window.padEnabled=false;});
+  await page.touchscreen.tap(420,70);
+  await page.locator('#lab-charge-throw').waitFor({state:'visible',timeout:45000});
+  const charge=await page.locator('#lab-charge-throw').boundingBox();
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:charge.x+charge.width/2,y:charge.y+charge.height/2,id:91}]});
   await wait(()=>window.__rescueHouse.environment().charging==='touch');
-  await page.locator('#lab-charge-throw').dispatchEvent('pointercancel',{pointerId:91,pointerType:'touch',button:0,buttons:0});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await cdp.detach();
   await wait(()=>window.__rescueHouse.environment().charging===null);assert.equal((await env()).held,'noise-cup-study');
   await key('f');await held(null);assert.equal((await env()).chargePointer,null);
   console.log('PASS environmental touch charge cancellation');

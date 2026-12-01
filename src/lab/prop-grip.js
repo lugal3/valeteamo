@@ -11,7 +11,7 @@ export function propGrip(prop){
 }
 export function canUseFreePaw(prop){return !!prop&&!propGrip(prop).wide;}
 export function propGripContact(prop,left=false){
- const b=prop.box,g=propGrip(prop),sign=left?-1:1;
+ const b=prop.box,g=propGrip(prop),sign=left?1:-1;
  // Contact points are local to the object and follow its actual orientation.
  if(g.kind==='frame')return [sign*b.w*.39,-b.h*.26,-b.d*.32];
  if(g.kind==='handle')return [.108,0,0];

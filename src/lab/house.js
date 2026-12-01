@@ -720,7 +720,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(heldNoise&&!s.hidden&&!s.lying){
    const o=closestObject(world,s,focus),cam=cameraOf(s);
    if(canUseFreePaw(heldNoise)&&['light-switch','power-switch'].includes(o?.kind)&&events.phase!=='hide'){cancelThrowCharge();operateLightSwitch(o);return;}
-   if(heldNoise.form==='glass'&&o?.kind==='tap'&&o.flow){o.on=!o.on;handAction=1;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;}
+   if(heldNoise.form==='glass'&&o?.kind==='tap'&&o.flow){const now=performance.now();if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;lastInteractionTarget=o.id;lastInteraction=now;o.on=!o.on;handAction=1;switchAction=1;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');return;}
    if(framePlacement(world,heldNoise,cam)||holidayPlacement(world,heldNoise,cam)||fridgePlacement(world,heldNoise,cam)){runAction('noise:drop');return;}
    if(heldNoise.portableFrame){showModal(heldNoise.pictureLabel,`<p>${escapeHTML(heldNoise.text)}</p>`);return;}
    runAction('noise:throw');return;
@@ -2507,8 +2507,8 @@ function runAction(act,node){
   }
   const raisedNote=noteLift>0&&!phone.open&&!cinematic&&events.phase!=='arrival'&&!s.hidden;
   if(keyTurn&&!isPaused()){keyTurn.time+=shotDelta;if(keyTurn.time>=.52)keyTurn=null;}
-  let visualEquipment=switchAction>0&&equipment==='empty'&&!heldNoise&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse()?'switch-paw':heldNoise?'empty':propRelease?'empty':keyTurn?keyTurn.kind:raisedNote||equipment==='paper'&&(s.inventory.pendingNote??s.inventory.notes.at(-1))?.id==='mirror-note'?'note':notePresentation?'empty':equipment,noteRaise=noteLift*noteLift*(3-2*noteLift);
-  const normalEquip=!heldNoise&&!keyTurn&&!raisedNote&&!notePresentation&&!phone.open&&batterySwap===null&&!remoteInUse()&&!cinematic;
+  let visualEquipment=switchAction>0&&equipment==='empty'&&!heldNoise&&!propRelease&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse()?'switch-paw':heldNoise?'empty':propRelease?'empty':keyTurn?keyTurn.kind:raisedNote||equipment==='paper'&&(s.inventory.pendingNote??s.inventory.notes.at(-1))?.id==='mirror-note'?'note':notePresentation?'empty':equipment,noteRaise=noteLift*noteLift*(3-2*noteLift);
+  const normalEquip=!heldNoise&&!propRelease&&!keyTurn&&!raisedNote&&!notePresentation&&!phone.open&&batterySwap===null&&!remoteInUse()&&!cinematic;
   const lowering=normalEquip&&previousEquipment!==null&&equipmentAge<.12&&!reducedMotion.matches;
   if(lowering)visualEquipment=previousEquipment;
   if(equipmentAge>=.12||!normalEquip)previousEquipment=null;
