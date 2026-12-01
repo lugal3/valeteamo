@@ -3,7 +3,7 @@ import {navigate} from './navigation.js';
 import {difficultyProfile} from './difficulty.js';
 import {indexNavigationColliders} from './navigation-collision.js';
 import {sampleMatchaFall,MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
-import {BED_EXIT,RISE_SECONDS} from './pursuer-model.js';
+import {BED_EXIT,RISE_SECONDS,visitMatchaBody} from './pursuer-model.js';
 import {canHearNoise,searchAroundLastSeen,TRAIL_SEARCH_SECONDS} from './pursuer-perception.js';
 
 const CELL=.4,dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*2,a.z-b.z);
@@ -52,6 +52,33 @@ function koWallAhead(actor,boxes){
  }
  return false;
 }
+function koPoseClear(actor,boxes,space,fallLimit,player){
+ const pose={...actor,matchaPoseSpace:space,matchaFallLimit:fallLimit,matchaTravel:actor.matchaSlideLimit};
+ return visitMatchaBody(pose,(x,y,z,r)=>{
+  // Check the actual height slice of the articulated body. The floor
+  // support is checked separately from walls to allow shoes on the floor.
+  if(![x,y,z].every(Number.isFinite))return false;
+  if(blocked(boxes,x,Math.max(actor.matchaFloor,y-r),z,r,Math.max(.02,y+r-Math.max(actor.matchaFloor,y-r))))return false;
+  const support=groundHeight(x,z,actor.matchaFloor,actor.world.hatch?.amount===1);
+  if(!Number.isFinite(support)||support>y-r+.12||support<actor.matchaFloor-.10&&y-r<actor.matchaFloor+.25)return false;
+  if(player&&Math.abs(player.y+.7-y)<.8&&Math.hypot(player.x-x,player.z-z)<r+.16)return false;
+  return true;
+ });
+}
+function koFitPose(actor,boxes,player,dt){
+ const limit=actor.matchaFallLimit,previous=actor.matchaPoseSpace??1;
+ // Tighten immediately, restore space gradually. Bound the number of
+ // skeletal evaluations, with no mesh generation or per-vertex physics.
+ const wanted=Math.min(1,previous+dt*3);
+ for(const f of [limit,limit*.65,0]){
+  for(const space of [wanted,wanted*.45,0]){
+   if(koPoseClear(actor,boxes,space,f,player)){
+    actor.matchaPoseSpace=space;actor.matchaFallLimit=f;return true;
+   }
+  }
+ }
+ actor.matchaPoseSpace=0;actor.matchaFallLimit=0;return false;
+}
 function koBodyClearance(actor,boxes){
  const dx=Math.sin(actor.matchaFallYaw),dz=Math.cos(actor.matchaFallYaw);let clear=0;
  // Body extends behind its feet. Reserve a low, broad corridor for the
@@ -66,7 +93,7 @@ function koBodyClearance(actor,boxes){
 export class Pursuer{
  constructor(world,navigationProfile=null){this.world=world;this.navigationProfile=navigationProfile;this.difficulty=difficultyProfile('normal',false);this.reset();}
  setDifficulty(profile){this.difficulty=profile||difficultyProfile('normal',false);}
- reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaRetreatFloor=null;this.matchaFallLimit=1;this.matchaRetreatAge=0;this.matchaRetry=0;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;this.recoverySafe=null;this.recoverySample=null;this.recoveryClock=0;this.recoveryWait=0;this.recoveryStall=0;this.recoveryCount=0;this.recoveryReason=null;this.recoveryQuarantined=false;}
+ reset(){this.captureGrace=0;this.doorReach=0;this.doorWait=0;this.failedPlans=0;this.turnRate=0;this.breakerDelay=15;this.breakerGoal=null;this.intruderSeen=false;this.x=5.8;this.y=0;this.z=11;this.yaw=this.facing=Math.PI;this.mode='dormant';this.awareness=0;this.lost=10;this.witnessed=null;this.lastSeen=null;this.path=[];this.route=0;this.visited=0;this.replan=0;this.walk=this.speed=this.age=this.bedTime=0;this.stepDistance=0;this.caught=false;this.stuck=0;this.task=null;this.modeTime=0;this.quiet=false;this.noiseGoal=null;this.noiseSource=null;this.emyLure=null;this.emyDistractionCat=null;this.emyTrackAt=0;this.noiseRemaining=0;this.stunned=0;this.matchaAge=0;this.matchaFall=0;this.matchaFallYaw=0;this.matchaRetreatFloor=null;this.matchaFallLimit=1;this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaRetreatAge=0;this.matchaRetry=0;this.trailPoints=[];this.trailIndex=0;this.trailRemaining=0;this.searchPause=0;this.recoverySafe=null;this.recoverySample=null;this.recoveryClock=0;this.recoveryWait=0;this.recoveryStall=0;this.recoveryCount=0;this.recoveryReason=null;this.recoveryQuarantined=false;}
  get active(){return this.mode!=='dormant';}
  hearNoise(position,intensity=1,sourceKind=null){
   if(!this.active||['dormant','sleeping','lying-down','rising','to-bed','to-entry','trapped','stunned','matcha-ko','matcha-retreat','rc-chase'].includes(this.mode))return false;
@@ -143,7 +170,7 @@ export class Pursuer{
   const route=best||fallback;
   this.matchaFlightYaw=route.yaw;this.matchaFallYaw=route.yaw+Math.PI;this.matchaWall=!!best;
   this.matchaFallLimit=koBodyClearance(this,boxes);this.matchaSlide=0;this.matchaSlideLimit=Math.min(best?5:1.5,route.distance);
-  this.matchaWallCue=false;this.matchaRebound=0;this.matchaFlightCue=false;this.matchaReboundCue=false;this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
+  this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaWallCue=false;this.matchaRebound=0;this.matchaFlightCue=false;this.matchaReboundCue=false;this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
  }
  recoveryClear(q,roomToMove=false){
@@ -205,7 +232,7 @@ export class Pursuer{
    // If physics failed before landing, finish the knockdown at the safe
    // location and keep the full unconscious interval. No fake wall cue.
    this.matchaAge=Number.isFinite(this.matchaAge)?Math.max(MATCHA_LAND,this.matchaAge):MATCHA_LAND;
-   this.matchaFloor=this.y;this.matchaWall=false;this.matchaWallCue=false;this.matchaSlideLimit=0;this.matchaSlide=0;this.matchaRebound=0;this.matchaFlightYaw=this.facing+Math.PI;this.matchaFallYaw=this.facing;this.matchaFallLimit=koBodyClearance(this,koColliders(this.world,this,2.5));this.matchaFall=1;
+   this.matchaFloor=this.y;this.matchaWall=false;this.matchaWallCue=false;this.matchaSlideLimit=0;this.matchaSlide=0;this.matchaRebound=0;this.matchaPoseSpace=0;this.matchaPoseClock=0;this.matchaFlightYaw=this.facing+Math.PI;this.matchaFallYaw=this.facing;this.matchaFallLimit=koBodyClearance(this,koColliders(this.world,this,2.5));this.matchaFall=1;
   }else if(wasRetreat){this.beginMatchaRetreat(player,true);}
   else{this.cooldown();this.modeTime=Math.max(3,this.modeTime);}
   return true;
@@ -389,6 +416,13 @@ export class Pursuer{
     if(delta>0){const moved=koSweep(this,boxes,this.matchaFallYaw,delta,p);this.matchaRebound+=moved;if(!this.matchaReboundCue&&this.matchaRebound>.065){this.matchaReboundCue=true;cues.push('matcha-rebound');}}
    }
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT)this.matchaFallLimit=koBodyClearance(this,boxes);
+   // Sample pose volume during flight, landing and wake, not each sleeping frame.
+   this.matchaPoseClock+=dt;
+   if(this.matchaAge>=MATCHA_HIT&&(this.matchaAge<MATCHA_LAND+.28||this.matchaAge>=MATCHA_WAKE||this.matchaPoseClock>=.45)){
+    const poseBoxes=boxes??koColliders(this.world,this,2.5);
+    const period=this.matchaPoseClock;this.matchaPoseClock=0;
+    koFitPose(this,poseBoxes,p,period);
+   }
    this.matchaFall=sampleMatchaFall(this.matchaAge,this.matchaFallLimit,false,this.matchaWallCue).fall;
    if(old<MATCHA_LAND&&this.matchaAge>=MATCHA_LAND)cues.push('matcha-ground');
    if(this.matchaAge>=MATCHA_LAND+.6&&this.matchaAge<MATCHA_WAKE&&Math.floor((old-MATCHA_LAND-.6)/2.8)!==Math.floor((this.matchaAge-MATCHA_LAND-.6)/2.8))cues.push('matcha-snore');
@@ -571,5 +605,5 @@ export class Pursuer{
   this.facing+=angle*(1-Math.exp(-9*dt));
   return cues;
  }
- snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active&&!this.recoveryQuarantined,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaTravel:this.matchaSlideLimit,matchaRetreatFloor:this.matchaRetreatFloor,recoveryCount:this.recoveryCount,recoveryReason:this.recoveryReason,recoveryQuarantined:this.recoveryQuarantined,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
+ snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.active&&!this.recoveryQuarantined,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaFallLimit:this.matchaFallLimit,matchaPoseSpace:this.matchaPoseSpace,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaTravel:this.matchaSlideLimit,matchaRetreatFloor:this.matchaRetreatFloor,recoveryCount:this.recoveryCount,recoveryReason:this.recoveryReason,recoveryQuarantined:this.recoveryQuarantined,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
 }
