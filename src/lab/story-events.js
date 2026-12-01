@@ -25,7 +25,7 @@ export class HouseEvents{
   if(saved?.version!==1||!Array.isArray(saved.messages))return null;
   const read=[];
   this.messages=saved.messages.slice(-96).filter(m=>m&&['Tú',FRIEND_CONTACT,'Mi Luis ❤️'].includes(m.from)&&typeof m.text==='string'&&m.text.length<=800).map(m=>{
-   const message={from:m.from==='Tú'?'Tú':FRIEND_CONTACT,text:m.text,id:m.id==='wake'?'wake':undefined};
+   const message={from:m.from==='Tú'?'Tú':FRIEND_CONTACT,text:m.text};if(m.id==='wake')message.id='wake';
    if(m.read===true)read.push(message);return message;
   });
   this.notified=this.notified||saved.notified===true;this.replied=this.replied||saved.replied===true;
