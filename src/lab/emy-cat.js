@@ -79,7 +79,7 @@ export function poseEmy(cat,options={}){
   const elapsed=Number.isFinite(previousAge)?Math.max(0,Math.min(.1,cat.age-previousAge)):0;
   return cat.emyVariant.model.poseEmy(cat,{...options,dt:options.dt===undefined?(elapsed||null):options.dt});
  }
- let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0}=options;
+ let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,drink=null}=options;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
@@ -148,6 +148,7 @@ export function poseEmy(cat,options={}){
  l.body[1]+=.075*fear;
  if(fear>.01&&!l.sleep){for(const leg of Object.values(l.legs)){leg.hip[1]+=.035*fear;leg.knee[1]+=.018*fear;}}
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]+headYaw,l.headRot[2]];
+ if(drink){const a=drink.amount,dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw);headRotation[0]+=.52*a;const mouth=rotateEmy([0,-.063,.160],...headRotation);const goal=[dx*c-dz*s,drink.target.y-cat.y,dx*s+dz*c];l.head=l.head.map((v,k)=>v+Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-v))*a);}
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+v[0],cat.y+v[1],cat.z+v[2]];};
  for(const part of cat.parts){
@@ -169,7 +170,8 @@ export function poseEmy(cat,options={}){
    if(part.id.startsWith('concha')){rot[1]+=turn;rot[0]+=.35*flatten;rot[2]+=(base[0]<0?1:-1)*.18*flatten;}
    if(joint==='eye')scale=blink?[.001,.001,.001]:[1,eyes,1];
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
-   if(joint==='tongue')scale=l.groom&&Math.sin(phase*6.4)>.10?[1,.65+.35*Math.sin(phase*6.4),1]:[.01,.01,.01];
+   if(joint==='tongue'&&drink){const show=Math.max(.01,drink.amount*drink.lick);scale=[show,show*.65,show];}
+   else if(joint==='tongue')scale=l.groom&&Math.sin(phase*6.4)>.10?[1,.65+.35*Math.sin(phase*6.4),1]:[.01,.01,.01];
   }else if(joint==='body-fur'){
    const local=base.map((v,i)=>v-[0,.31,-.12][i]);const pitch=l.sleep?.12:l.stretch?.25:l.sit?-.65:0;
    p=rotateEmy(local,pitch,0,0).map((v,i)=>v+l.body[i]);rot[0]=pitch;

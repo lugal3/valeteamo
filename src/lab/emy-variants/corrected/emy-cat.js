@@ -112,7 +112,7 @@ function neuralGroomCycle(phase,reduced){
  const lick=reduced?0:lickWindow*smoothEmy((Math.sin((t-.42)*Math.PI*2/.36)-.04)/.75);
  return reduced?{lift:.82,wash:0,lick:0}:{lift,wash,lick};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  // Cinematics also send a leap object during grounded running. Treat an
  // inactive rescue payload as normal gait, but never plant paws in flight.
@@ -320,7 +320,9 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]=.025*moodMotion.sway*moodMotion.fear;
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
+ if(drink){headRotation[0]+=.48*drink.amount;}
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy,{mode,leap,groomMotion,moodMotion,lowMotion:neuralLow?{amount:lowAmount,walking}:null,walk:neuralWalk?{travel:cat.walkTravel,stride,gait,reduced}:null}):l,headPosition=visualLandmarks.head;
+ if(drink){const dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw),mouth=rotateEmy(neural?EMY_NEURAL_BIND.mouth:[0,-.063,.160],...headRotation),goal=[(dx*c-dz*s)/size,(drink.target.y-cat.y)/size,(dx*s+dz*c)/size];for(let k=0;k<3;k++)headPosition[k]+=Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-headPosition[k]))*drink.amount;}
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+size*v[0],cat.y+size*v[1],cat.z+size*v[2]];};
  for(const part of cat.parts){
   const {box,joint,base}=part;let p=[...base],rot=[0,0,box.emySpec.roll||0],scale=[1,1,1];
@@ -360,7 +362,8 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    if(joint==='lid')scale=blink?[1,1,1]:[.001,.001,.001];
    if(joint==='tongue'){
     if(neural)rot[1]+=EMY_FACE_YAW;
-    if(neural&&groomMotion){
+    if(drink){const show=Math.max(.01,drink.lick*drink.amount);scale=[show,show*.65,show];}
+    else if(neural&&groomMotion){
      const mouth=rotateEmy(EMY_NEURAL_BIND.mouth,...headRotation).map((v,k)=>v+headPosition[k]);
      const delta=visualLandmarks.legs['front-1'].paw.map((v,k)=>v-mouth[k]);
      const distance=Math.hypot(...delta);

@@ -266,7 +266,7 @@ export function snapshotEmyCompanion(companion){
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
  const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;
+ companion.stage=stage;clearNavigation(companion);companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
@@ -422,14 +422,65 @@ function updateIndependentCover(companion,world,dt,reduced){
  }
  companion.refuge=null;companionIdle(companion,dt,{reduced,quiet:true});
 }
-export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false}={}){
+// Optional, local drink behavior. It never changes the story stage or uses doors.
+function drinkable(p,cat){
+ return p?.form==='glass'&&p.carefulWater&&!p.held&&!p.broken&&!p.flight&&!p.placementMotion&&!p.concealed&&p.waterAmount>.07&&Math.abs(p.floor-cat.y)<.12&&Math.abs(p.y-p.floor-p.box.h/2)<.035&&Math.abs(p.box.pitch||0)<.12&&Math.abs(p.box.roll||0)<.12;
+}
+function stopDrink(companion){
+ if(!companion.drink)return;
+ companion.drink=null;companion.drinkCooldown=companion.age+8;clearNavigation(companion);
+}
+function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
+ const cat=companion.cat,job=companion.drink;
+ const danger=threat?.active&&Math.abs(cat.y-threat.y)<.5&&distance(cat,threat)<3.2;
+ if(companion.stage!=='following'||cat.hidden||cat.dodge||cat.reaction>0||cat.alarm>.22||companion.altarWait||optionalBusy||danger||!player||player.hidden||player.lying||Math.abs(player.y-cat.y)>.25||distance(cat,player)>2.8){
+  stopDrink(companion);return false;
+ }
+ if(!job){
+  if(companion.age<(companion.drinkCooldown||0))return false;
+  const candidates=(world.noiseProps||[]).filter(p=>drinkable(p,cat)&&distance(cat,p)<2.2&&distance(player,p)<2.4&&roomAt(p.x,p.z,p.floor)===roomAt(cat.x,cat.z,cat.y)).sort((a,b)=>distance(cat,a)-distance(cat,b));
+  for(const p of candidates){
+   const a=Math.atan2(cat.x-p.x,cat.z-p.z);
+   for(const off of [0,.45,-.45,.9,-.9,1.57,-1.57,Math.PI]){
+    const angle=a+off,r=cat.emyVariant?.model?.poseEmy ? .46 : .39;
+    const goal={x:p.x+Math.sin(angle)*r,y:cat.y,z:p.z+Math.cos(angle)*r};
+    if(distance(goal,player)<.40||!clearPassage(world,cat,goal)||lineBlocked(world.boxes,{x:goal.x,y:goal.y+.23,z:goal.z},{x:p.x,y:p.y,z:p.z}))continue;
+    companion.drink={prop:p,goal,time:0,travel:0,start:{x:p.x,z:p.z}};clearNavigation(companion);return true;
+   }
+  }
+  return false;
+ }
+ const p=job.prop;
+ if(!drinkable(p,cat)||Math.hypot(p.x-job.start.x,p.z-job.start.z)>.025||distance(player,p)>2.8||!clearPassage(world,cat,job.goal)){
+  stopDrink(companion);return false;
+ }
+ if(distance(cat,job.goal)>.065){
+  job.travel+=dt;if(job.travel>5){stopDrink(companion);return false;}
+  const walking=moveToward(companion,world,job.goal,dt,.85);
+  cat.phase=walking?'walk':'idle';poseEmy(cat,{mode:cat.phase,walking,phase:cat.age,reduced,blend:1-Math.exp(-12*dt)});return true;
+ }
+ const yaw=Math.atan2(p.x-cat.x,p.z-cat.z);
+ cat.yaw+=deltaAngle(cat.yaw,yaw)*(1-Math.exp(-dt*9));
+ if(Math.abs(deltaAngle(cat.yaw,yaw))>.12){poseEmy(cat,{mode:'idle',phase:cat.age,reduced,blend:1-Math.exp(-10*dt)});return true;}
+ job.time+=dt;
+ const amount=smooth(job.time/.48)*(1-smooth((job.time-3.5)/.55));
+ const lick=job.time>.52&&job.time<3.5?Math.max(0,Math.sin(job.time*17)):0;
+ const waterY=p.y-p.box.h*.38+p.box.h*.79*p.waterAmount;
+ cat.phase='drink';companion.mood='calm';
+ poseEmy(cat,{mode:'crouch',phase:cat.age,reduced,blend:1-Math.exp(-dt*12),drink:{amount,lick:reduced?0:lick,target:{x:p.x,y:waterY+.006,z:p.z}}});
+ if(lick>.25)p.waterAmount=Math.max(0,p.waterAmount-dt*.075);
+ if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
+ return true;
+}
+export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false,optionalBusy=false}={}){
  const cat=companion.cat,dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
- if(finale){setVisibility(companion,true);return null;}
+ if(finale){stopDrink(companion);setVisibility(companion,true);return null;}
  // Story priority also applies after a restore or an interrupted command.
  // Once the hatch opens, Emy must retire; Kitty below ground is never a follow target.
  if((world.hatch?.open||player?.y<-.02)&&!['waiting','trunk','trunk-run','trunk-enter'].includes(companion.stage))sendEmyToTrunk(companion);
  if(companion.stage==='waiting'||companion.stage==='trunk')return null;
  companion.age+=dt;cat.age+=dt;
+ if(companion.drink&&companion.stage!=='following')stopDrink(companion);
  if(['bed-entry','bed-exit'].includes(companion.stage)){
   const entry=companion.sharedBed;
   if(!entry){companion.stage='following';return null;}
@@ -546,6 +597,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   return 'distract-done';
  }
  const hide=enteringHide||player?.hidden;
+ if(updateDrink(companion,world,player,dt,reduced,threat,optionalBusy||!!hide))return null;
  if(companion.altarWait&&companion.stage==='following'&&!hide)player=ALTAR_THRESHOLD;
  // "hold" is a safe, quiet companion state, distinct from the story's
  // initial "waiting" and physical "hiding". Only a short local refuge path,

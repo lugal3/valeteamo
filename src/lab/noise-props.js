@@ -146,6 +146,24 @@ export function surfacePlacement(world,prop,camera){
  }
  return best;
 }
+// A downward contextual drop is a deliberate placement, not a falling throw.
+export function floorGlassPlacement(world,prop,camera){
+ if(!prop?.held||prop.form!=='glass'||prop.broken||camera.pitch>-.55)return null;
+ const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
+ const floor=prop.floor,half=prop.box.h/2,t=(floor+half+.003-camera.y)/dy;
+ if(t<.30||t>2.5)return null;
+ const x=camera.x+dx*t,z=camera.z+dz*t,y=floor+half+.003,r=prop.box.w/2;
+ const ground=groundHeight(x,z,floor,world.hatch?.amount>.92);
+ if(!Number.isFinite(ground)||Math.abs(ground-floor)>.035||Math.hypot(x-camera.x,z-camera.z)<.35)return null;
+ if(blocked(world.boxes,x,floor+.003,z,r+.025,prop.box.h)||lineBlocked(world.boxes,camera,{x,y,z}))return null;
+ if((world.noiseProps||[]).some(p=>p!==prop&&!p.held&&!p.broken&&!p.concealed&&Math.abs(p.y-y)<(p.box.h+prop.box.h)/2+.025&&Math.hypot(p.x-x,p.z-z)<Math.max(p.box.w,p.box.d)/2+r+.03))return null;
+ return {x,y,z,floor,yaw:camera.yaw,roll:0,pitch:0};
+}
+export function placeGlassOnFloor(world,prop,camera){
+ const at=floorGlassPlacement(world,prop,camera);if(!at)return false;
+ Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null,carefulWater:prop.waterAmount>.12});
+ Object.assign(prop.box,at);prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;syncFoodParts(prop);return true;
+}
 export function placeOnSurface(world,prop,camera){
  const at=surfacePlacement(world,prop,camera);if(!at)return false;
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
@@ -192,7 +210,7 @@ export function grabNoiseProp(prop){
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
  if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
- prop.held=true;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
+ prop.held=true;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
  if(!prop?.held)return;
@@ -229,7 +247,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false){
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
  if(!prop?.held)return false;
  if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);Object.assign(prop,at);Object.assign(prop.box,at);}
- prop.held=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
+ prop.held=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
  prop.flight={throwing,impacts:0,vx:Math.sin(camera.yaw)*cp*speed,vy:throwing?Math.sin(pitch)*speed+1.5:0,
@@ -243,7 +261,7 @@ export function canKickNoiseProp(prop){
 }
 export function kickNoiseProp(prop,camera){
  if(!canKickNoiseProp(prop))return false;
- prop.interactable=false;if(prop.holidayMount)prop.mounted=false;
+ prop.interactable=false;prop.carefulWater=false;if(prop.holidayMount)prop.mounted=false;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)].mass,speed=2.8/Math.sqrt(.65+mass);
  prop.flight={vx:Math.sin(camera.yaw)*speed,vy:.65,vz:Math.cos(camera.yaw)*speed,ttl:1.4,throwing:true,impacts:0};
  return true;
