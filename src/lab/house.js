@@ -68,7 +68,7 @@ import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
-import {MATCHA_LAND,MATCHA_WAKE} from './matcha-knockout.js';
+import {MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals} from './matcha-preparation.js';
@@ -2051,7 +2051,9 @@ function runAction(act,node){
  function beginMatchaCounter(){
   if(matchaPower.remaining<=0||!pursuer.beginMatchaKnockout(s))return false;
   matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();
-  phone.close();resetInput();matchaPunch=1.05;handAction=1;
+  phone.close();
+  if(rc?.mode==='driving'&&stopRC(rc)){equipment='rc';equipmentAge=0;phone.equip('rc');}
+  resetInput();matchaPunch=MATCHA_PUNCH_SECONDS;handAction=1;
   if(!s.hidden&&!s.lying){const aim=Math.atan2(pursuer.x-s.x,pursuer.z-s.z);lookTarget.yaw=s.yaw+Math.atan2(Math.sin(aim-s.yaw),Math.cos(aim-s.yaw));lookTarget.pitch=clamp(Math.atan2(pursuer.y+1.4-(s.cameraGround??s.y)-s.eye,Math.max(.4,Math.hypot(pursuer.x-s.x,pursuer.z-s.z))),-.65,.65);}
   sound.setThreat(false);play('cloth',pursuer,.7);
   say('Kitty: ¡Mi matcha no se negocia!',2.6);haptics.pulse('puzzle');
@@ -2358,11 +2360,12 @@ function runAction(act,node){
   // The ten-second hiding countdown follows elapsed active time, not render FPS.
   const matchaActiveTime=matchaGameplayActive({suspended:isSuspended(),cinematic:!!cinematic,emyShot:!!emyShot,finalCutscene:!!finalCutscene,phase:events.phase});
    if(advanceMatchaPower(matchaPower,frameElapsed,matchaActiveTime)){say('Kitty: Se acabó la cafeína…',3);}
-   if(matchaActiveTime)matchaPunch=Math.max(0,matchaPunch-shotDelta);
+   
    const powerHud=$('matcha-power'),burst=$('matcha-burst');powerHud.hidden=matchaPower.remaining<=0||!matchaActiveTime||phone.open;burst.hidden=matchaPower.burst<=0||!matchaActiveTime;
    if(!powerHud.hidden){const clock=matchaClock(matchaPower.remaining);if(powerHud.lastElementChild.textContent!==clock)powerHud.lastElementChild.textContent=clock;const low=String(matchaPower.remaining<=15);if(powerHud.dataset.low!==low)powerHud.dataset.low=low;const fill=Math.ceil(matchaPower.remaining/MATCHA_SECONDS*100)+'%';if(powerHud.style.getPropertyValue('--matcha-left')!==fill)powerHud.style.setProperty('--matcha-left',fill);}
    if(matchaPower.used&&lastSafeCheckpoint){const bucket=Math.ceil(matchaPower.remaining/5);if(bucket!==matchaSaveBucket){matchaSaveBucket=bucket;lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower)};checkpointStore?.save(lastSafeCheckpoint);}}
    if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
+  matchaPunch=matchaPunchRemaining(pursuer);
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
    advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
@@ -2747,7 +2750,7 @@ function runAction(act,node){
   if(keyTurn&&!isPaused()){keyTurn.time+=shotDelta;if(keyTurn.time>=.52)keyTurn=null;}
   let visualEquipment=matchaPunch>0?'switch-paw':switchAction>0&&equipment==='empty'&&!heldNoise&&!propRelease&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse()?'switch-paw':heldNoise?'empty':propRelease?'empty':keyTurn?keyTurn.kind:raisedNote||equipment==='paper'&&(s.inventory.pendingNote??s.inventory.notes.at(-1))?.id==='mirror-note'?'note':notePresentation?'empty':equipment,noteRaise=noteLift*noteLift*(3-2*noteLift);
   const normalEquip=!heldNoise&&!propRelease&&!keyTurn&&!raisedNote&&!notePresentation&&!phone.open&&batterySwap===null&&!remoteInUse()&&!cinematic;
-  const lowering=normalEquip&&previousEquipment!==null&&equipmentAge<.12&&!reducedMotion.matches;
+  const lowering=matchaPunch<=0&&normalEquip&&previousEquipment!==null&&equipmentAge<.12&&!reducedMotion.matches;
   if(lowering)visualEquipment=previousEquipment;
   if(equipmentAge>=.12||!normalEquip)previousEquipment=null;
   const equipLift=raisedNote?-.52*(1-noteRaise):reducedMotion.matches?0:lowering?-.28*Math.min(1,equipmentAge/.12):-.25*Math.pow(1-Math.min(1,Math.max(0,equipmentAge-.12)/.26),2);

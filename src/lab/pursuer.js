@@ -67,25 +67,25 @@ export class Pursuer{
  beginMatchaKnockout(player){
   if(!this.active||['trapped','matcha-ko','matcha-retreat'].includes(this.mode))return false;
   this.caught=false;this.clearSight();this.mode='matcha-ko';this.matchaAge=0;this.matchaFall=0;
-  this.path=[];this.task=null;this.noiseGoal=null;this.noiseSource=null;this.noiseRemaining=0;this.emyLure=null;this.doorReach=0;this.doorWait=0;this.speed=0;this.captureGrace=0;
+  this.path=[];this.task=null;this.noiseGoal=null;this.noiseSource=null;this.noiseRemaining=0;this.emyLure=null;this.emyDistractionCat=null;this.breakerGoal=null;this.stuck=0;this.doorReach=0;this.doorWait=0;this.speed=0;this.captureGrace=0;
   const away=Math.atan2(this.x-player.x,this.z-player.z);
   // Pick a clear landing direction instead of rotating the whole body into a wall.
   let best=0,bestYaw=away;
   for(const offset of [0,.65,-.65,1.3,-1.3,Math.PI]){
    const a=away+offset;let clear=0;
-   for(let d=.20;d<=2.01;d+=.20){
+   for(let d=.20;d<=2.41;d+=.20){
     const x=this.x+Math.sin(a)*d,z=this.z+Math.cos(a)*d;
     if(Math.abs(groundHeight(x,z,this.y,this.world.hatch?.amount>.92)-this.y)>.10||blocked(this.world.boxes,x,this.y,z,.34,.55))break;
     if(Math.abs(player.y-this.y)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
     clear=d;
    }
-   if(clear>best){best=clear;bestYaw=a;}if(best>=1.75)break;
+   if(clear>best){best=clear;bestYaw=a;}if(best>=2.20)break;
   }
-  this.matchaFallYaw=bestYaw;this.matchaFallLimit=Math.min(1,best/1.9);this.matchaSlide=0;this.matchaSlideLimit=Math.max(0,Math.min(.24,best-1.9));this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
+  this.matchaFallYaw=bestYaw;this.matchaFallLimit=Math.min(1,best/1.9);this.matchaSlide=0;this.matchaSlideLimit=Math.max(0,Math.min(.30,best-2.0));this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
  }
  beginMatchaRetreat(player,retry=false){
-  this.matchaFall=0;this.clearSight();this.mode='matcha-retreat';this.task=null;this.path=[];this.replan=0;this.failedPlans=0;
+  this.matchaFall=0;this.clearSight();this.mode='matcha-retreat';this.task=null;this.path=[];this.replan=0;this.failedPlans=0;this.stuck=0;this.speed=0;
   const floor=retry&&this.matchaRetreatFloor!==null?this.matchaRetreatFloor:player.y>HEIGHT*.5?0:HEIGHT;this.matchaRetreatFloor=floor;
   if(!retry){this.matchaRetreatAge=0;this.matchaRetry=0;}
   const choices=SEARCH_ROUTE.filter(q=>q.y===floor).sort((a,b)=>dist(b,player)-dist(a,player));
@@ -224,7 +224,7 @@ export class Pursuer{
   if(this.mode==='matcha-retreat'){
    decoy=null;this.matchaRetreatAge+=dt;
    if(this.matchaRetreatAge>55){this.task=null;this.cooldown();return cues;}
-   if(!this.task){this.replan-=dt;if(this.replan<=0){this.matchaRetry++;this.beginMatchaRetreat(p,true);}return cues;}
+   if(!this.task){this.age+=dt;this.speed=0;this.replan-=dt;if(this.replan<=0){this.matchaRetry++;this.beginMatchaRetreat(p,true);}return cues;}
   }
   if(this.mode==='stunned'){this.stunned=Math.max(0,this.stunned-dt);this.age+=dt;this.speed=0;if(!this.stunned)this.cooldown();return cues;}
   if(this.mode==='noise-investigate'){this.noiseRemaining=Math.max(0,this.noiseRemaining-dt);if(!this.noiseRemaining){this.noiseGoal=null;this.cooldown();}}

@@ -1,3 +1,4 @@
+import {matchaPunchMotion} from './matcha-knockout.js';
 import {propGrip,propContactWorld} from './prop-grip.js';
 import {screwdriverModel} from './study-vent.js';
 import {CHIBI,chibiPiece,placePieces,torchModel,grippingPaw} from './chibi-model.js';
@@ -183,7 +184,7 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
   offset.y-=.48*retreat;offset.z-=.22*retreat;offset.pitch+=.12*retreat;
  }
  if(kind==='switch-paw'&&motion.matchaPunch>0){
-  const t=1.05-motion.matchaPunch,wind=Math.max(0,1-Math.abs(t-.30)/.28),hit=Math.max(0,1-Math.abs(t-.56)/.20);
+  const {wind,hit}=matchaPunchMotion(motion.matchaPunch);
   offset.x-=.10*hit;offset.y+=.23*hit-.05*wind;offset.z+=.70*hit-.25*wind;offset.pitch=-.25*hit;offset.roll=.24*wind-.15*hit;
  }
  const cp=Math.cos(offset.pitch),sp=Math.sin(offset.pitch),cr=Math.cos(offset.roll),sr=Math.sin(offset.roll);
