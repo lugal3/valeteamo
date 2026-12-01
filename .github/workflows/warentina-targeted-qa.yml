@@ -8,6 +8,8 @@ on:
       - 'src/lab/story-events.js'
       - 'src/lab/field-manual.js'
       - 'tests/phone-chat-browser.cjs'
+      - 'src/lab/house.js'
+      - 'src/lab/house.css'
   workflow_dispatch:
 permissions:
   contents: read
