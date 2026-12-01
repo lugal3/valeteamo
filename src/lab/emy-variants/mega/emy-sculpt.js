@@ -135,6 +135,7 @@ export function emySkinFrames(l,rotate,bind=EMY_SKIN_REST){
   l.sleep?[.09,.17,.12]:l.stretch?[0,.18,.26]:l.sit?[0,.40,.12]:restCenters[4]];
  const frames=centers.map((p,i)=>{
   const center=emyRetarget(p,restCenters[i],bind.centers[i]);
+  if(i>0)center[0]+=l.body[0]*(i===1?.9:.43);
   center[1]+=(l.stairLift??0)+(l.stairGrade??0)*bind.centers[i][2];
   const basePitch=i===0?(l.sleep?.12:l.stretch?.25:l.sit?-.65:0):0;
   const scale=i===0?(l.sleep?[1.1,.78,1.03]:l.stretch?[1,.88,1.22]:[1,1,1]):(l.sleep&&i>2?[.9,.65,.9]:[1,1,1]);

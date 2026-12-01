@@ -141,6 +141,10 @@ export function emyNeuralLandmarks(pose,rotation,rotate){
  // The longer reconstructed ruff needs more clearance from the shoulders
  // when the cat sits back or lifts a paw.
  if(pose.sit){head[1]-=.012;head[2]+=.044;}
+ if(pose.sleep){
+  // Keep the ruff resting in front of the folded forelegs in the curled pose.
+  head[2]+=.022;head[1]+=.016;
+ }
  // Copy the authored paw-to-mouth relationship when Emy licks her paw.
  // The generic stance offset would carry the staggered front paw past it.
  if(pose.groom){

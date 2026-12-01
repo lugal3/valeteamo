@@ -65,11 +65,13 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  const sit=['sit','groom','purr'].includes(mode),sleep=mode==='sleep',stretch=mode==='stretch',groom=mode==='groom',jump=mode==='jump',crouch=mode==='crouch',alert=mode==='alert';
  const motion=reduced?0:Math.sin(phase*8);
  const stepWave=Math.sin(travel/strideLength*Math.PI);
+ const pace=walking&&!reduced?(visual?.gait??1):0;
+ const transfer=pace*Math.sin(2*Math.PI*travel/strideLength);
  const bob=!walking||reduced?0:visual?.neural ? .006*stepWave*stepWave*visual.gait:Math.abs(motion)*.006;
  const breathPhase=phase*(sleep?1.65:2.25);
  const breath=reduced?0:visual?.neural ? (sleep?.006:.004)*Math.sin(breathPhase):Math.round(Math.sin(Math.floor(breathPhase*8)/8)*(sleep?6:4))/1000;
- const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[0,.31+bob+breath,-.12];
- const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[0,.52+bob,.26];
+ const body=sleep?[0,.17+breath,-.12]:crouch?[0,.215,-.12]:stretch?[0,.30,-.13]:sit?[0,.32+breath,-.14]:[.009*transfer,.31+bob+breath,-.12];
+ const head=sleep?[.13,.205+breath,.12]:crouch?[0,.33,.26]:stretch?[0,.245,.35]:sit?[0,.585,.14]:[.003*transfer,.52+bob*.34,.26];
  const lick=reduced?0:.5+.5*Math.sin(phase*6.4),wash=reduced?0:.5+.5*Math.sin(phase*2.1);
  const headRot=sleep?[.10,-.75,-.35]:crouch?[.10,0,0]:alert?[-.12,0,0]:stretch?[.22+motion*.024,0,0]:groom?[.35+.24*lick,-.20-.20*wash,-.13-.12*wash]:mode==='purr'?[-.16,0,.17]:[0,0,0];
  const legs={};
@@ -79,6 +81,10 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
   if(walking){
    const cycle=stridePhase(travel,front,side);
    const swing=Math.max(0,(cycle-stance)/(1-stance));
+   const shoulderWave=Math.cos(2*Math.PI*cycle)*pace;
+   hip[2]+=(front?.016:.009)*shoulderWave;
+   hip[1]+=.005*shoulderWave;
+   hip[0]+=.006*transfer;
    const reach=strideLength*stance;
    paw[2]+=cycle<stance?reach/2-cycle*strideLength:reach*(swing*swing*(3-2*swing)-.5);
    paw[1]+=(reduced?.028:.065)*(visual?.gait??1)*Math.sin(Math.PI*swing)**2;
@@ -103,12 +109,26 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  cat.walkAge=live&&walking?(cat.walkAge||0)+dt:0;
  const walkBlend=live?smoothEmy(cat.walkAge/.22):1;
  const previous=cat.lastFootRoot;
- const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
- cat.walkTravel=(cat.walkTravel||0)+(walking?(moved+turnTravel)/size:0);
+ const distance=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
+ const yawDelta=cat.megaLastYaw===undefined?0:Math.atan2(Math.sin(cat.yaw-cat.megaLastYaw),Math.cos(cat.yaw-cat.megaLastYaw));
+ const resetContacts=!live||distance>.45||Math.abs(yawDelta)>1.25||cat.megaMode!==mode;
+ if(resetContacts){cat.footContacts=null;cat.footTakeoffs=null;}
+ const moved=distance>.45?0:distance;
+ const changing=live&&cat.megaMode!==undefined&&cat.megaMode!==mode;
+ if(changing)cat.megaSettle=.24;
+ if(!live||distance>.45)cat.megaSettle=0;
+ if(live&&cat.megaSettle>0){
+  const response=1-Math.exp(-dt*(14+16*(1-cat.megaSettle/.24)));
+  blend=Math.min(blend,response);
+  cat.megaSettle=Math.max(0,cat.megaSettle-dt);
+ }
+ cat.megaLastYaw=cat.yaw;cat.megaMode=mode;
+ const turnStep=Math.max(Math.abs(turnTravel),Math.min(.1,Math.abs(yawDelta)*.095));
+ cat.walkTravel=(cat.walkTravel||0)+(walking?(moved+(resetContacts?0:turnStep))/size:0);
  cat.lastFootRoot={x:cat.x,z:cat.z};
  let gait=1;
  if(live){
-  const target=walking?Math.min(1,.53+moved/Math.max(dt,.001)*1.25):0;
+  const target=walking?Math.min(1,.24+(moved+(resetContacts?0:turnStep))/Math.max(dt,.001)*1.32):0;
   gait=cat.gaitStrength=(cat.gaitStrength??0)+(target-(cat.gaitStrength??0))*(1-Math.exp(-14*dt));
  }
  const l=emyLandmarks(mode,phase,walking,reduced,cat.walkTravel,{neural,gait});
@@ -177,7 +197,12 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
    let foot;
    if(cycle<stance){
     if(takeoffs)delete takeoffs[key];
-    const anchor=anchors[key]??={x:wx,y:ground+size*y,z:wz};
+    let anchor=anchors[key];
+    // During sharp turns an old contact can end up under the opposite limb.
+    // Replant against the actual tread before solving the leg in bind space.
+    if(!anchor||Math.hypot(anchor.x-wx,anchor.z-wz)>.185*size||Math.abs(anchor.y-ground-size*y)>.23*size){
+     anchor=anchors[key]={x:wx,y:ground+size*y,z:wz};
+    }
     const dx=(anchor.x-cat.x)/size,dz=(anchor.z-cat.z)/size;
     foot=[dx*cs-dz*sn,(anchor.y-cat.y)/size,dx*sn+dz*cs];
    }else{
@@ -255,9 +280,23 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   headRotation[2]+=cat.lookUp*Math.sin(EMY_FACE_YAW);
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
- if(drink){headRotation[0]+=.48*drink.amount;}
+ if(drink){
+  const lap=Math.min(1,Math.max(0,drink.amount));
+  headRotation[0]+=.40*lap;
+  l.body[1]-=.029*lap;l.head[1]-=.048*lap;l.head[2]+=.021*lap;
+  for(const [key,leg] of Object.entries(l.legs))if(key.startsWith('front')){
+   leg.hip[1]-=.050*lap;leg.knee[1]-=.022*lap;
+  }
+ }
  const visualLandmarks=neural?emyNeuralLandmarks(l,headRotation,rotateEmy):l,headPosition=visualLandmarks.head;
- if(drink){const dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw),mouth=rotateEmy(neural?EMY_NEURAL_BIND.mouth:[0,-.063,.160],...headRotation),goal=[(dx*c-dz*s)/size,(drink.target.y-cat.y)/size,(dx*s+dz*c)/size];for(let k=0;k<3;k++)headPosition[k]+=Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-headPosition[k]))*drink.amount;}
+ if(drink){
+  const dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw);
+  const mouth=rotateEmy(EMY_NEURAL_BIND.mouth,...headRotation);
+  const goal=[(dx*c-dz*s)/size,(drink.target.y-cat.y)/size,(dx*s+dz*c)/size];
+  const reach=goal.map((v,k)=>v-mouth[k]-headPosition[k]);
+  const amount=Math.min(1,.105/Math.max(.0001,Math.hypot(...reach)))*Math.max(0,Math.min(1,drink.amount));
+  for(let k=0;k<3;k++)headPosition[k]+=reach[k]*amount;
+ }
  // The two irises share one damped gaze target. The small shift moves the
  // painted eye region with its pigment; the outer eyelid stays anchored.
  const eyeClock=cat.parts[0].box.id.startsWith('grey-cat')?1.73:0;
@@ -292,7 +331,7 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
     const amount=live?skinBlend:blend;
     box.emySkinFrames=old&&amount<1?next.map((f,i)=>{
      const leg=walking&&i>=5&&i<EMY_SKIN_BONES.length;
-     return blendFrame(old[i],f,leg?Math.max(amount,walkBlend):amount,framePivots[i]);
+     return blendFrame(old[i],f,leg&&!(cat.megaSettle>0)?Math.max(amount,walkBlend):amount,framePivots[i]);
     }):next;
     box.emyRevision=(box.emyRevision||0)+1;
    }
