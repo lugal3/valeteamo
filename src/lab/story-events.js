@@ -15,6 +15,24 @@ export class HouseEvents{
   const [question,answer]=checkpointChatHint(objective);
   this.messages.push({from:'Tú',text:question});this.hintReply={remaining:1.15,text:answer};return true;
  }
+ // Optional phone data is separate from story phase and cannot unlock puzzles.
+ snapshotChat(isRead=()=>false){
+  return {version:1,notified:this.notified,replied:this.replied,replyAt:this.replyAt,
+   messages:this.messages.slice(-96).map(m=>({from:m.from,text:m.text,id:m.id,read:m.from==='Tú'||!!isRead(m)})),
+   hintReply:this.hintReply?{text:this.hintReply.text,remaining:this.hintReply.remaining}:null};
+ }
+ restoreChat(saved){
+  if(saved?.version!==1||!Array.isArray(saved.messages))return null;
+  const read=[];
+  this.messages=saved.messages.slice(-96).filter(m=>m&&['Tú',FRIEND_CONTACT,'Mi Luis ❤️'].includes(m.from)&&typeof m.text==='string'&&m.text.length<=800).map(m=>{
+   const message={from:m.from==='Tú'?'Tú':FRIEND_CONTACT,text:m.text,id:m.id==='wake'?'wake':undefined};
+   if(m.read===true)read.push(message);return message;
+  });
+  this.notified=this.notified||saved.notified===true;this.replied=this.replied||saved.replied===true;
+  this.replyAt=this.notified&&!this.replied&&Number.isFinite(saved.replyAt)?Math.max(0,Math.min(.9,saved.replyAt)):null;
+  this.hintReply=saved.hintReply&&typeof saved.hintReply.text==='string'&&saved.hintReply.text.length<=800&&Number.isFinite(saved.hintReply.remaining)?{text:saved.hintReply.text,remaining:Math.max(0,Math.min(1.15,saved.hintReply.remaining))}:null;
+  return read;
+ }
  get typing(){return this.replyAt!==null||!!this.hintReply;}
  advance(dt,hidden,threat={}){
   const cues=[];if(this.replyAt!==null){this.replyAt-=dt;if(this.replyAt<=0){this.replyAt=null;this.replied=true;this.messages.push({from:'Tú',text:'Estoy a punto de descubrir algo. Veré qué puedo hacer.'});}}
