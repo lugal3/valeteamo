@@ -109,6 +109,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const o=f.origin;f.amount+=(Number(tap.on)-f.amount)*Math.min(1,d*10);f.time+=d;
   if(!tap.on&&f.amount<.005)f.amount=0;
   f.handleAmount=reduced?Number(tap.on):f.handleAmount+(Number(tap.on)-f.handleAmount)*Math.min(1,d*13);
+  if(Math.abs(f.handleAmount-Number(tap.on))<.005)f.handleAmount=Number(tap.on);
   if(f.handle){const home=f.handleHome,a=f.handleAmount*Math.PI*.47;Object.assign(f.handle.box,{x:tap.x+(home.x-tap.x)*Math.cos(a)-(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.sin(a),z:(tap.id==='kitchen-tap'?.215:4.57)+(home.x-tap.x)*Math.sin(a)+(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.cos(a),y:home.y,yaw:a});}
   const cup=glasses.find(p=>underTap(p,tap));f.impact=cup?'glass':'basin';f.fill=cup?clamp(cup.waterAmount||0,0,1):0;
   const bottom=cup?cup.y+(cup.waterAmount>.004?(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*cup.waterAmount)):-cup.box.h*.355):basin(tap),length=Math.max(.01,o.y-bottom);
