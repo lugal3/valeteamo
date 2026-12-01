@@ -1,4 +1,4 @@
-import {liquidGeometry} from './liquid-geometry.js';
+import {liquidGeometry,vesselInterior,vesselLocalOffset} from './liquid-geometry.js';
 import {lineBlocked} from './world.js';
 import {floorOverlay} from './floor-sounds.js';
 import {isDrinkVessel} from './held-interactions.js';
@@ -43,7 +43,7 @@ export function installKitchenWater(world,props){
   // Three pooled puddles per glass. Existing puddles stay where water landed.
   prop.spillPool=[prop.spillVisual,...[1,2].map(i=>part(prop.id+'-spill-'+i,0,0,.22,.001,.18,'prop-contact',117,[.48,.65,.71]))];
   for(const puddle of prop.spillPool){puddle.life=0;puddle.volume=0;}
-  prop.dryMatcha=part(prop.id+'-powder',prop.x,prop.z,prop.box.w*.62,.014,prop.box.d*.62,'round',0,[.47,.65,.19]);
+  prop.dryMatcha=part(prop.id+'-powder',prop.x,prop.z,prop.box.w*(prop.form==='cup'?.51:.62),.014,prop.box.d*(prop.form==='cup'?.51:.62),'round',0,[.47,.65,.19]);
   Object.assign(prop.dryMatcha.box,{mat:'cream',segments:16,rings:6});
   prop.spillTime=0;prop.spillVolume=0;extras.push(prop.waterVisual,prop.meniscus,prop.dryMatcha,...prop.spillPool);
  }
@@ -99,19 +99,19 @@ export function placeGlassAtTap(world,prop,camera){
  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:0,pitch:0,yaw:0});return true;
 }
 function underTap(prop,tap){
- if(prop.broken||prop.flight||prop.placementMotion||prop.concealed||prop.carryHidden)return false;
+ if(prop.broken||prop.flight||prop.placementMotion||prop.concealed||prop.carryHidden||prop.drinking||prop.drinkLower>0)return false;
  const o=tap.flow.origin,b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0;
  const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
  // Same rotation order and inner rim dimensions as liquidGeometry.
  const nx=-sr*cy-cr*sp*sy,ny=cr*cp,nz=-sr*sy+cr*sp*cy;
  if(ny<.75)return false;
- const rim=b.h*.448,dx=o.x-prop.x-rim*nx,dz=o.z-prop.z-rim*nz;
+ const interior=vesselInterior(b),rim=b.h*interior.rimY,dx=o.x-prop.x-rim*nx,dz=o.z-prop.z-rim*nz;
  const top=prop.y+rim*ny-(nx*dx+nz*dz)/ny;
  if(top>o.y+.012||top<basin(tap)+.045)return false;
  const dy=top-prop.y-rim*ny;
  const localX=dx*(cr*cy-sr*sp*sy)+dy*sr*cp+dz*(cr*sy+sr*sp*cy);
  const localZ=dx*(-cp*sy)-dy*sp+dz*cp*cy;
- return (localX/(b.w*.428))**2+(localZ/(b.d*.428))**2<=1;
+ return (localX/(b.w*interior.rimRadius))**2+(localZ/(b.d*interior.rimRadius))**2<=1;
 }
 function spill(prop,amount,world,overflow=false){
  if(amount<=0)return;
@@ -156,7 +156,8 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   if(Math.abs(f.handleAmount-Number(tap.on))<.005)f.handleAmount=Number(tap.on);
   if(f.handle){const home=f.handleHome,a=f.handleAmount*Math.PI*.47;Object.assign(f.handle.box,{x:tap.x+(home.x-tap.x)*Math.cos(a)-(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.sin(a),z:(tap.id==='kitchen-tap'?.215:4.57)+(home.x-tap.x)*Math.sin(a)+(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.cos(a),y:home.y,yaw:a});}
   const cup=glasses.find(p=>underTap(p,tap));f.impact=cup?'glass':'basin';f.fill=cup?clamp(cup.waterAmount||0,0,1):0;
-  const bottom=cup?cup.y+(cup.waterAmount>.004?(cup.liquidLevel??(-cup.box.h*.355+cup.box.h*.803*cup.waterAmount)):-cup.box.h*.355):basin(tap),length=Math.max(.01,o.y-bottom);
+  const interior=cup?vesselInterior(cup.box):null;
+  const bottom=cup?cup.y+(cup.waterAmount>.004?(cup.liquidLevel??(cup.box.h*(interior.bottomY+(interior.rimY-interior.bottomY)*cup.waterAmount))):cup.box.h*interior.bottomY):basin(tap),length=Math.max(.01,o.y-bottom);
   Object.assign(f.stream.box,{y:f.amount>.012?o.y-length*f.amount/2:hidden,scaleY:length*f.amount,scaleX:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.sin(f.time*12)),scaleZ:(.55+.45*Math.sqrt(f.amount))*(reduced?1:.94+.06*Math.cos(f.time*11))});
   for(const [i,drop] of f.drops.entries()){
    const a=(i*2.399+f.time*2),phase=(f.time*2.1+i*.21)%1;
@@ -208,10 +209,14 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   const tint=matchaColor(prop),tone=tint||[.73,.87,.91],toneKey=tone.join(',');
   if(prop.liquidTone!==toneKey){prop.liquidTone=toneKey;w.color=tone;m.color=tint?tint.map(v=>Math.min(1,v+.08)):[.85,.94,.96];w.meshRevision=(w.meshRevision||0)+1;m.meshRevision=(m.meshRevision||0)+1;}
   if(prop.dryMatcha){const powder=prop.dryMatcha.box,n=scoopsOf(prop);
-   if(n&&prop.waterAmount<.004&&!prop.broken&&!prop.concealed&&!prop.carryHidden)Object.assign(powder,{x:prop.x,y:prop.y-box.h*.36+.006*n,z:prop.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0,scaleX:.66+.11*n,scaleZ:.66+.11*n,scaleY:.55+.55*n});
+   if(n&&prop.waterAmount<.004&&!prop.broken&&!prop.concealed&&!prop.carryHidden){
+    const sy=.55+.55*n,base=box.h*(prop.form==='cup'?-.36:-.385);
+    const [dx,dy,dz]=vesselLocalOffset([0,base+powder.h*sy*.5+.001,0],box);
+    Object.assign(powder,{x:prop.x+dx,y:prop.y+dy,z:prop.z+dz,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0,scaleX:.66+.11*n,scaleZ:.66+.11*n,scaleY:sy});
+   }
    else powder.y=-100;
   }
-  if(prop.broken||prop.concealed||prop.carryHidden||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=-box.h*.355;continue;}
+  if(prop.broken||prop.concealed||prop.carryHidden||!fill||prop.waterAmount<.004){w.y=m.y=hidden;if(prop.waterAmount<.004)prop.liquidLevel=box.h*vesselInterior(box).bottomY;continue;}
   prop.liquidLevel=fill.level/Math.max(.99,fill.normal[1]);
   const center=fill.level-.025;
   Object.assign(w,{x:prop.x,y:prop.y+center,z:prop.z,roll:0,pitch:0,yaw:0});
