@@ -28,7 +28,7 @@ export function advancePropContactShadows(world,props){
    let best=null;
    for(const support of world.propShadowSupports||[]){
     const top=support.y+support.h/2;
-    if(top>bottom+.035||top<bottom-.075||!inside(support,p.x,p.z))continue;
+    if(top>bottom+.022||top<bottom-.06||!inside(support,p.x,p.z))continue;
     if(!best||top>best.top)best={support,top};
    }
    p.contactShadowSupport=best;

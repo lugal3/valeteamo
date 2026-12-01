@@ -18,7 +18,7 @@ export function installHolidayAmbience(add,obj,height){
   decor('photo-prop-'+id,x,y-.065,z-.039,.035,.14,.024,'wood',{pitch:.28});
  };
  picture('study',2.42,1.053,4.48,12);
- picture('reading',2.05,height+.983,5.12,2);
+ picture('reading',2.05,height+.755,5.12,2);
  // Small counter appliances and optional inspection text. Surface coordinates
  // come from the real counters; no changes to refrigerator/oven geometry.
  decor('kettle-body',11.55,1.0875,.51,.22,.25,.22,'torchmetal',{shape:'round',segments:8,rings:4,color:[.43,.49,.53]});
@@ -29,7 +29,6 @@ export function installHolidayAmbience(add,obj,height){
  decor('toaster',11.91,1.0525,.51,.31,.18,.20,'torchmetal',{shape:'rounded-box',roundness:.14,segments:5,rings:3});
  for(const x of [11.85,11.97])decor('toaster-slot-'+x,x,1.15,.51,.022,.009,.125,'dark');
  obj('inspect-toaster','inspect','Tostadora',11.91,1.12,.69,{text:'Dos ranuras vacías. Nadie ha preparado el desayuno.'});
- // Bath ceramic accents, a tiled backsplash and a glass-side vapor mask.
- for(let i=0;i<5;i++)decor('bath-tile-border-'+i,7.62,.45+i*.23,7.22,.024,.213,.28,'tile',{surface:'glaze',color:i%2?[.48,.63,.66]:[.63,.75,.77]});
+ // Bath tile borders now belong to the continuous bathroom wall cladding.
  // No suspended dust or vapor geometry in the playable house.
 }

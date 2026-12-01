@@ -223,8 +223,8 @@ export function buildHouse(spawn='ground'){
  orient(sofaStart,2.15,9.5,Math.PI/2);
  for(const box of boxes.slice(sofaStart)){box.x-=1.49;box.z-=.30;}
  table('coffee-table',2.10,0,9.2,.83,1.08);add('table-runner',2.10,.918,9.2,.54,.012,.90,'velvet',false);
- add('cup-saucer',2.0,.930,8.9,.14,.016,.14,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
- add('cup-coffee',2.0,.976,8.9,.10,.09,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
+ add('cup-saucer',2.0,.932,8.9,.14,.016,.14,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
+ add('cup-coffee',2.0,.985,8.9,.10,.09,.10,'cream',false,{shape:'lathe',profile:CUP_PROFILE,segments:10});
  obj('sofa-note','seat','Sentarse en el sofá',1.09,.78,9.20,{seat:{floor:0,stand:{x:1.38,z:9.20},camera:{x:.73,y:1.29,z:9.20},yaw:Math.PI/2}});
  obj('coffee-cup','inspect','Taza de café',2.0,.99,8.9,{text:'Todavía queda café en el fondo. La taza está fría.'});
  add('living-rug',2.05,.014,9.12,3.55,.025,3.05,'carpet',false,{ao:.88});
@@ -257,7 +257,7 @@ export function buildHouse(spawn='ground'){
  const parts=[add('drawer-bottom',2.6,.64,2.61,.70,.035,.44,'wood',true,{dynamic:true}),add('drawer-left',2.25,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-right',2.95,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-back',2.6,.73,2.83,.70,.18,.035,'wood',true,{dynamic:true}),add('drawer-handle',2.6,.73,2.315,.19,.055,.055,'brass',false,{dynamic:true})];
  const drawer=obj('drawer','drawer','Cajón del escritorio',2.6,.73,2.335,{box:front,parts:parts.map(box=>({box,origin:{x:box.x,z:box.z}})),origin:{x:2.6,z:2.365},slideAxis:'z',slideDistance:-.42,open:false,amount:0,state:'closed'});
  const key=obj('key','key','Llave con lazo',2.58,.68,2.58,{dynamic:true,concealed:true,interactable:false});drawer.contents=[{object:key,origin:{x:key.x,z:key.z}}];
- add('study-papers',2.65,.94,2.75,.38,.06,.27,'paper',false);lamp('study-lamp',2.13,.91,2.88);
+ add('study-papers',2.65,.923,2.75,.38,.026,.27,'paper',false);lamp('study-lamp',2.13,.91,2.88);
  for(const box of boxes.slice(studyStart))box.z+=deskOffset;
  for(const item of [drawer,key,drawer.origin,drawer.contents[0].origin,...drawer.parts.map(part=>part.origin)])item.z+=deskOffset;
  const driver=screwdriverModel((id,x,y,z,w,h,d,mat,extra)=>add('working-driver-'+id,0,-100,0,w,h,d,mat,false,{...extra,dynamic:true,offset:[x,y,z]}));
@@ -421,8 +421,8 @@ export function buildHouse(spawn='ground'){
  add('reading-rug',1.92,HEIGHT+.012,8.0,2.9,.024,4,'carpet',false,{ao:.88});add('upper-bench',4.95,HEIGHT+.43,11.65,1.15,.18,.48,'velvet');for(const x of [4.55,5.35])add('bench-leg-'+x,x,HEIGHT+.20,11.65,.08,.4,.35,'wood');plant('landing-plant',8.3,HEIGHT,11.54);frame('landing',8.0,HEIGHT+1.85,11.83,'north',0);
  const piano=installPiano(add,obj,{x:4.84,z:10.40,floor:HEIGHT});
  const pianoSheet=objects.find(item=>item.id===PIANO_SHEET_ID);
- add('living-folded-throw',.91,.6575,8.60,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
- add('living-magazine',1.98,.935,9.19,.19,.025,.23,'paper',false,{color:[.68,.51,.42],yaw:-.23});
+ add('living-folded-throw',.81,.6575,9.18,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
+ add('living-magazine',1.98,.9365,9.19,.19,.025,.23,'paper',false,{color:[.68,.51,.42],yaw:-.23});
  // Exterior is built geometry, with a grounded garden and recognizable neighborhood.
  add('front-path',5.9,-.005,16.25,1.65,.025,8.5,'stone',false);add('road',8,-.005,23,36,.025,3.4,'asphalt',false);add('pavement',8,0,20.5,36,.04,1.3,'stone',false);
  for(const x of [-4.8,19.5]){

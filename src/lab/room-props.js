@@ -2,7 +2,7 @@
 const specs=[
  ['study-book','Libro del estudio','study-desk',-.43,-.17,'paper',[.20,.046,.25],'box',[.36,.48,.59],'book'],
  ['study-pencil-box','Estuche','study-desk',.48,.15,'plastic',[.19,.055,.085],'rounded-box',[.74,.47,.58],'case'],
- ['living-tin','Caja metálica','coffee-table',-.29,.27,'metal',[.135,.085,.12],'rounded-box',[.64,.49,.39],'tin'],
+ ['living-tin','Caja metálica','coffee-table',-.12,.34,'metal',[.135,.085,.12],'rounded-box',[.64,.49,.39],'tin'],
  ['kitchen-spoon','Cuchara','kitchen-counter-east',-.56,.19,'metal',[.041,.018,.18],'round',[.65,.69,.73],'spoon'],
  ['kitchen-jar','Frasco','kitchen-counter-east',.82,-.14,'glass-jar',[.09,.135,.09],'upright-lathe',[.64,.78,.66],'jar'],
  ['reading-book','Libro de lectura','reading-table',.10,-.18,'paper',[.19,.041,.22],'box',[.56,.35,.43],'book'],
@@ -41,7 +41,10 @@ export function installRoomProps(world,props){
  for(const [name,label,supportId,dx,dz,form,size,shape,color,kind] of specs){
   const support=world.boxes.find(b=>b.id===supportId);if(!support)continue;
   const [w,h,d]=size,c=Math.cos(support.yaw||0),s=Math.sin(support.yaw||0);
-  const x=support.x+dx*c-dz*s,z=support.z+dx*s+dz*c,y=support.y+support.h/2+h/2+.0015,id='noise-room-'+name;
+  const x=support.x+dx*c-dz*s,z=support.z+dx*s+dz*c,id='noise-room-'+name;
+  const runner=supportId==='coffee-table'?world.boxes.find(b=>b.id==='table-runner'):null;
+  const base=runner&&Math.abs(x-runner.x)+w/2<=runner.w/2&&Math.abs(z-runner.z)+d/2<=runner.d/2?runner:support;
+  const y=base.y+base.h/2+h/2+.0015;
   const floor=support.y>2?3.15:0,fragile=form==='glass-jar';
   const p={id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),form,x,y,z,floor,held:false,flight:null,spent:false,broken:false,fragile,breakThreshold:fragile?4.2:Infinity,interactable:true,parts:[],shards:[],
    box:{id,x,y,z,w,h,d,shape,color,mat:form==='metal'?'torchmetal':form==='wood'?'wood':'cream',segments:10,rings:5,dynamic:true,solid:false}};

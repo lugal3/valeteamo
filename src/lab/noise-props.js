@@ -6,8 +6,8 @@ import {propGrip} from './prop-grip.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin} from './prop-collision.js';
 const SPECS=[
- ['glass-living','Vaso',2.35,.995,8.79,0,'glass'],
- ['plate-living','Plato',2.32,.95,9.43,0,'plate'],
+ ['glass-living','Vaso',2.29,.995,8.81,0,'glass'],
+ ['plate-living','Plato',2.20,.95,9.43,0,'plate'],
  ['glass-kitchen','Vaso',13.60,1.10,2.64,0,'glass'],
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.04,0,'cup'],
@@ -179,7 +179,9 @@ export function installNoiseProps(world){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
   const supportId=id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
   const support=world.boxes.find(b=>b.id===supportId);
-  const y=support?support.y+support.h/2+size[1]/2+.0015:oldY;
+  const runner=id.endsWith('-living')?world.boxes.find(b=>b.id==='table-runner'):null;
+  const base=runner&&Math.abs(x-runner.x)+size[0]/2<=runner.w/2&&Math.abs(z-runner.z)+size[2]/2<=runner.d/2?runner:support;
+  const y=base?base.y+base.h/2+size[1]/2+.0015:oldY;
   const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
    shape:form==='plate'?'upright-lathe':form==='metal'?'upright-cylinder':'upright-lathe',segments:20,surface:form==='cup'||form==='plate'?'porcelain':undefined,color:form==='glass'?[.89,.94,.97]:form==='metal'?[.62,.66,.68]:[.91,.87,.83]};
   if(form==='plate')box.profile=[[-.5,0],[-.5,.53],[-.37,.60],[.18,.87],[.38,.98],[.49,1],[.5,.96],[.3,.85],[-.10,.57],[-.14,0]];

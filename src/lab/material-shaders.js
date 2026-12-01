@@ -432,7 +432,7 @@ void main(){
   vec3 offset=world-vec3(${HOLIDAY_TREE.x.toFixed(2)},${(HEIGHT+1.13).toFixed(2)},${HOLIDAY_TREE.z.toFixed(2)});
   float nearTree=(1.0-smoothstep(.25,1.0,length(offset*vec3(1.0,.65,1.0))));
   nearTree*=smoothstep(0.0,.14,world.y-${HEIGHT.toFixed(2)})*(1.0-smoothstep(2.2,2.45,world.z));
-  ambient+=vec3(.34,.25,.20)*nearTree;
+  ambient+=vec3(.30,.23,.19)*nearTree;
  }
  // Candle spill is a small local diffuse term in the existing pass. It
  // cannot cross the music-room walls or floor and adds no shadow source.
@@ -442,7 +442,7 @@ void main(){
   float pulse=.96+.04*uHolidayMotion*sin(uTime*7.2);
   ambient+=vec3(.27,.125,.058)*reach*pulse*uAltarPulse;
  }
- vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.82,.60)*warmth;
+ vec3 lighting=(ambient+uShot*vec3(.75,.83,1.0))*facing+vec3(.94,.97,1.0)*beam+vec3(1.0,.86,.70)*warmth;
   // Refrigerator-local fill. No additional shadow tile or scene-wide lamp.
   if(uFridgeLight>.5&&world.x>12.87&&world.x<13.72&&world.y>.035&&world.y<1.22&&world.z>.14&&world.z<1.14){
    vec3 deltaFridge=vec3(13.29,1.17,.32)-world;
@@ -532,7 +532,7 @@ void main(){
  if(photoLois){
   float form=.74+.26*max(0.0,dot(surfaceNormal,normalize(vec3(.30,.80,.40))));
   lighting=(ambient*1.30+uShot*vec3(.72,.78,.88))*form
-    +vec3(.94,.97,1.0)*beam*.82+vec3(1.0,.82,.60)*warmth*.88;
+    +vec3(.94,.97,1.0)*beam*.82+vec3(1.0,.86,.70)*warmth*.88;
  }
  vec3 color=vColor*material.rrr*1.075;
  if(vArt>.5&&vArt<1.5){vec4 painted=texture2D(uAtlas,vUV);color=mix(color,painted.rgb,painted.a*.96);}
@@ -551,7 +551,7 @@ void main(){
   float h=max(0.0,dot(N,-direction)),s2=h*h,s4=s2*s2,s8=s4*s4;
   shine=mix(s8*s8,s4,rough)*(1.0-rough)*beam*.14;
  }
- color=color*lighting/(1.0+.24*lighting)+vec3(1.0,.91,.79)*shine;
+ color=color*lighting/(1.0+.24*lighting)+vec3(1.0,.95,.88)*shine;
  if(vStyle>31.5&&vStyle<47.5){
   color=mix(color,vColor*(.55+material.r*.40),.82);
   // Existing altar flame cores only: no new lights, meshes, or shadow passes.

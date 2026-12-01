@@ -77,16 +77,17 @@ const fs=require('node:fs');
  // impact location and makes the pursuer investigate that position.
  const props=installNoiseProps(world),glass=props[0];
  assert(grabNoiseProp(glass));
- Object.assign(glass,{x:5.8,y:1.6,z:10.7,floor:0});
+ // Use bare wood beside the runner; a carpet deliberately muffles impacts.
+ Object.assign(glass,{x:6.85,y:1.6,z:10.7,floor:0});
  Object.assign(glass.box,{x:glass.x,y:glass.y,z:glass.z});
- assert(releaseNoiseProp(glass,{x:5.8,y:1.6,z:10.7,yaw:0,pitch:0},false));
+ assert(releaseNoiseProp(glass,{x:6.85,y:1.6,z:10.7,yaw:0,pitch:0},false));
  assert.equal(glass.flight.vx,0);assert.equal(glass.flight.vz,0);
  pursuer.mode='search';pursuer.x=11;pursuer.z=6;pursuer.y=0;
  let impacts=[];
  for(let i=0;i<100;i++)impacts.push(...stepNoiseProps([glass],.03,world,pursuer,null));
  const impact=impacts.find(cue=>cue.kind==='impact');
  assert(impact,'The fallen glass must produce an impact sound cue');
- assert(impact.level>=.9,'The impact has an audible strength');
+ assert(impact.surface==='wood'&&impact.level>.65,'A glass on bare wood has an audible, material-aware strength');
  assert.equal(pursuer.mode,'noise-investigate','A dropped object makes the kidnapper investigate');
  assert(Math.abs(pursuer.noiseGoal.x-impact.at.x)<.001);
  assert(Math.abs(pursuer.noiseGoal.z-impact.at.z)<.001);
