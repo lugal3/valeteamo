@@ -12,7 +12,9 @@ function flowTarget(tap){return tap.flowOrigin||{x:tap.water?.x??tap.x,y:1.115,z
 function basin(tap){return tap.basinY??TAP_BOTTOM;}
 export function installKitchenWater(world,props){
  const extras=[];
- for(const tap of world.objects.filter(o=>o.kind==='tap')){
+ world.kitchenTaps=world.objects.filter(o=>o.kind==='tap');
+ props.waterGlasses=props.filter(p=>p.form==='glass');
+ for(const tap of world.kitchenTaps){
   const origin=flowTarget(tap);tap.flow={origin,amount:0,time:0,handleAmount:0,impact:'basin'};
   if(tap.water)tap.water.y=hidden;
   tap.flow.stream=part(tap.id+'-stream',origin.x,origin.z,.025,1,.025,'upright-cylinder',113,[.61,.83,.94]);
@@ -21,7 +23,7 @@ export function installKitchenWater(world,props){
   if(lever){world.boxes.splice(world.boxes.indexOf(lever),1);tap.flow.handle={box:{...lever,dynamic:true},held:false};tap.flow.handleHome={x:lever.x,y:lever.y,z:lever.z};extras.push(tap.flow.handle);}
   extras.push(tap.flow.stream,...tap.flow.drops);
  }
- for(const prop of props.filter(p=>p.form==='glass')){
+ for(const prop of props.waterGlasses){
   prop.waterAmount=0;
   prop.box.shape='upright-lathe';prop.box.liquidStyle=114;
   // Closed base, gently tapered walls, rounded lip and a true hollow interior.
@@ -79,10 +81,12 @@ function spill(prop,amount,world){
  const p=prop.spillVisual.box;prop.spillVolume=clamp((prop.spillVolume||0)+amount,0,1);
  // Pick the uppermost real support under the spill, or the current floor.
  const overlay=floorOverlay({x:prop.x,y:prop.floor,z:prop.z},world);
- let y=Math.max(prop.floor,overlay?overlay.y+overlay.h/2:prop.floor)+.003;
+ let y=Math.max(prop.floor,overlay?overlay.y+overlay.h/2:prop.floor)+.003;prop.spillSurface=overlay?.mat||'hard';
  for(const b of world.boxes){
-  if(!b.solid||Math.abs(prop.x-b.x)>b.w/2||Math.abs(prop.z-b.z)>b.d/2)continue;
-  const top=b.y+b.h/2;if(top<prop.y&&top>y)y=top+.008;
+  if(!b.solid)continue;
+  const c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0),dx=prop.x-b.x,dz=prop.z-b.z;
+  if(Math.abs(dx*c+dz*s)>b.w/2||Math.abs(-dx*s+dz*c)>b.d/2)continue;
+  const top=b.y+b.h/2;if(top<prop.y&&top>y){y=top+.008;prop.spillSurface=b.mat;}
  }
  Object.assign(p,{x:prop.x,y,z:prop.z,scaleX:.30+Math.sqrt(prop.spillVolume)*1.45,scaleZ:.25+Math.sqrt(prop.spillVolume)*1.25});prop.spillTime=8;
 }
@@ -96,10 +100,13 @@ function refreshLiquid(prop,slosh){
  }
 }
 export function advanceKitchenWater(world,props,dt,reduced=false){
- const d=Number.isFinite(dt)?clamp(dt,0,.055):0,taps=world.objects.filter(o=>o.kind==='tap'&&o.flow);
- const glasses=props.filter(p=>p.form==='glass');
+ const d=Number.isFinite(dt)?clamp(dt,0,.055):0,taps=world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow);
+ const glasses=props.waterGlasses??props.filter(p=>p.form==='glass');
+ let spillCues=null;
  for(const tap of taps){
-  const f=tap.flow,o=f.origin;f.amount+=(Number(tap.on)-f.amount)*Math.min(1,d*10);f.time+=d;
+  const f=tap.flow;if(!f)continue;
+  if(!tap.on&&f.amount===0&&f.handleAmount===0)continue;
+  const o=f.origin;f.amount+=(Number(tap.on)-f.amount)*Math.min(1,d*10);f.time+=d;
   if(!tap.on&&f.amount<.005)f.amount=0;
   f.handleAmount=reduced?Number(tap.on):f.handleAmount+(Number(tap.on)-f.handleAmount)*Math.min(1,d*13);
   if(f.handle){const home=f.handleHome,a=f.handleAmount*Math.PI*.47;Object.assign(f.handle.box,{x:tap.x+(home.x-tap.x)*Math.cos(a)-(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.sin(a),z:(tap.id==='kitchen-tap'?.215:4.57)+(home.x-tap.x)*Math.sin(a)+(home.z-(tap.id==='kitchen-tap'?.215:4.57))*Math.cos(a),y:home.y,yaw:a});}
@@ -114,6 +121,7 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
  }
  for(const prop of glasses){
   const box=prop.box,amount=prop.waterAmount;
+  prop.spillSoundCooldown=Math.max(0,(prop.spillSoundCooldown||0)-d);
   const slosh=prop.waterSlosh??={x:0,z:0,vx:0,vz:0};
   const previous=prop.waterPrevious;
   if(d>0&&previous&&prop.held&&!reduced&&!prop.placementMotion){
@@ -131,6 +139,13 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
     spill(prop,loss,world);
    }
   }
+  if(d>0&&amount>prop.waterAmount){
+   prop.spillSoundPending=(prop.spillSoundPending||0)+amount-prop.waterAmount;
+   if(!prop.spillSoundCooldown&&prop.spillSoundPending>=.025){
+    const b=prop.spillVisual.box;(spillCues??=[]).push({x:b.x,y:b.y,z:b.z,surface:prop.spillSurface,level:Math.min(.8,.18+prop.spillSoundPending*1.5)});
+    prop.spillSoundPending=0;prop.spillSoundCooldown=.28;
+   }
+  }else if(!prop.spillSoundCooldown)prop.spillSoundPending=0;
   if(prop.spillTime>0){
    prop.spillTime=Math.max(0,prop.spillTime-d);const b=prop.spillVisual.box;
    if(!prop.spillTime){b.y=hidden;prop.spillVolume=0;}
@@ -151,10 +166,12 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
    prop.appliedLiquidFill=fill;
   }
  }
+ return spillCues;
 }
 export function faucetSoundProfile(world,camera){
  let level=0,impact='basin',fill=0,pan=0;
- for(const tap of world.objects.filter(o=>o.kind==='tap'&&o.flow)){
+ for(const tap of world.kitchenTaps??world.objects.filter(o=>o.kind==='tap'&&o.flow)){
+  if(!tap.flow||tap.flow.amount<=0)continue;
   const o=tap.flow.origin,d=Math.hypot(camera.x-o.x,camera.y-o.y,camera.z-o.z);
   const gain=tap.flow.amount*Math.max(0,1-d/4.2)*(lineBlocked(world.boxes,camera,o)?.48:1);
   if(gain>level){level=gain;impact=tap.flow.impact;fill=tap.flow.fill||0;const yaw=camera.yaw||0;pan=clamp(((o.x-camera.x)*Math.cos(yaw)-(o.z-camera.z)*Math.sin(yaw))/Math.max(1,d),-.85,.85);}
