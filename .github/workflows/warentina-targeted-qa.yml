@@ -2,7 +2,12 @@ name: Warentina - revalidacion focalizada
 on:
   push:
     branches: [warentina]
-    paths: ['.github/workflows/warentina-targeted-qa.yml']
+    paths:
+      - '.github/workflows/warentina-targeted-qa.yml'
+      - 'src/lab/phone-*.js'
+      - 'src/lab/story-events.js'
+      - 'src/lab/field-manual.js'
+      - 'tests/phone-chat-browser.cjs'
   workflow_dispatch:
 permissions:
   contents: read
