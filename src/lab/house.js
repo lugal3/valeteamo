@@ -803,7 +803,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(reducedMotion.matches&&(!o.open||!emyOccupiesHatch(emyCompanion)))poseHatch(o,Number(o.open));
    play(o.open?'door-open':'door-close',o,.85);
   }else if(o.kind==='curtain'){
-    if(toggleCurtain(o,reducedMotion.matches)){play('cloth',o,.45);say(o.open?'Cortina abierta':'Cortina cerrada',2);}return;
+    if(toggleCurtain(o,reducedMotion.matches)){play('cloth',o,.45);if(o.open)say('La ventana está tapiada con tablas.',2.2);else say('Cortina cerrada',1.2);}return;
    }else if(o.kind==='tap'){
    o.on=!o.on;handAction=1;switchAction=1;switchTarget={x:o.x,y:o.y,z:o.z};if(o.water&&!o.flow)o.water.y=o.on?1.01:-100;play('click',o);say(o.on?'Llave de agua abierta':'Llave de agua cerrada');
   }else if(o.kind==='door'||o.kind==='cupboard'){
@@ -1685,7 +1685,7 @@ function runAction(act,node){
    case 'power-switch':return target.power.on?'Cortar corriente':'Restablecer corriente';
    case 'rug':return target.aside?'Volver a cubrir':'Apartar tapete';
    case 'hatch':return target.open?'Cerrar trampilla':target.locked?'Abrir candado':'Abrir trampilla';
-   case 'curtain':return target.open?'Cerrar cortina':'Abrir cortina';
+   case 'curtain':return target.open?'Cerrar cortina':'Apartar cortina · mirar ventana';
    case 'tap':return target.on?'Cerrar llave':'Abrir llave';
    case 'cupboard':return target.open?'Cerrar mueble':'Abrir mueble';
    case 'safe':return mirrorSafe.opened?'Ver contenido':'Introducir código';
