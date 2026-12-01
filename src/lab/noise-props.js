@@ -452,7 +452,15 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
     cues.push({kind:stunned?'stun':'impact',at:{x:prop.x,y:prop.y,z:prop.z,material:response.material,surface:response.surface,breaking:breaks},level:response.level,material:response.material,surface:response.surface,alert:response.alert});
    }
   }
-  Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:prop.portableFrame?-Math.PI/2:0});syncFoodParts(prop);
+  if(prop.portableFrame&&!prop.flight&&!prop.broken){
+   // Preserve the contact height when the tumbling picture settles flat.
+   // On a narrow support, retain the contact orientation if flattening
+   // would overlap nearby furniture.
+   const flat={x:prop.x,y:prop.y-half+Math.max(.005,prop.box.d/2)+.004,z:prop.z,yaw:prop.box.yaw||0,roll:0,pitch:-Math.PI/2};
+   if(!propPoseBlocked(world.boxes,prop,flat)){prop.y=flat.y;Object.assign(prop.box,flat);}
+   else Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z});
+  }else Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,roll:prop.broken?0:prop.flight?(prop.box.roll||0)+step*9:0,pitch:prop.flight?(prop.box.pitch||0)+step*8:0});
+  syncFoodParts(prop);
  }
  return cues;
 }
