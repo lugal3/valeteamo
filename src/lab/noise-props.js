@@ -183,8 +183,15 @@ export function surfacePlacement(world,prop,camera){
   if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top|prep-top|drawer-top|bedside/.test(b.id))continue;
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
   if(t<.25||t>1.6||t>=bestT)continue;
-  const x=camera.x+dx*t,z=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
-  if(Math.abs((x-b.x)*c+(z-b.z)*ss)>b.w/2-w/2||Math.abs(-(x-b.x)*ss+(z-b.z)*c)>b.d/2-d/2)continue;
+  const aimX=camera.x+dx*t,aimZ=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
+  const localX=(aimX-b.x)*c+(aimZ-b.z)*ss,localZ=-(aimX-b.x)*ss+(aimZ-b.z)*c;
+  // Allow a small edge correction only when the entire footprint fits.
+  // The final pose still passes line-of-sight, obstacle and puzzle checks.
+  const limitX=b.w/2-w/2-.006,limitZ=b.d/2-d/2-.006;
+  if(limitX<0||limitZ<0)continue;
+  const fitX=Math.max(-limitX,Math.min(limitX,localX)),fitZ=Math.max(-limitZ,Math.min(limitZ,localZ));
+  if(Math.hypot(localX-fitX,localZ-fitZ)>.065)continue;
+  const x=b.x+fitX*c-fitZ*ss,z=b.z+fitX*ss+fitZ*c;
   const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
   if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
   if(placementOccupied(world,prop,{...at,roll:0},b.id))continue;
