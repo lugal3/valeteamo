@@ -337,7 +337,8 @@ export function sendEmyDistract(companion,world,goal){
 export function snapshotEmyCompanion(companion){
  const {cat,stage}=companion;
  if(cat.dodge&&['following','stay'].includes(stage))return {stage,...cat.dodge.from,yaw:cat.dodge.from.yaw??cat.yaw};
- if(companion.sharedBed)return {stage:stage==='hiding'?'hiding':'following',...companion.sharedBed.from,yaw:cat.yaw};
+ // Save the verified outside anchor, never an invisible cat at that anchor.
+ if(companion.sharedBed)return {stage:'following',...companion.sharedBed.from,yaw:cat.yaw};
  if(stage==='closet-entry')return {stage:'following',x:companion.closetEntry.x,y:cat.y,z:companion.closetEntry.z,yaw:cat.yaw};
  if(stage==='fetch'&&['leap-in','crawl','leap-out'].includes(companion.fetch.phase))return {stage:'following',...companion.fetch.vent.takeoff,yaw:0};
  return {stage:stage==='hold'&&companion.coverResume==='stay'?'stay':['entrance','fetch','distract','distract-recover','hold'].includes(stage)?'following':stage==='trunk-enter'?'trunk':stage,
@@ -345,8 +346,9 @@ export function snapshotEmyCompanion(companion){
 }
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
- const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.dangerCover=false;companion.coverResume=null;companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
+ const savedStage=saved?.stage==='hiding'?'following':saved?.stage;
+ const stage=valid.includes(savedStage)?savedStage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
+ companion.stage=stage;clearNavigation(companion);companion.dangerCover=false;companion.coverResume=null;companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.bedAttempted=false;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
@@ -488,6 +490,41 @@ export function findEmyRefuge(world,cat,player,threat){
  }
  return best;
 }
+// Only a cat already at the foot of the bed may join. Crouched clearance
+// is intentionally separate from the normal walking profile (.62m).
+export function bedCoverPassage(world,from,to){
+ const length=distance(from,to);
+ if(!Number.isFinite(length)||length>1.35||!Number.isFinite(from.y)||!Number.isFinite(to.y)||Math.abs(from.y-to.y)>.08)return false;
+ const steps=Math.max(1,Math.ceil(length/.045));
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
+  const y=emyGroundHeight(x,z,from.y,world.hatch?.amount>.92);
+  if(!Number.isFinite(y)||Math.abs(y-from.y)>.05||blocked(world.boxes,x,y,z,.14,.40))return false;
+ }
+ return true;
+}
+export function sharedBedCover(world,cat,hide){
+ if(hide?.objectId!=='underbed')return null;
+ const bed=world.objects.find(o=>o.id==='underbed'),inside=bed?.hideCamera;
+ if(!inside||Math.abs(cat.y-(inside.y-.28))>.08||distance(cat,{x:bed.returnX,z:bed.returnZ})>.85)return null;
+ const from={x:cat.x,y:cat.y,z:cat.z};
+ if(blocked(world.boxes,from.x,from.y,from.z,.16,.62))return null;
+ // Kitty occupies the centre. Choose a side rather than her camera/body
+ // position, and require the full crouched corridor, not just an end point.
+ const offsets=[-.33,.33].sort((a,b)=>Math.abs(inside.x+a-cat.x)-Math.abs(inside.x+b-cat.x));
+ for(const dx of offsets){
+  const to={x:inside.x+dx,y:cat.y,z:inside.z+.35};
+  if(distance(to,inside)<.45||!bedCoverPassage(world,from,to))continue;
+  return {from,to,t:0};
+ }
+ return null;
+}
+function beginSharedBedCover(companion,world,hide){
+ const entry=sharedBedCover(world,companion.cat,hide);
+ if(!entry)return false;
+ clearNavigation(companion);companion.refuge=null;companion.sharedBed=entry;
+ companion.cat.reaction=0;companion.stage='bed-entry';return true;
+}
 function beginIndependentCover(companion,world,player,threat){
  stopDrink(companion);companion.curiosity=null;companion.environmentAttention=null;companion.matchaSniff=null;
  clearNavigation(companion);
@@ -593,15 +630,30 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
   if(interrupted)return 'distract-cover';
  }
  if(coverDanger&&companion.stage==='hold'){
+  // One opportunistic attempt per hide, never walk across rooms to join.
+  const bedHide=enteringHide||player?.hidden;
+  if(bedHide?.objectId!=='underbed')companion.bedAttempted=false;
+  else if(!companion.bedAttempted&&companion.coverResume!=='stay'){
+   companion.bedAttempted=true;
+   if(beginSharedBedCover(companion,world,bedHide))return null;
+  }
   updateIndependentCover(companion,world,dt,reduced);return null;
  }
  if(['bed-entry','bed-exit'].includes(companion.stage)){
   const entry=companion.sharedBed;
   if(!entry){companion.stage='following';return null;}
   const entering=companion.stage==='bed-entry'&&!!(enteringHide||player?.hidden||coverDanger);
-  entry.t=Math.max(0,Math.min(1,entry.t+dt/.68*(entering?1:-1)));
-  const t=smooth(entry.t);
-  cat.x=entry.from.x+(entry.to.x-entry.from.x)*t;cat.z=entry.from.z+(entry.to.z-entry.from.z)*t;cat.y=entry.from.y;
+  const nextT=Math.max(0,Math.min(1,entry.t+dt/.68*(entering?1:-1))),t=smooth(nextT);
+  const next={x:entry.from.x+(entry.to.x-entry.from.x)*t,y:entry.from.y,z:entry.from.z+(entry.to.z-entry.from.z)*t};
+  if(!bedCoverPassage(world,cat,next)){
+   // A moved prop may obstruct entry or exit after the initial check.
+   // Stay in the last valid crouched position and retry exit only once
+   // safety returns; no snap through furniture.
+   if(entry.t===0){companion.sharedBed=null;beginIndependentCover(companion,world,player,threat);}
+   else{companion.stage='hiding';companion.hiddenAt='underbed';cat.hidden=true;for(const {box} of cat.parts)box.hiddenGeometry=false;}
+   return null;
+  }
+  entry.t=nextT;Object.assign(cat,next);
   cat.yaw=Math.atan2(entry.to.x-entry.from.x,entry.to.z-entry.from.z);cat.alarm=0;
   poseEmy(cat,{mode:'crouch',walking:entry.t>0&&entry.t<1,phase:cat.age,reduced,leap:{compression:1,flight:0,airborne:false},blend:1});
   if(entry.t===1&&entering){
@@ -774,7 +826,10 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  let following=companion.stage==='following';
  if(following&&hide)cat.reaction=0;
  if(companion.stage==='hiding'&&!hide&&!coverDanger){
-  if(companion.sharedBed){companion.stage='bed-exit';setVisibility(companion,false);return null;}
+  if(companion.sharedBed){
+   if(!bedCoverPassage(world,cat,companion.sharedBed.from))return null;
+   companion.stage='bed-exit';setVisibility(companion,false);return null;
+  }
   companion.stage='following';companion.hiddenAt=null;following=true;clearNavigation(companion);
   // She reappears at the safe floor position where she followed Kitty in.
   setVisibility(companion,false);
@@ -902,11 +957,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    beginIndependentCover(companion,world,player,threat);return null;
   }
   if(scriptedHide&&hide.objectId==='underbed'){
-   const bed=world.objects.find(o=>o.id==='underbed');
-   const from={x:cat.x,y:cat.y,z:cat.z};
-   const to=[0,.16,-.16,.25,-.25].map(dx=>({x:bed.hideCamera.x+dx,y:cat.y,z:bed.hideCamera.z+.35}))
-    .find(p=>Array.from({length:19},(_,i)=>i/18).every(t=>!blocked(world.boxes,from.x+(p.x-from.x)*t,from.y,from.z+(p.z-from.z)*t,.14,.40)));
-   if(to){companion.sharedBed={from,to,t:0};companion.stage='bed-entry';return null;}
+   if(beginSharedBedCover(companion,world,hide))return null;
    beginIndependentCover(companion,world,player,threat);return null;
   }
   companion.stage='hiding';companion.hiddenAt=hide.objectId;setVisibility(companion,true);return 'hid';
