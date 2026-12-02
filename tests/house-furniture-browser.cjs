@@ -159,7 +159,17 @@ const {chromium}=require('playwright');
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
    await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='understairs');await shot('escondite-escalera');
-  await page.getByRole('button',{name:'Salir del escondite',exact:true}).click();await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
+  const understairsExit=page.getByRole('button',{name:'Salir del escondite',exact:true});
+  await understairsExit.click();
+  const exitStarted=await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden||state.poseTransition?.entering===false;},null,{timeout:4000}).then(()=>true).catch(()=>false);
+  const exitDiagnostic=()=>page.evaluate(()=>({snapshot:window.__rescueHouse.snapshot(),story:window.__rescueHouse.story(),
+   focus:{hasFocus:document.hasFocus(),hidden:document.hidden,visibility:document.visibilityState,
+    active:document.activeElement?.outerHTML?.slice(0,240)},root:document.querySelector('#lab3d')?.className,
+   button:(()=>{const b=document.querySelector('#lab-interact');return b?{act:b.dataset.act,disabled:b.disabled,hidden:b.hidden,text:b.innerText}:null;})()}));
+  if(!exitStarted)console.error('UNDERSTAIRS_EXIT_NOT_STARTED',JSON.stringify(await exitDiagnostic()));
+  assert(exitStarted,'The under-stairs exit button must start a real exit transition');
+  try{await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition;},null,{timeout:15000});}
+  catch(error){console.error('UNDERSTAIRS_EXIT_STALLED',JSON.stringify(await exitDiagnostic()));throw error;}
 
   await use('bano');await use('switch-bano');
   await use('hide-shower');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='shower');
