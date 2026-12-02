@@ -23,6 +23,14 @@ export function pourMilk(p,fraction){
  return added;
 }
 export function addMilk(p){return pourMilk(p,1)>0;}
+// Separate render style from geometry/batch classification: water remains
+// translucent, mixed tea is opaque, and a held drink gets readable fill.
+export function drinkAppearance(p){
+ const tint=matchaColor(p),held=!!p?.held,tea=!!tint;
+ return {body:tint||[.58,.79,.91],surface:tea?tint.map(v=>Math.min(1,v+.055)):[.76,.91,.98],
+  bodyStyle:tea?(held?124:122):(held?120:113),
+  surfaceStyle:tea?(held?125:123):(held?121:115)};
+}
 export function matchaColor(p){const n=scoopsOf(p);if(!n)return null;const f=Math.round(milkFraction(p)*24)/24,water=Math.max(.08,Math.round((Number(p.waterAmount)||0)*20)/20-.23*f),strength=clamp(n*.24/water,0,1);const base=[.61-.34*strength,.76-.25*strength,.33-.22*strength],milk=[.77,.86,.59];return base.map((v,i)=>Math.round((v+(milk[i]-v)*f*.83)*100)/100);}
 function aimScore(world,camera,o){
  if(!o)return Infinity;
