@@ -788,7 +788,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function canPetEmy(target,requireFocus=true){
   const cat=world?.emy;
   if(!s||!cat)return false;
-  return (!requireFocus||target?.kind==='emy-cat')&&canLook()&&!phone.open&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&!finalCutscene&&!poseTransition&&events.phase!=='hide'&&batterySwap===null&&!notePresentation&&!keyTurn&&!!cat&&!cat.hidden&&!cat.dodge&&!(cat.alarm>.55)&&!(emyAbilities.scan>0)&&(!emyCompanion||['following','stay'].includes(emyCompanion.stage))&&Math.abs(s.y-cat.y)<.45&&Math.hypot(s.x-cat.x,s.z-cat.z)<1.35;
+  return (!requireFocus||target?.kind==='emy-cat')&&canLook()&&!phone.open&&!heldNoise&&!s.hidden&&!s.lying&&!s.seated&&!finalCutscene&&!poseTransition&&!['arrival','hide'].includes(events.phase)&&batterySwap===null&&!notePresentation&&!keyTurn&&!!cat&&!cat.hidden&&!cat.dodge&&!(cat.alarm>.55)&&!(emyAbilities.scan>0)&&(!emyCompanion||['following','stay'].includes(emyCompanion.stage))&&Math.abs(s.y-cat.y)<.45&&Math.hypot(s.x-cat.x,s.z-cat.z)<1.35;
  }
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
@@ -2515,23 +2515,21 @@ function runAction(act,node){
    if(emyCompanion){
     const enteringHide=poseTransition?.entering?{objectId:poseTransition.object.id,returnX:poseTransition.outside.x,returnZ:poseTransition.outside.z}:null;
     updateEmySenses(emyCompanion,s,world,pursuer,objectives.active,shotDelta,flashlightBeam());
-    const cue=updateEmyCompanion(emyCompanion,shotDelta,{world,player:s,enteringHide,reduced:reducedMotion.matches,finale:world.greyCat.active,threat:pursuer,distractCooldown:emyAbilities.distractCooldown,scriptedHide:events.phase==='hide'&&events.remaining>1.1,optionalBusy:!!(emyAbilities.scan>0||emyMenuOpen||events.phase==='hide'||world.emy.dodge||finalCutscene)});
+    const cue=updateEmyCompanion(emyCompanion,shotDelta,{world,player:s,enteringHide,reduced:reducedMotion.matches,finale:world.greyCat.active,threat:pursuer,distractCooldown:emyAbilities.distractCooldown,scriptedHide:events.phase==='hide',storyPhase:events.phase,optionalBusy:!!(emyAbilities.scan>0||emyMenuOpen||events.phase==='hide'||world.emy.dodge||finalCutscene)});
     // Optional companion foley never feeds the pursuer's hearing system.
     const cat=world.emy,job=emyCompanion.drink;
     if(job&&cat.phase==='drink'&&!cat.hidden&&!s.hidden&&!enteringHide&&cat.alarm<.20&&!finalCutscene&&!isPaused()){
      const lap=job.completedLaps||0;
      if(lap!==job.audioLap){job.audioLap=lap;if(lap>0)play('cat-lap',{x:cat.x,y:cat.y+.18,z:cat.z},.24);}
     }
-    if(emyCompanion.stage==='closet-entry'&&emyCompanion.closetEntry.shared&&s.hidden?.objectId==='wardrobe'&&!poseTransition){
-     poseFurniture(world.objects.find(o=>o.id==='wardrobe'),Math.sin(Math.PI*Math.min(1,emyCompanion.closetEntry.time/.76)));renderer.updateVisibility();
-    }
-    if(cue==='hid'&&s.hidden?.objectId==='wardrobe'&&!poseTransition){poseFurniture(world.objects.find(o=>o.id==='wardrobe'),0);renderer.updateVisibility();}
+    // Only Kitty's hiding transition owns the wardrobe leaves.
     if(cue==='scratch')play('scratch',world.emy,.8);
     if(cue==='distract-noise'){
      play('cat',world.emy,.95);caption('Emy está maullando para distraer al secuestrador');
      pursuer.hearNoise({x:world.emy.x,y:world.emy.y,z:world.emy.z},1.5,'emy');
     }
     if(emyCompanion.stage==='distract'&&emyCompanion.distraction?.arrived)pursuer.trackEmyDistraction(world.emy);
+    if(cue==='distract-cover'){pursuer.endEmyDistraction();say('Emy se puso a cubierto.',3);}
     if(cue==='distract-done'){pursuer.endEmyDistraction();say(s.hidden||enteringHide?'Emy terminó y se mantiene a cubierto.':'Emy vuelve contigo.',4);}
     if(cue==='fetch-failed'){world.studyVent.interactable=true;renderer.updateVisibility();say('Emy no pudo llegar. Acércate al estudio y vuelve a pedirle ayuda.',4);}
     if(cue==='distract-failed'){pursuer.endEmyDistraction();emyAbilities.distractCooldown=0;say('Emy no logró llegar. Puedes intentarlo de nuevo.',4);}
