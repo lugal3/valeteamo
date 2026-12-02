@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {GardenPrologue,type PrologueCheckpoint} from './GardenPrologue';
 import {GardenEpilogue} from './GardenEpilogue';
 import {Sound} from '../audio';
+import {promoteStagePreload} from '../staged-preload.js';
 import {readCampaignMute,writeCampaignMute} from './campaign-audio';
 import {openCampaignAlbum,albumThumbnail,type EndingId} from './campaign-album.js';
 import {campaignStorage} from './campaign-slots.js';
@@ -86,6 +87,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
   let teardown:(()=>void)|undefined;
   const boot=async()=>{
    try{
+    promoteStagePreload('house');
     const {launchHouse,prepareCampaignEmy}=await import('../lab/house.js');
     if(cancelled)return;
     // Every player-facing house entry (including direct chapter replays) starts with Mega Emi.
