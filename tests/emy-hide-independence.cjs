@@ -227,6 +227,53 @@ const fs=require('node:fs');
  for(let i=0;i<240;i++)updateEmyCompanion(closetCat,1/60,{world:closetWorld,player:closetKitty,storyPhase:'hide'});
  assert.equal(closet.amount,closedAmount,'H08: Emy never drives closed wardrobe leaves');
  assert.equal(closetCat.stage,'hold');
+ // Shared bed is opportunistic, not a requirement for Kitty to finish hiding.
+ const {sharedBedCover,bedCoverPassage}=await import('../src/lab/emy-companion.js');
+ const bedWorld=createHouse(),bedCat=createEmyCompanion(bedWorld.emy,{waiting:false});
+ const bed=bedWorld.objects.find(o=>o.id==='underbed'),bedHide={objectId:'underbed',returnX:bed.returnX,returnZ:bed.returnZ};
+ const foot={x:bed.returnX,y:bed.hideCamera.y-.28,z:bed.returnZ};
+ Object.assign(bedCat.cat,foot,{yaw:Math.PI});bedCat.stage='hold';bedCat.dangerCover=true;
+ const bedKitty={...foot,hidden:bedHide};
+ const lane=sharedBedCover(bedWorld,bedCat.cat,bedHide);
+ assert(lane,'H03: a real clear bed-side lane from the foot of the bed');
+ assert(Math.hypot(lane.to.x-bed.hideCamera.x,lane.to.z-bed.hideCamera.z)>=.45);
+ assert(bedCoverPassage(bedWorld,lane.from,lane.to));
+ assert.equal(sharedBedCover(bedWorld,{...foot,z:foot.z+1.5},bedHide),null,'No travel to remote bed');
+ updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'hide'});
+ assert.equal(bedCat.stage,'bed-entry');
+ let p={...foot};
+ for(let i=0;i<70;i++){
+  updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'hide'});
+  assert(Math.hypot(bedCat.cat.x-p.x,bedCat.cat.z-p.z)<.06,'No snap during shared bed motion');
+  assert(!blocked(bedWorld.boxes,bedCat.cat.x,bedCat.cat.y,bedCat.cat.z,.14,.4));
+  p={...bedCat.cat};
+ }
+ assert.equal(bedCat.stage,'hiding');assert(bedCat.cat.hidden);
+ assert(bedCat.cat.parts.every(({box})=>!box.hiddenGeometry),'Kitty can see Emy beneath bed');
+ const savedBed=snapshotEmyCompanion(bedCat);assert.equal(savedBed.stage,'following');
+ const restoredBed=createEmyCompanion(createHouse().emy);
+ restoreEmyCompanion(restoredBed,savedBed,'hide');assert(!restoredBed.cat.hidden);
+ const oldHidden=createEmyCompanion(createHouse().emy);
+ restoreEmyCompanion(oldHidden,{...savedBed,stage:'hiding'},'hide');assert(!oldHidden.cat.hidden,'Legacy hiding saves hold real outside anchor, not invisible geometry');
+ bedKitty.hidden=null;
+ updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'hide'});
+ assert.equal(bedCat.stage,'hiding','H10: Kitty leaving does not end narrative danger');
+ const blockBed={id:'qa-blocked-bed-exit',solid:true,x:foot.x,y:foot.y+.23,z:foot.z,w:1.2,h:.46,d:.24};
+ bedWorld.boxes.push(blockBed);
+ for(let i=0;i<40;i++)updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'sleep'});
+ assert.equal(bedCat.stage,'hiding','H09: do not exit through a blocked path');
+ bedWorld.boxes.pop();
+ for(let i=0;i<30&&bedCat.stage==='hiding';i++)updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'sleep'});
+ assert.equal(bedCat.stage,'bed-exit');
+ for(let i=0;i<12;i++)updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'sleep'});
+ updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'hide'});
+ assert.equal(bedCat.stage,'bed-entry','New danger during exit reverses toward shelter');
+ for(let i=0;i<90;i++)updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'hide'});
+ assert.equal(bedCat.stage,'hiding');
+ for(let i=0;i<110;i++)updateEmyCompanion(bedCat,1/60,{world:bedWorld,player:bedKitty,storyPhase:'sleep'});
+ assert.equal(bedCat.stage,'following');assert(!bedCat.cat.hidden);
+ assert(Math.abs(bedCat.cat.y-foot.y)<.05,'H11: safe exit stays on same floor');
+
  // Kitty's player animation in house.js has no seven-second cat dependency.
  const house=fs.readFileSync('src/lab/house.js','utf8');
  const section=house.slice(house.indexOf(' function updateHiding(dt){'),house.indexOf(' function exitPose(){'));
