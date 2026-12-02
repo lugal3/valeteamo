@@ -9,13 +9,14 @@ on:
       - 'package*.json'
       - 'vite.config.js'
       - 'firebase.json'
+      - 'index.html'
       - '.github/workflows/stabilization-qa.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: stabilization-qa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   unit-build:
     if: github.ref == 'refs/heads/fix/v5-release-stabilization'

@@ -3,11 +3,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium,webkit}=require('playwright');
 const root=path.resolve('dist'),plan=JSON.parse(fs.readFileSync(path.join(root,'preload-plan.json'),'utf8'));
 assert.equal(plan.countdown.length,1);
-const motion=plan.countdown[0].url,planPath='preload-plan.json';
+const motion=plan.countdown[0].url,planPath='preload-plan.json';let motionRequests=0;
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.mp4':'video/mp4','.webm':'video/webm','.ogg':'audio/ogg','.mp3':'audio/mpeg','.m4a':'audio/mp4','.wav':'audio/wav','.flac':'audio/flac','.bin':'application/octet-stream'};
 const server=http.createServer((req,res)=>{
  let relative;
  try{relative=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/+/, '');}catch{res.writeHead(400).end();return;}
+ if(relative===motion)motionRequests++;
  const file=path.resolve(root,relative||'index.html');
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
  const size=fs.statSync(file).size,headers={'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':relative.startsWith('assets/')?'public, max-age=31536000, immutable':'no-store, max-age=0','Accept-Ranges':'bytes'};
@@ -82,7 +83,7 @@ async function run(){
    // trials may warm it through the real countdown scheduler.
    const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
    try{
-    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const page=await context.newPage(),errors=[],startRequests=motionRequests;page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>performance.setResourceTimingBufferSize(2000));
     await initWallClock(page,'2026-12-04T17:59:00-03:00');
     await page.goto(base+'?preload-diagnostics'+(enabled?'':'&no-preload'),{waitUntil:'domcontentloaded'});await page.bringToFront();
@@ -95,7 +96,8 @@ async function run(){
     const countdownFrames=await sample(page,8000),warm=await capture(page);
     assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'Preload must not unlock gift');
     if(!enabled){assert.equal(warm.manifest.length,0,'Disabled scheduler must not fetch plan');assert.equal(warm.motion.length,0,'Disabled scheduler must not fetch motion');}
-    const ready=warm.motion.some(e=>e.initiator==='fetch')&&warm.marks.some(e=>e.name==='preload:countdown:ready')&&warm.marks.filter(e=>e.name==='preload:countdown:ready').length>=2;
+    const ready=warm.motion.some(e=>['fetch','link','script'].includes(e.initiator))&&warm.marks.filter(e=>e.name==='preload:countdown:ready').length>=2;
+    const warmRequests=motionRequests-startRequests;
     await setWallClock(page,'2026-12-05T00:00:01-03:00');
     const gift=page.getByRole('button',{name:'Abrir mi sorpresa'});await gift.waitFor();
     const begin=await page.evaluate(()=>performance.now());await gift.click();
@@ -107,9 +109,11 @@ async function run(){
     await page.locator('[data-galaxy-target="heart"]').waitFor({state:'attached',timeout:60000});
     const galaxyReadyMs=await page.evaluate(t=>performance.now()-t,galaxyStart);
     const galaxyFrames=await sample(page,8000),galaxy=await capture(page);
-    const motionDemand=demand.motion.filter(e=>e.initiator!=='fetch');
-    const row={iteration,enabled,preloadReady:ready,motionDemand,measurement:enabled&&!ready?'inconclusive-no-completed-speculation':'observed',beforeFrames,countdownFrames,galaxyFrames,before,warm,demand,galaxy,giftReadyMs,galaxyReadyMs,pageErrors:errors};
-    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,motionDemand,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,diagnostic:{wallClock:warm.wallClock,countdown:warm.countdown,focused:warm.focused,visible:warm.visible,memory:warm.memory,connection:warm.connection,saveData:warm.saveData,marks:warm.marks.map(m=>m.name),manifest:warm.manifest,motion:warm.motion},pageErrors:errors.length}));
+    const motionDemand=demand.motion.slice(warm.motion.length),demandRequests=motionRequests-startRequests-warmRequests;
+    if(ready)assert.equal(demandRequests,0,'Preloaded motion must not trigger second network request');
+    if(!enabled)assert.equal(warmRequests,0,'No early network request with preload disabled');
+    const row={iteration,enabled,preloadReady:ready,motionDemand,warmRequests,demandRequests,measurement:enabled&&!ready?'inconclusive-no-completed-speculation':'observed',beforeFrames,countdownFrames,galaxyFrames,before,warm,demand,galaxy,giftReadyMs,galaxyReadyMs,pageErrors:errors};
+    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,motionDemand,warmRequests,demandRequests,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,diagnostic:{wallClock:warm.wallClock,countdown:warm.countdown,focused:warm.focused,visible:warm.visible,memory:warm.memory,connection:warm.connection,saveData:warm.saveData,marks:warm.marks.map(m=>m.name),manifest:warm.manifest,motion:warm.motion},pageErrors:errors.length}));
     assert.equal(errors.length,0,'Unhandled page errors in production flow');
    }finally{await context.close();}
   }

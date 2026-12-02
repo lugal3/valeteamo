@@ -4,6 +4,9 @@ on:
     branches: [fix/v5-release-stabilization]
     paths:
       - '.github/workflows/stabilization-release-qa.yml'
+      - 'index.html'
+      - 'src/**'
+      - 'tests/**'
   workflow_dispatch:
 permissions:
   contents: read

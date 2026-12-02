@@ -50,5 +50,23 @@ const assert=require('node:assert/strict');
  assert.equal(pending.length,6,'404 does not loop or exceed mobile byte budget');
  assert.equal(scheduler.report().peak,1);assert.equal(scheduler.report().aborted,2);assert.equal(scheduler.report().failed,1);
  stopHouse();enabled=false;scheduler.attach('house');assert.equal(frames.size,0);
- console.log('PASS staged preload clock, allowlist, frame pressure, dedupe, promotion, cancellation, 404 and mobile budget');
+ // A browser-owned script preload cannot be reliably cancelled. Reserve the
+ // slot until it settles; no competing speculative request on input, blur or
+ // stage change. The existing abortable fetch behavior above remains intact.
+ enabled=true;visible=true;allowed=true;connection=undefined;
+ const scripts=[];
+ const linkScheduler=createStagedPreloader({...env,preloadScript:url=>new Promise((resolve,reject)=>scripts.push({url,resolve,reject}))});
+ const initialPending=pending.length;
+ const stopLink=linkScheduler.attach('countdown');await pump(100);
+ assert.equal(pending.length,initialPending+1);
+ pending.at(-1).resolve({ok:true,json:async()=>plan});await settle();await pump(12);
+ assert.equal(scripts.length,1);assert(scripts[0].url.endsWith('galaxy-motion.js'));
+ events.dispatchEvent(new Event('pointerdown'));visible=false;await pump(120);
+ assert.equal(scripts.length,1);assert.equal(linkScheduler.report().active,'countdown');
+ stopLink();visible=true;linkScheduler.attach('garden');await pump(120);
+ assert.equal(scripts.length,1,'Do not overlap previous browser-managed request');
+ scripts[0].resolve();await settle();await pump(120);
+ assert.equal(scripts.length,2);linkScheduler.promote('garden');scripts[1].resolve();await settle();
+ assert.equal(linkScheduler.report().active,null);assert.equal(linkScheduler.report().completed,3);
+ console.log('PASS staged preload clock, allowlist, frame pressure, dedupe, promotion, cancellation, 404, mobile budget and browser-owned link serialization');
 })().catch(e=>{console.error(e);process.exitCode=1;});

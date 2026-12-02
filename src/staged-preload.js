@@ -14,7 +14,7 @@ export function createStagedPreloader(env){
   if(!record||typeof record.url!=='string'||!/^assets\/[a-zA-Z0-9_.-]+\.(?:js|bin)$/.test(record.url)||!Number.isFinite(record.bytes)||record.bytes<=0||record.bytes>1800000)return null;
   return {...record,url:new URL(record.url,base).href};
  };
- const abort=()=>{if(active&&!active.promoted&&!active.controller.signal.aborted)active.controller.abort();};
+ const abort=()=>{if(active&&!active.promoted&&!active.browserManaged&&!active.controller.signal.aborted)active.controller.abort();};
  function next(stage,mobile){
   if(promoted.has(stage))return null;
   if(!plan)return manifestFailures<2?{url:manifestURL,bytes:0,manifest:true}:null;
@@ -30,10 +30,17 @@ export function createStagedPreloader(env){
  }
  async function run(item,stage){
   const previous=states.get(item.url),controller=new AbortController();
-  const job={item,stage,controller,promoted:false};active=job;
+  const browserManaged=!item.manifest&&item.url.endsWith('.js')&&typeof env.preloadScript==='function';
+  const job={item,stage,controller,promoted:false,browserManaged};active=job;
   const state={status:'loading',attempts:(previous?.attempts||0)+1};states.set(item.url,state);
   metrics.started++;metrics.peak=Math.max(metrics.peak,1);env.mark?.('preload:'+stage+':start');
   try{
+   if(browserManaged){
+    // Link preload is browser-owned; unlike fetch it has no reliable abort API.
+    // Keep the one occupied slot until load/error/timeout, never start another
+    // speculative request during input or frame pressure. Demand can reuse it.
+    await env.preloadScript(item.url);
+   }else{
    const response=await env.fetch(item.url,{signal:controller.signal,credentials:'same-origin',mode:'cors',cache:item.manifest?'no-store':'default',priority:'low'});
    if(!response.ok)throw Error('HTTP '+response.status);
    if(item.manifest){
@@ -44,6 +51,7 @@ export function createStagedPreloader(env){
     const reader=response.body.getReader();
     try{while(!(await reader.read()).done){if(controller.signal.aborted)throw Error('aborted');}}finally{reader.releaseLock();}
    }else await response.arrayBuffer();
+   }
    if(controller.signal.aborted)throw Error('aborted');
    state.status='ready';metrics.completed++;metrics.bytes+=item.bytes;env.mark?.('preload:'+stage+':ready');
   }catch(error){
@@ -98,6 +106,25 @@ export function createStagedPreloader(env){
   report(){return {...metrics,states:Array.from(states,([url,state])=>({url,...state})),active:active?.stage??null};}
  };
 }
+// Script-destination preload shares WebKit's module cache/request semantics.
+// No module evaluation or execution: as=script is a download hint, unlike
+// import() or modulepreload which may parse/compile the module.
+export function createBrowserScriptPreload(d,w){
+ try{if(!d.createElement('link').relList.supports('preload'))return undefined;}catch{return undefined;}
+ return url=>new Promise((resolve,reject)=>{
+  const link=d.createElement('link');link.rel='preload';link.as='script';link.crossOrigin='anonymous';link.href=url;link.fetchPriority='low';
+  let done=false,timer=0;
+  const finish=error=>{
+   if(done)return;done=true;w.clearTimeout(timer);link.onload=null;link.onerror=null;
+   if(error){link.remove();reject(error);}else resolve();
+  };
+  // Keep successful hints in the document so a later module request can
+  // consume the preload entry. The manifest bounds their number and size.
+  link.onload=()=>finish();link.onerror=()=>finish(Error('script preload failed'));
+  timer=w.setTimeout(()=>finish(Error('script preload timeout')),15000);
+  try{d.head.append(link);}catch(error){finish(error);}
+ });
+}
 let browser;
 function browserPreloader(){
  if(browser)return browser;
@@ -107,6 +134,7 @@ function browserPreloader(){
  browser=createStagedPreloader({
   base:import.meta.env.BASE_URL,origin:w.location.href,
   fetch:(url,options)=>fetch(url,options),
+  preloadScript:createBrowserScriptPreload(d,w),
   now:()=>performance.now(),visible:()=>!d.hidden&&d.hasFocus(),
   connection:()=>n.connection,memory:()=>n.deviceMemory,mobile:()=>w.matchMedia('(pointer:coarse)').matches,
   enabled:()=>!new URLSearchParams(w.location.search).has('no-preload'),

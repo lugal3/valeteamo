@@ -156,9 +156,10 @@ const {chromium}=require('playwright');
   await pose(10.39,6.83,Math.PI/2,-.23);await page.keyboard.press('c');
   await page.keyboard.down('w');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>10.98);await page.keyboard.up('w');
   await page.keyboard.press('c');assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Esconderse',exact:true}).click();
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
+   await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='understairs');await shot('escondite-escalera');
-  await page.getByRole('button',{name:'Salir',exact:true}).click();await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
+  await page.getByRole('button',{name:'Salir del escondite',exact:true}).click();await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
 
   await use('bano');await use('switch-bano');
   await use('hide-shower');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='shower');

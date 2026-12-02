@@ -95,7 +95,13 @@ async function run(){
     const gardenFrames=await sample(page,12000),garden=await stages(page);
     const guide=prologue.getByRole('button',{name:/Guiarme caminando/});
     const windowAction=page.getByRole('button',{name:/Entrar por la ventana/});
-    if(!await windowAction.isVisible()&&await guide.isVisible())await guide.click();
+    await page.locator('.story-prologue[data-transition="none"][data-rescue-map="night_neighborhood"]').waitFor({timeout:30000});
+    // Wait for the route UI after the asynchronous saved-map transition.
+    if(!await windowAction.isVisible()){
+     await guide.waitFor({state:'visible',timeout:30000});
+     await guide.click();
+     await prologue.getByRole('button',{name:/Detener guía/}).or(windowAction).first().waitFor({state:'visible',timeout:30000});
+    }
     await windowAction.waitFor({timeout:90000});
     await windowAction.click();
     const dialog=page.getByRole('dialog',{name:'Conversación'});
