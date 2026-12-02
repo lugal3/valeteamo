@@ -1,0 +1,25 @@
+name: V5 precarga - reloj aislado
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/preload-clock-probe.cjs'
+      - '.github/workflows/stabilization-preload-clock.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-clock:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install chromium --with-deps
+      - run: node .github/qa/preload-clock-probe.cjs
