@@ -51,6 +51,9 @@ jobs:
           - name: V5 brillo y golpe matcha
             script: tests/v5-lab-browser.cjs
             section: all
+          - name: TV y muebles táctiles
+            script: tests/house-furniture-browser.cjs
+            section: all
           - name: Checkpoints campaña
             script: tests/house-checkpoint-browser.cjs
             section: campaign
@@ -72,9 +75,24 @@ jobs:
           CHECKPOINT_QA_DIR: artifacts/checkpoints
           RC_QA_DIR: artifacts/rc
           MATCHA_QA_DIR: artifacts/matcha
+          HOUSE_QA_DIR: artifacts/furniture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: stabilization-m1-${{ strategy.job-index }}
           path: artifacts/
           if-no-files-found: ignore
+  touch-cross-engine:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    needs: unit-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium webkit --with-deps
+      - run: node tests/house-touch-hud-browser.cjs
