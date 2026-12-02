@@ -346,7 +346,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  };
  const toggleAudio=()=>{
   const next=!muted;audio.muted=next;onMute?.(next);
-  if(!next)unlockAudio();
+  if(!next&&!sceneRef.current?.paused)unlockAudio();
  };
  const restart=()=>{
   closePostcard();setMoment(null);
