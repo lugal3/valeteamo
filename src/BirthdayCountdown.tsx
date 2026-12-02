@@ -8,6 +8,7 @@ import './birthday-daily.css';
 import {DAILY_THEMES,dailyThemeIndex,previewSeconds} from './birthday-daily.js';
 import {DailyAtmosphere} from './DailyAtmosphere';
 import {DailyEditorial} from './DailyEditorial';
+import {countdownPreloadAllowed,startStagePreload,promoteStagePreload} from './staged-preload.js';
 
 const CosmosExperience=lazy(()=>import('./experience/CosmosExperience'));
 
@@ -37,6 +38,8 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  const countdownRoot=useRef<HTMLElement>(null);
  useMenuPad(countdownRoot,{enabled:!entered&&!giftLaunched,page:String(seconds===0),back:()=>{if(dialog.current?.open)dialog.current.close();else if(installOpen)setInstallOpen(false);else stylePreview?.onExit();}});
  const locked=seconds>0&&!entered;
+ const warmCountdown=!simulation&&!stylePreview&&!entered&&!giftLaunched&&countdownPreloadAllowed(Date.now(),opensAt);
+ useEffect(()=>{if(warmCountdown&&!installOpen)return startStagePreload('countdown',()=>!dialog.current?.open);},[warmCountdown,installOpen]);
 
  useEffect(()=>{
   if(!locked||stylePreview)return;
@@ -105,7 +108,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
     {parts.map(([label,value])=><div key={label} style={{'--dial':(value/(label==='Días'?8:label==='Horas'?24:60))*360+'deg'} as CSSProperties}>
      <dt>{label}</dt><dd>{String(value).padStart(2,'0')}</dd>
     </div>)}
-   </dl>:<button className="birthday-submit" type="button" onClick={()=>setGiftLaunched(true)}>Abrir mi sorpresa</button>}
+   </dl>:<button className="birthday-submit" type="button" onClick={()=>{promoteStagePreload('countdown');setGiftLaunched(true);}}>Abrir mi sorpresa</button>}
    </div>
    <footer className="daily-footer">
    {stylePreview&&<nav className="daily-preview" aria-label="Elegir diseño diario">{DAILY_THEMES.map((item,i)=><button key={item.id} type="button" aria-pressed={i===previewIndex} onClick={()=>setPreviewIndex(i)}>{item.date}</button>)}</nav>}
