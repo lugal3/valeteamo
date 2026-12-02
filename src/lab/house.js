@@ -5,7 +5,7 @@ import {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps} from '
 import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createCampaignLook} from './postprocessing/campaign-look.js';
-import {threatAudioState} from './threat-audio.js';
+import {threatAudioState,nearbyScoreThreat} from './threat-audio.js';
 import {canSaveOnPause} from './pause-save.js';
 import {safeSavedPose} from './safe-save-pose.js';
 import {bumpBookShelves,advanceBookShelves} from './shelf-books.js';
@@ -629,7 +629,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   phone.restoreChat(events,saved?.chat);chatSaveStamp=JSON.stringify(phone.snapshotChat(events));chatSaveCount=events.messages.length;chatSaveUnread=phone.unreadCount;chatSaveTyping=events.typing;
   if(tutorialEnabled&&!scenario&&events.phase==='explore'&&puzzle.key&&!puzzle.door&&events.notified&&!manual.seen.includes('phone-chat'))phoneIntroPending=true;
   lastSafeCheckpoint.chat=phone.snapshotChat(events);
-  sound.setThreat(['patrol','hunt'].includes(events.phase));
+  sound.setThreat(false);sound.setStoryPhase(events.phase);
+  sound.setThreat(nearbyScoreThreat(s,pursuer,false));
   campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);
    sound.setHideQuiet(false);
   if(scenario?.v5==='look'){renderer.postprocessing.persistEnabled=false;renderer.postprocessing.applyPreset('A05');}
@@ -792,7 +793,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
   if(petAction>0||!petEmy(world.emy))return false;
-  cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,.60);say('Emy ronronea ♡',3);return true;
+  cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,1.0);say('Emy ronronea ♡',3);return true;
  }
  function operateLightSwitch(o){
   const now=performance.now();if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
@@ -2347,7 +2348,7 @@ function runAction(act,node){
   }
   if(change==='arrival'){
    campaignLook?.sync('arrival',renderer.postprocessing);
-   sound.setThreat(true);
+   sound.setStoryPhase('arrival');sound.setThreat(false);
    cancelEmote();$('house-emotes').hidden=true;
    phone.close();resetInput();encounterCheckpoint={x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch};
    poseArrivalCar(world.car,0);
@@ -2855,12 +2856,11 @@ function runAction(act,node){
   root.classList.toggle('house-threat',!danger.hidden);
   root.classList.toggle('house-chase-tension',chasing&&!isSuspended());
   root.classList.toggle('house-watch-tension',investigating&&!isSuspended());
-  if(pursuer.active&&!isPaused()&&!finalCutscene&&['patrol','hunt','evaded','rc-setup'].includes(events.phase)){
-   // Existing recorded tracks crossfade via RecordedAudio.setMood; the
-   // generated fallback receives the same calm/watch/chase progression.
-   sound.setThreat(chasing||investigating);
-   sound.setTension(chasing?1:investigating?.76:s.hidden?.58:.33);
-  }
+  // Phase controls the exploration score, even when the pursuer is dormant
+  // or quarantined. Proximity controls danger independently of HUD warnings.
+  sound.setStoryPhase(finalCutscene?'ending':events.phase);
+  if(!isPaused())sound.setThreat(!finalCutscene&&nearbyScoreThreat(s,pursuer,sound.threat));
+  if(pursuer.available&&!isPaused()&&!finalCutscene)sound.setTension(chasing?1:investigating?.76:s.hidden?.58:.33);
   if(!isSuspended()){
    if(events.phase==='arrival'&&lastHapticPhase!=='arrival')haptics.pulse('arrival');
    if(chasing&&!lastHapticThreat)haptics.pulse('chase');
