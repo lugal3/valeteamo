@@ -356,10 +356,16 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
  }
  applyCarry(prop,camera,goal,dt,reduced,world,!!(prop.mountLift||prop.pickupLift));
 }
+const finitePoint=p=>!!p&&[p.x,p.y,p.z].every(Number.isFinite);
+const finitePropPose=p=>finitePoint(p)&&Number.isFinite(p.floor)&&finitePoint(p.box);
+const finiteFlight=f=>!!f&&[f.vx,f.vy,f.vz,f.ttl].every(Number.isFinite);
+export function rememberPropOrigins(props){
+ for(const p of props)if(!p.recoveryOrigin&&finitePropPose(p))p.recoveryOrigin={x:p.x,y:p.y,z:p.z,floor:p.floor,yaw:p.box.yaw||0,roll:p.box.roll||0,pitch:p.box.pitch||0};
+}
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
+ if(!prop?.held||!finitePropPose(prop)||!finitePoint(camera)||!Number.isFinite(camera.yaw)||!Number.isFinite(camera.pitch??0)||!Number.isFinite(power))return false;
+ if(world){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  resetDrinkGesture(prop);
- if(!prop?.held)return false;
- if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5,speed=throwing?throwSpeed(power)*Math.max(.78,Math.min(1.12,1.07-mass*.13)):0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  prop.interactable=false;
@@ -373,7 +379,7 @@ export function canKickNoiseProp(prop){
  return Math.abs(prop.y-prop.floor)<=propExtent(prop).half+.055&&Math.max(prop.box.w,prop.box.h,prop.box.d)<.65;
 }
 export function kickNoiseProp(prop,camera){
- if(!canKickNoiseProp(prop))return false;
+ if(!canKickNoiseProp(prop)||!finitePropPose(prop)||!Number.isFinite(camera?.yaw))return false;
  prop.interactable=false;prop.carefulWater=false;if(prop.holidayMount)prop.mounted=false;
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)].mass,speed=2.8/Math.sqrt(.65+mass);
  prop.flight={vx:Math.sin(camera.yaw)*speed,vy:.65,vz:Math.cos(camera.yaw)*speed,ttl:1.4,throwing:true,impacts:0};
@@ -382,11 +388,11 @@ export function kickNoiseProp(prop,camera){
 // Rare recovery only: a stuck projectile searches for a real, clear floor
 // on its current level. Never recreate a broken prop or send it through a wall.
 export function recoverNoiseProp(world,prop){
- if(!prop.flight||prop.broken)return false;
+ if(!prop.flight||prop.broken||prop.spent)return false;
  const home=prop.environmentRest;
  const yaw=Number.isFinite(prop.box.yaw)?prop.box.yaw:0,pitch=prop.portableFrame?-Math.PI/2:0;
  const half=prop.portableFrame?prop.box.d/2:prop.box.h/2;
- const centers=[prop,home].filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z));
+ const centers=[prop,home,prop.recoveryOrigin].filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.floor??prop.floor));
  for(const center of centers)for(const radius of [0,.18,.35,.60,.9,1.3])for(let i=0;i<(radius?12:1);i++){
   const a=i*Math.PI/6,x=center.x+Math.cos(a)*radius,z=center.z+Math.sin(a)*radius;
   const floor=groundHeight(x,z,center.floor??prop.floor,world.hatch?.amount>.92);
@@ -407,16 +413,36 @@ export function recoverNoiseProp(world,prop){
     if(lineBlocked(remaining,origin,target))continue;
    }
   }
-  Object.assign(prop,{x,y:pose.y,z,floor,flight:null,interactable:true,carryLag:null,carefulWater:false});
+  Object.assign(prop,{x,y:pose.y,z,floor,flight:null,interactable:true,carryLag:null,carefulWater:false,concealed:false,fridgeSlot:null,recoveryPending:false,carryHidden:false});
   Object.assign(prop.box,pose);syncFoodParts(prop);return true;
  }
  return false;
 }
+// Invalid projectiles must not enter the collision solver. If every
+// candidate is obstructed, park the existing object out of rendering and
+// retry only on a topology change (or after a checkpoint reload).
+export function quarantineNoiseProp(world,prop){
+ if(prop.broken||prop.spent)return false;
+ const anchor=[prop.environmentRest,prop.recoveryOrigin].find(p=>finitePoint(p)&&Number.isFinite(p.floor));
+ Object.assign(prop,{x:anchor?.x??0,y:anchor?.y??0,z:anchor?.z??0,floor:anchor?.floor??0,flight:null,interactable:false,concealed:true,recoveryPending:true,recoveryRevision:world.navigationRevision||0,fridgeSlot:null});
+ Object.assign(prop.box,{x:prop.x,y:prop.y,z:prop.z,yaw:0,roll:0,pitch:0});syncFoodParts(prop);return true;
+}
 export function stepNoiseProps(props,dt,world,pursuer,emy){
- const cues=[],open=fridgeOpen(world),door=fridgeDoor(world);
+ const cues=[];if(!Number.isFinite(dt)||dt<0)return cues;
+ const open=fridgeOpen(world),door=fridgeDoor(world);
  world.noiseStunCooldown=Math.max(0,(world.noiseStunCooldown||0)-Math.max(0,dt));
  if(door?.interiorLamp){door.interiorLamp.power??={on:false};door.interiorLamp.power.on=door.amount>.07&&world.lights?.power?.on!==false;}
  for(const prop of props){
+  if(prop.recoveryPending){
+   if(prop.recoveryRevision===(world.navigationRevision||0))continue;
+   prop.flight={vx:0,vy:0,vz:0,ttl:0};
+   if(!recoverNoiseProp(world,prop))quarantineNoiseProp(world,prop);
+   continue;
+  }
+  if(prop.flight&&(!finitePropPose(prop)||!finiteFlight(prop.flight))){
+   if(!recoverNoiseProp(world,prop))quarantineNoiseProp(world,prop);
+   continue;
+  }
   advancePropPlacement(prop,dt);
   if(prop.fridgeSlot&&!prop.held&&!prop.flight){prop.concealed=(door?.amount??0)<.07;prop.interactable=open&&!prop.broken&&!prop.placementMotion;}
   for(const shard of prop.shards||[]){
@@ -433,14 +459,14 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
   syncFoodParts(prop);
   if(!prop.flight)continue;
   const f=prop.flight,step=Math.min(.055,Math.max(0,dt));f.impacts??=0;f.ttl-=step;f.age=(f.age||0)+step;
-  if(f.age>=6&&(f.recoveryAt??0)<=f.age){f.recoveryAt=f.age+.5;if(recoverNoiseProp(world,prop))continue;}
+  if(f.age>=6&&(f.recoveryAt??0)<=f.age){f.recoveryAt=f.age+.5;if(recoverNoiseProp(world,prop))continue;if(f.age>=8){quarantineNoiseProp(world,prop);continue;}}
   const prev={x:prop.x,y:prop.y,z:prop.z};
   f.vy-=9.8*step;prop.x+=f.vx*step;prop.y+=f.vy*step;prop.z+=f.vz*step;
   const {radius,half}=propExtent(prop),next={x:prop.x,y:prop.y,z:prop.z};
   const wallHit=sweepProp(world.boxes,prev,next,radius,half,true);
   f.overlaps=wallHit?.penetration?(f.overlaps||0)+1:0;
   if(f.overlaps>=8&&recoverNoiseProp(world,prop))continue;
-  const enemyHit=f.throwing&&pursuer?.active&&!f.hitActor?sweepActor(prev,next,pursuer,radius,half):null;
+  const enemyHit=f.throwing&&(pursuer?.available??pursuer?.active)&&!f.hitActor?sweepActor(prev,next,pursuer,radius,half):null;
   const catHit=emy&&!emy.hidden&&!emy.dodge&&!f.dodged?sweepActor(prev,next,emy,radius+.10,half,{width:.65,bottom:0,height:.65}):null;
   let hitEnemy=!!enemyHit&&(!wallHit||enemyHit.t<wallHit.t);
   const nearCat=!!catHit&&(!wallHit||catHit.t<wallHit.t)&&(!hitEnemy||catHit.t<enemyHit.t);
