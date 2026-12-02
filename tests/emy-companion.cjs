@@ -87,15 +87,15 @@ const assert=require('node:assert/strict');
  assert.equal(world.emy.y,3.15,'Emy climbs the stairs behind Kitty');
  assert(Math.hypot(world.emy.x-player.x,world.emy.z-player.z)<=FOLLOW_RESUME+.06,'After climbing, stop at the new natural distance');
  const enteringHide={objectId:'wardrobe',returnX:player.x,returnZ:player.z};
- let sawEntry=false;
- for(let i=0;i<180&&companion.stage!=='hiding';i++){
-  updateEmyCompanion(companion,1/60,{world,player,enteringHide});
-  if(companion.stage==='closet-entry'){sawEntry=true;assert(!world.emy.hidden);}
- }
- assert(sawEntry,'Emy visibly crosses the wardrobe threshold before Kitty moves');
- assert.equal(player.hidden,null,'Emy takes cover during Kitty’s entry animation');
+ const closet=world.objects.find(o=>o.id==='wardrobe'),doorBefore=closet.amount;
+ for(let i=0;i<240;i++)updateEmyCompanion(companion,1/60,{world,player,enteringHide});
+ assert.equal(player.hidden,null,'Emy never drives the player state');
+ assert.equal(closet.amount,doorBefore,'Emy cannot force a closed wardrobe to reopen');
+ assert.equal(companion.stage,'hold','Closed wardrobe requires independent cover');
+ assert(!world.emy.hidden,'Fallback is physical, not teleportation into furniture');
  player.hidden=enteringHide;
- assert.equal(companion.stage,'hiding');assert(world.emy.parts.every(part=>part.box.hiddenGeometry));
+ updateEmyCompanion(companion,1/60,{world,player});
+ assert.equal(companion.stage,'hold');
  player.hidden=null;updateEmyCompanion(companion,1/60,{world,player});
  assert.equal(companion.stage,'following');assert(world.emy.parts.every(part=>!part.box.hiddenGeometry));
  setDoor(world.objects.find(o=>o.id==='estudio'),false);
