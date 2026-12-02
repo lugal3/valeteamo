@@ -14,7 +14,9 @@ export function propGripContact(prop,left=false){
  const b=prop.box,g=propGrip(prop),sign=left?1:-1;
  // Contact points are local to the object and follow its actual orientation.
  if(g.kind==='frame')return [sign*b.w*.39,-b.h*.26,-b.d*.32];
- if(g.kind==='handle')return [b.w*.48,0,0];
+ // The handle extends outside the porcelain rim. Grip its lower outer arc
+ // so the mitten and thumb do not sit above the liquid surface.
+ if(g.kind==='handle')return [b.w*.5+.023,-Math.min(.035,b.h*.24),0];
  if(g.kind==='side')return [-b.w*.43,-Math.min(.055,b.h*.18),b.d*.08];
  if(g.kind==='tray')return [g.wide?sign*b.w*.38:0,-b.h*.5,0];
  return [g.wide?sign*b.w*.38:0,-b.h*.36,b.d*.10];
