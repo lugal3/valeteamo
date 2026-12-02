@@ -4,7 +4,7 @@ const {chromium,webkit}=require('playwright');
 const root=path.resolve('dist'),plan=JSON.parse(fs.readFileSync(path.join(root,'preload-plan.json'),'utf8'));
 assert.equal(plan.countdown.length,1);
 const motion=plan.countdown[0].url,planPath='preload-plan.json';
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.mp4':'video/mp4','.webm':'video/webm','.ogg':'audio/ogg','.mp3':'audio/mpeg','.m4a':'audio/mp4','.wav':'audio/wav'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.mp4':'video/mp4','.webm':'video/webm','.ogg':'audio/ogg','.mp3':'audio/mpeg','.m4a':'audio/mp4','.wav':'audio/wav','.flac':'audio/flac','.bin':'application/octet-stream'};
 const server=http.createServer((req,res)=>{
  let relative;
  try{relative=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/+/, '');}catch{res.writeHead(400).end();return;}
@@ -23,6 +23,16 @@ const server=http.createServer((req,res)=>{
  if(req.method==='HEAD'||size===0){res.end();return;}
  const stream=fs.createReadStream(file,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
 });
+// Override only Date; Playwright Clock masks native performance marks and resource timing.
+const initWallClock=(page,date)=>page.addInitScript(epoch=>{
+ const NativeDate=Date;window.__qaWallClock=epoch;
+ window.Date=new Proxy(NativeDate,{
+  construct(target,args){return Reflect.construct(target,args.length?args:[window.__qaWallClock]);},
+  apply(){return new NativeDate(window.__qaWallClock).toString();},
+  get(target,key,receiver){return key==='now'?()=>window.__qaWallClock:Reflect.get(target,key,receiver);}
+ });
+},Date.parse(date));
+const setWallClock=(page,date)=>page.evaluate(epoch=>{window.__qaWallClock=epoch;},Date.parse(date));
 const sample=async(page,ms)=>page.evaluate(duration=>new Promise(resolve=>{
  const frames=[],tasks=[];let raf=0,last=0,observer;
  try{observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push(e.duration);});observer.observe({entryTypes:['longtask']});}catch{observer=null;}
@@ -53,7 +63,7 @@ async function run(){
     const mark=performance.mark.bind(performance);window.__qaMarks=[];
     performance.mark=(name,...args)=>{window.__qaMarks.push(name);return mark(name,...args);};
    });
-   await page.clock.setFixedTime(new Date('2026-12-04T18:01:00-03:00'));
+   await initWallClock(page,'2026-12-04T18:01:00-03:00');
    await page.goto(base+'?preload-diagnostics',{waitUntil:'domcontentloaded'});await page.bringToFront();
    await page.getByRole('timer',{name:'Tiempo para abrir el regalo'}).waitFor();
    const frames=await sample(page,10000),observed=await capture(page);
@@ -74,19 +84,19 @@ async function run(){
    try{
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>performance.setResourceTimingBufferSize(2000));
-    await page.clock.setFixedTime(new Date('2026-12-04T17:59:00-03:00'));
+    await initWallClock(page,'2026-12-04T17:59:00-03:00');
     await page.goto(base+'?preload-diagnostics'+(enabled?'':'&no-preload'),{waitUntil:'domcontentloaded'});await page.bringToFront();
     await page.getByRole('timer',{name:'Tiempo para abrir el regalo'}).waitFor();
     const beforeFrames=await sample(page,3000),before=await capture(page);
     assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'Gift remains locked before threshold');
     assert.equal(before.manifest.length,0,'No preload plan before threshold');
     assert.equal(before.motion.length,0,'No speculative motion before threshold');
-    await page.clock.setFixedTime(new Date('2026-12-04T18:01:00-03:00'));
+    await setWallClock(page,'2026-12-04T18:01:00-03:00');
     const countdownFrames=await sample(page,8000),warm=await capture(page);
     assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'Preload must not unlock gift');
     if(!enabled){assert.equal(warm.manifest.length,0,'Disabled scheduler must not fetch plan');assert.equal(warm.motion.length,0,'Disabled scheduler must not fetch motion');}
     const ready=warm.motion.some(e=>e.initiator==='fetch')&&warm.marks.some(e=>e.name==='preload:countdown:ready')&&warm.marks.filter(e=>e.name==='preload:countdown:ready').length>=2;
-    await page.clock.setFixedTime(new Date('2026-12-05T00:00:01-03:00'));
+    await setWallClock(page,'2026-12-05T00:00:01-03:00');
     const gift=page.getByRole('button',{name:'Abrir mi sorpresa'});await gift.waitFor();
     const begin=await page.evaluate(()=>performance.now());await gift.click();
     await page.getByRole('button',{name:'Abrir la caja de regalo'}).waitFor({timeout:45000});
@@ -97,8 +107,9 @@ async function run(){
     await page.locator('[data-galaxy-target="heart"]').waitFor({state:'attached',timeout:60000});
     const galaxyReadyMs=await page.evaluate(t=>performance.now()-t,galaxyStart);
     const galaxyFrames=await sample(page,8000),galaxy=await capture(page);
-    const row={iteration,enabled,preloadReady:ready,measurement:enabled&&!ready?'inconclusive-no-completed-speculation':'observed',beforeFrames,countdownFrames,galaxyFrames,before,warm,demand,galaxy,giftReadyMs,galaxyReadyMs,pageErrors:errors};
-    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,diagnostic:{wallClock:warm.wallClock,countdown:warm.countdown,focused:warm.focused,visible:warm.visible,memory:warm.memory,connection:warm.connection,saveData:warm.saveData,marks:warm.marks.map(m=>m.name),manifest:warm.manifest,motion:warm.motion},pageErrors:errors.length}));
+    const motionDemand=demand.motion.filter(e=>e.initiator!=='fetch');
+    const row={iteration,enabled,preloadReady:ready,motionDemand,measurement:enabled&&!ready?'inconclusive-no-completed-speculation':'observed',beforeFrames,countdownFrames,galaxyFrames,before,warm,demand,galaxy,giftReadyMs,galaxyReadyMs,pageErrors:errors};
+    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,motionDemand,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,diagnostic:{wallClock:warm.wallClock,countdown:warm.countdown,focused:warm.focused,visible:warm.visible,memory:warm.memory,connection:warm.connection,saveData:warm.saveData,marks:warm.marks.map(m=>m.name),manifest:warm.manifest,motion:warm.motion},pageErrors:errors.length}));
     assert.equal(errors.length,0,'Unhandled page errors in production flow');
    }finally{await context.close();}
   }
