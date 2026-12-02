@@ -16,7 +16,22 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   const wait=(fn)=>page.waitForFunction(fn,null,{timeout:120000,polling:250});
   const shot=async name=>{await fs.mkdir('artifacts/v5',{recursive:true});await page.screenshot({path:'artifacts/v5/'+name+'.png',timeout:10000}).catch(()=>{});};
   const start=async id=>{await page.locator('[data-trial-id="'+id+'"]').click();await page.locator('#lab-dialog [data-act=start]').click();await wait(()=>!!window.__rescueHouse);};
-  const exit=async()=>{await page.keyboard.press('Escape');await page.locator('#lab-dialog [data-act=exit]').click();await page.locator('#lab3d').waitFor({state:'detached'});await page.locator('[data-admin-panel=lp]').waitFor();};
+  const exit=async()=>{
+   const game=page.locator('#lab3d'),button=page.locator('#lab-dialog [data-act=exit]');
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>!document.pointerLockElement);
+   if(await game.count()){
+    // Escape first releases pointer lock on some browsers. Only send the
+    // second Escape when the pause/exit action has not appeared yet.
+    if(!await button.isVisible()){await page.keyboard.press('Escape');await button.waitFor({state:'visible'});}
+    // Exit synchronously unmounts the current house. Dispatch the native
+    // button click directly so Playwright cannot retarget a detached
+    // locator to a similarly named button in the next LP screen.
+    await button.evaluate(el=>el.click());
+    await game.waitFor({state:'detached'});
+   }
+   await page.locator('[data-admin-panel=lp]').waitFor();
+  };
   await start('v5-matcha');
   await wait(()=>{const m=window.__rescueHouse.emyModel();return m.id==='mega'&&m.selected==='mega'&&m.phone==='mega'&&m.ready&&!m.failed;});
   await wait(()=>window.__rescueHouse.story().pursuer.mode==='matcha-ko');

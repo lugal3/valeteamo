@@ -163,6 +163,13 @@ const {chromium}=require('playwright');
 
   await use('bano');await use('switch-bano');
   await use('hide-shower');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='shower');
+  const showerExitState=await page.evaluate(()=>({phoneOpen:window.__rescueHouse.story().phoneOpen,
+   focused:document.activeElement?.tagName,focusId:document.activeElement?.id}));
+  assert.equal(showerExitState.phoneOpen,false,'The phone must be closed before gameplay keyboard input');
+  // The previous phone/chat and touch-control steps may leave a UI control
+  // focused. Return keyboard ownership to the real game canvas before E.
+  await page.evaluate(()=>document.activeElement?.blur());
+  await page.locator('#lab-canvas').focus();
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
   await assert.rejects(use('bath-battery',false),/No line-of-sight/);
   await use('basin-cabinet',false);
