@@ -57,7 +57,7 @@ export function createPadRumble({schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>
 const active=p=>p.buttons.some(Boolean)||Math.hypot(p.moveX,p.moveY)>.22||Math.hypot(p.aimX,p.aimY)>.22;
 export const initialInputMode=()=>typeof window!=='undefined'&&window.matchMedia('(any-pointer: fine)').matches?'keyboard':'touch';
 export function createInputSession(root,onMode=()=>{}){
- let mode=initialInputMode(),index=null,previous=[],blocked=false,calibration=null;
+ let mode=initialInputMode(),index=null,identity=null,seenPad=false,previous=[],blocked=false,calibration=null;
  const profiles=new Map();
  const vibration=createPadRumble({allowed:()=>mode==='gamepad'&&!document.hidden&&document.hasFocus()&&!calibration});
  function profile(p){if(!profiles.has(p.id)){let stored=null;try{stored=JSON.parse(localStorage.getItem(profileKey(p.id))||'null');}catch{}profiles.set(p.id,validPadProfile(stored,p)?stored:null);}return profiles.get(p.id);}
@@ -71,14 +71,23 @@ export function createInputSession(root,onMode=()=>{}){
  root.addEventListener('pointerdown',pointer,{capture:true,signal});
  const reset=()=>{vibration.stop();blocked=true;previous=[];};
  window.addEventListener('blur',reset,{signal});document.addEventListener('visibilitychange',reset,{signal});
+ // A disconnect/reconnect can happen between two polls at the same index.
+ window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===index){reset();index=null;identity=null;if(mode==='gamepad')switchMode(initialInputMode());}},{signal});
+ window.addEventListener('gamepadconnected',e=>{if(seenPad&&e.gamepad?.index===index){reset();identity=null;}},{signal});
  function pads(){try{return Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{return [];}}
  function poll(){
   if(document.hidden||!document.hasFocus()){reset();return EMPTY_PAD;}
   if(calibration)return EMPTY_PAD;
   const available=pads(),current=available.find(p=>p.index===index&&supported(p));
   const chosen=current??available.find(p=>supported(p)&&active(samplePad(p,[],profile(p))))??available.find(supported);
-  if(!chosen){if(index!==null){vibration.stop();index=null;previous=[];blocked=false;if(mode==='gamepad')switchMode(initialInputMode());}else if(!available.some(supported))blocked=false;return EMPTY_PAD;}
-  if(index!==chosen.index){vibration.stop();index=chosen.index;previous=[];}
+  if(!chosen){if(index!==null){vibration.stop();index=null;identity=null;previous=[];blocked=seenPad;if(mode==='gamepad')switchMode(initialInputMode());}else if(!seenPad)blocked=false;return EMPTY_PAD;}
+  const nextIdentity=chosen.id+'|'+chosen.mapping;
+  if(index!==chosen.index||identity!==nextIdentity){
+   vibration.stop();index=chosen.index;identity=nextIdentity;previous=[];
+   // First intentional press may enter gamepad mode. A later controller
+   // must release buttons and center both sticks before emitting actions.
+   blocked=blocked||seenPad;seenPad=true;
+  }
   const sample=samplePad(chosen,previous,profile(chosen));previous=sample.buttons;
   if(blocked){if(!active(sample))blocked=false;return EMPTY_PAD;}
   if(sample.pressed.some(Boolean)||Math.hypot(sample.moveX,sample.moveY)>.22||Math.hypot(sample.aimX,sample.aimY)>.22)switchMode('gamepad');
