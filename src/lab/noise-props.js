@@ -393,6 +393,12 @@ export function recoverNoiseProp(world,prop){
  const yaw=Number.isFinite(prop.box.yaw)?prop.box.yaw:0,pitch=prop.portableFrame?-Math.PI/2:0;
  const half=prop.portableFrame?prop.box.d/2:prop.box.h/2;
  const centers=[prop,home,prop.recoveryOrigin].filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.floor??prop.floor));
+ // Recipe vessels and milk must not disappear when their ordinary drop
+ // area is blocked. Only these progression objects may use other safe
+ // authored room anchors, and never recreate a legitimately broken one.
+ if(prop.id==='noise-food-milk'||prop.form==='cup'||prop.form==='glass'){
+  for(const a of [world.spawns?.interactions,world.spawns?.ground,world.spawns?.upstairs])if(finitePoint(a))centers.push({...a,floor:a.y});
+ }
  for(const center of centers)for(const radius of [0,.18,.35,.60,.9,1.3])for(let i=0;i<(radius?12:1);i++){
   const a=i*Math.PI/6,x=center.x+Math.cos(a)*radius,z=center.z+Math.sin(a)*radius;
   const floor=groundHeight(x,z,center.floor??prop.floor,world.hatch?.amount>.92);
@@ -440,6 +446,7 @@ export function stepNoiseProps(props,dt,world,pursuer,emy){
    continue;
   }
   if(prop.flight&&(!finitePropPose(prop)||!finiteFlight(prop.flight))){
+   if(prop.broken||prop.spent){prop.flight=null;prop.interactable=false;continue;}
    if(!recoverNoiseProp(world,prop))quarantineNoiseProp(world,prop);
    continue;
   }
