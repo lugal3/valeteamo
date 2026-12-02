@@ -19,6 +19,7 @@ const context={exports:{},require(name){
 }};
 vm.runInNewContext(js,context,{filename:'rescue-overworld.ts'});
 const world=context.exports;
+const forestSites=world.forestDecorationSites();assert.equal(forestSites.filter(s=>s.kind==='lamp').length,4);assert(forestSites.filter(s=>s.kind==='tree').length>=24);for(const s of forestSites){const lim=world.routeLimits(s.u);assert(s.side<0?s.v<lim.min:s.v>lim.max,'forest decoration outside playable route');}
 assert.equal(world.villageBuildingSites().length,5);assert.equal(world.villageBuildingSites().filter(s=>s.cafe).length,1);
 for(const s of world.villageBuildingSites())for(let u=s.u-s.width/2;u<=s.u+s.width/2;u+=.15)assert(s.v+.65<world.routeLimits(u).min,'building and cafe terrace clear the route');
 assert(world.villagePaved(30,world.routeCenter(30)));assert(!world.villagePaved(30,world.routeCenter(30)+6));
