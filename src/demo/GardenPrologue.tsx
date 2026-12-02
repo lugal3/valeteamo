@@ -27,6 +27,9 @@ import {EmyFeeding} from './EmyFeeding';
 type Dialog={lines:PrologueLine[];index:number};
 type Feeding='offer'|'eating';
 const RESCUE_SAMPLES={cat:catSound,churu:churuSound,'van-door':vanDoorSound,'van-away':vanAwaySound};
+const scoreAssets=import.meta.glob<string>('../lab/audio/music/*.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
+const scoreURLs=(name:string)=>['ogg','m4a'].map(ext=>scoreAssets['../lab/audio/music/'+name+'.'+ext]).filter(Boolean);
+const PROLOGUE_SCORE={before:scoreURLs('2d-antes-secuestro'),after:scoreURLs('2d-despues-secuestro')};
 type HouseNavigation={distance:number;heading:number;guided:boolean;near:boolean;vanInspected:boolean;vanDistance:number};
 export type PrologueCheckpoint='intro'|'feed-cat'|'walk-together'|'ribbon';
 const initial=(test:boolean,checkpoint:PrologueCheckpoint):PrologueState=>
@@ -70,7 +73,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  const feedingRef=useRef<Feeding|null>(null);
  const lockedRef=useRef(false),enteringRef=useRef(false),nextDialogRef=useRef<()=>void>(()=>{});
  const travelingRef=useRef(false),travelTimers=useRef<number[]>([]);
- const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url);sound.muted=muted;return sound;});
+ const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url,PROLOGUE_SCORE);sound.muted=muted;return sound;});
  useEffect(()=>{audio.muted=muted;},[audio,muted]);
  const showFeeding=useCallback((phase:Feeding|null)=>{
   feedingRef.current=phase;lockedRef.current=phase!==null;setFeeding(phase);

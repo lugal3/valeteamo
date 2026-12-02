@@ -29,6 +29,9 @@ import sample23 from './audio/upright-12.wav';
 const emoteURLs=import.meta.glob('./audio/emote-*.{mp3,ogg,wav}',{eager:true,query:'?url',import:'default'});
 // Optional raw recordings: Vite includes only assets that actually exist.
 const polishURLs=import.meta.glob('./audio/{kitty-breath-calm,kitty-breath-fear,house-creak,floor-groan,rc-wheel-wood,rc-wheel-tile,rc-signal-loss,rc-damage,inspect-cloth}.wav',{eager:true,query:'?url',import:'default'});
+const scoreAssets=import.meta.glob('./audio/music/*.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
+const scoreCandidates=(name)=>['ogg','m4a'].map(ext=>scoreAssets['./audio/music/'+name+'.'+ext]).filter(Boolean);
+const houseScore={ambient:scoreCandidates('3d-exploracion'),tension:scoreCandidates('3d-peligro')};
 export const SAMPLE_URLS=Object.fromEntries([
  ...Object.entries(polishURLs).map(([path,url])=>[path.split('/').at(-1).replace(/\.[^.]+$/,''),url]),
  ...Object.entries(emoteURLs).map(([path,url])=>[path.split('/').at(-1).replace(/\.[^.]+$/,''),url]),
@@ -62,9 +65,15 @@ export class RecordedAudio{
  async load(){
   await Promise.all([
    ...Object.entries(SAMPLE_URLS).map(async([id,url])=>{
-    try{const r=await fetch(url,{signal:this.abort.signal});if(!r.ok)throw Error('HTTP '+r.status);
+    let failure=null;
+    for(const candidate of [...(houseScore[id]??[]),url]){
+     if(this.dead||this.abort.signal.aborted)return;
+     try{const r=await fetch(candidate,{signal:this.abort.signal});if(!r.ok)throw Error('HTTP '+r.status);
       const data=await this.ctx.decodeAudioData(await r.arrayBuffer());if(!this.dead){this.buffers.set(id,data);if(!/^(ambient|tension|emote-|upright-|piano|rc-motor)/.test(id))this.measure(id,data);}
-    }catch(e){if(!this.dead)this.errors.push(id+': '+e.message);}
+      return;
+     }catch(e){failure=e;}
+    }
+    if(failure&&!this.dead)this.errors.push(id+': '+failure.message);
    }),
    (async()=>{
     let failure=null;
