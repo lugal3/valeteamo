@@ -121,6 +121,10 @@ const assert=require('node:assert/strict');(async()=>{
  assert.equal(ko.matchaPunchRemaining({mode:'matcha-ko',matchaAge:ko.MATCHA_LAND}),0);
  assert.equal(ko.matchaPunchRemaining({mode:'matcha-retreat',matchaAge:0}),0);
  assert(Math.abs(ko.matchaPunchMotion(ko.MATCHA_PUNCH_SECONDS-ko.MATCHA_HIT).hit-1.25)<1e-8);
+ assert(ko.matchaPunchMotion(ko.MATCHA_PUNCH_SECONDS-.25).wind>.95);
+ assert(ko.matchaPunchMotion(ko.MATCHA_PUNCH_SECONDS-ko.MATCHA_HIT-.06).hit>1.2);
+ assert.equal(ko.matchaPunchMotion(0).hit,0);
+ assert.equal(ko.matchaImpactYaw({x:1,z:1},{x:1,z:1,yaw:.8}),.8);
  assert.equal(m.matchaGuidance(world,null,'Cocina y comedor').target,cup);
  console.log('PASS physical matcha recipe, preparation, power and collision-limited KO timing');
 })().catch(e=>{console.error(e);process.exitCode=1});

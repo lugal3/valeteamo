@@ -42,7 +42,8 @@ const assert=require('node:assert/strict');
   const actor=new Pursuer({boxes:fixture.boxes,objects:fixture.objects||[]});
   Object.assign(actor,{mode:'chase',x:6,y:0,z:6});
   let kitty={x:6,y:0,z:5.4};assert(actor.beginMatchaKnockout(kitty));
-  if(fixture.playerBlocks)kitty={x:actor.x+Math.sin(actor.matchaFlightYaw)*.5,y:0,z:actor.z+Math.cos(actor.matchaFlightYaw)*.5};
+  assert(Math.abs(actor.matchaFlightYaw)<1e-8,'Strike direction follows Kitty, not a side wall');
+  if(fixture.playerBlocks)kitty={x:actor.x+Math.sin(actor.matchaFlightYaw)*.49,y:0,z:actor.z+Math.cos(actor.matchaFlightYaw)*.49};
   const cues=[];
   for(let j=0;j<40;j++){cues.push(...actor.update(.05,kitty));assert.equal(actor.y,0);assert(!blocked(fixture.boxes,actor.x,actor.y,actor.z,.36,2.24));}
   assert.equal(cues.filter(c=>c==='matcha-wall').length,Number(fixture.wall));
@@ -54,6 +55,15 @@ const assert=require('node:assert/strict');
   if(fixture.wall)assert(cues.indexOf('matcha-flight')<cues.indexOf('matcha-wall')&&cues.indexOf('matcha-wall')<cues.indexOf('matcha-rebound')&&cues.indexOf('matcha-rebound')<cues.indexOf('matcha-ground'));
   if(fixture.playerBlocks)assert.equal(actor.snapshot().matchaTravel,0);
 
+ }
+ // Regression: closer walls on either side and behind must never redirect a hit.
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const actor=new Pursuer({boxes:[],objects:[]});Object.assign(actor,{mode:'chase',x:6,y:0,z:6});
+  const kitty={x:6-Math.sin(a)*.2,y:0,z:6-Math.cos(a)*.2};assert(actor.beginMatchaKnockout(kitty));
+  assert(Math.cos(actor.matchaFlightYaw-a)>.999999);
+  for(let i=0;i<20;i++)actor.update(.05,kitty);
+  const dx=actor.x-6,dz=actor.z-6;assert(dx*Math.sin(a)+dz*Math.cos(a)>.1,'Overlap must separate along the strike');
+  assert(Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<1e-6,'No sideways flight in open space');
  }
  // Watchdog regression: invalid transforms, delayed solid overlap, blocked
  // retreat, impossible maps and scripted/companion exclusions.

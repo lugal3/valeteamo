@@ -71,7 +71,7 @@ import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
-import {MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
+import {MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {NEWSPAPER_ID,NEWSPAPER_TITLE,newspaperHTML} from './upstairs-reading.js';
 import {createMatchaPower,activateMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
@@ -208,6 +208,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <div class="lab-focus" id="lab-focus" role="status" aria-live="polite"></div>
  <div id="kitty-dialog" class="kitty-dialog" hidden role="status" aria-live="polite"><strong>Kitty</strong><span></span></div>
  <i id="matcha-glint" class="matcha-glint" hidden aria-hidden="true">✧</i>
+ <div id="matcha-impact" class="matcha-impact" hidden aria-hidden="true"><i></i><strong>¡PUM!</strong><span>✦</span></div>
  <span id="matcha-ko-marker" class="matcha-ko-marker" hidden aria-hidden="true">z<span>z</span> ✦</span>
  <div class="house-messages" id="house-messages" hidden>
   <div class="lab-objective" id="lab-objective">Explora la casa</div>
@@ -477,7 +478,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   Object.assign(target,{x:cat.x,y:cat.y+.38,z:cat.z,interactable:!cat.hidden&&(!emyCompanion||['following','stay','distract','distract-recover'].includes(emyCompanion.stage))&&cat.reaction<=0});
  }
  function reset(saved){
-  matchaPower=createMatchaPower(saved?.matchaPower);matchaSaveBucket=-1;matchaPunch=0;$('matcha-ko-marker').hidden=true;
+  matchaPower=createMatchaPower(saved?.matchaPower);matchaSaveBucket=-1;matchaPunch=0;$('matcha-ko-marker').hidden=true;$('matcha-impact').hidden=true;
   cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
   closeInspection();recoveryFadeLeft=0;recoveryVeil.hidden=true;saveNoticeLeft=0;saveNotice.hidden=true;endPeek();rcStaticLeft=0;pursuerCreakLeft=3.6;rcStatic.hidden=true;peekButton.hidden=true;manual.clear();manual.restore(saved?.tutorials,!!saved);pendingTutorials.length=0;phoneIntroPending=false;phoneIntroAge=0;windowPeek=null;countdown.hidden=true;for(const node of guides)node.hidden=true;
   perfSampler.reset();perfAt=0;clearFPS();visualBudget.pause();altarVisit=createAltarVisit();secretAltar=altarSecret(saved?.altarSecret);
@@ -2431,6 +2432,9 @@ function runAction(act,node){
      lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower),...(stableKO&&pursuit?.phase===events.phase?{pursuit:{...pursuit,actor:pursuer.checkpoint()}}:{})};checkpointStore?.save(lastSafeCheckpoint);}}
    if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
   matchaPunch=matchaPunchRemaining(pursuer);
+  const impact=$('matcha-impact'),impactAge=pursuer.mode==='matcha-ko'?pursuer.matchaAge-MATCHA_HIT:-1;
+  impact.hidden=impactAge<0||impactAge>.38||isSuspended();
+  if(!impact.hidden)impact.style.setProperty('--impact-progress',String(Math.min(1,impactAge/.38)));
   if(captureShot){torchMarker.hidden=true;renderCapture(shotDelta);return;}
   if(!isSuspended()&&!finalCutscene){
    advanceVentCover(world.studyVent,shotDelta,reducedMotion.matches);
@@ -2875,6 +2879,9 @@ function runAction(act,node){
    node.hidden=false;node.dataset.tone=refuge?'red':'gold';node.style.left=px+'px';node.style.top=py+'px';node.querySelector('i').textContent='✧';node.querySelector('span').textContent=id==='underbed'?(s.crouched?'ESCONDERSE':'AGÁCHATE'):'wardrobe'===id?'ESCONDERSE':note?'EXAMINAR NOTA':'CAJA FUERTE';if(refuge)visibleRefuges++;
   }
   if(guideActive&&hidingNow&&!visibleRefuges){const n=guides.find(node=>node.dataset.target==='dormitorio'),inside=roomAt(s.x,s.z,s.y)==='Dormitorio',targets=world.objects.filter(o=>inside?['wardrobe','underbed'].includes(o.id):o.id==='dormitorio').sort((a,b)=>Math.hypot(a.x-s.x,a.z-s.z)-Math.hypot(b.x-s.x,b.z-s.z)),o=targets[0];if(o){const angle=Math.atan2(o.x-view.x,o.z-view.z)-view.yaw,turn=Math.atan2(Math.sin(angle),Math.cos(angle));n.hidden=false;n.dataset.tone='red';n.style.left=(turn<-.18?46:turn>.18?canvas.clientWidth-46:canvas.clientWidth/2)+'px';n.style.top=canvas.clientHeight*.53+'px';n.querySelector('i').textContent=turn<-.18?'‹':turn>.18?'›':'↑';n.querySelector('span').textContent=inside?'REFUGIO':'DORMITORIO';}}
+  // Show the actual contact feedback even in a constrained hiding pose.
+  // Do not add a second physics impulse or alter the pursuer's position.
+  if(matchaPunch>0&&!s.hidden&&!s.lying&&!cinematic&&!captureShot&&!remoteInUse())hand=true;
   const koMarker=$('matcha-ko-marker');koMarker.hidden=true;
   if(guideActive&&pursuer.mode==='matcha-ko'&&pursuer.matchaAge>=MATCHA_LAND&&pursuer.matchaAge<MATCHA_WAKE){
    const a=pursuer.matchaFallYaw||0,span=1.55*(pursuer.matchaFallLimit??1),at={x:pursuer.x+Math.sin(a)*span,y:pursuer.y+.53,z:pursuer.z+Math.cos(a)*span};
