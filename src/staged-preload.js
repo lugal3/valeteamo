@@ -54,13 +54,13 @@ export function createStagedPreloader(env){
  }
  return {
   attach(stage,allowed=()=>true){
-   if(!['countdown','garden','house'].includes(stage))return ()=>{};
+   if(!['countdown','garden','house'].includes(stage)||promoted.has(stage)||!env.enabled())return ()=>{};
    if(owner)owner.stop();
    let alive=true,raf=0,idle=null,last=0,stableSince=0,blockedUntil=0,frames=[];
    const clearIdle=()=>{if(idle!==null){env.cancelIdle(idle);idle=null;}};
    const stop=()=>{if(!alive)return;alive=false;env.cancelFrame(raf);clearIdle();for(const name of ['pointerdown','pointermove','touchstart','keydown','wheel','blur','visibilitychange'])env.events.removeEventListener(name,input);if(owner?.stop===stop)owner=null;abort();};
    const input=e=>{if(e?.type==='pointermove'&&!e.buttons&&e.pointerType!=='touch')return;blockedUntil=env.now()+1000;stableSince=0;clearIdle();abort();};
-   const eligible=()=>alive&&!promoted.has(stage)&&env.visible()&&networkAllows(env.connection(),env.memory(),env.enabled())&&allowed()&&env.now()>=blockedUntil;
+   const eligible=()=>{try{return alive&&!promoted.has(stage)&&env.visible()&&networkAllows(env.connection(),env.memory(),env.enabled())&&allowed()&&env.now()>=blockedUntil;}catch{return false;}};
    const tick=now=>{
     if(!alive)return;
     raf=env.frame(tick);
