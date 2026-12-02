@@ -1,6 +1,7 @@
 // Optional environmental checkpoint data. No transient animation or input
 // state enters the narrative checkpoint. Held/in-flight props restore at
 // their last stable position instead of being attached to a respawned player.
+import {captureShelfStates,restoreShelfStates} from './shelf-books.js';
 import {settleMatchaLid} from './matcha-preparation.js';
 import {resetDrinkGesture} from './held-interactions.js';
 const finite=v=>Number.isFinite(v);
@@ -29,7 +30,7 @@ export function rememberEnvironmentalProps(props){
 }
 export function captureEnvironment(world,props){
  rememberEnvironmentalProps(props);
- return {version:1,props:props.map(p=>p.environmentRest).filter(Boolean),
+ return {version:1,props:props.map(p=>p.environmentRest).filter(Boolean),fallenShelves:captureShelfStates(world),
   curtains:world.objects.filter(o=>o.kind==='curtain').map(o=>({id:o.id,open:!!o.open})),
   taps:world.objects.filter(o=>o.kind==='tap').map(o=>({id:o.id,on:!!o.on})),
   fridge:world.objects.find(o=>o.id==='fridge')?.open===true,
@@ -71,6 +72,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   if(o.id==='matcha-tin')settleMatchaLid(o,typeof saved.matchaTinOpen==='boolean'?saved.matchaTinOpen:props.some(p=>p.matchaScoops>0||p.matchaMilk));
   if(o.id==='fridge'&&poseFurniture&&typeof saved.fridge==='boolean'){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
  }
+ restoreShelfStates(world,saved.fallenShelves);
  rememberEnvironmentalProps(props);
  return true;
 }

@@ -6,7 +6,7 @@ import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selecto
 import {createCampaignLook} from './postprocessing/campaign-look.js';
 import {canSaveOnPause} from './pause-save.js';
 import {safeSavedPose} from './safe-save-pose.js';
-import {bumpBookShelves} from './shelf-books.js';
+import {bumpBookShelves,advanceBookShelves} from './shelf-books.js';
 import {chooseTrialContact} from './v5-trial-fixtures.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
@@ -2074,7 +2074,7 @@ function runAction(act,node){
   const dz=(Math.cos(s.yaw)*intent.forward-Math.sin(s.yaw)*intent.side)*velocity.speed*dt;
   const body=s.crouched?1.04:1.64;
   const moved=movementLocked?0:navigate(s,world,dx,dz,body);
-  if(!movementLocked)for(const cue of bumpBookShelves(world,s,dx,dz,sprint,velocity.speed,dt)){play('clatter',cue,.78);pursuer?.hearNoise({x:cue.x,y:s.y,z:cue.z},1.1);caption('Los libros se desploman.');}
+  if(!movementLocked)for(const cue of bumpBookShelves(world,s,dx,dz,sprint,velocity.speed,dt)){play('clatter',cue,.78);pursuer?.hearNoise({x:cue.x,y:s.y,z:cue.z},1.1);caption(cue.fall?'La estantería se vuelca.':'Los libros se desploman.');}
   s.cameraGround=reducedMotion.matches?s.y:advanceCameraFloor(s.cameraGround,s.y,dt);
   if(events.phase==='escape'&&!world.objects.find(o=>o.id==='entrada').sealed&&louis?.phase==='follow'&&s.z>12.35&&s.x>4.6&&s.x<7.2){
    const ground=0,walk=2.70;
@@ -2538,6 +2538,7 @@ function runAction(act,node){
        else if(a.kind==='matcha-milk'&&a.target.matchaMilkFraction>0){say('Kitty: Me falta un poco de leche.');saveCheckpoint();}
      }
     }
+    for(const cue of advanceBookShelves(world,shotDelta,reducedMotion.matches)){play('clatter',cue,1.15);pursuer?.hearNoise({x:cue.x,y:cue.y,z:cue.z},1.6);haptics.pulse('puzzle');saveCheckpoint();}
     for(const noiseCue of stepNoiseProps(noiseProps,shotDelta,world,pursuer,world.emy)){
     if(noiseCue.kind==='stun'){play('clatter',noiseCue.at,noiseCue.level);say('¡Impacto! El secuestrador quedó aturdido unos segundos.',3);}
     else if(noiseCue.kind==='evade'){play('cat',world.emy,.6);say('¡Emy esquivó el objeto!',2.5);}
