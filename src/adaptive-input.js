@@ -20,21 +20,56 @@ export function samplePad(pad,previous=[],profile){
  const buttons=Array.from({length:17},(_,i)=>{const index=custom?profile.buttons[i]:i,b=index===null?null:pad.buttons[index];return !!b&&(b.pressed||b.value>.55);});
  return {moveX,moveY,aimX,aimY,buttons,pressed:buttons.map((v,i)=>v&&!previous[i])};
 }
+// Sequence alternating vibration and silence without flattening gaps into one buzz.
+export function createPadRumble({schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),allowed=()=>true}={}){
+ let timers=[],current=null,generation=0;
+ const stop=()=>{
+  generation++;for(const timer of timers)cancel(timer);timers=[];
+  const actuator=current;current=null;
+  if(!actuator)return false;
+  try{const result=typeof actuator.reset==='function'?actuator.reset():typeof actuator.playEffect==='function'?actuator.playEffect('dual-rumble',{duration:1,startDelay:0,strongMagnitude:0,weakMagnitude:0}):actuator.pulse?.(0,1);Promise.resolve(result).catch(()=>{});return true;}catch{return false;}
+ };
+ function play(actuator,pattern,profile={}){
+  if(!pattern)return stop();
+  if(!allowed()||!actuator||typeof actuator.playEffect!=='function'&&typeof actuator.pulse!=='function')return false;
+  const segments=(Array.isArray(pattern)?pattern:[pattern]).slice(0,11).map(n=>Number.isFinite(n)?Math.max(0,Math.min(350,n)):0);
+  const clamp=n=>Math.max(0,Math.min(1,n));
+  const strong=clamp(Number.isFinite(profile.strong)?profile.strong:.16),weak=clamp(Number.isFinite(profile.weak)?profile.weak:.27);
+  if(!segments.some((n,i)=>i%2===0&&n>0))return false;
+  stop();current=actuator;const token=generation;
+  const pulse=duration=>{
+   if(token!==generation)return;
+   if(!allowed()){stop();return;}
+   try{const result=typeof actuator.playEffect==='function'?actuator.playEffect('dual-rumble',{duration,startDelay:0,strongMagnitude:strong,weakMagnitude:weak}):actuator.pulse(Math.max(strong,weak),duration);Promise.resolve(result).catch(()=>{if(token===generation)stop();});}catch{if(token===generation)stop();}
+  };
+  let elapsed=0;
+  for(let i=0;i<segments.length&&elapsed<650;i++){
+   const duration=Math.min(segments[i],650-elapsed);
+   if(i%2===0&&duration>0){if(elapsed===0)pulse(duration);else timers.push(schedule(()=>pulse(duration),elapsed));}
+   elapsed+=duration;
+  }
+  if(token===generation)timers.push(schedule(()=>{if(token===generation){timers=[];current=null;}},elapsed+10));
+  else{for(const timer of timers)cancel(timer);timers=[];}
+  return token===generation;
+ }
+ return {play,stop};
+}
 const active=p=>p.buttons.some(Boolean)||Math.hypot(p.moveX,p.moveY)>.22||Math.hypot(p.aimX,p.aimY)>.22;
 export const initialInputMode=()=>typeof window!=='undefined'&&window.matchMedia('(any-pointer: fine)').matches?'keyboard':'touch';
 export function createInputSession(root,onMode=()=>{}){
  let mode=initialInputMode(),index=null,previous=[],blocked=false,calibration=null;
  const profiles=new Map();
+ const vibration=createPadRumble({allowed:()=>mode==='gamepad'&&!document.hidden&&document.hasFocus()&&!calibration});
  function profile(p){if(!profiles.has(p.id)){let stored=null;try{stored=JSON.parse(localStorage.getItem(profileKey(p.id))||'null');}catch{}profiles.set(p.id,validPadProfile(stored,p)?stored:null);}return profiles.get(p.id);}
  const supported=p=>p.mapping==='standard'||!!profile(p);
  const controller=new AbortController(),signal=controller.signal;
- function switchMode(next){if(mode===next)return;mode=next;root.dataset.inputMode=mode;onMode(mode);}
+ function switchMode(next){if(mode===next)return;vibration.stop();mode=next;root.dataset.inputMode=mode;onMode(mode);}
  root.dataset.inputMode=mode;
  const keyboard=e=>{if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.repeat||['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName))return;blocked=true;switchMode('keyboard');};
  const pointer=e=>{blocked=true;switchMode(e.pointerType==='touch'||e.pointerType==='pen'?'touch':'keyboard');};
  window.addEventListener('keydown',keyboard,{capture:true,signal});
  root.addEventListener('pointerdown',pointer,{capture:true,signal});
- const reset=()=>{blocked=true;previous=[];};
+ const reset=()=>{vibration.stop();blocked=true;previous=[];};
  window.addEventListener('blur',reset,{signal});document.addEventListener('visibilitychange',reset,{signal});
  function pads(){try{return Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected);}catch{return [];}}
  function poll(){
@@ -42,22 +77,19 @@ export function createInputSession(root,onMode=()=>{}){
   if(calibration)return EMPTY_PAD;
   const available=pads(),current=available.find(p=>p.index===index&&supported(p));
   const chosen=current??available.find(p=>supported(p)&&active(samplePad(p,[],profile(p))))??available.find(supported);
-  if(!chosen){if(index!==null){index=null;previous=[];blocked=false;if(mode==='gamepad')switchMode(initialInputMode());}else if(!available.some(supported))blocked=false;return EMPTY_PAD;}
-  if(index!==chosen.index){index=chosen.index;previous=[];}
+  if(!chosen){if(index!==null){vibration.stop();index=null;previous=[];blocked=false;if(mode==='gamepad')switchMode(initialInputMode());}else if(!available.some(supported))blocked=false;return EMPTY_PAD;}
+  if(index!==chosen.index){vibration.stop();index=chosen.index;previous=[];}
   const sample=samplePad(chosen,previous,profile(chosen));previous=sample.buttons;
   if(blocked){if(!active(sample))blocked=false;return EMPTY_PAD;}
   if(sample.pressed.some(Boolean)||Math.hypot(sample.moveX,sample.moveY)>.22||Math.hypot(sample.aimX,sample.aimY)>.22)switchMode('gamepad');
   return mode==='gamepad'?sample:EMPTY_PAD;
  }
  // Standard Gamepad vibration is optional; unsupported devices remain silent.
- function rumble(pattern){
+ function rumble(pattern,profile){
+  if(!pattern)return vibration.stop();
   if(mode!=='gamepad'||document.hidden||!document.hasFocus())return false;
-  const pad=pads().find(p=>p.index===index),actuator=pad?.vibrationActuator;
-  if(!actuator?.playEffect)return false;
-  if(!pattern){try{Promise.resolve(actuator.reset?.()).catch(()=>{});return true;}catch{return false;}}
-  const duration=Math.min(350,Array.isArray(pattern)?pattern.reduce((n,v)=>n+v,0):Number(pattern)||0);
-  if(duration<=0)return false;
-  try{Promise.resolve(actuator.playEffect('dual-rumble',{duration,startDelay:0,strongMagnitude:duration>100?.32:.12,weakMagnitude:duration>100?.48:.25})).catch(()=>{});return true;}catch{return false;}
+  const pad=pads().find(p=>p.index===index),actuator=pad?.vibrationActuator??pad?.hapticActuators?.[0];
+  return vibration.play(actuator,pattern,profile);
  }
  function calibrate(){
   if(calibration)return;
@@ -97,7 +129,7 @@ export function createInputSession(root,onMode=()=>{}){
   };
   raf=requestAnimationFrame(frame);
  }
- return {get calibrating(){return !!calibration;},calibrate,get mode(){return mode;},poll,reset,rumble,diagnostic:()=>pads().map(p=>({id:p.id,mapping:p.mapping||'sin mapeo estándar',axes:Array.from(p.axes).map(n=>Math.round(n*100)/100),buttons:p.buttons.map((b,i)=>b.pressed?i:null).filter(n=>n!==null)})),destroy(){calibration?.close();controller.abort();delete root.dataset.inputMode;}};
+ return {get calibrating(){return !!calibration;},calibrate,get mode(){return mode;},poll,reset,rumble,diagnostic:()=>pads().map(p=>({id:p.id,mapping:p.mapping||'sin mapeo estándar',axes:Array.from(p.axes).map(n=>Math.round(n*100)/100),buttons:p.buttons.map((b,i)=>b.pressed?i:null).filter(n=>n!==null)})),destroy(){vibration.stop();calibration?.close();controller.abort();delete root.dataset.inputMode;}};
 }
 export function visibleButtons(root){return Array.from(root.querySelectorAll('button:not(:disabled),[role="button"]:not([aria-disabled="true"])')).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!el.closest('[hidden]'));}
 export function padMenu(root,pad){
