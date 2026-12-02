@@ -1,5 +1,6 @@
 import {USER_AUDIO_SPRITE} from './audio/user-sprite-index.js';
-import {measurePCM,calibrationGain} from './audio-mastering.js';
+import {measurePCM,measurePCMCooperative,calibrationGain} from './audio-mastering.js';
+import {audioLoadLimit,runAudioJobs} from './audio-load-queue.js';
 const spriteURL=new URL('./audio/user-sprite.ogg',import.meta.url).href;
 const spriteMP3URL=new URL('./audio/user-sprite.mp3',import.meta.url).href;
 import sample0 from './audio/door-open.wav';
@@ -70,30 +71,38 @@ export class RecordedAudio{
   for(let i=0;i<length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*Math.pow(1-i/length,4);}
   this.reverb=ctx.createConvolver();this.reverb.buffer=impulse;this.reverb.connect(effects);
  }
- async load(){
-  await Promise.all([
-   ...Object.entries(SAMPLE_URLS).map(async([id,url])=>{
+ load(onReady=()=>{}){
+  if(this.loadPromise)return this.loadPromise;
+  const alive=()=>!this.dead&&!this.abort.signal.aborted;
+  const ready=id=>{if(alive())try{onReady(id);}catch{}};
+  const jobs=[
+   ...Object.entries(SAMPLE_URLS).map(([id,url])=>({id,run:async()=>{
     let failure=null;
     for(const candidate of [...(houseScore[id]??[]),url]){
      if(this.dead||this.abort.signal.aborted)return;
      try{const r=await fetch(candidate,{signal:this.abort.signal});if(!r.ok)throw Error('HTTP '+r.status);
-      const data=await this.ctx.decodeAudioData(await r.arrayBuffer());if(!this.dead){this.buffers.set(id,data);if(!/^(ambient|tension|emote-|upright-|piano|rc-motor)/.test(id))this.measure(id,data);}
+      const bytes=await r.arrayBuffer();if(!alive())return;
+      const data=await this.ctx.decodeAudioData(bytes);if(!alive())return;
+      if(!/^(ambient|tension|emote-|upright-|piano|rc-motor)/.test(id))await this.measureCooperative(id,data);
+      if(alive()){this.buffers.set(id,data);ready(id);}
       return;
      }catch(e){failure=e;}
     }
     if(failure&&!this.dead)this.errors.push(id+': '+failure.message);
-   }),
-   ...customIds.map(async id=>{
+   }})),
+   ...customIds.map(id=>({id:'custom:'+id,run:async()=>{
     for(const url of customCandidates(id)){
      if(this.dead||this.abort.signal.aborted)return;
      try{const response=await fetch(url,{signal:this.abort.signal});if(!response.ok)continue;
-      const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
-      if(!this.dead){this.buffers.set('custom:'+id,buffer);this.measure('custom:'+id,buffer);}
+      const bytes=await response.arrayBuffer();if(!alive())return;
+      const buffer=await this.ctx.decodeAudioData(bytes);if(!alive())return;
+      await this.measureCooperative('custom:'+id,buffer);
+      if(alive()){this.buffers.set('custom:'+id,buffer);ready('custom:'+id);}
       return;
      }catch{}
     }
-   }),
-   (async()=>{
+   }})),
+   {id:'user-sprite',run:async()=>{
     let failure=null;
     // Opus/Ogg is smaller; MP3 preserves support for older iOS/Safari.
     for(const url of [spriteURL,spriteMP3URL]){
@@ -101,14 +110,24 @@ export class RecordedAudio{
      try{
       const response=await fetch(url,{signal:this.abort.signal});
       if(!response.ok)throw Error('HTTP '+response.status);
-      const data=await this.ctx.decodeAudioData(await response.arrayBuffer());
-      if(!this.dead){this.sprite=data;this.spriteCodec=url===spriteURL?'opus':'mp3';for(const [id,clip] of Object.entries(USER_AUDIO_SPRITE)){const trim=clip.leadIn||0;this.measure(id,data,clip.start+trim,clip.duration-trim);}}
+      const bytes=await response.arrayBuffer();if(!alive())return;
+      const data=await this.ctx.decodeAudioData(bytes);if(!alive())return;
+      for(const [id,clip] of Object.entries(USER_AUDIO_SPRITE)){if(!alive())return;const trim=clip.leadIn||0;await this.measureCooperative(id,data,clip.start+trim,clip.duration-trim);}
+      if(alive()){this.sprite=data;this.spriteCodec=url===spriteURL?'opus':'mp3';ready('user-sprite');}
       failure=null;break;
      }catch(e){failure=e;}
     }
     if(failure&&!this.dead)this.errors.push('user-sprite: '+failure.message);
-   })()
-  ]);
+   }}
+  ];
+  this.loadMetrics={};const memory=typeof navigator==='undefined'?undefined:navigator.deviceMemory;
+  const coarse=typeof window!=='undefined'&&!!window.matchMedia?.('(pointer:coarse)').matches;
+  this.loadPromise=runAudioJobs(jobs,{limit:audioLoadLimit(memory,coarse),signal:this.abort.signal,metrics:this.loadMetrics});
+  return this.loadPromise;
+ }
+ async measureCooperative(id,buffer,start=0,duration=buffer.duration-start){
+  const metrics=await measurePCMCooperative(buffer,start,duration,this.abort.signal);
+  if(!this.dead&&metrics){const entry={...metrics,gain:calibrationGain(id,metrics)};this.calibration.set(id,entry);return entry;}
  }
  measure(id,buffer,start=0,duration=buffer.duration-start){const metrics=measurePCM(buffer,start,duration);const entry={...metrics,gain:calibrationGain(id,metrics)};this.calibration.set(id,entry);return entry;}
  clipBuffer(id){
