@@ -70,11 +70,14 @@ export function installHouseLights(add,obj,height){
 
 export const housePowered=power=>power?.on!==false;
 export const circuitPowered=circuit=>!!circuit?.on&&housePowered(circuit.supply);
-export function toggleCircuit(circuit){
- if(!housePowered(circuit.supply))return null;
- circuit.on=!circuit.on;
+export function setCircuitState(circuit,on){
+ circuit.on=!!on;
  for(const {rocker,y} of circuit.switches)rocker.y=y+(circuit.on?.024:-.024);
  return circuit.on;
+}
+export function toggleCircuit(circuit){
+ if(!housePowered(circuit.supply))return null;
+ return setCircuitState(circuit,!circuit.on);
 }
 
 export function toggleHousePower(meter){

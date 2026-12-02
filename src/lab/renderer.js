@@ -1173,10 +1173,9 @@ export class HouseRenderer {
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
   const lab=this.megaActive?(this.megaLab??MEGA_LAB_DEFAULT):null,mode=lab?.mode??0;
   this.emyCoatTexture.setFilter(lab?.filter??0);
-  const oldOriginal=this.postprocessing.temporaryOriginal;
-  if(mode>0)this.postprocessing.temporaryOriginal=true;
+  // Coat diagnostics no longer bypass the global compositor.
   const processing=this.postprocessing.beginWorld();
-  this.postprocessing.temporaryOriginal=oldOriginal;this.megaPostActive=!!processing;
+  this.megaPostActive=!!processing;
   if(processing||this.postprocessing.error)this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);

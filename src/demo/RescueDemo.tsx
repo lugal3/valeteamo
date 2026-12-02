@@ -72,7 +72,9 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
   let teardown:(()=>void)|undefined;
   const boot=async()=>{
    try{
-    const {launchHouse}=await import('../lab/house.js');
+    const {launchHouse,prepareCampaignEmy}=await import('../lab/house.js');
+    if(cancelled)return;
+    const defaultEmy=entry==='garden'?await prepareCampaignEmy():undefined;
     if(cancelled)return;
     const checkpoint=entry==='mirror'?'mirror':
       entry==='drawer'?'interactions':
@@ -83,7 +85,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
      demo:true,trial:test&&entry!=='garden',fieldTutorials:true,entry,
      checkpointStore,
      initialMuted:test?undefined:muteRef.current,
-     campaignHandoff:entry==='garden',
+     campaignHandoff:entry==='garden',defaultEmy,
      onRescue:(houseMuted?:boolean)=>{
       if(cancelled||finishing.current)return;
       finishing.current=true;
