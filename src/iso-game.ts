@@ -16,7 +16,7 @@ import {storyBubble,storyboardBeat,kidnappingReaction,
 import {ABDUCTION_TIMING,abductionFrame,captorFrame,captorTexture,
  installRescueAbductionTextures,vanTexture,VAN_NIGHT_POSITION,VAN_PLATE,
  type AbductionPhase} from './demo/abduction-van';
-import {NIGHT_INTERACTION_RADIUS,NIGHT_WINDOW_INTERACTION_RADIUS,nightAutoRoute,nightNavigationDistance} from './demo/night-house-layout';
+import {NIGHT_INTERACTION_RADIUS,NIGHT_WINDOW_INTERACTION_RADIUS,nightAutoRoute,nightNavigationDistance,nightGuideReached,nightGuideStep} from './demo/night-house-layout';
 import {installProloguePeople,louisSeatKey,luisTextureKey,luisAnimationFrame,LUIS_WORLD_SCALE,VALE_WORLD_SCALE,LUIS_FOOT_ORIGIN,VALE_FOOT_ORIGIN,
  type LuisFacing,type LuisPose} from './demo/prologue-art';
 import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
@@ -1375,7 +1375,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(manual){this.storyRestUntil=0;this.picnicSittingAt=null;}
    if(manual&&this.houseRoute.length)this.houseRoute=[];
    let guidePoint=this.houseRoute[0];
-   if(guidePoint&&isoDistance(this.p,guidePoint)<.17){
+   // Never skip a collision-sensitive corner before actually reaching it.
+   while(guidePoint&&nightGuideReached(this.p,guidePoint)){
     this.houseRoute.shift();guidePoint=this.houseRoute[0];
    }
    if(guidePoint){
@@ -1387,20 +1388,16 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const previous={...this.p};
    const velocity=guidePoint?{...this.storyVelocity}:
     feelMotion(this.storyVelocity,intent,strength,dt);
-   const step=guidePoint?
-    Math.min(1,2.1*seconds/Math.max(.001,isoDistance(previous,guidePoint))):0;
-   const destination=guidePoint?{
-    u:previous.u+(guidePoint.u-previous.u)*step,
-    v:previous.v+(guidePoint.v-previous.v)*step
-   }:{u:previous.u+velocity.u*seconds,v:previous.v+velocity.v*seconds};
+   const destination=guidePoint?nightGuideStep(previous,guidePoint,seconds):
+    {u:previous.u+velocity.u*seconds,v:previous.v+velocity.v*seconds};
    const next=constrainRescue(destination,this.storyMap,previous);
    const traveled=isoDistance(previous,next);
    this.p=next;
    this.storyVelocity=seconds>0?{
     u:(next.u-previous.u)/seconds,v:(next.v-previous.v)/seconds
    }:{u:0,v:0};
-   if(guidePoint&&isoDistance(this.p,guidePoint)<.18)this.houseRoute.shift();
-   if(guidePoint&&traveled<.0001){
+   if(guidePoint&&nightGuideReached(this.p,guidePoint))this.houseRoute.shift();
+   else if(guidePoint&&seconds>0&&traveled<.0001){
     this.houseRoute=[];
     this.story?.guide('Hay un muro cerca. Sigue las baldosas para rodear la casa.');
    }

@@ -76,6 +76,33 @@ for(const [i,start] of starts.entries()){
   assert(house.nightNavigationDistance(route.at(-1),dest)<.001,'route reaches exact interaction target');
  }
 }
+// Reproduce the production saved-window route with the runtime step helper.
+ // The old tolerance stranded the player about 5 tiles from the window.
+ // Simulate the same terrain clamp and collision slide, at different frame rates.
+ for(const dt of [.008,.016,.033,.04])for(const [index,start] of starts.entries()){
+  for(const dest of [layout.door,layout.window]){
+   let point={...start},route=house.nightAutoRoute(point,dest).slice(),iterations=0;
+   while(route.length&&iterations++<4000){
+    while(route.length&&house.nightGuideReached(point,route[0]))route.shift();
+    if(!route.length)break;
+    const goal=route[0],candidate=house.nightGuideStep(point,goal,dt);
+    const u=Math.min(81.5,Math.max(65.35,candidate.u)),limits=house.nightRouteLimits(u);
+    let next={u,v:Math.max(limits.min+.20,Math.min(limits.max-.20,candidate.v))};
+    if(house.nightHouseBlocks(next)){
+     const alongU={u:next.u,v:point.v},alongV={u:point.u,v:next.v};
+     next=house.nightWalkable(alongU)?alongU:house.nightWalkable(alongV)?alongV:point;
+    }
+    assert(house.nightWalkable(next),'runtime step must remain outside walls');
+    const travel=house.nightNavigationDistance(point,next);point=next;
+    if(house.nightGuideReached(point,goal))route.shift();
+    else assert(travel>=.0001,'runtime guide stranded at '+JSON.stringify({dt,index,point,goal,dest}));
+   }
+   assert(house.nightGuideReached(point,dest),'runtime guide must reach the exact interaction target');
+  }
+ }
+ assert(scene.includes('nightGuideStep(previous,guidePoint,seconds)'));
+ assert(scene.includes('nightGuideReached(this.p,guidePoint)'));
+
 assert.equal(house.nightAutoRoute(layout.center,layout.door).length,0,
  'guidance refuses to navigate from inside forbidden house walls');
 assert.equal(house.NIGHT_INTERACTION_RADIUS>=1.5,true,

@@ -404,8 +404,20 @@ async function run(){
   assert(await page.locator('[data-equip="red-key"]').isHidden());
   await assert.rejects(()=>use('red-key'),/Not available: red-key/);
 
-  const beforeTrial=await read(RESCUE_KEY);
+  const beforeExit=await read(RESCUE_KEY);
   await openMenu();
+  // A stable exit flushes live Emy and patrol transforms. Capture the
+  // post-exit durable record before starting the independent trial.
+  const beforeTrial=await read(RESCUE_KEY);
+  const storyProgress=record=>{
+   const {pose,emy,pursuit,...progress}=record.houseCheckpoint;
+   const actor=pursuit?.actor;
+   // Compare phase and patrol state, excluding only animated transforms.
+   const normalized=actor?(()=>{const {x,y,z,facing,...state}=actor;return {...pursuit,actor:state};})():pursuit;
+   return {...record,houseCheckpoint:{...progress,pursuit:normalized}};
+  };
+  assert.deepEqual(storyProgress(beforeTrial),storyProgress(beforeExit),'Exit cannot alter durable progress or inventory');
+  assert(['trunk-run','trunk'].includes(beforeTrial.houseCheckpoint.emy?.stage),'Emy remains in her intended refuge phase');
   await page.getByRole('button',{name:/^Casa 3D/}).click();
   await page.locator('[data-act=start]').click();
   await waitForHouse();

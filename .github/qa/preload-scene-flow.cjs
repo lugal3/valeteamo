@@ -103,6 +103,7 @@ async function run(){
      await prologue.getByRole('button',{name:/Detener guía/}).or(windowAction).first().waitFor({state:'visible',timeout:30000});
     }
     await windowAction.waitFor({timeout:90000});
+    assert(await windowAction.isVisible(),'Saved window route reaches actual action without teleportation');
     await windowAction.click();
     const dialog=page.getByRole('dialog',{name:'Conversación'});
     await dialog.waitFor();
