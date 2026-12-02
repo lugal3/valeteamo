@@ -7,7 +7,10 @@ import {ECOLOGY_CAPS,ecologySeeds,ecologyFloraFrame,ecologyWildlifeStep,
  type WildlifeState,type WildlifeFrame,type FloraSeed,type FloraFrame,
  type MicroEvent} from './rescue-ecology';
 
+export type WildlifeEncounter={id:number;label:string;point:IsoPoint};
 export type LivingWorld={
+ nearby:(player:IsoPoint,elapsed:number)=>WildlifeEncounter|undefined;
+ interact:(id:number,player:IsoPoint,elapsed:number)=>WildlifeEncounter|undefined;
  update:(elapsed:number,player:IsoPoint,night:number)=>AmbientCue|null;
  counts:()=>{flora:number;wildlife:number;visibleWildlife:number;reactiveFlora:number;
   alarmedWildlife:number;activeMicroEvent:string;updates:number};
@@ -71,8 +74,12 @@ function animal(g:Phaser.GameObjects.Graphics,kind:WildlifeKind,
  if(kind==='butterfly'||kind==='moth'){
   const light=kind==='butterfly'?0xf6b8cf:0xc9b6cf,
    dark=kind==='butterfly'?0xe294bc:0x9a8ab4;
-  g.fillStyle(dark,.92).fillEllipse(-7,-9-flap*2,flap?9:15,flap?14:9);
-  g.fillStyle(light,.94).fillEllipse(7,-9-flap*2,flap?9:15,flap?14:9);
+  const wy=-9-flap*2,w=flap?9:15,h=flap?14:9;
+  g.fillStyle(0x51435d,.9).fillEllipse(-7,wy,w+2,h+2).fillEllipse(7,wy,w+2,h+2);
+  g.fillStyle(dark,.92).fillEllipse(-7,wy,w,h);
+  g.fillStyle(light,.94).fillEllipse(7,wy,w,h);
+  g.fillStyle(0xffe5d9,.84).fillEllipse(-7,wy-2,3,3).fillEllipse(7,wy-2,3,3);
+  g.fillStyle(dark,.8).fillRect(5,wy+1,3,2);
   g.fillStyle(0x725a72,.90).fillRect(-1,-11,3,9);
   g.lineStyle(1,0x655167,.82).lineBetween(0,-12,-3,-17);
   g.lineStyle(1,0x655167,.82).lineBetween(0,-12,3,-17);
@@ -82,9 +89,13 @@ function animal(g:Phaser.GameObjects.Graphics,kind:WildlifeKind,
   const plumage=kind==='crow'?0x3d4055:kind==='owl'?0x9c8092:0xc6a08d;
   const highlight=kind==='crow'?0x77758c:kind==='owl'?0xdcc4b5:0xe7c7a4;
   const y=-11-frame.lift;
+  g.fillStyle(0x403742,.9).fillEllipse(0,y,19,13);
   g.fillStyle(plumage,.97).fillEllipse(0,y,17,11);
+  g.fillStyle(highlight,.6).fillEllipse(2,y+3,11,5);
   const wingX=frame.wing>0?-12:-8;
+  g.fillStyle(0x48404b,.8).fillEllipse(wingX,y-(flap?9:1),15,flap?9:13);
   g.fillStyle(highlight,.83).fillEllipse(wingX,y-(flap?9:1),13,flap?7:11);
+  g.fillStyle(plumage,.75).fillRect(wingX-4,y-(flap?9:1),5,2);
   g.fillStyle(0xffc48b,.90).fillRect(8,y,5,3);
   if(kind==='owl'){
    g.fillStyle(highlight,.95).fillRect(-9,y-9,5,6).fillRect(5,y-9,5,6);
@@ -105,8 +116,11 @@ function animal(g:Phaser.GameObjects.Graphics,kind:WildlifeKind,
  }else if(kind==='cat'){
   g.lineStyle(3,coat,.92).lineBetween(-10,-14,-18,-21+frame.wing*2);
  }
+ g.fillStyle(0x4f414b,.86).fillEllipse(0,-10-frame.lift,25,17);
  g.fillStyle(coat,.96).fillEllipse(0,-10-frame.lift,23,15);
+ g.fillStyle(pale,.65).fillEllipse(-4,-15-frame.lift,10,4);
  g.fillStyle(pale,.92).fillEllipse(3,-10-frame.lift,11,8);
+ g.fillStyle(0x4f414b,.9).fillEllipse(11,-18-frame.lift,15,14);
  g.fillStyle(coat,.99).fillEllipse(11,-18-frame.lift,13,12);
  if(kind==='rabbit'){
   g.fillStyle(coat,.96).fillRect(8,-34-frame.lift,5,16)
@@ -114,12 +128,17 @@ function animal(g:Phaser.GameObjects.Graphics,kind:WildlifeKind,
   g.fillStyle(0xd5aab0).fillRect(10,-31-frame.lift,2,11)
    .fillRect(17,-29-frame.lift,2,10);
  }else{
-  g.fillStyle(coat,.95).fillRect(6,-25-frame.lift,5,9)
-   .fillRect(17,-26-frame.lift,5,10);
+  g.fillStyle(0x4f414b,.9).fillTriangle(5,-17-frame.lift,6,-29-frame.lift,13,-20-frame.lift).fillTriangle(15,-20-frame.lift,21,-29-frame.lift,23,-17-frame.lift);
+  g.fillStyle(coat,.95).fillTriangle(6,-18-frame.lift,7,-27-frame.lift,12,-20-frame.lift).fillTriangle(16,-20-frame.lift,21,-27-frame.lift,22,-18-frame.lift);
+  g.fillStyle(pale,.65).fillRect(8,-24-frame.lift,2,4).fillRect(19,-24-frame.lift,2,4);
  }
  g.fillStyle(0x302b36,.92).fillRect(14,-19-frame.lift,2,2);
  g.fillStyle(0xe8a5ab,.90).fillRect(21,-15-frame.lift,2,2);
- g.fillStyle(coat,.93).fillRect(-6,-4,5,4).fillRect(6,-4,5,4);
+ const stride=frame.alert>.18?Math.round(frame.lift):0;
+ g.fillStyle(coat,.93).fillRect(-6-stride,-4,5,4).fillRect(6+stride,-4,5,4);
+ g.fillStyle(pale,.85).fillRect(-6-stride,-2,4,2).fillRect(6+stride,-2,4,2);
+ if(kind==='fox'||kind==='cat'){g.fillStyle(pale,.9).fillEllipse(15,-15-frame.lift,8,4);g.fillStyle(0x392f3c).fillRect(19,-17-frame.lift,3,2);}
+ g.fillStyle(0xfff3dc,.9).fillRect(14,-19-frame.lift,1,1);
  if(frame.alert>.4&&seed%2===0){
   g.fillStyle(0xf8ebc8,frame.alert*.65).fillRect(12,-30-frame.lift,2,3);
  }
@@ -137,7 +156,7 @@ export function createLivingEcology(
  });
  const wildlife=seeds.wildlife.map(seed=>{
   const pos=toScreen(seed.p);
-  return {seed,base:pos,state:{alarm:0,heading:1} as WildlifeState,
+  return {seed,base:pos,state:{alarm:0,heading:1} as WildlifeState,reactionUntil:0,cooldownUntil:0,paintKey:'',
    graphics:scene.add.graphics().setPosition(pos.x,pos.y)
     .setDepth(pos.y+1).setScale(seed.size)};
  });
@@ -178,7 +197,8 @@ export function createLivingEcology(
    if(item.graphics.visible!==visible)item.graphics.setVisible(visible);
    if(!visible)continue;
    visibleWildlife++;
-   const next=ecologyWildlifeStep(item.seed,item.state,elapsed,dt,player,reducedMotion,tension);
+   const friendly=elapsed<item.reactionUntil;
+   const next=ecologyWildlifeStep(item.seed,item.state,elapsed,dt,friendly?{u:item.seed.p.u+20,v:item.seed.p.v+20}:player,reducedMotion,tension);
    item.state=next.state;
    if(item.state.alarm>.25)alarmedWildlife++;
    const base=item.base;
@@ -186,7 +206,11 @@ export function createLivingEcology(
    const x=base.x+next.frame.x,y=base.y+next.frame.y;
    if(item.graphics.x!==x||item.graphics.y!==y)item.graphics.setPosition(x,y);
    if(item.graphics.depth!==y+1)item.graphics.setDepth(y+1);
-   animal(item.graphics,item.seed.kind,next.frame,item.seed.id);
+   const frame={...next.frame,lift:Math.round(next.frame.lift),wing:next.frame.wing>0?1:-1};
+   const key=[frame.lift,frame.wing,frame.alert>.4,friendly,Math.floor(elapsed/180)%2].join(':');
+   if(key!==item.paintKey){item.paintKey=key;animal(item.graphics,item.seed.kind,frame,item.seed.id);
+    if(friendly){const bob=reducedMotion?0:Math.floor(elapsed/180)%2*2;item.graphics.fillStyle(0xf6c2d4,.94).fillRect(-4,-40-bob,3,3).fillRect(1,-40-bob,3,3).fillRect(-4,-37-bob,8,2).fillRect(-2,-35-bob,4,2);}
+   }
   }
   micro.clear();
   if(!reducedMotion||lastStaticNight!==night){
@@ -279,7 +303,22 @@ export function createLivingEcology(
   }
   return null;
  };
- return {update,counts:()=>({
+ const labels:Record<WildlifeKind,string>={butterfly:'Observar mariposa',sparrow:'Saludar pajarito',rabbit:'Saludar conejo',squirrel:'Saludar ardilla',moth:'Observar polilla',fox:'Observar zorro',owl:'Saludar búho',cat:'Saludar gatito',crow:'Observar cuervo'};
+ const nearby=(player:IsoPoint,elapsed:number):WildlifeEncounter|undefined=>{
+  const at=toScreen(player);let closest:WildlifeEncounter|undefined,best=68;
+  for(const item of wildlife){
+   if(!item.graphics.visible||elapsed<item.cooldownUntil||Math.hypot(player.u-item.seed.p.u,player.v-item.seed.p.v)>2.2)continue;
+   const d=Math.hypot(item.graphics.x-at.x,item.graphics.y-at.y);
+   if(d<best){best=d;closest={id:item.seed.id,label:labels[item.seed.kind],point:{...item.seed.p}};}
+  }
+  return closest;
+ };
+ const interact=(id:number,player:IsoPoint,elapsed:number)=>{
+  const candidate=nearby(player,elapsed);if(candidate?.id!==id)return undefined;
+  const item=wildlife.find(w=>w.seed.id===id);if(!item)return undefined;
+  item.reactionUntil=elapsed+1300;item.cooldownUntil=elapsed+4800;return candidate;
+ };
+ return {update,nearby,interact,counts:()=>({
   flora:flora.length,wildlife:wildlife.length,visibleWildlife,
   reactiveFlora,alarmedWildlife,activeMicroEvent:event?.kind??'',
   updates
