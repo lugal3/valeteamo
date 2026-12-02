@@ -346,7 +346,7 @@ export function snapshotEmyCompanion(companion){
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
  const valid=['waiting','following','stay','hiding','trunk-run','trunk'];
  const stage=valid.includes(saved?.stage)?saved.stage:storyPhase==='explore'?'waiting':['sleep','patrol','hide','resting','arrival'].includes(storyPhase)?'following':'trunk';
- companion.stage=stage;clearNavigation(companion);companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
+ companion.stage=stage;clearNavigation(companion);companion.dangerCover=false;companion.coverResume=null;companion.curiosity=null;companion.nextCuriosityAt=0;companion.environmentAttention=null;companion.refuge=null;companion.distraction=null;companion.idleAge=0;companion.wardrobeAttempt=0;companion.closetEntry=null;companion.sharedBed=null;companion.cat.dodge=null;companion.altarWait=false;companion.drink=null;companion.drinkCooldown=0;companion.nextDrinkSearch=0;companion.cat.reaction=0;
  if(['following','stay','hiding','trunk-run'].includes(stage)&&[saved?.x,saved?.y,saved?.z,saved?.yaw].every(Number.isFinite))
   Object.assign(companion.cat,{x:saved.x,y:saved.y,z:saved.z,yaw:saved.yaw});
  else if(stage==='trunk')Object.assign(companion.cat,TRUNK_APPROACH,{yaw:-Math.PI/2});
@@ -472,7 +472,7 @@ export function findEmyRefuge(world,cat,player,threat){
  // for rotated furniture. No full navigation rebuild when Kitty hides.
  const localBoxes=world.boxes.filter(b=>b.solid&&Math.abs(b.y-cat.y)<b.h/2+1.8&&Math.hypot(b.x-cat.x,b.z-cat.z)<3.2+Math.hypot(b.w,b.d)/2);
  const localWorld={...world,boxes:localBoxes};
- const danger=threat?.active&&Math.abs(threat.y-cat.y)<1.4?{x:threat.x,y:threat.y+1.5,z:threat.z}:eye;
+ const danger=(threat?.available??threat?.active)&&Math.abs(threat.y-cat.y)<1.4?{x:threat.x,y:threat.y+1.5,z:threat.z}:eye;
  const hidden=player?.hidden,avoid=hidden?{x:hidden.returnX??player.x,z:hidden.returnZ??player.z}:player;
  let best=null,score=-Infinity;
  for(const radius of [.65,1.05,1.45,1.85,2.25])for(let i=0;i<12;i++){
@@ -483,12 +483,13 @@ export function findEmyRefuge(world,cat,player,threat){
   if(!lineBlocked(world.boxes,danger,{x,y:y+.32,z}))continue;
   const cover=localBoxes.some(b=>b.solid&&!b.walkSurface&&b.h>.07&&b.y+b.h/2>y+.3&&b.y-b.h/2<y+.95&&Math.hypot(Math.max(0,Math.abs(x-b.x)-b.w/2),Math.max(0,Math.abs(z-b.z)-b.d/2))<.65);
   if(!cover)continue;
-  const rank=-radius+(threat?.active?Math.min(3,distance(point,threat))*.18:0);
+  const rank=-radius+((threat?.available??threat?.active)?Math.min(3,distance(point,threat))*.18:0);
   if(rank>score){score=rank;best=point;}
  }
  return best;
 }
 function beginIndependentCover(companion,world,player,threat){
+ stopDrink(companion);companion.curiosity=null;companion.environmentAttention=null;companion.matchaSniff=null;
  clearNavigation(companion);
  Object.assign(companion,{stage:'hold',refuge:findEmyRefuge(world,companion.cat,player,threat),refugeAge:0});
  companion.cat.reaction=0;
@@ -558,11 +559,18 @@ function updateDrink(companion,world,player,dt,reduced,threat,optionalBusy){
  if(job.time>=4.1){p.carefulWater=false;stopDrink(companion);return false;}
  return true;
 }
-export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false,optionalBusy=false}={}){
+// Story arrival is authoritative even before the actor becomes active. Once
+// the immediate danger subsides, retain a short hysteresis band near the enemy.
+export function emyCoverDanger(companion,storyPhase,threat){
+ if(storyPhase==='arrival'||storyPhase==='hide')return true;
+ if(!['patrol','hunt','resting','evaded','rc-setup'].includes(storyPhase)||!(threat?.available??threat?.active)||['sleeping','dormant','trapped','matcha-ko','matcha-retreat'].includes(threat.mode))return false;
+ return Math.abs(threat.y-companion.cat.y)<.75&&distance(companion.cat,threat)<(companion.dangerCover?5:3.4);
+}
+export function updateEmyCompanion(companion,delta,{world,player,enteringHide=null,reduced=false,finale=false,threat=null,distractCooldown=0,scriptedHide=false,storyPhase=null,optionalBusy=false}={}){
  const cat=companion.cat,dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
  // A knocked-out enemy cannot trigger pursuit/avoidance; keep story tasks intact.
  const sleepingEnemy=threat?.mode==='matcha-ko'?threat:null;
- if(threat&&['matcha-ko','matcha-retreat'].includes(threat.mode))threat=null;
+ if(threat&&(!(threat.available??threat.active)||['matcha-ko','matcha-retreat'].includes(threat.mode)))threat=null;
  if(finale){stopDrink(companion);setVisibility(companion,true);return null;}
  // Story priority also applies after a restore or an interrupted command.
  // Once the hatch opens, Emy must retire; Kitty below ground is never a follow target.
@@ -570,10 +578,25 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='waiting'||companion.stage==='trunk'){stopDrink(companion);return null;}
  companion.age+=dt;cat.age+=dt;
  if(companion.drink&&companion.stage!=='following')stopDrink(companion);
+ const coverDanger=emyCoverDanger(companion,storyPhase,threat);
+ companion.dangerCover=coverDanger;
+ // Complete an already committed leap/fetch before withdrawing; never lose the
+ // ribbon key or silently cancel a story task. Optional stay/distract can yield
+ // to the arrival, without resetting the independent ability cooldown.
+ if(coverDanger&&!cat.dodge&&['following','stay','distract','distract-recover'].includes(companion.stage)){
+  const interrupted=['distract','distract-recover'].includes(companion.stage);
+  companion.coverResume=companion.stage==='stay'?'stay':'following';
+  companion.distraction=null;
+  beginIndependentCover(companion,world,player,threat);
+  if(interrupted)return 'distract-cover';
+ }
+ if(coverDanger&&companion.stage==='hold'){
+  updateIndependentCover(companion,world,dt,reduced);return null;
+ }
  if(['bed-entry','bed-exit'].includes(companion.stage)){
   const entry=companion.sharedBed;
   if(!entry){companion.stage='following';return null;}
-  const entering=companion.stage==='bed-entry'&&!!(enteringHide||player?.hidden);
+  const entering=companion.stage==='bed-entry'&&!!(enteringHide||player?.hidden||coverDanger);
   entry.t=Math.max(0,Math.min(1,entry.t+dt/.68*(entering?1:-1)));
   const t=smooth(entry.t);
   cat.x=entry.from.x+(entry.to.x-entry.from.x)*t;cat.z=entry.from.z+(entry.to.z-entry.from.z)*t;cat.y=entry.from.y;
@@ -589,6 +612,11 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  }
  if(companion.stage==='closet-entry'){
   const step=companion.closetEntry;
+  const closet=world.objects.find(o=>o.id==='wardrobe');
+  if(!(closet?.amount>.85)){
+   // Stop at the last real position; never drive the wardrobe or teleport.
+   companion.closetEntry=null;beginIndependentCover(companion,world,player,threat);return null;
+  }
   const t=smooth((step.time+=dt)/.76);
   cat.x=step.x+(step.inside.x-step.x)*t;cat.z=step.z+(step.inside.z-step.z)*t;
   cat.yaw=Math.atan2(step.inside.x-step.x,step.inside.z-step.z);
@@ -720,11 +748,12 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  // initial "waiting" and physical "hiding". Only a short local refuge path,
  // no cat noise, no approach to the player's remote wardrobe.
  if(companion.stage==='hold'){
-  if(hide){
+  if(hide||coverDanger){
    updateIndependentCover(companion,world,dt,reduced);
    return null;
   }
-  companion.refuge=null;companion.stage='following';clearNavigation(companion);
+  companion.refuge=null;companion.stage=companion.coverResume==='stay'?'stay':'following';companion.coverResume=null;clearNavigation(companion);
+  if(companion.stage==='stay'){companionIdle(companion,dt,{reduced,lookAt:player,world});return null;}
  }
  // Only a nearby Emy may OPTIONALLY join Kitty's wardrobe. A remote Emy,
  // especially on another floor, must stop instead of travelling for ages
@@ -740,7 +769,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  }
  let following=companion.stage==='following';
  if(following&&hide)cat.reaction=0;
- if(companion.stage==='hiding'&&!hide){
+ if(companion.stage==='hiding'&&!hide&&!coverDanger){
   if(companion.sharedBed){companion.stage='bed-exit';setVisibility(companion,false);return null;}
   companion.stage='following';companion.hiddenAt=null;following=true;clearNavigation(companion);
   // She reappears at the safe floor position where she followed Kitty in.
@@ -859,8 +888,14 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  if(companion.stage==='following'&&hide&&companion.direct&&distance(cat,heading)<.38&&Math.abs(cat.y-heading.y)<.45){
   if(hide.objectId==='wardrobe'&&(enteringHide||player?.hidden?.objectId==='wardrobe')){
    const closet=world.objects.find(o=>o.id===hide.objectId);
-   companion.closetEntry={x:cat.x,z:cat.z,time:0,inside:closet.hideCamera,shared:scriptedHide};
-   companion.stage='closet-entry';return null;
+   // Do not open or cross a closed wardrobe. The player's door animation
+   // owns the leaves; share only a genuinely open, traversable entrance.
+   const from={x:cat.x,y:cat.y,z:cat.z},inside=closet?.hideCamera;
+   if(enteringHide&&closet?.amount>.85&&inside&&clearPassage(world,from,{x:inside.x,y:cat.y,z:inside.z})){
+    companion.closetEntry={x:cat.x,z:cat.z,time:0,inside,shared:false};
+    companion.stage='closet-entry';return null;
+   }
+   beginIndependentCover(companion,world,player,threat);return null;
   }
   if(scriptedHide&&hide.objectId==='underbed'){
    const bed=world.objects.find(o=>o.id==='underbed');
