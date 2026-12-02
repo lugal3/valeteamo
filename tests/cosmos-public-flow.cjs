@@ -90,6 +90,11 @@ async function main(){
   await page.mouse.click(heart.x,heart.y);
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   await page.screenshot({path:'artifacts/public-heart-2d-choice.png'});
+  assert.equal(await page.locator('.cosmos-save-slot').count(),3,'three independently selectable slots');
+  await page.getByRole('button',{name:'Álbum de partida 02'}).click();
+  await page.getByRole('heading',{name:'Álbum de recuerdos'}).waitFor();
+  assert.equal(await page.locator('.campaign-album-endings .unlocked').count(),0,'fresh slot has no ending');
+  await page.getByRole('button',{name:'Volver a las partidas'}).click();
   await page.getByRole('button',{name:/Partida 01/}).click();
   const rescueCover=page.locator('.valeteamo-splash');
   await rescueCover.getByRole('button',{name:'Presiona cualquier botón para iniciar'}).waitFor();

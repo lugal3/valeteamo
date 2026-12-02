@@ -108,7 +108,7 @@ const {chromium}=require('playwright');
   await phoneGuide.getByRole('button',{name:'Entendido',exact:true}).click();
   await phoneGuide.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'WhatsApp',exact:true}).click();
-  await page.getByText('Hace varias horas').waitFor();await page.getByText(/Ten cuidado cuando llegues/).waitFor();
+  await page.getByText('Hace varias horas').waitFor();await page.locator('.phone-chat .incoming').filter({hasText:/Vi las marcas de ruedas cerca de la casa/}).waitFor();
   assert(await page.locator('.phone-composer [data-phone-hint]').isVisible());await shot('telefono-chat-previo');
   await close();await require('./helpers/press-slot.cjs')(page,'flashlight');
 

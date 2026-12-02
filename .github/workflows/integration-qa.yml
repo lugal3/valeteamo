@@ -1,7 +1,7 @@
 name: Integración maestra - regresiones
 on:
   push:
-    branches: [vltmtnhstlpcctw]
+    branches: [vltmtnhstlpcctw, feature/v5-final-experience]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regressions:
-    if: github.ref == 'refs/heads/vltmtnhstlpcctw'
+    if: github.ref == 'refs/heads/vltmtnhstlpcctw' || github.ref == 'refs/heads/feature/v5-final-experience'
     runs-on: ubuntu-latest
     # The full checkpoint path includes four real Phaser maps on software GL.
     timeout-minutes: ${{ matrix.name == 'Checkpoints' && 65 || 40 }}
@@ -37,6 +37,15 @@ jobs:
           - name: Matcha físico y controles
             engine: chromium
             script: tests/matcha-browser.cjs
+          - name: V5 laboratorio real
+            engine: chromium
+            script: tests/v5-lab-browser.cjs
+          - name: Universo público y slots
+            engine: chromium
+            script: tests/cosmos-public-flow.cjs
+          - name: Panel LP y álbum
+            engine: chromium
+            script: tests/admin-panel-browser.cjs
           - name: Checkpoints
             engine: chromium
             script: tests/house-checkpoint-browser.cjs
