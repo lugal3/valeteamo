@@ -2371,10 +2371,14 @@ function runAction(act,node){
      if(signal==='stood')play('wood',pursuer,.9);
     if(signal==='rc-hit'){
      rcStaticLeft=.85;play('rc-signal-loss',null,.85);play('rc-damage',null,.70);
-     const pos=crashRC(rc,world);s.inventory.rc=false;equipment='empty';
+     const pos=crashRC(rc,world);s.inventory.rc=rc.mode==='packed';equipment='empty';
+     if(!pos&&lastSafeCheckpoint?.stage==='rc-setup'&&!lastSafeCheckpoint.rcOwned){
+      lastSafeCheckpoint={...lastSafeCheckpoint,rcOwned:true};
+      persistCheckpoint(lastSafeCheckpoint);
+     }
      phone.setInventory(s.inventory);phone.equip('empty');resetInput();rebuild();
      play('alert',pursuer,1.1);haptics.pulse('rc-crash');
-     say('El secuestrador golpeó el auto. Se perdió la señal; lo dejó en otro lugar de la casa ('+Math.round(pos.x)+', '+Math.round(pos.z)+'). Ve a recuperarlo.',7);
+     say(pos?'El secuestrador golpeó el auto. Se perdió la señal; lo dejó en otro lugar de la casa ('+Math.round(pos.x)+', '+Math.round(pos.z)+'). Ve a recuperarlo.':'Se perdió la señal. El auto volvió a tu mochila. Equípalo para usarlo de nuevo.',7);
     }
     if(signal==='investigate'&&options.threatText===true)say('Notó movimiento. Busca cobertura.',2.5);
     if(signal==='spotted'&&options.threatText===true)say('Te vio. Gira una esquina para perderlo.',3);

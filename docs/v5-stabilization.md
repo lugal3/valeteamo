@@ -25,3 +25,9 @@ Reproducción: el código anterior devolvía true desde la pausa al tener lastSa
 Con createHouse y el cajón kitchen-drawer completamente extendido por poseFurniture, Louis seguía en climb, waypoint 10, x=10.690/z=1.460 después de 50 segundos simulados. Faltaban arrived y hidden, que habilita rc-setup. Abrir solo la puerta o el frigorífico permitió el recorrido anterior. El cajón ocupa el antiguo tramo norte en z=1.46. Se ajustaron tres puntos a z=1.65 dentro de la franja transitable común; la ruta inversa usa esos mismos puntos. Se conservan navigate, colisiones, velocidad, animación y señales originales.
 
 PASS `node tests/kitchen-louis-hide.cjs` (incluye cajón a media y total extensión junto a la puerta y frigorífico abiertos, ida/regreso). Comprobación adicional en cinco configuraciones de la casa: untied, arrived y hidden exactamente una vez y los siete puntos de salida completos. El primer checkpoint de guardado es `3375b330e426fad5b2b3796618ea9013c0fd4d46`. El navegador y los otros casos del bloque siguen pendientes.
+
+### RC-001 · recuperación cuando los cuatro puntos están bloqueados
+
+crashRC comprueba suelo, espacio y una aproximación corta transitable para Kitty en cada posición predefinida. Si ninguna sirve, empaqueta la misma instancia. La casa actualiza inventario/teléfono, quita la tablet, detiene la señal y conserva rcOwned en el último punto seguro de rc-setup, sin capturar una persecución parcial. Cuando hay posición válida continúa la penalización habitual de ir a recogerlo. La trampa conserva su estado.
+
+PASS `node tests/rc-car.cjs`: reubicación normal, cuatro puntos bloqueados, inventario único, pérdida de señal, redeploy, persistencia mediante captureHouseCheckpoint/restoreHouseCheckpoint sobre otra casa, trampa armada y ruta real del perseguidor. Siguiente: prueba integrada de checkpoints y final RC.

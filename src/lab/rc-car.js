@@ -98,7 +98,22 @@ export function stopRC(rc){
 export function crashRC(rc,world){
  rc.crashes++;rc.mode='disabled';rc.noise=0;rc.velocity=0;rc.driveSpeed=0;rc.roll=0;rc.tilt=0;rc.suspension=0;rc.signal=0;
  const choices=RC_RECOVERY_SPOTS.slice(rc.crashes%RC_RECOVERY_SPOTS.length).concat(RC_RECOVERY_SPOTS.slice(0,rc.crashes%RC_RECOVERY_SPOTS.length));
- const pos=choices.find(p=>!blocked(world.boxes,p.x,p.y,p.z,.20,.4))||RC_RECOVERY_SPOTS[0];
+ const pos=choices.find(p=>{
+  const floor=groundHeight(p.x,p.z,p.y,world.hatch?.amount===1);
+  if(!Number.isFinite(floor)||Math.abs(floor-p.y)>.025||blocked(world.boxes,p.x,p.y,p.z,.20,.4))return false;
+  // Require a short, walkable approach for Kitty as well as space for the toy.
+  return [[.55,0],[-.55,0],[0,.55],[0,-.55]].some(([dx,dz])=>{
+   const near={x:p.x+dx,y:p.y,z:p.z+dz};
+   if(blocked(world.boxes,near.x,near.y,near.z,.155,1.64))return false;
+   navigate(near,world,-dx,-dz,1.64);
+   return Math.hypot(near.x-p.x,near.z-p.z)<.04&&Math.abs(near.y-p.y)<.03;
+  });
+ });
+ if(!pos){
+  recoverRC(rc);
+  syncRCObject(rc);
+  return null;
+ }
  Object.assign(rc,{x:pos.x,y:pos.y,z:pos.z,yaw:0});
  rc.object.taken=false;rc.object.interactable=true;
  syncRCObject(rc);return pos;
