@@ -293,6 +293,29 @@ const TERRAIN_PALETTES:Record<RescueMapId,readonly number[]>={
  dusk_search:[0x233b52,0x294457,0x32495f,0x354b65,0x243f4e],
  night_neighborhood:[0x73848b,0x687e87,0x7e878f,0x6c7684,0x7d8288]
 };
+// Visual-only continuous ribbons; physical route bounds stay authoritative.
+export function mainPathBands(map:RescueMapId){
+ const cfg=RESCUE_SCENES[map];
+ if(map==='night_neighborhood')return [];
+ return map==='morning_garden'?[[cfg.minU-.5,9.5],[15.5,cfg.maxU+.5]]:[[cfg.minU-.5,cfg.maxU+.5]];
+}
+export function mainPathCenter(map:RescueMapId,u:number){
+ const cfg=RESCUE_SCENES[map],sample=clamp(u,cfg.minU,cfg.maxU);
+ if(map==='morning_garden'){
+  const weight=clamp(Math.min(Math.abs(u-9.5),Math.abs(u-15.5))/.95,0,1);
+  return 4.45+(routeCenter(sample)-4.45)*weight;
+ }
+ return routeCenter(sample);
+}
+export function pathRibbon(start:number,end:number,center:(u:number)=>number,width:(u:number)=>number){
+ const n=Math.max(1,Math.ceil((end-start)/.16));
+ return Array.from({length:n+1},(_,i)=>{const u=start+(end-start)*i/n,v=center(u),w=width(u);return {u,v,min:v-w,max:v+w};});
+}
+function paintPathRibbon(g:Phaser.GameObjects.Graphics,rows:ReturnType<typeof pathRibbon>,color:number,alpha=1){
+ const edge=rows.map(r=>{const p=toScreen({u:r.u,v:r.min});return [p.x,p.y] as [number,number];});
+ const other=rows.map(r=>{const p=toScreen({u:r.u,v:r.max});return [p.x,p.y] as [number,number];});
+ poly(g,color,[...edge,...other.reverse()],alpha);
+}
 function paintGroundTexture(g:Phaser.GameObjects.Graphics,u:number,v:number,
  p:{x:number;y:number},map:RescueMapId,onPath:boolean){
  const seed=hashCell(u,v,7),shade=hashCell(u,v,19);
@@ -1022,6 +1045,20 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    g.lineStyle(1,0xa5a0a4,.25).lineBetween(p.x-11,p.y+5,p.x+10,p.y+5);
   }
  }
+ // Connect tile paint and branches without replacing plaza paving or road.
+ const connectedPalette:Record<RescueMapId,readonly [number,number]>={
+  morning_garden:[0xbd986e,0xdab684],afternoon_meeting:[0xa78b81,0xc4a18e],
+  dusk_search:dawn?[0x9ca682,0xc3bda0]:[0x66647e,0x91839a],night_neighborhood:[0x858c97,0xb0a8aa]
+ };
+ for(const [start,end] of mainPathBands(map)){
+  const center=(u:number)=>mainPathCenter(map,u),width=(u:number)=>map==='afternoon_meeting'?1.36+.22*Math.min(1,Math.max(0,(u-25)/1),Math.max(0,(38-u)/1)):1.36;
+  paintPathRibbon(g,pathRibbon(start,end,center,u=>width(u)+.14),connectedPalette[map][0],map==='afternoon_meeting'?.26:.80);
+  paintPathRibbon(g,pathRibbon(start,end,center,width),connectedPalette[map][1],map==='afternoon_meeting'?.20:.68);
+  for(let u=start+.25;u<end-.2;u+=.32){
+   const n=hashCell(Math.round(u*100),3,91),v=center(u)+(n-.5)*1.8,p=toScreen({u,v});
+   g.fillStyle(connectedPalette[map][0],.24).fillRect(Math.round(p.x),Math.round(p.y),3+Math.floor(n*4),1);
+  }
+ }
  // Continuous edge accents: broken clusters at the path's shoulders.
  // Use route limits to avoid bridge water and keep landmarks readable.
  if(map!=='night_neighborhood')for(let u=low+.4;u<high-.4;u+=.55){
@@ -1050,21 +1087,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  }
  // Paint the actual secondary paths as continuous ground ribbons, using
  // the same coordinates as collision and the expanded terrain bounds.
- const trailPalette:Record<RescueMapId,readonly [number,number]>={
-  morning_garden:[0xd7c8a5,0xf3dfbb],afternoon_meeting:[0xc3a890,0xe8c9a8],
-  dusk_search:dawn?[0x9ca682,0xc3bda0]:[0x4b536d,0x81778d],night_neighborhood:[0x858c97,0xb0a8aa]
- };
+ const trailPalette=connectedPalette;
  for(const trail of SIDE_TRAILS.filter(t=>t.map===map)){
-  const edge:Array<[number,number]>=[],other:Array<[number,number]>=[],inner:Array<[number,number]>=[],innerOther:Array<[number,number]>=[];
-  for(let i=0;i<=24;i++){
-   const u=trail.start+(trail.end-trail.start)*i/24,p=sideTrailPoint(trail,u);
-   const width=.69+.22*trailWeight(trail,u);
-   for(const [side,dest,scale] of [[-1,edge,1],[1,other,1],[-1,inner,.76],[1,innerOther,.76]] as const){
-    const xy=toScreen({u:p.u,v:p.v+side*width*scale});dest.push([xy.x,xy.y]);
-   }
-  }
-  poly(g,trailPalette[map][0],[...edge,...other.reverse()],.94);
-  poly(g,trailPalette[map][1],[...inner,...innerOther.reverse()],.92);
+  const center=(u:number)=>sideTrailPoint(trail,u).v;
+  const width=(u:number)=>.48+.43*Math.sqrt(trailWeight(trail,u));
+  paintPathRibbon(g,pathRibbon(trail.start,trail.end,center,u=>width(u)+.08),trailPalette[map][0],.80);
+  paintPathRibbon(g,pathRibbon(trail.start,trail.end,center,width),trailPalette[map][1],.68);
   const p=sideTrailLandmark(trail),xy=toScreen(p);
   g.fillStyle(trailPalette[map][1],.6).fillEllipse(xy.x,xy.y,92,42);
  }
