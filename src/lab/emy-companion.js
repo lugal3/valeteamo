@@ -494,7 +494,7 @@ export function findEmyRefuge(world,cat,player,threat){
 // is intentionally separate from the normal walking profile (.62m).
 export function bedCoverPassage(world,from,to){
  const length=distance(from,to);
- if(!Number.isFinite(length)||length>1.35||!Number.isFinite(from.y)||!Number.isFinite(to.y)||Math.abs(from.y-to.y)>.08)return false;
+ if(!Number.isFinite(length)||length>1.50||!Number.isFinite(from.y)||!Number.isFinite(to.y)||Math.abs(from.y-to.y)>.08)return false;
  const steps=Math.max(1,Math.ceil(length/.045));
  for(let i=0;i<=steps;i++){
   const t=i/steps,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t;
