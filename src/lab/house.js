@@ -65,6 +65,7 @@ import {createPose} from './character-rig.js';
 import {collectCinematicCues} from './cinematic-cues.js';
 import {FINALE_BEATS,finaleStage,finaleThreat,finaleWeather,finaleEmyGoal,finaleLouisGoal,reunionView,finaleLighting,facadeLookbackView,FACADE_LOOKBACK_SECONDS} from './escape-finale.js';
 import {createAltarVisit,advanceAltarVisit,activateAltarRecord} from './louis-altar.js';
+import {altarSecret,inspectAltarSecret,playAltarSecret,ALTAR_REWARD} from './altar-secret.js';
 import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,HOP_COOLDOWN,advanceHop} from './hud-context.js';
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
@@ -281,7 +282,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const guides=['wardrobe','underbed','mirror-note','mirror-safe','dormitorio'].map(id=>{const n=document.createElement('div');n.className='field-guide';n.hidden=true;n.dataset.target=id;n.innerHTML='<i>✧</i><span></span>';root.append(n);return n;});
  const loisDialogue=createLoisDialogue();
  let rc=null,louis=null,loisShotDirector=null,rcTrap={armed:false,closed:false},finalCutscene=null;
- let altarVisit=createAltarVisit();
+ let altarVisit=createAltarVisit(),secretAltar=altarSecret();
  let emyAbilities=createEmyAbilities(),emyNameCue=createEmyNameCue(),emyMenuOpen=false,emyMapFloor=-1,emyMapSelected='',miniatureView=defaultMiniatureView(),noiseProps=[],heldNoise=null,propRelease=null,petAction=0;
  let resumed=false,lastSafeCheckpoint=null,captureShot=null,captureCount=0,lifeNoticeLeft=0;
  let emergencyEvidence=[];
@@ -426,9 +427,14 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    console.warn('Emy: fallback after scene rebuild',error);
   }
  }
+ function saveAltarDiscovery(){
+  // Update only the optional discovery on the last safe checkpoint.
+  if(lastSafeCheckpoint){lastSafeCheckpoint={...lastSafeCheckpoint,altarSecret:altarSecret(secretAltar)};persistCheckpoint(lastSafeCheckpoint);}
+ }
  function saveCheckpoint(){
   if(!demo||emyShot||pursuer.caught||events.phase==='failed'||events.phase==='hide'||finalCutscene)return;
   lastSafeCheckpoint=captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy:emyCompanion&&snapshotEmyCompanion(emyCompanion)});
+  lastSafeCheckpoint.altarSecret=altarSecret(secretAltar);
   lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.matchaPower=snapshotMatchaPower(matchaPower);
   lastSafeCheckpoint.tutorials=manual.seen;lastSafeCheckpoint.chat=phone.snapshotChat(events);
@@ -474,7 +480,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   matchaPower=createMatchaPower(saved?.matchaPower);matchaSaveBucket=-1;matchaPunch=0;$('matcha-ko-marker').hidden=true;
   cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
   closeInspection();recoveryFadeLeft=0;recoveryVeil.hidden=true;saveNoticeLeft=0;saveNotice.hidden=true;endPeek();rcStaticLeft=0;pursuerCreakLeft=3.6;rcStatic.hidden=true;peekButton.hidden=true;manual.clear();manual.restore(saved?.tutorials,!!saved);pendingTutorials.length=0;phoneIntroPending=false;phoneIntroAge=0;windowPeek=null;countdown.hidden=true;for(const node of guides)node.hidden=true;
-  perfSampler.reset();perfAt=0;clearFPS();visualBudget.pause();altarVisit=createAltarVisit();
+  perfSampler.reset();perfAt=0;clearFPS();visualBudget.pause();altarVisit=createAltarVisit();secretAltar=altarSecret(saved?.altarSecret);
   const seed=!saved&&scenario?.milestone;
   if(seed)saved=trialCheckpoint(seed);
   previousToolTarget=null;autoUseTarget=null;keyTurn=null;
@@ -595,7 +601,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   // Preserve the original checkpoint's narrative and life fields on retries.
   const emy=emyCompanion&&snapshotEmyCompanion(emyCompanion);
   lastSafeCheckpoint=restored?{...saved,emy}:captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy});
-   lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
+   lastSafeCheckpoint.altarSecret=altarSecret(secretAltar);
+  lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.matchaPower=snapshotMatchaPower(matchaPower);
   lastSafeCheckpoint.tutorials=manual.seen;
   phone.restoreChat(events,saved?.chat);chatSaveStamp=JSON.stringify(phone.snapshotChat(events));chatSaveCount=events.messages.length;chatSaveUnread=phone.unreadCount;chatSaveTyping=events.typing;
@@ -603,6 +610,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint.chat=phone.snapshotChat(events);
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);
+  if(secretAltar.unlocked&&!s.inventory.notes.some(n=>n.id===ALTAR_REWARD.id))s.inventory.notes.push({...ALTAR_REWARD});
   phone.setInventory(s.inventory);phone.equip(equipment);
   focus=null;lookTarget={yaw:s.yaw,pitch:s.pitch};modalClose();keys.clear();rebuild();
   if(resumed)say('Progreso de la casa recuperado');
@@ -980,11 +988,15 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(!altarVisit.inside)advanceAltarVisit(altarVisit,{inside:true,near:true,dt:0});
    if(activateAltarRecord(altarVisit)){
     play('altar-record',o,1.1);caption('La aguja raspa el vinilo. Una melodía desafinada se repite.');
-    say('La misma parte, una y otra vez…',4);
+    if(demo&&playAltarSecret(secretAltar)){
+     s.inventory.notes.push({...ALTAR_REWARD});phone.setInventory(s.inventory);saveAltarDiscovery();
+     haptics.pulse('puzzle');showModal(ALTAR_REWARD.label,`<p>${escapeHTML(ALTAR_REWARD.text)}</p><p>✧ Secreto descubierto · recuerdo añadido a la mochila.</p>`);
+    }else say(secretAltar.unlocked?'Kitty: Ya soy socia oficial de este club tan raro.':'La misma parte, una y otra vez…',4);
    }else say('La aguja sigue en el mismo surco.',2);
    return;
   }
   else if(o.kind==='picture'||o.kind==='inspect'){
+   if(demo&&inspectAltarSecret(secretAltar,o.id))saveAltarDiscovery();
    play('click',o);showModal(o.label,`<p>${escapeHTML(o.text)}</p>`);
   }else if(o.kind==='rescue'){
    if(demo&&!s.inventory.masterKey){say('La llave de la salida cuelga al lado de Louis. Llévala contigo.',4);return;}
@@ -1586,7 +1598,7 @@ function runAction(act,node){
   if(act==='recharge'){recharge();return;}
   if(act.startsWith('safe:')){safeAction(act.slice(5));return;}
   if(act==='inspect-item'){if(modal==='Mi mochila'){const object=ownedInspectionObjects().find(o=>o.id===node?.dataset.id);if(object)openInspection(object);}return;}
-  if(act==='read'){const note=s.inventory.notes.find(n=>n.id===node.dataset.id);if(note?.id==='mirror-note')showMirrorNote('bag');else if(note)showNote(note,'bag');return;}
+  if(act==='read'){const note=s.inventory.notes.find(n=>n.id===node.dataset.id);if(note?.id==='mirror-note')showMirrorNote('bag');else if(note?.id===ALTAR_REWARD.id)showModal(note.label,`<p>${escapeHTML(note.text)}</p>`,[['Volver a la mochila','bag']]);else if(note)showNote(note,'bag');return;}
   if(act==='bag'){
    if(events.phase==='hide')return;
    if(remoteInUse()||captureShot||finalCutscene||poseTransition||modal&&!node?.closest('#lab-dialog'))return;
@@ -3435,7 +3447,7 @@ function runAction(act,node){
    },
    // DEV-only route harness for deterministic test setup; not in the production build.
    placeRC:(pose)=>{if(rc.mode!=='driving')throw Error('RC must be deployed first');const y=groundHeight(pose.x,pose.z,pose.y??rc.y,world.hatch?.amount>.92);if(!Number.isFinite(y)||blocked(world.boxes,pose.x,y,pose.z,.155,.38))throw Error('Blocked RC test position');rc.x=pose.x;rc.y=y;rc.z=pose.z;rc.yaw=pose.yaw??rc.yaw;rc.noise=0;syncRCObject(rc);return {x:rc.x,y:rc.y,z:rc.z};},
-   altar:()=>({...altarVisit,waiting:!!emyCompanion?.altarWait,fear:!!emyCompanion?.altarFear,bristle:world.emy.parts.find(p=>p.id==='coat')?.box.bristle??0,earFlatten:world.emy.earFlatten??0}),
+   altar:()=>({...altarVisit,secret:altarSecret(secretAltar),waiting:!!emyCompanion?.altarWait,fear:!!emyCompanion?.altarFear,bristle:world.emy.parts.find(p=>p.id==='coat')?.box.bristle??0,earFlatten:world.emy.earFlatten??0}),
    scanFrame:()=>renderer?.scanFrame??null,
    emyViewer:()=>phone.emyViewer?{ready:phone.emyViewer.count>0,full:phone.emyFull,yaw:phone.emyViewer.yaw,pitch:phone.emyViewer.pitch,zoom:phone.emyViewer.zoom,draft:phone.emyDraft}:null,
    performance:()=>perfReport(),

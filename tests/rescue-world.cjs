@@ -152,8 +152,8 @@ assert(src.includes('neighbor.style'),'night houses have distinctive shared rend
 const arcade=fs.readFileSync('src/iso-game.ts','utf8'),pro=fs.readFileSync('src/demo/GardenPrologue.tsx','utf8');
 assert(arcade.includes('buildRescueOverworld(this,this.floor')&&arcade.includes('constrainRescue(candidate,this.storyMap,this.p)'),
  'four maps belong to the original IsoAdventure and use its motion');
-assert(arcade.includes('camera.startFollow(this.player')&&arcade.includes('Math.min(width/800,height/450)*1.08'),
- 'zoom matches the original Corazones camera');
+assert(arcade.includes('camera.startFollow(this.shadow,false,follow,follow)')&&arcade.includes('Math.min(width/800,height/450)*1.08')&&arcade.includes('else camera.centerOn(400,225)'),
+ 'story follows the grounded anchor while original Corazones framing stays unchanged');
 assert(arcade.includes('this.storyWorld?.destroy()')&&arcade.includes('this.story.travel(exit.to,'),
  'map change destroys old scenery and uses the required gated transition');
 assert(pro.includes('prologue-curtain')&&pro.includes("setTransition({target,phase:'out'})")&&

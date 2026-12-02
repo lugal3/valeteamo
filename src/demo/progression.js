@@ -69,7 +69,11 @@ export function openRescueHouseSave(storage,expectedRaw){
     else record.houseCheckpoint=checkpoint;
     return write(record);
    },
-   finish(){return write(advanceRescue(parseRescue(raw),'rescue'));}
+   finish(){const record=JSON.parse(raw),next=advanceRescue(parseRescue(raw),'rescue');
+    // Optional collectibles survive the canonical finish, without retaining the house checkpoint.
+    if(record.houseCheckpoint?.altarSecret?.unlocked)next.altarSecret=record.houseCheckpoint.altarSecret;
+    return write(next);
+   }
   };
  }catch{}
 }
