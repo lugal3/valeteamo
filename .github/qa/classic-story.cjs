@@ -86,9 +86,9 @@ async function main(){
    await classic.locator('.loading-screen').waitFor({state:'hidden',timeout:45000});
    await classic.getByRole('button',{name:'Pausa',exact:true}).click();
    await classic.getByRole('heading',{name:'Una pequeña pausa'}).waitFor();
-   await classic.getByRole('button',{name:'Continuar',exact:true}).click();
+   await classic.locator('.overlay').getByRole('button',{name:'Continuar',exact:true}).click();
    await classic.getByRole('heading',{name:'Una pequeña pausa'}).waitFor({state:'hidden'});
-   assert.deepEqual(classicErrors,[]);
+   assert(await classic.locator('#vale-blank-recovery').isHidden(),'Classic original canvas stays accessible');assert.deepEqual(classicErrors,[]);
   }finally{await classic.close();}
   console.log('PASS: browser story, sound signal, pause/mute, fullscreen/fallback, sprite animation, items, touch, rotation, save recovery and final; original six-room mode opens and resumes.');
  }finally{await browser?.close();await server.close();}
