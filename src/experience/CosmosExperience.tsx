@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {useMenuPad} from '../use-menu-pad';
+import {startStagePreload,promoteStagePreload} from '../staged-preload.js';
 import {CosmosCanvas} from './CosmosCanvas';
 import {VideoGalaxyCanvas} from './VideoGalaxyCanvas';
 import {InteractivePostcard} from './InteractivePostcard';
@@ -117,6 +118,9 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const [seen,setSeen]=useState<string[]>([]);
  const timeout=useRef<number|undefined>(undefined);
  const {enabled:audioEnabled,toggle:toggleAudio}=useAmbientSound(scene);
+ const reading=scene==='memory'||scene==='letter';
+ const warmGarden=!preview&&!enteringAdventure&&!heartMenuOpen&&!heartApproaching&&!gearOpen&&!installOpen&&albumSlot===null&&manageSlot===null&&(reading||scene==='galaxy'&&arrivalReady);
+ useEffect(()=>{if(warmGarden)return startStagePreload('garden');},[warmGarden,scene]);
  useEffect(()=>{
   const tick=()=>setClock(secondsUntil());
   const timer=window.setInterval(tick,1000);
@@ -128,7 +132,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const vars={'--cx-pink':colors.pink,'--cx-purple':colors.purple,'--cx-blue':colors.blue,'--cx-gold':colors.gold,'--cx-dark':colors.dark} as CSSProperties;
  const enterGame=useCallback((replay?:ReplayChapter)=>{
   if(enterTimer.current!==undefined)return;
-  setEnteringAdventure(true);
+  promoteStagePreload('garden');setEnteringAdventure(true);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   enterTimer.current=window.setTimeout(()=>{createPreviewBridge(()=>{onEnterGame?onEnterGame(replay):onExit();}).send({type:'OPEN_GAME',entry:'rescue-prologue',profile:preview?'demo':'birthday'});},reduced?0:600);
  },[onEnterGame,onExit,preview]);
