@@ -79,7 +79,7 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookBearing=null,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null,sniff=0}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookBearing=null,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null,sniff=0,petGesture=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  const size=neural?EMY_NEURAL_SCALE:1;
  const live=neural&&dt!==null&&!leap;
@@ -267,6 +267,12 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
   cat.lookUp=live?old+(target-old)*(1-Math.exp(-7*dt)):target;
   headRotation[0]-=cat.lookUp*Math.cos(EMY_FACE_YAW);
   headRotation[2]+=cat.lookUp*Math.sin(EMY_FACE_YAW);
+ }
+ // Apply comfort offsets in the authored face axes, without changing mesh or skin.
+ if(petGesture&&mode==='purr'&&!walking&&!leap&&!drink&&fear<.28){
+  const yaw=neural?EMY_FACE_YAW:0,c=Math.cos(yaw),s=Math.sin(yaw);
+  headRotation[0]+=petGesture.pitch*c+petGesture.roll*s;
+  headRotation[2]+=-petGesture.pitch*s+petGesture.roll*c;
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  if(drink){
