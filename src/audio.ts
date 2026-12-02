@@ -46,19 +46,35 @@ export class Sound {
  private rescueMusicBus?:GainNode;
  private rescueAmbientBus?:GainNode;
  private rescueStep=0;
+ private readonly scoreBuffers=new Map<'before'|'after',AudioBuffer>();
+ private readonly scoreLoops=new Map<'before'|'after',{source:AudioBufferSourceNode;gain:GainNode}>();
  private readonly samples=new Map<string,AudioBuffer>();
  private userSpriteReady=false;
  private readonly voices=new Set<AudioBufferSourceNode>();
  private loading?:AbortController;
  constructor(private readonly sampleUrls:Readonly<Record<string,string>>={},
-  private readonly spriteUrl?:string,private readonly spriteFallbackUrl?:string){}
+  private readonly spriteUrl?:string,private readonly spriteFallbackUrl?:string,
+  private readonly scoreUrls:Readonly<Partial<Record<'before'|'after',readonly string[]>>>={}){}
  get muted(){return this.silent;}
  set muted(value:boolean){this.silent=value;if(value)this.stopSamples();this.applyRescueGains(true);}
  private loadSamples(context:AudioContext){
   const entries=Object.entries(this.sampleUrls);
-  if(!entries.length)return;
+  if(!entries.length&&!Object.keys(this.scoreUrls).length)return;
   const loading=new AbortController();
   this.loading=loading;
+  for(const kind of ['before','after'] as const){
+   void (async()=>{
+    for(const url of this.scoreUrls[kind]??[]){
+     if(loading.signal.aborted)return;
+     try{
+      const response=await fetch(url,{signal:loading.signal});if(!response.ok)continue;
+      const buffer=await context.decodeAudioData(await response.arrayBuffer());
+      if(!loading.signal.aborted)this.scoreBuffers.set(kind,buffer);
+      return;
+     }catch{} // Safari can try AAC; procedural score remains a safe fallback.
+    }
+   })();
+  }
   for(const [kind,url] of entries){
    void fetch(url,{signal:loading.signal})
     .then(response=>{if(!response.ok)throw new Error('Audio unavailable');return response.arrayBuffer();})
@@ -141,9 +157,25 @@ export class Sound {
   o.onended=()=>{o.disconnect();g.disconnect();};
   o.start(at);o.stop(at+d);
  }
+ private syncRescueScore():boolean{
+  const ctx=this.ctx,bus=this.rescueMusicBus,mix=this.rescueMix;
+  if(!ctx||!bus||!mix)return false;
+  const desired=mix.mood==='silence'?null:mix.mood==='forest'||mix.mood==='street'?'after':'before';
+  for(const kind of ['before','after'] as const){
+   const buffer=this.scoreBuffers.get(kind);let loop=this.scoreLoops.get(kind);
+   if(!loop&&buffer&&desired===kind){
+    const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;
+    gain.gain.value=0;source.connect(gain);gain.connect(bus);source.start();
+    loop={source,gain};this.scoreLoops.set(kind,loop);
+   }
+   if(loop)loop.gain.gain.setTargetAtTime(desired===kind?.16:0,ctx.currentTime,.35);
+  }
+  return desired!==null&&this.scoreLoops.has(desired);
+ }
  private playRescueStep(){
   const mix=this.rescueMix;
-  if(!mix||mix.mood==='silence')return;
+  const recorded=this.syncRescueScore();
+  if(!mix||mix.mood==='silence'||recorded)return;
   const mood=mix.mood;
   if(mood==='garden'||mood==='battle'){
    const melody=MELODIES[mood],i=this.rescueStep++%melody.length,note=melody[i];
@@ -247,6 +279,8 @@ export class Sound {
   this.timer=undefined;
   this.loading?.abort();
   this.samples.clear();this.userSpriteReady=false;
+  for(const {source,gain} of this.scoreLoops.values()){try{source.stop();}catch{}source.disconnect();gain.disconnect();}
+  this.scoreLoops.clear();this.scoreBuffers.clear();
   this.stopSamples();
   const context=this.ctx;
   this.ctx=undefined;

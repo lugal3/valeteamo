@@ -6,6 +6,7 @@ import {Sound} from './audio';
 import {FullscreenControl} from './FullscreenControl';
 import {isPhonePortrait} from './LandscapeGate';
 import {createInputSession,initialInputMode,padMenu,EMPTY_PAD,type InputMode} from './adaptive-input.js';
+import {createHouseMenu} from './lab/gamepad-menu.js';
 
 function AdventureHearts({hp}:{hp:number}){return <span className="adventure-hearts" aria-label={`${hp} de 6 puntos de vida`}>{[0,1,2].map(i=><span className="adventure-heart" key={i}><span>♥</span><i style={{width:`${Math.max(0,Math.min(2,hp-i*2))*50}%`}}>♥</i></span>)}</span>;}
 function OfferDialog({offer,choose}:{offer:AdventureOffer,choose:(value:boolean)=>void}){
@@ -31,12 +32,13 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
  useEffect(()=>{
   if(!story||!surface.current)return;const root=surface.current.closest('main')??surface.current;
   const session=createInputSession(root,mode=>{scene.current?.clearInput();setInputMode(mode);});setInputMode(session.mode);inputSession.current=session;
-  let raf=0,lastDiagnostic=0;
+  let raf=0,lastDiagnostic=0;const spatialMenu=createHouseMenu();
   const frame=(now:number)=>{raf=requestAnimationFrame(frame);const pad=session.poll(),s=scene.current;if(!s)return;
    if(session.calibrating){s.controllerInput=EMPTY_PAD;return;}
    if(helpRef.current&&now-lastDiagnostic>200){lastDiagnostic=now;setPadInfo(session.diagnostic().map(p=>p.id+' · '+p.mapping+' · ejes '+p.axes.join(', ')+' · botones '+p.buttons.join(', ')).join('\n'));}
    const menu=Array.from(root.querySelectorAll<HTMLElement>('.adventure-controls-help,.prologue-dialog-backdrop,.epilogue-dialog,.emy-feeding,.item-backdrop,.adventure-overlay,.garden-postcard[open],[role="dialog"][aria-modal="true"]')).find(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
-   if(menu){s.controllerInput=EMPTY_PAD;if(menu.matches('.emy-feeding'))menu.dispatchEvent(new CustomEvent('vt-pad-feed',{detail:pad}));else if(menu.matches('.prologue-dialog-backdrop,.epilogue-dialog')&&pad.pressed[2])padMenu(menu,{...pad,pressed:pad.pressed.map((v,i)=>i===0||v)});else padMenu(menu,pad);return;}
+   if(story&&pad.pressed[9]&&s.paused&&menu?.matches('.campaign-pause-overlay')){s.setPaused(false);return;}
+   if(menu){s.controllerInput=EMPTY_PAD;if(session.mode!=='gamepad'){spatialMenu.clear();return;}if(menu.matches('.emy-feeding'))menu.dispatchEvent(new CustomEvent('vt-pad-feed',{detail:pad}));else if(menu.matches('.prologue-dialog-backdrop,.epilogue-dialog')&&pad.pressed[2])spatialMenu.step(menu,{...pad,pressed:pad.pressed.map((v,i)=>i===0||v)});else if(pad.pressed[1]&&menu.matches('.campaign-pause-overlay'))s.setPaused(false);else spatialMenu.step(menu,pad);return;}spatialMenu.clear();
    if(session.mode!=='gamepad'){s.controllerInput=EMPTY_PAD;return;}
    s.controllerInput=pad;
    if(pad.pressed[9]&&!s.story?.locked()){s.controllerInput=EMPTY_PAD;s.setPaused(!s.paused);return;}
@@ -46,7 +48,7 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
    if(pad.pressed[0]){const focused=document.activeElement as HTMLElement|null;if(focused&&root.contains(focused)&&focused.matches('button:focus-visible:not(:disabled)'))focused.click();}
    if(pad.pressed[3])root.querySelector<HTMLElement>('.prologue-moment button:not(:disabled),.epilogue-picnic-tools button:not(:disabled)')?.click();
    if(pad.pressed[12]||pad.pressed[13]||pad.pressed[14]||pad.pressed[15])padMenu(root,pad);
-  };raf=requestAnimationFrame(frame);return()=>{cancelAnimationFrame(raf);session.destroy();inputSession.current=null;};
+  };raf=requestAnimationFrame(frame);return()=>{cancelAnimationFrame(raf);spatialMenu.clear();session.destroy();inputSession.current=null;};
  },[story!==undefined,attempt]);
  const choose=useCallback((value:boolean)=>scene.current?.chooseItem(value),[]);
  useEffect(()=>{
@@ -69,7 +71,7 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
      if(!document.hidden&&!userPaused.current)s.setPaused(false);
     }
    };
-   blur=()=>{s.clearInput();if(document.hidden||isPhonePortrait())s.setPaused(true);};
+   blur=()=>{s.clearInput();if(document.hidden||isPhonePortrait()){if(story&&document.hidden)userPaused.current=true;s.setPaused(true);}};
    visibility=()=>{if(document.hidden)blur();else handlePortrait();};
    orientation=()=>{s.clearInput();if(game&&el.clientWidth&&el.clientHeight)game.scale.resize(el.clientWidth,el.clientHeight);handlePortrait();};
    observer=new ResizeObserver(()=>{if(game&&el.clientWidth&&el.clientHeight)game.scale.resize(el.clientWidth,el.clientHeight);});observer.observe(el);
@@ -87,7 +89,7 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
   {loading&&<div className="adventure-overlay"><div className="pixel-flower">✿</div><p role={error?'alert':'status'}>{error||'Preparando un pequeño mundo…'}</p>{error?<><button className="story-button" onClick={()=>retry(v=>v+1)}>Reintentar</button><button onClick={onExit}>Volver al capítulo</button></>:<div className="adventure-progress" role="progressbar" aria-label="Preparando el jardín" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><i style={{width:`${progress}%`}}/></div>}</div>}
   {audioNotice&&!loading&&<div className="adventure-audio-notice" role="status">{audioNotice}</div>}
   {controlHelp&&!loading&&!error&&<div className="adventure-overlay adventure-controls-help" role="dialog" aria-modal="true" aria-label="Manual de controles del jardín"><div className="adventure-manual"><span>MANUAL DE CAMPO · 01</span><h2>Controles del jardín</h2><div className="adventure-manual-tabs">{inputMode==='touch'?'TÁCTIL':inputMode==='gamepad'?'MANDO':'TECLADO Y RATÓN'}</div><div className="adventure-manual-grid"><p><b>{inputMode==='gamepad'?'L':inputMode==='touch'?'◉ Izquierda':'W A S D'}</b>Caminar</p><p><b>{inputMode==='gamepad'?'R':inputMode==='touch'?'◉ Derecha':'↑ ↓ ← →'}</b>Corazones</p><p><b>{inputMode==='gamepad'?'□ / X':inputMode==='touch'?'Tocar botón':'E'}</b>Interactuar</p><p><b>{inputMode==='gamepad'?'OPTIONS':inputMode==='touch'?'Ⅱ':'Esc'}</b>Pausa</p></div><small>El objetivo de arriba indica qué hacer. Acércate a los objetos y personajes para interactuar.</small>{padInfo&&<pre className="adventure-pad-info">{padInfo}</pre>}<div className="adventure-manual-footer"><button className="adventure-manual-calibrate" onClick={()=>inputSession.current?.calibrate()}>Calibrar mando alternativo</button><button className="story-button" onClick={closeHelp}>Entendido</button></div></div></div>}
-  {paused&&!controlHelp&&!dead&&!loading&&<div className="adventure-overlay"><span className="story-kicker">UN MOMENTO DE CALMA</span><h2>Una pequeña pausa</h2><p>Tu aventura te espera aquí.</p><button className="story-button" onClick={resumeManually}>Continuar</button><button onClick={onExit}>Volver al capítulo</button></div>}
+  {paused&&!controlHelp&&!dead&&!loading&&<div className={'adventure-overlay'+(story?' campaign-pause-overlay':'')} role={story?'dialog':undefined} aria-modal={story?true:undefined} aria-label={story?'Pausa de la aventura':undefined}><span className="story-kicker">{story?'VALETEAMO · TU AVENTURA':'UN MOMENTO DE CALMA'}</span><h2>{story?'En pausa':'Una pequeña pausa'}</h2><p>{story?'Puedes continuar desde aquí o regresar al último capítulo guardado.':'Tu aventura te espera aquí.'}</p><button className="story-button" onClick={resumeManually}>Continuar</button>{story&&<button onClick={()=>setControlHelp(true)}>Controles y mando</button>}<button onClick={onExit}>{story?'Guardar y salir':'Volver al capítulo'}</button></div>}
   {hud?.offer&&!paused&&!dead&&!loading&&<OfferDialog offer={hud.offer} choose={choose}/>}
   {dead&&!loading&&<div className="adventure-overlay"><span className="pixel-flower">♡</span><h2>Un pequeño respiro</h2><p>Puedes volver a intentarlo desde el inicio de esta aventura.</p><button className="story-button" onClick={()=>retry(v=>v+1)}>Intentarlo otra vez</button><button onClick={onExit}>Volver al capítulo</button></div>}
  </div>;

@@ -2,10 +2,10 @@ import {installEmyModel,poseEmy} from './emy-cat.js';
 import {registerEmyCoatTransform} from './emy-texture.js';
 
 export const EMY_MODELS=Object.freeze([
- {id:'original',label:'🐱 Original',description:'Modelo actual del juego · predeterminado'},
+ {id:'original',label:'🐱 Original',description:'Modelo clásico del juego'},
  {id:'polish',label:'✨ Emy V4',description:'Versión de Codex · animation-polish'},
  {id:'corrected',label:'🐈 Emy corregida',description:'Versión de correccion-emy'},
- {id:'mega',label:'Mega Emi',description:'Pelaje y animaciones de Mega Emi'}
+ {id:'mega',label:'Mega Emi',description:'Pelaje y animaciones de Mega Emi · predeterminado de la aventura'}
 ]);
 export const ORIGINAL_EMY=Object.freeze({id:'original',model:null,surface:null,url:undefined});
 const loaded=new Map([['original',Promise.resolve(ORIGINAL_EMY)]]);

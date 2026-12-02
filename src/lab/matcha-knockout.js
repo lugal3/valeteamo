@@ -1,5 +1,10 @@
 // Lightweight articulated fall: collision-limited root, independent damped limb offsets.
 export const MATCHA_PUNCH_SECONDS=1.05;
+export const MATCHA_FLIGHT_DISTANCE=4.8;
+export function matchaImpactYaw(actor,player){
+ const x=actor.x-player.x,z=actor.z-player.z;
+ return Math.hypot(x,z)>.001?Math.atan2(x,z):Number.isFinite(player.yaw)?player.yaw:(Number.isFinite(actor.facing)?actor.facing:0)+Math.PI;
+}
 export const MATCHA_HIT=.54,MATCHA_CONTACT=MATCHA_HIT+.42,MATCHA_LAND=1.56,MATCHA_WAKE=MATCHA_LAND+15,MATCHA_STAND=MATCHA_WAKE+1.55;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -22,4 +27,8 @@ export function sampleMatchaFall(age,clearance=1,reduced=false,wall=true,travel=
   asleep:age>=MATCHA_LAND&&age<MATCHA_WAKE};
 }
 export function matchaPunchRemaining(actor){return actor?.mode==='matcha-ko'?Math.max(0,MATCHA_PUNCH_SECONDS-(Number(actor.matchaAge)||0)):0;}
-export function matchaPunchMotion(remaining){const t=MATCHA_PUNCH_SECONDS-remaining;return {wind:smooth(t/.26)*(1-smooth((t-.32)/.17)),hit:1.25*smooth((t-.34)/(MATCHA_HIT-.34))*(1-smooth((t-MATCHA_HIT)/.33))};}
+export function matchaPunchMotion(remaining){
+ const t=clamp(MATCHA_PUNCH_SECONDS-remaining,0,MATCHA_PUNCH_SECONDS);
+ // Visible wind-up, a quick forward strike and a held contact silhouette.
+ return {wind:smooth(t/.22)*(1-smooth((t-.34)/.20)),hit:1.25*smooth((t-.36)/(MATCHA_HIT-.36))*(1-smooth((t-MATCHA_HIT-.075)/.32))};
+}

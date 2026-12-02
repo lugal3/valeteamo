@@ -11,9 +11,9 @@ import {GardenPostcard,makeGardenPostcard} from './GardenPostcard';
 import {valeTexture} from './rescue-intro-art';
 import './garden-epilogue.css';
 
-type Props={stage:Exclude<EpilogueStage,'complete'>;onAdvance:(next:EpilogueStage)=>void;onExit:()=>void;muted:boolean;onMute:(muted:boolean)=>void;audio:Sound;memory?:JourneyMemory;completed?:boolean;onReturn?:()=>void;onReplay?:()=>void;returnLabel?:string};
+type Props={stage:Exclude<EpilogueStage,'complete'>;onAdvance:(next:EpilogueStage)=>void;onExit:()=>void;muted:boolean;onMute:(muted:boolean)=>void;audio:Sound;memory?:JourneyMemory;completed?:boolean;onReturn?:()=>void;onReplay?:()=>void;returnLabel?:string;onAlbumPhoto?:(id:string,title:string,source:HTMLImageElement)=>void;vipUnlocked?:boolean;onVipEnding?:()=>void};
 // Parent keys by stage; one StoryGame/Phaser instance at a time.
-export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory,completed=false,onReturn,onReplay,returnLabel='Regresar al universo'}:Props){
+export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory,completed=false,onReturn,onReplay,returnLabel='Regresar al universo',onAlbumPhoto,vipUnlocked=false,onVipEnding}:Props){
  const revisiting=useRef(completed);
  const chapter=useMemo(()=>{const base=EPILOGUE_CHAPTERS[stage];return revisiting.current&&stage==='celebration'?{...base,spawn:{u:base.target.u+.72,v:base.target.v+.25}}:base;},[stage]);
  const lines=useMemo(()=>epilogueDialogue(stage,memory),[stage,memory]);
@@ -21,6 +21,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
  const [line,setLine]=useState(-1),[letters,setLetters]=useState(0),[portraits,setPortraits]=useState<Record<string,string>>({});
  const [celebrating,setCelebrating]=useState(completed),[candlesOut,setCandlesOut]=useState(completed),[letterOpen,setLetterOpen]=useState(false);
  const picnicStarted=useRef(candlesOut);picnicStarted.current=candlesOut;
+ const [vipOpen,setVipOpen]=useState(false);
  const [postcard,setPostcard]=useState<null|{image:string;error:boolean}>(null);
  const scene=useRef<IsoAdventure|null>(null),locked=useRef(false),finishing=useRef(false),timer=useRef<number>(0);
  const captureTimer=useRef(0),captureToken=useRef(0);
@@ -85,7 +86,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
   const token=++captureToken.current;setPostcard({image:'',error:false});
   const done=(image:string,error=false)=>{if(captureToken.current!==token)return;captureToken.current++;window.clearTimeout(captureTimer.current);setPostcard({image,error});};
   captureTimer.current=window.setTimeout(()=>done('',true),2200);
-  try{const renderer=s.game.renderer;if(!renderer){done('',true);return;}renderer.snapshot(result=>{if(!(result instanceof HTMLImageElement)){done('',true);return;}try{done(makeGardenPostcard(result,'Feliz cumpleaños, Vale',true));}catch{done('',true);}});}catch{done('',true);}
+  try{const renderer=s.game.renderer;if(!renderer){done('',true);return;}renderer.snapshot(result=>{if(!(result instanceof HTMLImageElement)){done('',true);return;}try{if(captureToken.current!==token)return;const image=makeGardenPostcard(result,'Feliz cumpleaños, Vale',true);onAlbumPhoto?.('picnic-group','Feliz cumpleaños, Vale',result);done(image);}catch{done('',true);}});}catch{done('',true);}
  };
  useEffect(()=>()=>{captureToken.current++;window.clearTimeout(captureTimer.current);window.clearTimeout(timer.current);},[]);
  return <main className="garden-epilogue" data-epilogue-stage={completed?'complete':stage} data-epilogue-leaving={leaving} data-picnic-live={candlesOut}>
@@ -113,6 +114,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
    {!candlesOut?<button onClick={()=>{picnicStarted.current=true;setCandlesOut(true);scene.current?.startEpiloguePicnic(true);locked.current=false;scene.current?.clearInput();}}>Pide un deseo y sopla las velas</button>:<>
     <div className="epilogue-confetti" aria-hidden="true">{Array.from({length:16},(_,i)=><i key={i} style={{left:(i*37%100)+'%',animationDelay:i%5*.14+'s'}}/>)}</div>
     {letterOpen&&<p className="epilogue-letter">{EPILOGUE_LETTER}</p>}
+    {vipUnlocked&&<div className="epilogue-vip-extra">{vipOpen?<><strong>Final extra · El club secreto</strong><p>Louis mira el carné VIP y se ríe: «¿Quién autorizó este club?». Emy maúlla. Kitty improvisa un baile y todos aplauden. Fin… ¿o concierto privado?</p><button onClick={()=>setVipOpen(false)}>Volver al picnic</button></>:<button onClick={()=>{onVipEnding?.();setVipOpen(true);}}>Mostrar el carné secreto</button>}</div>}
     <div className="epilogue-celebration-actions"><button onClick={()=>setLetterOpen(v=>!v)}>{letterOpen?'Cerrar carta':'Leer carta'}</button><button onClick={takePhoto} disabled={!near}>Foto grupal</button>{!completed?<button onClick={finish}>Terminar aventura</button>:<button onClick={onReturn??onExit}>{returnLabel}</button>}</div>
    </>}
   </section>}

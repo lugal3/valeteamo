@@ -1,5 +1,9 @@
 import {cloneElement,isValidElement,lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactElement,type ReactNode,type CSSProperties} from 'react';
 import './birthday-countdown.css';
+import {validTestCode} from './test-access.js';
+import {useMenuPad} from './use-menu-pad';
+import {canReturnToGalaxy} from './experience/galaxy-entry.js';
+import type {ReplayChapter} from './demo/slot-management.js';
 import './birthday-daily.css';
 import {DAILY_THEMES,dailyThemeIndex,previewSeconds} from './birthday-daily.js';
 import {DailyAtmosphere} from './DailyAtmosphere';
@@ -20,14 +24,18 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  const getRemaining=()=>stylePreview?previewSeconds(previewIndex):simulation?Math.max(0,Math.ceil((simulationTarget.current-Date.now())/1000)):remaining();
  const [entered,setEntered]=useState(false);
  const [launchClassic,setLaunchClassic]=useState(false);
+ const [initialReplay,setInitialReplay]=useState<ReplayChapter|undefined>();
  const [adminMode,setAdminMode]=useState(false);
- const [giftLaunched,setGiftLaunched]=useState(false);
+ const [returning]=useState(()=>{try{return !simulation&&!stylePreview&&canReturnToGalaxy(window.localStorage);}catch{return false;}});
+ const [giftLaunched,setGiftLaunched]=useState(returning);
  const [installOpen,setInstallOpen]=useState(false);
  const [liveSeconds,setSeconds]=useState(getRemaining);
  const seconds=stylePreview?previewSeconds(previewIndex):liveSeconds;
  const [code,setCode]=useState('');
  const [invalid,setInvalid]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
+ const countdownRoot=useRef<HTMLElement>(null);
+ useMenuPad(countdownRoot,{enabled:!entered&&!giftLaunched,page:String(seconds===0),back:()=>{if(dialog.current?.open)dialog.current.close();else if(installOpen)setInstallOpen(false);else stylePreview?.onExit();}});
  const locked=seconds>0&&!entered;
 
  useEffect(()=>{
@@ -49,7 +57,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
 
  function enterAdmin(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(code.trim().toUpperCase()==='LP'){
+  if(validTestCode(code)){
    dialog.current?.close();
    setAdminMode(true);
    setEntered(true);
@@ -59,10 +67,10 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  if(entered){
   const initialRoute=adminMode?'tests':launchClassic?'rescue':null;
   return initialRoute&&isValidElement(children)
-   ?cloneElement(children as ReactElement<{initialRoute?:'classic'|'rescue'|'tests'}>,{initialRoute})
+   ?cloneElement(children as ReactElement<{initialRoute?:'classic'|'rescue'|'tests';initialReplay?:ReplayChapter}>,{initialRoute,initialReplay})
    :children;
  }
- if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt="gift" onExit={simulation?.onExit??(()=>setEntered(true))} onEnterGame={simulation?.onEnterGame??(()=>{setLaunchClassic(true);setEntered(true);})}/></Suspense>;
+ if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt={returning?'galaxy':'gift'} onExit={simulation?.onExit??(()=>setEntered(true))} onAdmin={!simulation?()=>{setAdminMode(true);setEntered(true);}:undefined} onEnterGame={simulation?.onEnterGame??((replay)=>{setInitialReplay(replay);setLaunchClassic(true);setEntered(true);})}/></Suspense>;
  const parts=[
   ['Días',Math.floor(seconds/86400)],
   ['Horas',Math.floor(seconds/3600)%24],
@@ -71,7 +79,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  ] as const;
 
  const editorial=seconds>0&&!simulation;
- return <main className={editorial?"birthday-countdown ed-countdown":"birthday-countdown"} data-daily-theme={theme.id} data-daily-date={theme.date}>
+ return <main ref={countdownRoot} className={editorial?"birthday-countdown ed-countdown":"birthday-countdown"} data-daily-theme={theme.id} data-daily-date={theme.date}>
   {!editorial&&<DailyAtmosphere key={theme.id} theme={theme}/>}
   {stylePreview?<button className="birthday-admin-toggle" type="button" onClick={stylePreview.onExit} aria-label="Volver a pruebas">←</button>:simulation?<button className="birthday-admin-toggle" type="button" onClick={simulation.onExit} aria-label="Volver a pruebas">←</button>:<button className="birthday-admin-toggle" type="button" aria-label="Administración" aria-haspopup="dialog" onClick={openAdmin}>
    <span aria-hidden="true">⚙</span>

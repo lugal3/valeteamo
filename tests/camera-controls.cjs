@@ -62,6 +62,10 @@ const near=(a,b,msg,tol=1e-9)=>assert(Math.abs(a-b)<tol,`${msg}: ${a} vs ${b}`);
  assert(writeCameraSettings(store,{sensitivity:1.25,invertX:true,showFPS:false}));
  assert.equal(readCameraSettings(store).showFPS,false);
 
+ assert(writeCameraSettings(store,{sensitivity:1.25,invertX:true,qualityMode:'medium'}));
+ assert.equal(readCameraSettings(store).qualityMode,'medium');
+ assert(writeCameraSettings(store,{sensitivity:1.25,invertX:true,qualityMode:'fixed'}));
+ assert.equal(readCameraSettings(store).qualityMode,'fixed');
  // ── 9. Corrupted JSON → factory default ─────────────────────────────────────
  assert.deepEqual(readCameraSettings({getItem:()=>'{bad'}),
    {sensitivity:DEFAULT_CAMERA_SETTINGS.sensitivity,invertX:false},

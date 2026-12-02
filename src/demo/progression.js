@@ -1,4 +1,5 @@
 // Demo-only progress, independent of the original birthday chapter save.
+import {campaignStorage} from './campaign-slots.js';
 export const RESCUE_SAVE_KEY='valeteamo-rescue-v2';
 export const RESCUE_VERSION=2;
 export const START={version:RESCUE_VERSION,phase:'garden',heart:false,abducted:false,trail:false,house:false,rescued:false};
@@ -17,15 +18,15 @@ export function advanceRescue(state,event){
  if(event==='rescue'&&s.house&&s.phase==='house'){s.rescued=true;s.phase='end';}
  return s;
 }
-export function loadRescue(){try{return parseRescue(localStorage.getItem(RESCUE_SAVE_KEY));}catch{return {...START};}}
-export function saveRescue(s){try{localStorage.setItem(RESCUE_SAVE_KEY,JSON.stringify(s));return true;}catch{return false;}}
-export function resetRescue(){try{localStorage.removeItem(RESCUE_SAVE_KEY);}catch{}}
+export function loadRescue(){try{return parseRescue(campaignStorage().getItem(RESCUE_SAVE_KEY));}catch{return {...START};}}
+export function saveRescue(s){try{campaignStorage().setItem(RESCUE_SAVE_KEY,JSON.stringify(s));return true;}catch{return false;}}
+export function resetRescue(){try{campaignStorage().removeItem(RESCUE_SAVE_KEY);}catch{}}
 
 // Snapshot the public route before the prologue starts. A delayed handoff
 // must never erase another tab's house checkpoint or completed ending.
 export function openRescueEntrySave(storage){
  try{
-  storage??=globalThis.localStorage;
+  storage??=campaignStorage();
   let raw=storage.getItem(RESCUE_SAVE_KEY);
   return {
    get state(){return parseRescue(raw);},
@@ -45,7 +46,7 @@ export function openRescueEntrySave(storage){
 }
 export function openRescueHouseSave(storage,expectedRaw){
  try{
-  storage??=globalThis.localStorage;
+  storage??=campaignStorage();
   let raw=storage.getItem(RESCUE_SAVE_KEY);
   if(expectedRaw!==undefined&&raw!==expectedRaw)return;
   if(parseRescue(raw).phase!=='house')return;
@@ -68,7 +69,11 @@ export function openRescueHouseSave(storage,expectedRaw){
     else record.houseCheckpoint=checkpoint;
     return write(record);
    },
-   finish(){return write(advanceRescue(parseRescue(raw),'rescue'));}
+   finish(){const record=JSON.parse(raw),next=advanceRescue(parseRescue(raw),'rescue');
+    // Optional collectibles survive the canonical finish, without retaining the house checkpoint.
+    if(record.houseCheckpoint?.altarSecret?.unlocked)next.altarSecret=record.houseCheckpoint.altarSecret;
+    return write(next);
+   }
   };
  }catch{}
 }

@@ -1,5 +1,6 @@
 // Storyline contract for the unified 2D prologue. Separate save key: it cannot
 // delete or overwrite the classic Phaser garden or the older rescue demo save.
+import {campaignStorage} from './campaign-slots.js';
 export const PROLOGUE_SAVE_KEY='valeteamo-story-acts-1-2-v1';
 export const PROLOGUE_VERSION=2;
 export const OPTIONAL_DISCOVERIES=Object.freeze(['flower-nook','river-lookout','cherry-court','quiet-grove','woodland-loop','lantern-clearing']);
@@ -71,18 +72,18 @@ export function parsePrologue(raw){
  }catch{return {...PROLOGUE_START};}
 }
 export function loadPrologue(){
- try{return parsePrologue(localStorage.getItem(PROLOGUE_SAVE_KEY));}
+ try{return parsePrologue(campaignStorage().getItem(PROLOGUE_SAVE_KEY));}
  catch{return {...PROLOGUE_START};}
 }
 export function savePrologue(state){
- try{localStorage.setItem(PROLOGUE_SAVE_KEY,JSON.stringify(state));return true;}
+ try{campaignStorage().setItem(PROLOGUE_SAVE_KEY,JSON.stringify(state));return true;}
  catch{return false;}
 }
 // Lease the prologue independently of the house. A stale tab may keep
 // playing in memory but cannot resurrect a reset or replace newer progress.
 export function openPrologueSave(storage){
  try{
-  storage??=globalThis.localStorage;
+  storage??=campaignStorage();
   let raw=storage.getItem(PROLOGUE_SAVE_KEY);
   return {
    get state(){return parsePrologue(raw);},
@@ -104,7 +105,7 @@ export function openPrologueSave(storage){
  }catch{return undefined;}
 }
 export function resetPrologue(){
- try{localStorage.removeItem(PROLOGUE_SAVE_KEY);}catch{}
+ try{campaignStorage().removeItem(PROLOGUE_SAVE_KEY);}catch{}
 }
 
 // Short narrative prologue: warmth first, then the unexpected change of genre.
@@ -116,7 +117,9 @@ export const PROLOGUE_DIALOGUES={
  ],
  victory:[
   {speaker:'Louis',tone:'warm',text:'¡Uf, gracias! Soy Louis. Venía de ensayar para un concierto… no esperaba necesitar un rescate.'},
-  {speaker:'Kitty',tone:'warm',text:'¡Soy Kitty! Ven, conozco un camino bonito. No tienes que caminar solo.'}
+  {speaker:'Kitty',tone:'warm',text:'¡Soy Kitty! Sentémonos un ratito. ¿Estás bien?'},
+  {speaker:'Louis',tone:'suspense',text:'Creo que alguien me sigue. Vi la misma furgoneta al salir del ensayo. No sé quién viene detrás de mí.'},
+  {speaker:'Kitty',tone:'warm',text:'Ven, conozco un atajo tranquilo. No tienes que caminar solo.'}
  ],
  luis:[
   {speaker:'Luis',tone:'calm',text:'Voy a revisar el camino y buscar ayuda. Tengo el teléfono a mano.'},

@@ -148,6 +148,20 @@ void main(){
   float alpha=.30*(1.0-smoothstep(.05,1.0,r));
   gl_FragColor=vec4(vColor,alpha);return;
  }
+ // Dedicated drink styles, leaving the existing glass and stream shaders intact.
+ if(vStyle>119.5&&vStyle<125.5){
+  vec3 n=normalize(vNormal),eye=normalize(uEye-vWorld);
+  float edge=pow(1.0-clamp(abs(dot(n,eye)),0.0,1.0),3.0);
+  float tea=step(121.5,vStyle),held=max(1.0-step(121.5,vStyle),step(123.5,vStyle));
+  float surface=mod(floor(vStyle+.5),2.0);
+  float ambient=.40;
+  for(int i=0;i<${VISIBLE_LAMPS};i++){ambient=max(ambient,clamp(.40+lampLight(uLamps[i],vWorld,n,n)*.65,.40,1.0));}
+  float fill=mix(ambient,.94,held);
+  vec3 col=vColor*fill;
+  col=mix(col,tea>.5?vec3(1.0,.97,.83):vec3(.89,.96,1.0),edge*mix(.22,.07,tea)+surface*.035);
+  float alpha=mix(.28+.20*surface+.12*edge,.93+.06*surface,tea);
+  gl_FragColor=vec4(col,alpha);return;
+ }
  if(vStyle>112.5&&vStyle<115.5){
   // Stable clear glass: no fake animated texture on the vessel itself.
   vec3 normal=normalize(vNormal),toEye=normalize(uEye-vWorld);

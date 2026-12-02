@@ -74,8 +74,8 @@ async function main(){
    'no admin gear displayed on the unlocked public galaxy');
   assert.equal(await page.locator('.cosmos-bottomline,.cosmos-decor-side,.cosmos-topbar').count(),0,
    'no decorative bars surrounding the public galaxy');
-  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),0,
-   'only the heart inside the canvas starts the public game');
+  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),3,
+   'two memory targets and the replay gift utility');
   assert.equal(await page.locator('main.cosmos-galaxy').getAttribute('data-visual-version'),
    'directional-tunnel-v3');
 
@@ -90,7 +90,12 @@ async function main(){
   await page.mouse.click(heart.x,heart.y);
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   await page.screenshot({path:'artifacts/public-heart-2d-choice.png'});
-  await page.getByRole('button',{name:/Comenzar juego 2D/}).click();
+  assert.equal(await page.locator('.cosmos-save-slot').count(),3,'three independently selectable slots');
+  await page.getByRole('button',{name:'Álbum de partida 02'}).click();
+  await page.getByRole('heading',{name:'Álbum de recuerdos'}).waitFor();
+  assert.equal(await page.locator('.campaign-album-endings .unlocked').count(),0,'fresh slot has no ending');
+  await page.getByRole('button',{name:'Volver a las partidas'}).click();
+  await page.getByRole('button',{name:/Partida 01/}).click();
   const rescueCover=page.locator('.valeteamo-splash');
   await rescueCover.getByRole('button',{name:'Presiona cualquier botón para iniciar'}).waitFor();
   assert.equal(await rescueCover.locator('img[src="./demo-assets/portada-v2.webp"]').count(),1,'picnic cover belongs to 2D rescue entry');
@@ -102,6 +107,10 @@ async function main(){
   await page.locator('.story-prologue .adventure-objective').waitFor({timeout:12000});
   assert.equal(await page.locator('.story-prologue').getAttribute('data-prologue-stage'),'intro');
   await page.screenshot({path:'artifacts/public-unified-story-prologue.png'});
+  await page.reload();
+  await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:25000});
+  assert.equal(await page.locator('.story-prologue').count(),0,'reopen goes to galaxy, not directly into a save');
+  await page.getByRole('button',{name:'Repetir regalo'}).click();await page.getByRole('heading',{name:/Hay algo/}).waitFor();
   assert.deepEqual(errors,[],'No JavaScript exceptions in the locked → unlocked → 2D flow');
   await context.close();
   console.log('PASS: public birthday countdown, heart and NEW 2D rescue prologue; classic mode preserved in LP.');

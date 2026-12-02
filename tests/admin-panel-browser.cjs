@@ -21,9 +21,9 @@ async function main(){
   const panel=page.locator('.playtest-menu[data-admin-panel="lp"]');
   await panel.waitFor();
   assert.equal(await page.locator('.story-cover').count(),0,'LP must not land on the pink story cover');
-  assert.deepEqual(await page.locator('.lp-tag-copy strong').allTextContents(),['Flujo integral','Universo','2D','3D','Epílogo']);
-  assert.equal(await page.locator('.lp-endpoint:visible').count(),25,
-   '19 previous primary entries plus full-flow, four epilogue checkpoints and the daily gallery');
+  assert.deepEqual(await page.locator('.lp-tag-copy strong').allTextContents(),['Novedades V5','Flujo integral','Universo','2D','3D','Epílogo']);
+  assert.equal(await page.locator('.lp-endpoint:visible').count(),30,
+   '25 existing primary entries plus five V5 entries');
   assert.equal(await page.locator('[data-trial-id]').count(),new Set(await page.locator('[data-trial-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.trialId))).size,'checkpoint IDs are unique');
   assert.equal(await page.locator('.playtest-advanced').count(),5);
   assert.equal(await page.locator('canvas').count(),0,'no Phaser or 3D canvas should mount on the menu');
@@ -36,6 +36,12 @@ async function main(){
    'advanced checkpoints remain accessible');
   await page.screenshot({path:'artifacts/lp-admin-menu-dark-iphone.png',fullPage:true});
 
+  const beforeAlbum=await page.evaluate(()=>JSON.stringify({...localStorage}));
+  await page.locator('[data-trial-id=v5-album]').click();
+  const album=page.getByRole('dialog',{name:'Álbum de prueba'});await album.waitFor();
+  assert.equal(await album.locator('.campaign-album-endings .unlocked').count(),3);
+  await album.getByRole('button',{name:'Volver a las partidas'}).click();await album.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),beforeAlbum,'album preview never writes real storage');
   await page.getByRole('button',{name:'Rescate · 2D → 3D',exact:true}).click();
   const splash=page.locator('.valeteamo-splash');
   await splash.getByRole('button',{name:'Presiona cualquier botón para iniciar'}).waitFor();

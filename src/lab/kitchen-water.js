@@ -2,7 +2,7 @@ import {liquidGeometry,vesselInterior,vesselLocalOffset} from './liquid-geometry
 import {lineBlocked} from './world.js';
 import {floorOverlay} from './floor-sounds.js';
 import {isDrinkVessel} from './held-interactions.js';
-import {matchaWaterLimit,matchaColor,clearMatcha,scoopsOf,milkFraction} from './matcha-recipe.js';
+import {matchaWaterLimit,drinkAppearance,clearMatcha,scoopsOf,milkFraction} from './matcha-recipe.js';
 // Water simulation uses the existing small prop batch. No emitter allocation per frame.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const hidden=-100;
@@ -206,8 +206,8 @@ export function advanceKitchenWater(world,props,dt,reduced=false){
   if(prop.waterAmount!==amount&&prop.waterAmount>=.004&&!prop.broken)refreshLiquid(prop,slosh);
   if(prop.broken||prop.waterAmount<.004&&(amount>.004||milkFraction(prop)>0))clearMatcha(prop);
   const w=prop.waterVisual.box,m=prop.meniscus.box,fill=prop.liquidFill;
-  const tint=matchaColor(prop),tone=tint||[.73,.87,.91],toneKey=tone.join(',');
-  if(prop.liquidTone!==toneKey){prop.liquidTone=toneKey;w.color=tone;m.color=tint?tint.map(v=>Math.min(1,v+.08)):[.85,.94,.96];w.meshRevision=(w.meshRevision||0)+1;m.meshRevision=(m.meshRevision||0)+1;}
+  const appearance=drinkAppearance(prop),toneKey=[...appearance.body,...appearance.surface,appearance.bodyStyle,appearance.surfaceStyle].join(',');
+  if(prop.liquidTone!==toneKey){prop.liquidTone=toneKey;w.color=appearance.body;m.color=appearance.surface;w.renderLiquidStyle=appearance.bodyStyle;m.renderLiquidStyle=appearance.surfaceStyle;w.meshRevision=(w.meshRevision||0)+1;m.meshRevision=(m.meshRevision||0)+1;}
   if(prop.dryMatcha){const powder=prop.dryMatcha.box,n=scoopsOf(prop);
    if(n&&prop.waterAmount<.004&&!prop.broken&&!prop.concealed&&!prop.carryHidden){
     const sy=.55+.55*n,base=box.h*(prop.form==='cup'?-.36:-.385);

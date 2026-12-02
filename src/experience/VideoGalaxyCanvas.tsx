@@ -8,7 +8,7 @@ type Star={x:number;y:number;z:number;px:number;py:number;pz:number;size:number;
 type HeartDot=Star&{pulse:number};
 type Projected={x:number;y:number;scale:number;depth:number};
 type Hotspot={id:string;x:number;y:number};
-type Props={visible:boolean;interactive:boolean;palette:CosmosPalette;quality:Quality;onSelect?:(memory:GalaxyMemory)=>void;onHeartSelect?:()=>void;onArrivalComplete?:()=>void;replaySignal?:number;skipSignal?:number;startCompleted?:boolean};
+type Props={visible:boolean;interactive:boolean;palette:CosmosPalette;quality:Quality;onSelect?:(memory:GalaxyMemory)=>void;onHeartSelect?:()=>void;onArrivalComplete?:()=>void;replaySignal?:number;skipSignal?:number;startCompleted?:boolean;completedJourney?:boolean};
 
 function rand(seed=12052026){let a=seed>>>0;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
 const random=rand();
@@ -43,7 +43,7 @@ function clamp(v:number,min=0,max=1){return Math.max(min,Math.min(max,v));}
 function ease(v:number){const x=clamp(v);return x*x*(3-2*x);}
 function colorCss(hex:string,alpha:number){const h=hex.replace('#','');const x=parseInt(h,16);return 'rgba('+((x>>16)&255)+','+((x>>8)&255)+','+(x&255)+','+alpha+')';}
 
-export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,onHeartSelect,onArrivalComplete,replaySignal=0,skipSignal=0,startCompleted=false}:Props){
+export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,onHeartSelect,onArrivalComplete,replaySignal=0,skipSignal=0,startCompleted=false,completedJourney=false}:Props){
  const canvas=useRef<HTMLCanvasElement>(null);
  const callback=useRef(onSelect);callback.current=onSelect;
  const heartCallback=useRef(onHeartSelect);heartCallback.current=onHeartSelect;
@@ -53,6 +53,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
  const onComplete=useRef(onArrivalComplete);onComplete.current=onArrivalComplete;
  const replay=useRef(replaySignal);replay.current=replaySignal;
  const skip=useRef(skipSignal);skip.current=skipSignal;
+ const journeyComplete=useRef(completedJourney);journeyComplete.current=completedJourney;
  const completedOnMount=useRef(startCompleted);completedOnMount.current=startCompleted;
  useEffect(()=>{
   if(!visible)return;
@@ -285,7 +286,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
      if(p.depth<.4||p.x<-5||p.y<-5||p.x>w+5||p.y>h+5)continue;
      const alpha=hProgress*(.69+.28*(.5+.5*Math.sin(t*2.5+q.seed*15)));
      const radius=Math.max(.9,Math.min(3.0,q.size*p.scale/80));
-     const co=q.color>.88?'255,244,252':q.color>.45?'255,156,211':'255,42,156';
+     const co=journeyComplete.current?(q.color>.72?'255,237,180':q.color>.42?'255,183,213':'255,82,161'):(q.color>.88?'255,244,252':q.color>.45?'255,156,211':'255,42,156');
      ctx.fillStyle='rgba('+co+','+alpha+')';
      if(q.color>.985)circle(p.x,p.y,radius*2.2,'rgba(255,231,247,'+alpha+')',5);
      else ctx.fillRect(p.x,p.y,radius,radius);
@@ -342,26 +343,29 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     ctx.restore();
     for(let i=0;i<MEMORIES.length;i++){
      const m=MEMORIES[i];
+     if(m.id!=='cartas')continue;
      const a=i/MEMORIES.length*TAU+t*.035+.8;
      const rad=1.94+(i%2)*.46;
-     const p=project(Math.cos(a)*rad,.12+Math.sin(t*.5+i)*.04,Math.sin(a)*rad,camYaw,camPitch);
+     const p=project(Math.cos(a)*rad,.19+Math.sin(t*1.1+i)*.08,Math.sin(a)*rad,camYaw,camPitch);
      if(p.depth<=.6)continue;
-     const b=10+Math.sin(t*2+i)*1.4;
+     const b=15+Math.sin(t*2+i)*1.4;
      const alpha=.78*labelProgress;
      const glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,b*3);
      glow.addColorStop(0,'rgba(255,233,251,'+alpha+')');
      glow.addColorStop(.15,'rgba(255,56,149,'+alpha+')');
      glow.addColorStop(1,'rgba(255,18,120,0)');
      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,b*3,0,TAU);ctx.fill();
-     drawHeart(p.x,p.y,b,'rgba(255,105,177,'+alpha+')');
-     if(i%2===0)drawMiniCharacter(p.x+14,p.y-12,.65,i);
+     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(reduced?0:.1*Math.sin(t*.9));ctx.fillStyle='#f8cee5';ctx.fillRect(-b,-b*.65,b*2,b*1.3);ctx.strokeStyle='#aa426f';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-b,-b*.65);ctx.lineTo(0,b*.13);ctx.lineTo(b,-b*.65);ctx.stroke();ctx.fillStyle='#c54d85';ctx.beginPath();ctx.arc(0,b*.13,3,0,TAU);ctx.fill();ctx.restore();
+     for(let j=0;j<8;j++){const orbit=t*.8+j*TAU/8;circle(p.x+Math.cos(orbit)*b*1.8,p.y+Math.sin(orbit)*b*.82,1.2,'rgba(255,207,237,'+alpha+')');}
      ctx.textAlign='center';ctx.font='600 10px system-ui';ctx.fillStyle='rgba(255,235,246,'+alpha+')';
      ctx.shadowColor='#ee4393';ctx.shadowBlur=5;ctx.fillText(m.title,p.x,p.y+29);
      ctx.shadowBlur=0;
-     hot.push({id:m.id,x:p.x,y:p.y});
+     if(m.id==='cartas'){hot.push({id:m.id,x:p.x,y:p.y});element.dataset.letterX=p.x.toFixed(1);element.dataset.letterY=p.y.toFixed(1);}
     }
    }
    ctx.globalCompositeOperation='source-over';
+   // Infrequent decoration only; never participates in hit testing.
+   const meteor=(t-6)%13;if(completed&&!reduced&&t>6&&meteor>=0&&meteor<.8){const x=w*(.18+meteor*.66),y=h*(.08+meteor*.28);const tail=ctx.createLinearGradient(x-55,y-23,x,y);tail.addColorStop(0,'rgba(255,220,240,0)');tail.addColorStop(1,'rgba(255,235,249,.85)');ctx.strokeStyle=tail;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-55,y-23);ctx.lineTo(x,y);ctx.stroke();}
    raf=requestAnimationFrame(draw);
   }
   const distance=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -430,6 +434,8 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    const normalized=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?220:1);
    targetZoom=clamp(targetZoom*Math.exp(-normalized*.00115),.50,2.65);
   };
+  const onPadOrbit=(event:Event)=>{if(!interaction.current||!completed)return;const p=(event as CustomEvent<{x:number;y:number;zoom:number}>).detail;userYaw-=p.x*.035;userPitch=clamp(userPitch+p.y*.025,-.40,.54);targetZoom=clamp(targetZoom*Math.exp(p.zoom*.022),.50,2.65);};
+  el.addEventListener('vt-galaxy-orbit',onPadOrbit);
   const onVisibility=()=>{if(!document.hidden){last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}else cancelAnimationFrame(raf);};
   const resizeObserver=new ResizeObserver(resize);
   resizeObserver.observe(el);resize();
@@ -446,7 +452,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    el.removeEventListener('pointermove',pointerMove);
    el.removeEventListener('pointerup',pointerUp);
    el.removeEventListener('pointercancel',pointerCancel);
-   el.removeEventListener('wheel',wheel);
+   el.removeEventListener('wheel',wheel);el.removeEventListener('vt-galaxy-orbit',onPadOrbit);
    document.removeEventListener('visibilitychange',onVisibility);
   };
  },[visible,quality,palette]);

@@ -17,9 +17,7 @@ const fs=require('node:fs');
  // Test the real recorded cue path with a mocked browser audio graph. It must
  // be loud, central, immediate, independent of the pursuer's distance,
  // and must lower the music for the first 1.35 seconds of the chase.
- const {USER_AUDIO_SPRITE}=await import('../src/lab/audio/user-sprite-index.js');
- assert(USER_AUDIO_SPRITE['danger-alert'].leadIn>=.25&&USER_AUDIO_SPRITE['danger-alert'].leadIn<.35,
-  'Danger recording skips its nearly silent first frames for immediate audible onset');
+ // The legacy Left 4 Dead cue must never be used by discovery.
  const sound=new HouseSound(),schedule=[],played=[];
  const bus=name=>({gain:{
   cancelScheduledValues(at){schedule.push({name,kind:'cancel',at});},
@@ -28,13 +26,13 @@ const fs=require('node:fs');
  sound.context={state:'running',currentTime:10};
  sound.musicBus=bus('music');sound.recordedMusicBus=bus('tension');sound.recordedAmbientBus=bus('ambient');
  sound.channels={alerts:bus('alerts'),objects:bus('objects')};
- sound.recordings={buffers:new Map([['ambient',{}]]),kind:(kind,options)=>{
+ sound.recordings={buffers:new Map([['ambient',{}],['custom:danger-alert',{}]]),play:(kind,options)=>{
   played.push({kind,options});return {stop(){}};
- }};
+ },kind(){throw Error('Discovery must not use the old sprite');}};
  assert(sound.playDangerAlert(),'A confirmed sighting starts the warning');
  assert.equal(played.length,1);
- assert.equal(played[0].kind,'danger-alert');
- assert(played[0].options.gain>=2,'Dedicated warning is much louder than ordinary spatial foley');
+ assert.equal(played[0].kind,'custom:danger-alert');
+ assert(played[0].options.gain>=1,'Dedicated normalized warning is stronger than ordinary spatial foley');
  assert.equal(played[0].options.pan,0,'Warning stays centred even from distant floors');
  assert.equal(played[0].options.output,sound.channels.alerts);
  for(const name of ['tension','ambient']){
@@ -52,7 +50,7 @@ const fs=require('node:fs');
  sound.settings.muted=false;
  sound.context.currentTime=16;
  sound.effect('danger-alert',{x:100,y:6,z:100},{x:0,y:0,z:0,yaw:0},true);
- assert.equal(played.at(-1).kind,'danger-alert','An occluded warning must never be distance-attenuated');
+ assert.equal(played.at(-1).kind,'custom:danger-alert','An occluded warning must never be distance-attenuated');
 
  // Audible RC horn is only the player's preview; the AI still hears the
  // real RC coordinates and retains its existing eight-second decoy window.

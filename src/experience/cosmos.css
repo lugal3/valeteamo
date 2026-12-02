@@ -203,3 +203,22 @@
  .cosmos-experience *, .cosmos-experience *:before,.cosmos-experience *:after{animation:none!important;transition:none!important}
  .cosmos-gift-object.opening .cosmos-gift-core{opacity:1;transform:translate(-50%,-50%) scale(2)}
 }
+
+/* Campaign slots: same responsive heart dialog, no destructive controls. */
+.cosmos-save-slots{display:grid;gap:8px;width:100%;max-height:44dvh;overflow:auto;padding:3px;}
+.cosmos-save-slot{display:flex!important;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;min-height:48px;}
+.cosmos-save-slot small{font-size:.76em;font-weight:400;opacity:.9;}
+.cosmos-save-slot:focus-visible{outline:2px solid #ffe1f0;outline-offset:2px;}
+
+.galaxy-pad-targets{position:absolute;z-index:5;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:12px;max-width:94vw;}
+.galaxy-pad-targets button{color:#ffe3f1;background:#160813c9;border:1px solid #b96c9b;border-radius:999px;padding:8px 16px;min-height:44px;font-size:clamp(11px,1.9vw,14px);white-space:nowrap;}
+[data-pad-selected=true]{outline:2px solid #ffb9dd!important;outline-offset:3px;}
+.galaxy-pad-targets button:focus-visible{outline:2px solid #fff!important;outline-offset:3px;}
+
+.cosmos-heart-approach .cosmos-video-canvas{transition:transform .42s cubic-bezier(.2,.65,.25,1);transform:scale(1.16);transform-origin:50% 39%;}
+.cosmos-heart-transition{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:#150717;color:#ffd2e9;font-size:clamp(40px,16vmin,110px);animation:cx-heart-enter .6s both;pointer-events:auto;}
+@keyframes cx-heart-enter{0%{opacity:0;transform:scale(.9)}45%{opacity:.8}100%{opacity:1;transform:scale(1)}}
+.cosmos-last-slot{font-size:.68em;font-weight:500;color:#e8bad9}.galaxy-pad-targets .galaxy-replay-gift{font-size:.72rem;opacity:.85;}
+@media(prefers-reduced-motion:reduce){.cosmos-heart-approach .cosmos-video-canvas{transition:none;transform:none}.cosmos-heart-transition{animation:none;}}
+
+.vt-slot-card .cosmos-save-slot{display:flex!important;flex-direction:row!important;align-items:center;gap:9px;padding:8px!important}.vt-slot-art{display:grid;place-items:center;width:54px;min-width:54px;aspect-ratio:1;border-radius:8px;font-size:25px}.vt-slot-info{display:grid;gap:3px;flex:1;min-width:0}.vt-slot-info progress{width:100%;height:6px;accent-color:#e4a7d3}.vt-slot-actions{display:grid;gap:4px}.vt-slot-actions button{min-height:36px!important}.vt-slot-manage{display:grid;gap:8px;max-height:76dvh;overflow:auto}.vt-slot-manage button{background:#39283d;color:#ffe5f0;border:1px solid #966b91;border-radius:9px;padding:8px;min-height:40px}.vt-slot-manage .vt-danger{background:#733744}.vt-slot-manage button:focus-visible{outline:2px solid #ffcce7}

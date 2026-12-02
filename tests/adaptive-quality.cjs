@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ const {createHouseBudget,houseRenderSize}=await import('../src/lab/frame-budget.js');
+ const {PostprocessingQuality}=await import('../src/lab/postprocessing/quality.js');
+ const driver=budget=>{let now=0;return (seconds,fps,active=true)=>{const changes=[];for(let i=0;i<seconds*fps;i++){now+=1000/fps;const s=budget.record(now,active);if(s?.changed)changes.push(s.direction);}return changes;};};
+ const b=createHouseBudget(),run=driver(b);
+ run(12,30);assert.equal(b.state().quality,'low');
+ run(6,60);run(20,15,false);run(6,60);assert.equal(b.state().quality,'low','pause interrupts the recovery streak');
+ run(5,60);assert.equal(b.state().scale,.70);
+ run(4,30);assert.equal(b.state().quality,'low');
+ run(12,60);assert.equal(b.state().quality,'low','failed upgrade backs off');
+ run(10,60);assert.equal(b.state().scale,.70);
+ run(65,60);assert.equal(b.state().scale,1);assert.equal(b.state().quality,'medium');
+ b.select('fixed');run(20,25);assert.equal(b.state().scale,1);
+ b.select('low');run(40,60);assert.equal(b.state().quality,'low');assert(!b.state().auto);
+ b.select('medium');run(4,30);run(18,50);assert.equal(b.state().scale,.85,'neutral band prevents oscillation');
+ const pp=new PostprocessingQuality();let t=0,s;
+ const drive=(sec,fps,active=true,selection='auto')=>{for(let i=0;i<sec*fps;i++)s=pp.update(selection,t+=1000/fps,active);return s;};
+ assert.equal(drive(12,30).name,'low');assert.equal(drive(65,60).name,'high');
+ assert.equal(drive(10,20,true,'ultra').name,'ultra');
+ assert.deepEqual(houseRenderSize(844,390,3,'medium',true,.7),houseRenderSize(844,390,3,'medium',true,1));
+ console.log('PASS adaptive graphics recovery, hysteresis, interrupted windows, backoff, manual modes and postprocessing recovery');
+})().catch(e=>{console.error(e);process.exitCode=1});

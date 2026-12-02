@@ -13,16 +13,17 @@ export function houseRenderSize(width,height,dpr,quality='medium',capture=false,
  return {width:Math.min(maxWidth,Math.max(1,Math.round(width*density))),height:Math.min(maxHeight,Math.max(1,Math.round(height*density)))};
 }
 const stages=Object.freeze([{quality:'medium',scale:1},{quality:'medium',scale:.85},{quality:'medium',scale:.70},{quality:'low',scale:1}]);
-// Three consecutive complete active seconds are required for each step.
+// Hysteresis: downgrade quickly; restore only after sustained headroom.
+// Failed upgrades increase the recovery wait to avoid resize thrashing.
 // Pauses, cinematics, menus, background tabs and long stalls discard the
 // measurement window, instead of treating their deliberate cap as GPU load.
-export function createHouseBudget(){
- let index=0,manual=null,last=null,start=null,frames=0,slow=0;
+export function createHouseBudget({recoverSeconds=10}={}){
+ let index=0,manual=null,last=null,start=null,frames=0,slow=0,fast=0,penalty=0,probe=false;
  const state=()=>manual?{quality:manual,scale:1,auto:false}:{...stages[index],auto:true};
- function pause(){last=start=null;frames=slow=0;}
+ function pause(){last=start=null;frames=slow=fast=0;}
  return {
   state,pause,
-  select(quality){manual=quality==='low'?'low':quality==='fixed'?'medium':null;index=0;pause();return state();},
+  select(quality){manual=quality==='low'?'low':quality==='fixed'?'medium':null;index=0;penalty=0;probe=false;pause();return state();},
   record(now,active){
    if(!active||!Number.isFinite(now)){pause();return null;}
    if(last===null||now-last>250||now<=last){pause();last=start=now;return null;}
@@ -31,11 +32,18 @@ export function createHouseBudget(){
    if(duration<1000)return null;
    const fps=frames*1000/duration;
    frames=0;start=now;
-   if(manual||index>=stages.length-1){slow=0;return {fps,changed:false,...state()};}
+   if(manual){slow=fast=0;return {fps,changed:false,direction:null,...state()};}
    slow=fps<45?slow+1:0;
-   const changed=slow>=3;
-   if(changed){index++;slow=0;}
-   return {fps,changed,...state()};
+   fast=fps>=55?fast+1:0;
+   let direction=null;
+   if(index<stages.length-1&&slow>=3){
+    index++;direction='down';
+    if(probe)penalty=Math.min(30,penalty+10);
+    probe=false;slow=fast=0;
+   }else if(index>0&&fast>=recoverSeconds+penalty){
+    index--;direction='up';probe=true;slow=fast=0;
+   }
+   return {fps,changed:direction!==null,direction,...state()};
   }
  };
 }

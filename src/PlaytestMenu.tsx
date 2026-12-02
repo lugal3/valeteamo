@@ -1,14 +1,17 @@
-import {useEffect,useState,type CSSProperties} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {HOUSE_TRIALS,milestoneIds,type HouseTrial,type HouseTrialId} from './lab/house-trials';
 import './playtest-menu.css';
+import {useMenuPad} from './use-menu-pad';
+import {CampaignAlbumView} from './demo/CampaignAlbumView';
 
-export type MenuAction='daily-countdown'|'full-flow'|'2d-feeding'|'2d-abduction'|'2d-trail'|'epilogue-outside'|'epilogue-return-path'|'epilogue-reunion'|'epilogue-celebration'|'cosmos-countdown'|'cosmos-gift'|'cosmos-intro'|'cosmos-loading'|'cosmos-galaxy'|'house'|'rescue'|'arcade'|'classic'|'story'|HouseTrialId;
+export type MenuAction='v5-album'|'daily-countdown'|'full-flow'|'2d-feeding'|'2d-abduction'|'2d-trail'|'epilogue-outside'|'epilogue-return-path'|'epilogue-reunion'|'epilogue-celebration'|'cosmos-countdown'|'cosmos-gift'|'cosmos-intro'|'cosmos-loading'|'cosmos-galaxy'|'house'|'rescue'|'arcade'|'classic'|'story'|HouseTrialId;
 type MenuCard={id:MenuAction;title:string;description:string};
 type AdvancedGroup={title:string;cards:MenuCard[]};
 type Area={id:string;number:string;title:string;subtitle:string;cards:MenuCard[];advanced:AdvancedGroup[]};
 
 const checkpoint=(id:HouseTrialId):MenuCard=>({id,...HOUSE_TRIALS[id]});
 const areas:Area[]=[
+ {id:'v5',number:'V5',title:'Novedades V5',subtitle:'Pruebas directas, sin escribir en las tres partidas.',cards:[checkpoint('v5-matcha'),checkpoint('v5-altar'),checkpoint('v5-look'),checkpoint('v5-defeat'),{id:'v5-album',title:'Álbum y desenlaces · vista de prueba',description:'Previsualiza el álbum con finales ficticios, sin tocar los guardados.'}],advanced:[]}, 
  {id:'flujo',number:'00',title:'Flujo integral',subtitle:'Comprueba la experiencia real de principio a fin, con avance de rescate en memoria.',cards:[{id:'full-flow',title:'Experiencia completa · T−10 s',description:'Contador, regalo, universo, prólogo, casa, epílogo y retorno. Sin alterar la fecha ni el guardado del rescate.'}],advanced:[]},
  {
   id:'universo',number:'01',title:'Universo',
@@ -60,7 +63,7 @@ const areas:Area[]=[
  ],advanced:[]}
 ];
 
-const ACCENTS:Record<string,string>={flujo:'#a3ce75',universo:'#a99be8','dos-d':'#6ec5ad','tres-d':'#e4b36d',epilogo:'#dca0bd'};
+const ACCENTS:Record<string,string>={v5:'#dca0bd',flujo:'#a3ce75',universo:'#a99be8','dos-d':'#6ec5ad','tres-d':'#e4b36d',epilogo:'#dca0bd'};
 const normalize=(value:string)=>value.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const matches=(item:MenuCard,q:string)=>[item.title,item.description,item.id].some(s=>normalize(s).includes(q));
 function TrialCard({item,onSelect}:{item:MenuCard;onSelect:(id:MenuAction)=>void}){
@@ -73,12 +76,16 @@ function TrialCard({item,onSelect}:{item:MenuCard;onSelect:(id:MenuAction)=>void
 }
 
 export function PlaytestMenu({onSelect,onExit}:{onSelect:(id:MenuAction)=>void;onExit:()=>void}){
+ const root=useRef<HTMLElement>(null);const [albumPreview,setAlbumPreview]=useState(false);
+ useMenuPad(root,{page:albumPreview?'album':'lab',back:()=>{if(albumPreview)setAlbumPreview(false);else onExit();}});
+ const launch=(id:MenuAction)=>{if(id==='v5-album')setAlbumPreview(true);else onSelect(id);};
  const [query,setQuery]=useState(''),[closed,setClosed]=useState<string[]>([]),[advanced,setAdvanced]=useState(false);
  const q=normalize(query.trim());
  const filtered=areas.map(area=>({...area,cards:area.cards.filter(item=>matches(item,q)),advanced:area.advanced.map(group=>({...group,cards:group.cards.filter(item=>matches(item,q))})).filter(group=>group.cards.length)})).filter(area=>area.cards.length||area.advanced.length);
  const count=filtered.reduce((n,area)=>n+area.cards.length+area.advanced.reduce((sum,group)=>sum+group.cards.length,0),0);
- return <main className="playtest-menu lp-swagger" data-admin-panel="lp" aria-labelledby="playtest-title">
+ return <main ref={root} className="playtest-menu lp-swagger" data-admin-panel="lp" aria-labelledby="playtest-title">
   <div className="playtest-shell">
+   {albumPreview&&<section className="lp-v5-album" role="dialog" aria-modal="true" aria-label="Álbum de prueba"><p>Vista de prueba · datos ficticios</p><CampaignAlbumView slot={1} preview onClose={()=>setAlbumPreview(false)}/></section>}
    <header className="playtest-header">
     <div className="playtest-kicker"><span className="playtest-status" aria-hidden="true"/>VALETEAMO / LABORATORIO <span className="playtest-build">ACCESO LP · QA</span></div>
     <div className="playtest-header-main"><div><h1 id="playtest-title">Pruebas</h1><p>Explorador de checkpoints · Experiencia real, no reproducciones aisladas.</p></div><button type="button" className="playtest-back" onClick={onExit}>← Volver a Feliz cumpleaños</button></div>
@@ -94,8 +101,8 @@ export function PlaytestMenu({onSelect,onExit}:{onSelect:(id:MenuAction)=>void;o
       <span className="lp-tag-number">{area.number}</span><span className="lp-tag-copy"><strong id={`lp-heading-${area.id}`}>{area.title}</strong><small>{area.subtitle}</small></span><span className="lp-tag-count">{area.cards.length+area.advanced.reduce((n,g)=>n+g.cards.length,0)}</span><span aria-hidden="true">{isOpen?'⌄':'›'}</span>
      </button>
      <div id={`lp-body-${area.id}`} hidden={!isOpen}>
-      <div className="lp-endpoints">{area.cards.map(item=><TrialCard key={item.id} item={item} onSelect={onSelect}/>)}</div>
-      {area.advanced.map(group=><details className="playtest-advanced" key={group.title+'-'+advanced+'-'+!!q} open={advanced||!!q||undefined}><summary><span>{group.title}</span><span className="playtest-advanced-count">{group.cards.length} checkpoints <i aria-hidden="true">⌄</i></span></summary><div className="lp-endpoints">{group.cards.map(item=><TrialCard key={item.id} item={item} onSelect={onSelect}/>)}</div></details>)}
+      <div className="lp-endpoints">{area.cards.map(item=><TrialCard key={item.id} item={item} onSelect={launch}/>)}</div>
+      {area.advanced.map(group=><details className="playtest-advanced" key={group.title+'-'+advanced+'-'+!!q} open={advanced||!!q||undefined}><summary><span>{group.title}</span><span className="playtest-advanced-count">{group.cards.length} checkpoints <i aria-hidden="true">⌄</i></span></summary><div className="lp-endpoints">{group.cards.map(item=><TrialCard key={item.id} item={item} onSelect={launch}/>)}</div></details>)}
      </div>
     </section>;
    })}
@@ -110,9 +117,12 @@ export function PlaytestHouse({id,onExit}:{id:HouseTrialId;onExit:()=>void}){
  useEffect(()=>{
   let cancelled=false;
   let stop:(()=>void)|undefined;
-  void import('./lab/house.js').then(({launchHouse})=>{
+  void import('./lab/house.js').then(async({launchHouse,prepareCampaignEmy})=>{
    if(cancelled)return;
-   stop=launchHouse(onExit,trial.checkpoint??'interactions',{demo:true,trial:true,fieldTutorials:true,scenario:trial});
+   // LP previews use the same default as the actual adventure.
+   const defaultEmy=await prepareCampaignEmy();
+   if(cancelled)return;
+   stop=launchHouse(onExit,trial.checkpoint??'interactions',{demo:true,trial:true,fieldTutorials:!trial.v5,scenario:trial,defaultEmy});
    setStatus('ready');
   }).catch(()=>{if(!cancelled)setStatus('failed');});
   return ()=>{cancelled=true;stop?.();};

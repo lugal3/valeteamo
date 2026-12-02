@@ -2,7 +2,7 @@ import {blocked,groundHeight,lineBlocked,HEIGHT,HOUSE,WORLD_BOUNDS} from './worl
 import {navigate} from './navigation.js';
 import {difficultyProfile} from './difficulty.js';
 import {indexNavigationColliders} from './navigation-collision.js';
-import {sampleMatchaFall,MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
+import {sampleMatchaFall,matchaImpactYaw,MATCHA_FLIGHT_DISTANCE,MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
 import {BED_EXIT,RISE_SECONDS,visitMatchaBody} from './pursuer-model.js';
 import {canHearNoise,searchAroundLastSeen,TRAIL_SEARCH_SECONDS} from './pursuer-perception.js';
 
@@ -37,7 +37,7 @@ function koSweep(actor,boxes,yaw,distance,player=null){
  const floor=actor.matchaFloor,dx=Math.sin(yaw),dz=Math.cos(yaw);let moved=0;
  for(let left=distance;left>1e-6;){
   const step=Math.min(KO_STEP,left),x=actor.x+dx*step,z=actor.z+dz*step;
-  if(player&&Math.abs(player.y-floor)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
+  if(player&&Math.abs(player.y-floor)<.3&&Math.hypot(x-player.x,z-player.z)<.46&&Math.hypot(x-player.x,z-player.z)<=Math.hypot(actor.x-player.x,actor.z-player.z)+1e-7)break;
   if(!koClear(actor.world,boxes,x,z,floor))break;
   actor.x=x;actor.z=z;actor.y=floor;moved+=step;left-=step;
  }
@@ -146,31 +146,25 @@ export class Pursuer{
   this.recoveryStall=0;this.recoverySample=null;this.recoveryWait=0;
   this.caught=false;this.clearSight();this.mode='matcha-ko';this.matchaAge=0;this.matchaFall=0;
   this.path=[];this.task=null;this.noiseGoal=null;this.noiseSource=null;this.noiseRemaining=0;this.emyLure=null;this.emyDistractionCat=null;this.breakerGoal=null;this.stuck=0;this.doorReach=0;this.doorWait=0;this.speed=0;this.captureGrace=0;
-  const away=Math.atan2(this.x-player.x,this.z-player.z);
-  // Find a reachable wall, preferring the shortest unobstructed flight.
-  // Sample only on this floor; furniture/doorways and stairs stop the sweep.
-  let best=null,fallback={yaw:away,distance:0};
+  const away=matchaImpactYaw(this,player);
+  // Momentum is fixed by the contact, not by the nearest wall. Use a
+  // single continuous, collision-limited sweep even in an open room.
   this.matchaFloor=this.y;
-  const boxes=koColliders(this.world,this,5.6),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
-  for(let k=0;k<32;k++){
-   const yaw=away+k*Math.PI/16,dx=Math.sin(yaw),dz=Math.cos(yaw);let clear=0;
-   for(let d=.08;d<=5.01;d+=.08){
-    const x=this.x+dx*d,z=this.z+dz*d;
-    const floor=groundHeight(x,z,this.matchaFloor,this.world.hatch?.amount===1);
-    if(!Number.isFinite(floor)||Math.abs(floor-this.matchaFloor)>.065)break;
-    if(Math.abs(player.y-this.y)<.3&&Math.hypot(x-player.x,z-player.z)<.46)break;
-    if(blocked(boxes,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)){
-     const wall=blocked(walls,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)&&!blocked(other,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT);
-     if(wall&&clear>=.08&&(!best||clear<best.distance))best={yaw,distance:clear};
-     break;
-    }
-    clear=d;
+  const boxes=koColliders(this.world,this,MATCHA_FLIGHT_DISTANCE+.8),walls=boxes.filter(koWall),other=boxes.filter(b=>!koWall(b));
+  const dx=Math.sin(away),dz=Math.cos(away);let clear=0,wall=false;
+  for(let d=KO_STEP;d<=MATCHA_FLIGHT_DISTANCE+1e-6;d+=KO_STEP){
+   const x=this.x+dx*d,z=this.z+dz*d;
+   const floor=groundHeight(x,z,this.matchaFloor,this.world.hatch?.amount===1);
+   if(!Number.isFinite(floor)||Math.abs(floor-this.matchaFloor)>.065)break;
+   // The attacker may start inside Kitty's catch radius. Motion away
+   // from her must still be allowed to separate the two actors.
+   if(blocked(boxes,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)){
+    wall=blocked(walls,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT)&&!blocked(other,x,this.matchaFloor,z,KO_RADIUS,KO_HEIGHT);break;
    }
-   if(clear>fallback.distance)fallback={yaw,distance:clear};
+   clear=d;
   }
-  const route=best||fallback;
-  this.matchaFlightYaw=route.yaw;this.matchaFallYaw=route.yaw+Math.PI;this.matchaBodyYaw=null;this.matchaWall=!!best;
-  this.matchaFallLimit=koBodyClearance(this,boxes);this.matchaSlide=0;this.matchaSlideLimit=Math.min(best?5:1.5,route.distance);
+  this.matchaFlightYaw=away;this.matchaFallYaw=away+Math.PI;this.matchaBodyYaw=null;this.matchaWall=wall;
+  this.matchaFallLimit=koBodyClearance(this,boxes);this.matchaSlide=0;this.matchaSlideLimit=clear;
   this.matchaPoseSpace=1;this.matchaPoseClock=0;this.matchaPoseBlockedAge=0;this.matchaWallCue=false;this.matchaRebound=0;this.matchaFlightCue=false;this.matchaReboundCue=false;this.matchaRetreatAge=0;this.matchaRetry=0;this.matchaRetreatFloor=player.y>HEIGHT*.5?0:HEIGHT;
   this.yaw=this.facing=away+Math.PI;return true;
  }
@@ -427,7 +421,7 @@ export class Pursuer{
    if(old<MATCHA_HIT&&this.matchaAge>=MATCHA_HIT)cues.push('matcha-hit');
    const boxes=old<MATCHA_LAND&&this.matchaAge>=MATCHA_HIT?koColliders(this.world,this,Math.max(2.5,this.matchaSlideLimit-this.matchaSlide+.5)):null;
    if(this.matchaAge>=MATCHA_HIT&&old<MATCHA_CONTACT){
-    const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/.42));
+    const flight=Math.min(1,Math.max(0,(this.matchaAge-MATCHA_HIT)/(MATCHA_CONTACT-MATCHA_HIT)));
     const slide=Math.max(0,this.matchaSlideLimit*(1-Math.pow(1-flight,2))-this.matchaSlide);
     if(slide>0){
      const actual=koSweep(this,boxes,this.matchaFlightYaw,slide,p);

@@ -13,6 +13,16 @@ function fakeCanvas(){
    for(let yy=Math.max(0,Math.floor(y));yy<Math.min(height,y+h);yy++)
     for(let xx=Math.max(0,Math.floor(x));xx<Math.min(width,x+w);xx++)
      pixels[yy][xx]=this.fillStyle;
+  },
+  drawImage(source,sx,sy,sw,sh,dx,dy,dw,dh){
+   assert(source.pixels,'test canvas only supports pixel-backed source images');
+   assert(sw>0&&sh>0&&dw>0&&dh>0);
+   for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
+    const row=source.pixels[sy+Math.floor(y*sh/dh)];
+    const color=row?.[sx+Math.floor(x*sw/dw)];
+    if(color&&dy+y>=0&&dy+y<height&&dx+x>=0&&dx+x<width)
+     pixels[dy+y][dx+x]=color;
+   }
   }
  };
  return {
@@ -84,7 +94,18 @@ for(const facing of art.LUIS_FACINGS)
   for(let frame=0;frame<art.LUIS_FRAME_COUNTS[pose];frame++)
    assert(textures.has(art.luisTextureKey(facing,pose,frame)),
     'each pre-rendered sprite is loaded into the original Phaser texture manager');
-assert.equal(textures.size,71,'45 Luis frames, 24 Louis NPC frames and 2 portraits');
+assert.equal(textures.size,77,'45 Luis frames, 24 Louis NPC frames, 6 seated Louis frames and 2 portraits');
+const seatFrames=Array.from({length:3},(_,step)=>art.paintLouisSeat(step));
+assert.equal(new Set(seatFrames.map(signature)).size,3,'Louis visibly transitions into a seated pose');
+for(let step=0;step<3;step++){
+ const seated=seatFrames[step],speaking=art.paintLouisSeat(step,true);
+ assert.equal(seated.width,32);assert.equal(seated.height,40);
+ assert.notEqual(signature(seated),signature(speaking),'seated speech has a distinct mouth');
+ assert.equal(signature(textures.get(art.louisSeatKey(step))),signature(seated));
+ assert.equal(signature(textures.get(art.louisSeatKey(step,true))),signature(speaking));
+ for(const color of ['#4b302b','#5d91b3','#a54551'])
+  assert(seated.pixels.flat().includes(color),'seated pose preserves Louis palette: '+color);
+}
 for(const facing of art.LUIS_FACINGS){
  const frames=Array.from({length:6},(_,i)=>art.paintStoryLouis(facing,i));
  assert(frames.every(frame=>frame.width===32&&frame.height===40));
@@ -122,7 +143,7 @@ const opaqueHeight=frame=>{const ys=frame.pixels.map((row,i)=>row.some(Boolean)?
 const valeIdle=vals.get(introContext.exports.valeTexture(false,0));
 const ratio=opaqueHeight(valeIdle)*art.VALE_WORLD_SCALE/(opaqueHeight(front)*art.LUIS_WORLD_SCALE);
 assert(Math.abs(ratio-.80)<.015,'Visible Vale height should be 80% of Luis: '+ratio);
-const arcade=fs.readFileSync('src/iso-game.ts','utf8');
+const arcade=fs.readFileSync('src/iso-game.ts','utf8').replace(/\r\n/g,'\n');
 assert(arcade.includes('.setScale(VALE_WORLD_SCALE)')&&arcade.includes("kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE"),'Prologue and epilogue use same scale');
 assert(arcade.includes('this.animateStoryLuis();')&&
  arcade.includes("this.story.speaker?.()==='Luis'&&(this.story.speaking?.()??true)")&&
@@ -136,4 +157,4 @@ assert(src.includes('return person===\'luis\'?paintLuisChibi')&&
  arcade.includes("'chibi-louis-down-0'"),
  'Luis and Louis stay distinct and the story uses the established NPC keys');
 assert(arcade.includes("if(this.story){\n   if(!CHARACTERS.louis.chibiSpriteSheet)installReferenceCharacter(this,'louis');\n   installProloguePeople(this);"),'new Louis frames only install for story');
-console.log('PASS: 45 Luis frames, 24 Louis frames, 11 Vale frames, actual portrait parity and classic protected.');
+console.log('PASS: 45 Luis frames, 24 Louis frames, 6 seated Louis frames, 11 Vale frames, actual portrait parity and classic protected.');

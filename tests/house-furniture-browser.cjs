@@ -108,15 +108,25 @@ const {chromium}=require('playwright');
   await phoneGuide.getByRole('button',{name:'Entendido',exact:true}).click();
   await phoneGuide.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'WhatsApp',exact:true}).click();
-  await page.getByText('Hace varias horas').waitFor();await page.getByText(/Ten cuidado cuando llegues/).waitFor();
+  await page.getByText('Hace varias horas').waitFor();await page.locator('.phone-chat .incoming').filter({hasText:/Vi las marcas de ruedas cerca de la casa/}).waitFor();
   assert(await page.locator('.phone-composer [data-phone-hint]').isVisible());await shot('telefono-chat-previo');
   await close();await require('./helpers/press-slot.cjs')(page,'flashlight');
 
-  await pose(23.5,8);await page.keyboard.down('Shift');await page.keyboard.down('w');
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().sprinting);await page.getByRole('meter',{name:'Estamina'}).waitFor();
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().stamina===0,{},{timeout:18000});
-  await page.keyboard.up('w');await page.keyboard.up('Shift');
-  await page.waitForFunction(()=>window.__rescueHouse.amenities().stamina>1);
+  await pose(23.5,8);
+  const initialStamina=(await amenities()).stamina;
+  assert(initialStamina>3.5,'Sprint starts with a recovered reserve');
+  try{
+   await page.keyboard.down('Shift');await page.keyboard.down('w');
+   await waitState(()=>window.__rescueHouse.amenities().sprinting,'keyboard sprint begins');
+   await page.getByRole('meter',{name:'Estamina'}).waitFor();
+   // The actual exhaustion latch persists while Shift is held. The numeric
+   // zero is transient because the reserve recovers after sprinting stops.
+   await waitState(()=>{const a=window.__rescueHouse.amenities();return a.exhausted&&!a.sprinting;},'full stamina depletion and sprint lockout',180000);
+   assert((await amenities()).exhausted,'Holding Shift cannot bypass exhaustion');
+  }finally{
+   await page.keyboard.up('w');await page.keyboard.up('Shift');
+  }
+  await waitState(()=>{const a=window.__rescueHouse.amenities();return !a.exhausted&&a.stamina>1;},'release and stamina recovery');
   await pose(23.5,10);const ring=await page.locator('.lab-stick-ring').boundingBox(),touchX=ring.x+ring.width/2,touchY=ring.y+ring.height/2;
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touchX,y:touchY}]});

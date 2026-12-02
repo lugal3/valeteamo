@@ -67,3 +67,7 @@
 
 /* Single landscape field card. Four controls, no extra tutorial panels. */
 .adventure-manual{position:relative;background-color:#242230;background-image:linear-gradient(#b9a1c30d 1px,transparent 1px),linear-gradient(90deg,#b9a1c30d 1px,transparent 1px);background-size:20px 20px}.adventure-manual-grid{margin:14px 0;gap:10px}.adventure-manual-grid b{display:grid;place-items:center;min-height:46px;background:#1b1926b8;border-color:#b299be88;font-size:13px;letter-spacing:.04em}.adventure-manual-grid p{color:#f1dfda}.adventure-manual-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}.adventure-manual-footer button{margin:8px 0 0}.adventure-manual-calibrate{background:none;border:0;color:#d9b8de;font:11px system-ui;padding:6px 10px}.adventure-manual-footer .story-button{min-width:110px}@media(max-height:450px){.adventure-manual{padding:10px 14px}.adventure-manual-grid{margin:8px 0}.adventure-manual-grid b{min-height:38px}}
+
+.campaign-pause-overlay{background:rgba(24,18,33,.95);color:#f9e5ee;gap:10px;overflow:auto;}
+.campaign-pause-overlay button{min-height:44px;max-width:90vw;}
+.campaign-pause-overlay button:focus-visible{outline:2px solid #f2b4d8;outline-offset:3px;}

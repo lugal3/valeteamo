@@ -1,4 +1,5 @@
 import {poseVentCover} from './study-vent.js';
+import {setCircuitState} from './house-lights.js';
 import {restoreHoliday,collectedPlushes} from './holiday-collectibles.js';
 import {poseArrivalCar} from './arrival-car.js';
 import {HATCH,poseHatch,poseHatchRug} from './basement.js';
@@ -37,6 +38,7 @@ export function captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTr
   battery:Math.ceil(s.battery),spares:s.inventory.batteries+Number(batterySwap!==null),
   rcOwned:s.inventory.rc||rc.mode==='disabled',trapArmed:rcTrap.armed,
   exitUnlocked:rcTrap.closed?!world.objects.find(item=>item.id==='entrada').sealed:undefined,
+  lights:(world.lights.circuits??[]).map(c=>({id:c.id,on:!!c.on})),
   pursuit,hide:events.phase==='hide'?undefined:s.hidden?.objectId,emy
  };
 }
@@ -60,6 +62,10 @@ export function restoreHouseCheckpoint(saved,{world,s,puzzle,events,mirrorSafe,r
  const solvedPiano=saved.pianoSolved===true&&picked.has('piano-sheet');
  if(saved.version===1&&louisUntied)picked.add(MASTER_KEY_ID);
  world.lights.power.on=saved.powered!==false;
+ if(Array.isArray(saved.lights))for(const circuit of world.lights.circuits??[]){
+  const state=saved.lights.find(c=>c?.id===circuit.id&&typeof c.on==='boolean');
+  if(state)setCircuitState(circuit,state.on);
+ }
  restoreHoliday(world.holiday,saved);
  // Later checkpoints imply the prerequisites even if an older write omitted a pickup.
  if(bedroomUnlocked)picked.add('key');

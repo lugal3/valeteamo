@@ -3,6 +3,10 @@ import {GardenPrologue,type PrologueCheckpoint} from './GardenPrologue';
 import {GardenEpilogue} from './GardenEpilogue';
 import {Sound} from '../audio';
 import {readCampaignMute,writeCampaignMute} from './campaign-audio';
+import {openCampaignAlbum,albumThumbnail,type EndingId} from './campaign-album.js';
+import {campaignStorage} from './campaign-slots.js';
+import {RESCUE_SAVE_KEY} from './progression.js';
+import './campaign-album.css';
 import {EPILOGUE_START,advanceEpilogue,openEpilogueSave,type EpilogueState,type EpilogueStage} from './epilogue-progress.js';
 import {resetPrologue,loadPrologue,journeyMemory,type JourneyMemory} from './prologue-story.js';
 import {START,advanceRescue,loadRescue,resetRescue,openRescueEntrySave,type RescueState} from './progression.js';
@@ -28,7 +32,16 @@ const initial=(entry:Entry,test:boolean):RescueState=>{
 const checkpointFor=(entry:Entry):PrologueCheckpoint=>
  entry==='feeding'?'feed-cat':entry==='abduction'?'walk-together':entry==='trail'?'ribbon':'intro';
 
-export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,epilogueEntry,returnToUniverse=!test}:{onExit:()=>void;onComplete?:()=>void;entry?:Entry;test?:boolean;epilogueEntry?:Exclude<EpilogueStage,'complete'>;returnToUniverse?:boolean}){
+export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,epilogueEntry,returnToUniverse=!test,onTests}:{onTests?:()=>void;onExit:()=>void;onComplete?:()=>void;entry?:Entry;test?:boolean;epilogueEntry?:Exclude<EpilogueStage,'complete'>;returnToUniverse?:boolean}){
+ const [album]=useState(()=>test?undefined:openCampaignAlbum());
+ const [vipUnlocked,setVipUnlocked]=useState(()=>{try{return !test&&JSON.parse(campaignStorage().getItem(RESCUE_SAVE_KEY)??'null')?.altarSecret?.unlocked===true;}catch{return false;}});
+ const recordEnding=(id:EndingId):'new'|'known'|'unsaved'|'preview'=>{
+  if(test)return 'preview';
+  const known=album?.read().endings.includes(id);
+  if(!album?.ending(id)){setSaveWarning(true);return 'unsaved';}
+  return known?'known':'new';
+ };
+ const recordPhoto=(id:string,title:string,source:HTMLImageElement|HTMLCanvasElement)=>{if(!test&&!album?.photo(id,title,albumThumbnail(source)))setSaveWarning(true);};
  const [entryStore]=useState(()=>({current:test?undefined:openRescueEntrySave()}));
  const [progress]=useState(()=>entryStore.current?.state??initial(entry,test));
  const [memory,setMemory]=useState<JourneyMemory>(()=>journeyMemory(test?undefined:loadPrologue()));
@@ -52,6 +65,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
   if(advanced===current)return;
   if(!test&&!epilogueStore.current?.advance(next))setSaveWarning(true);
   epilogueRef.current=advanced;setEpilogue(advanced);
+  if(next==='complete')recordEnding('escape');
   // The completed save stays in the live celebration scene.
  };
 
@@ -72,7 +86,10 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
   let teardown:(()=>void)|undefined;
   const boot=async()=>{
    try{
-    const {launchHouse}=await import('../lab/house.js');
+    const {launchHouse,prepareCampaignEmy}=await import('../lab/house.js');
+    if(cancelled)return;
+    // Every player-facing house entry (including direct chapter replays) starts with Mega Emi.
+     const defaultEmy=await prepareCampaignEmy();
     if(cancelled)return;
     const checkpoint=entry==='mirror'?'mirror':
       entry==='drawer'?'interactions':
@@ -80,16 +97,18 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
     const checkpointStore=test?undefined:entryStore.current?.openHouse();
     if(!test&&!checkpointStore)setSaveWarning(true);
     teardown=launchHouse(onExit,checkpoint,{
-     demo:true,trial:test&&entry!=='garden',fieldTutorials:true,entry,
+     demo:true,trial:test&&entry!=='garden',fieldTutorials:true,entry,onTests,
      checkpointStore,
      initialMuted:test?undefined:muteRef.current,
-     campaignHandoff:entry==='garden',
+     campaignHandoff:entry==='garden',defaultEmy,
+     onEnding:recordEnding,onAlbumPhoto:recordPhoto,
      onRescue:(houseMuted?:boolean)=>{
       if(cancelled||finishing.current)return;
       finishing.current=true;
       if(typeof houseMuted==='boolean')updateMuted(houseMuted);
       phaseRef.current=advanceRescue(phaseRef.current,'rescue');
       const committed=checkpointStore?.finish()===true;
+      if(committed){try{setVipUnlocked(JSON.parse(campaignStorage().getItem(RESCUE_SAVE_KEY)??'null')?.altarSecret?.unlocked===true);}catch{}}
       // Only the existing successful 3D finish event can open the epilogue.
       // If storage is blocked or the lease is stale, keep this session playable
       // without overwriting the other tab's record.
@@ -114,14 +133,14 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
  const reset=()=>{
   const nextAudio=new Sound();nextAudio.muted=muteRef.current;setEpilogueAudio(nextAudio);
   if(!test){resetRescue();resetPrologue();entryStore.current=openRescueEntrySave();}
-  setMemory(journeyMemory());phaseRef.current={...START};epilogueStore.current=undefined;epilogueRef.current={...EPILOGUE_START};setEpilogue(epilogueRef.current);
+  setVipUnlocked(false);setMemory(journeyMemory());phaseRef.current={...START};epilogueStore.current=undefined;epilogueRef.current={...EPILOGUE_START};setEpilogue(epilogueRef.current);
   entering.current=false;finishing.current=false;setSaveWarning(false);setError('');setHouseReady(false);setMode('garden');
  };
 
  return <div className="rescue-demo" aria-label="Demo jugable de rescate">
   {mode==='garden'&&<GardenPrologue key={entry+(test?'-trial':'-story')}
-   test={test} checkpoint={checkpointFor(entry)} onExit={onExit} onEnterHouse={enterHouse} muted={campaignMuted} onMute={updateMuted} onSaveWarning={()=>setSaveWarning(true)} onRememberJourney={state=>setMemory(journeyMemory(state))} onPrepareHouse={()=>{void import('../lab/house.js').catch(()=>{});}}/>}
-  {mode==='epilogue'&&<GardenEpilogue key={epilogue.stage==='complete'?'celebration':epilogue.stage} stage={epilogue.stage==='complete'?'celebration':epilogue.stage} completed={epilogue.stage==='complete'} onAdvance={completeEpilogue} onExit={onExit} onReturn={onComplete} returnLabel={returnToUniverse?'Regresar al universo':'Volver a pruebas'} onReplay={()=>{if(test||window.confirm('¿Volver a jugar desde el principio? Se reiniciará el progreso del rescate.'))reset();}} muted={campaignMuted} onMute={updateMuted} audio={epilogueAudio} memory={memory}/>}
+   test={test} checkpoint={checkpointFor(entry)} onExit={onExit} onEnterHouse={enterHouse} muted={campaignMuted} onMute={updateMuted} onSaveWarning={()=>setSaveWarning(true)} onRememberJourney={state=>setMemory(journeyMemory(state))} onAlbumPhoto={recordPhoto} onPrepareHouse={()=>{void import('../lab/house.js').catch(()=>{});}}/>}
+  {mode==='epilogue'&&<GardenEpilogue key={epilogue.stage==='complete'?'celebration':epilogue.stage} stage={epilogue.stage==='complete'?'celebration':epilogue.stage} completed={epilogue.stage==='complete'} onAdvance={completeEpilogue} onExit={onExit} onReturn={onComplete} returnLabel={returnToUniverse?'Regresar al universo':'Volver a pruebas'} onReplay={()=>{if(test||window.confirm('¿Volver a jugar desde el principio? Se reiniciará el progreso del rescate.'))reset();}} muted={campaignMuted} onMute={updateMuted} audio={epilogueAudio} memory={memory} onAlbumPhoto={recordPhoto} vipUnlocked={vipUnlocked} onVipEnding={()=>recordEnding('vip')}/>}
   {mode==='end'&&<div className="rescue-transition rescue-final" data-epilogue-stage="complete">
    <span>♥ ✿ ♥</span><h1>Feliz cumpleaños, <em>Vale</em></h1>
    <p>Louis está a salvo. Emy, Kitty, Luis y Vale vuelven a estar juntos. Gracias por recorrer esta pequeña aventura.</p>

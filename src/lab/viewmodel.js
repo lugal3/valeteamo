@@ -212,7 +212,9 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
  }
  if(kind==='switch-paw'&&motion.matchaPunch>0){
   const {wind,hit}=matchaPunchMotion(motion.matchaPunch);
-  offset.x-=.10*hit;offset.y+=.23*hit-.05*wind;offset.z+=.70*hit-.25*wind;offset.pitch=-.25*hit;offset.roll=.24*wind-.15*hit;
+  // Keep the paw inside the camera frustum during the wind-up, then
+  // drive it across the centre of the screen. Do not inherit equip lowering.
+  offset.x=-.19*hit+.07*wind;offset.y=.24*hit+.13*wind;offset.z=.60*hit-.18*wind;offset.pitch=-.30*hit+.22*wind;offset.roll=.36*wind-.19*hit;
  }
  const cp=Math.cos(offset.pitch),sp=Math.sin(offset.pitch),cr=Math.cos(offset.roll),sr=Math.sin(offset.roll);
  const grip=kind==='prop-paw'||kind==='prop-paw-left'?{x:kind==='prop-paw-left'?-.20:.20,y:-.22,z:.72}:kind==='switch-free-paw'?{x:-.32,y:-.58,z:.68}:kind==='switch-paw'?{x:.26,y:-.34,z:.72}:kind==='phone'?{x:.37,y:-.25,z:.85}:kind==='flashlight'?VIEWMODEL_CONFIG.flashlight:noteGrip;

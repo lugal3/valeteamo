@@ -288,9 +288,9 @@ function hashCell(u:number,v:number,salt=0):number{
  n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
 }
 const TERRAIN_PALETTES:Record<RescueMapId,readonly number[]>={
- morning_garden:[0xb9d2a8,0xc8dbb0,0xd5e1bb,0xb2d1ab,0xcbdcac],
- afternoon_meeting:[0xb9bf91,0xcdc99b,0xddcca5,0xb2bb91,0xd8c49b],
- dusk_search:[0x7f958a,0x8da296,0x738e86,0x8b9d92,0x71877f],
+ morning_garden:[0x57894d,0x659b54,0x73a45b,0x4f814c,0x6a9851],
+ afternoon_meeting:[0x9b9777,0xaaa283,0xb2a287,0x958a77,0xc0ab88],
+ dusk_search:[0x233b52,0x294457,0x32495f,0x354b65,0x243f4e],
  night_neighborhood:[0x73848b,0x687e87,0x7e878f,0x6c7684,0x7d8288]
 };
 function paintGroundTexture(g:Phaser.GameObjects.Graphics,u:number,v:number,
@@ -380,7 +380,7 @@ export function canopyAlpha(current:number,occluded:boolean,dt:number,reduced=fa
  const target=occluded?.28:1;
  return reduced?target:target+(current-target)*Math.exp(-clamp(dt,0,70)/(occluded?85:190));
 }
-function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false):ReactiveTree{
+function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false,lush=false):ReactiveTree{
  const p=toScreen({u,v}),trunk=scene.add.graphics().setDepth(p.y);
  const x=p.x,y=p.y;
  const g=trunk;
@@ -390,7 +390,7 @@ function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false)
  poly(g,0x634b52,[[x-9,y],[x-6,y-51],[x-12,y-65],[x-6,y-69],[x+3,y-53],[x+9,y-70],[x+14,y-68],[x+6,y-48],[x+8,y],[x+17,y+3],[x-17,y+3]]);
  poly(g,0xa37971,[[x-5,y-3],[x-2,y-48],[x+2,y-44],[x+3,y-5]]);
  g.fillStyle(0x805a60).fillRect(x-5,y-23,2,12).fillRect(x+4,y-38,2,9);
- const palette=dusk?[0x46565c,0x536c68,0x6e8079,0x8c9990,0xb5b7a0]:green?[0x597e66,0x72966c,0x94b37b,0xb7c991,0xe2dfad]:[0xa56a86,0xc58aa3,0xe2a9bb,0xf0c1cc,0xffe2d7];
+ const palette=lush?(green?[0x254f3a,0x376b41,0x548b45,0x82ae54,0xb5cf76]:[0x794268,0xb75b91,0xe37ab3,0xf5afd1,0xffdced]):dusk?[0x46565c,0x536c68,0x6e8079,0x8c9990,0xb5b7a0]:green?[0x597e66,0x72966c,0x94b37b,0xb7c991,0xe2dfad]:[0xa56a86,0xc58aa3,0xe2a9bb,0xf0c1cc,0xffe2d7];
  // Local coordinates allow the crown to sway around the trunk, without
  // rebuilding geometry or altering the tree's physical footprint.
  const crown=scene.add.graphics().setPosition(x,y).setDepth(y+.01);
@@ -409,6 +409,7 @@ function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false)
   if(Math.pow(cx/45,2)+Math.pow((cy+79)/24,2)>1)continue;
   crown.fillStyle(palette[4],.76).fillRect(cx,cy,3,2).fillRect(cx+1,cy-1,1,4);
  }
+ if(lush)for(let k=0;k<125;k++){const cx=Math.round((hashCell(Math.round(u*10),k,511)-.5)*88),cy=Math.round(-76+(hashCell(Math.round(v*10),k,513)-.5)*48);if((cx/46)**2+((cy+76)/24)**2>1)continue;const c=palette[1+Math.floor(hashCell(k,Math.round(u*10),519)*4)];crown.fillStyle(c,.84).fillRect(cx,cy,3+k%4,2+k%3);}
  return {point:{u,v},screen:p,crown,alpha:1,phase:hashCell(Math.round(u*10),Math.round(v*10),94)*Math.PI*2};
 }
 function gardenFeature(scene:Phaser.Scene,u:number,v:number,kind:'planter'|'rock'|'lantern'|'picnic'){
@@ -685,13 +686,199 @@ function house(scene:Phaser.Scene,u:number,v:number,main:boolean,style:'sage'|'r
   }
  }
 }
+// Pixel clusters are anchored to world coordinates, never random per frame.
+function paintGardenPixels(g:Phaser.GameObjects.Graphics,u:number,v:number,p:{x:number;y:number},path:boolean,edge:boolean){
+ const palette=path?[0xac845d,0xe7c292,0xefd3a1]:[0x37633d,0x427647,0x8eb45b,0xa8c36d,0x64964c];
+ for(let k=0;k<24;k++){
+  const dy=Math.round((hashCell(u,v,201+k)-.5)*34),half=(1-Math.abs(dy)/20)*37;
+  const dx=Math.round((hashCell(u,v,251+k)-.5)*2*half),c=palette[Math.floor(hashCell(u,v,301+k)*palette.length)];
+  g.fillStyle(c,path?.35:.66).fillRect(Math.round(p.x+dx),Math.round(p.y+dy),2+k%3,1+k%3);
+ }
+ if(!path&&hashCell(u,v,88)>(edge?.57:.40)){
+  const blossoms=[0xffa8cb,0xf5d47c,0xd3b5ee,0xf5ece2,0xeb779f];
+  for(let i=0;i<5;i++){
+   const x=Math.round(p.x+(hashCell(u,v,370+i)-.5)*35),y=Math.round(p.y+(hashCell(u,v,390+i)-.5)*12);
+   g.fillStyle(0x315e39,.85).fillRect(x,y-4,2,6).fillRect(x-3,y-1,4,2);
+   const color=blossoms[Math.floor(hashCell(u,v,410+i)*blossoms.length)];
+   g.fillStyle(color).fillRect(x-2,y-6,6,3).fillRect(x,y-8,2,7);
+   g.fillStyle(0xffefad).fillRect(x,y-6,2,2);
+  }
+ }
+}
+// Both waterfalls are strictly outside the bridge's walkable strip.
+export const GARDEN_FALLS=[{u:12.3,v:.2,width:1.25,height:35},{u:13.5,v:10.4,width:1.5,height:42}] as const;
+export function gardenCurrent(t:number,index:number){return ((t*1.15+index*.173)%1+1)%1;}
+function paintGardenBanks(g:Phaser.GameObjects.Graphics){
+ for(const bank of [9.48,15.52])for(let v=-3;v<14;v+=.48){
+  if(v>2.45&&v<6.55)continue;
+  const a=toScreen({u:bank,v}),b=toScreen({u:bank,v:v+.51}),inward=bank<12?1:-1;
+  const q=toScreen({u:bank+inward*.28,v}),r=toScreen({u:bank+inward*.28,v:v+.51});
+  poly(g,0x453e4c,[[a.x,a.y-9],[b.x,b.y-9],[b.x,b.y+4],[a.x,a.y+4]]);
+  poly(g,0x66534b,[[a.x,a.y-9],[b.x,b.y-9],[r.x,r.y-2],[q.x,q.y-2]]);
+  g.fillStyle(0x8a7959,.85).fillRect(Math.round(a.x),Math.round(a.y-8),5,3);
+  g.fillStyle(0x406a43).fillRect(Math.round(a.x-2),Math.round(a.y-12),7,4);
+ }
+}
+function paintGardenFalls(g:Phaser.GameObjects.Graphics,t:number,reduced:boolean){
+ for(const f of GARDEN_FALLS){
+  const a=toScreen({u:f.u-f.width/2,v:f.v}),b=toScreen({u:f.u+f.width/2,v:f.v});
+  const dx=b.x-a.x,dy=b.y-a.y,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+  poly(g,0x51414a,[[a.x-8,a.y-f.height],[b.x+8,b.y-f.height],[b.x+8,b.y],[a.x-8,a.y]]);
+  poly(g,0x2d789d,[[a.x,a.y-f.height],[b.x,b.y-f.height],[b.x,b.y],[a.x,a.y]]);
+  for(let i=0;i<10;i++){
+   const k=(i+.5)/10,x=a.x+dx*k,y=a.y+dy*k,flow=reduced?i/10:gardenCurrent(t,i);
+   g.fillStyle(i%3?0x80cfe4:0xc2f0f4,.76).fillRect(Math.round(x),Math.round(y-f.height),3,f.height);
+   g.fillStyle(0xf0fbf7,.85).fillRect(Math.round(x),Math.round(y-f.height+flow*(f.height-9)),2,8);
+  }
+  g.fillStyle(0xbbeced,.65).fillEllipse(cx,cy+4,Math.abs(dx)+25,14);
+  for(let i=0;i<8;i++){const phase=reduced?i/8:gardenCurrent(t*.6,i);g.fillStyle(0xe7fbf3,.6*(1-phase)).fillRect(cx+(i-3.5)*6,cy+phase*12,5,2);}
+ }
+}
+// One paved plaza, quieter connecting lanes, and architecture outside every
+// playable route. These helpers are only used by the narrative afternoon map.
+export function villagePaved(u:number,v:number){
+ const dist=Math.abs(v-routeCenter(u));
+ return dist<(u>=26&&u<=37?3.6:1.95);
+}
+export function villageBuildingSites(){
+ return [24.8,28.9,33.3,37.7,42.2].map((u,i)=>{
+  let edge=Infinity;
+  for(let t=u-1.8;t<=u+1.8;t+=.1)edge=Math.min(edge,routeLimits(t).min);
+  return {u,v:edge-1.65,width:3.2,depth:1.65,height:[112,142,132,116,140][i],cafe:i===1};
+ });
+}
+function paintVillagePaving(g:Phaser.GameObjects.Graphics,u:number,v:number){
+ const stones=[0xbd9b91,0xd6b4a1,0xc5a5a2,0xb89ba0,0xd2b8a8,0xb99b88];
+ for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+  const a=u-.48+row*.25,b=v-.48+col*.25,du=.225,dv=.225;
+  const corners=[toScreen({u:a,v:b}),toScreen({u:a+du,v:b}),toScreen({u:a+du,v:b+dv}),toScreen({u:a,v:b+dv})];
+  const n=hashCell(u*4+row,v*4+col,621),color=stones[Math.floor(n*stones.length)];
+  poly(g,color,corners.map(p=>[p.x,p.y] as [number,number]));
+  const [p,q]=corners;g.lineStyle(1,0xf5d3b3,.65).lineBetween(p.x,p.y,q.x,q.y);
+  if(n>.45)g.fillStyle(0x866b77,.25).fillRect(Math.round(p.x+4),Math.round(p.y+3),3,1);
+ }
+}
+function villageFacade(scene:Phaser.Scene,site:ReturnType<typeof villageBuildingSites>[number],index:number){
+ const foot=toScreen(site),g=scene.add.graphics().setDepth(foot.y-150),h=site.height;
+ const w=site.width,d=site.depth;
+ // All front-plane ornaments follow the same projected facade coordinates.
+ const pt=(a:number,b:number,c=0)=>{const p=toScreen({u:site.u-w/2+a*w,v:site.v-c*d});return [p.x,p.y-b] as [number,number];};
+ const face=(color:number,a:number,b:number,c:number,e:number,depth=0,alpha=1)=>poly(g,color,[pt(a,b,depth),pt(c,b,depth),pt(c,e,depth),pt(a,e,depth)],alpha);
+ const palette=[[0xe0b69d,0xaf7f7c,0x805e74],[0xe6cbb0,0xb9959b,0x895974],[0xc1a4ba,0x937a9b,0x655774],[0xd4b7a0,0xa28c91,0x77647a],[0xe6b5b1,0xb58b9e,0x785f7c]][index];
+ const [wall,side,roof]=palette;
+ poly(g,side,[pt(1,0),pt(1,0,1),pt(1,h,1),pt(1,h)]);
+ face(wall,0,0,1,h);face(0x7e6475,0,0,1,5);face(0xf1d6bc,0,h*.44,1,h*.44+4);
+ poly(g,roof,[pt(-.05,h+4),pt(1.05,h+4),pt(1.05,h+30,1),pt(-.05,h+30,1)]);
+ for(let row=0;row<5;row++)for(let col=0;col<12;col++){
+  const p=pt(col/12,h+5+row*5,row/5),q=pt((col+.86)/12,h+5+row*5,row/5);
+  g.lineStyle(2,(row+col)%3?0xc6a0aa:0x59465f,.50).lineBetween(...p,...q);
+ }
+ for(let row=0;row<7;row++)for(let col=0;col<9;col++){
+  const a=col/9+.014,b=9+row*14;
+  if(b>h-7)continue;
+  const p=pt(a,b),q=pt(a+.065,b);g.lineStyle(1,0xf7dfc9,.20).lineBetween(...p,...q);
+ }
+ for(const a of [.11,.39,.67]){
+  const b=h*.58,e=h*.86;
+  face(0x765e76,a-.025,b-3,a+.21,e+3);face(0xf5d49a,a,b,a+.185,e);
+  face(0xb59ba3,a+.081,b,a+.104,e);face(0xc19b94,a,b+(e-b)*.45,a+.185,b+(e-b)*.45+3);
+  face(0x99717f,a-.025,b-7,a+.21,b-3);
+  if(index%2===0){face(0x56755c,a-.024,b-9,a+.21,b-5);for(let j=0;j<5;j++)face(j%2?0xe8a0be:0xf5c7c6,a+j*.038,b-6,a+j*.038+.027,b-1);}
+ }
+ if(site.cafe){
+  // Lit shopfront, mullions, striped awning and two tiny table settings.
+  face(0x664e64,.06,7,.94,h*.40);face(0xf3cf9b,.085,12,.915,h*.37);
+  for(const a of [.30,.54,.75])face(0x856673,a,9,a+.025,h*.40);
+  for(let i=0;i<10;i++){
+   const a=.045+i*.092,b=a+.092;
+   const p=pt(a,h*.43),q=pt(b,h*.43);
+   poly(g,i%2?0xf8d4ba:0xb56f86,[p,q,[q[0]-10,q[1]+19],[p[0]-10,p[1]+19]]);
+   const e=[p[0]-10,p[1]+19] as const;
+   g.fillStyle(i%2?0xe9bda8:0x935a75).fillRect(e[0],e[1],9,5);
+  }
+  const sign=pt(.51,h*.51);
+  scene.add.text(sign[0],sign[1],'CAFÉ PETAL',{fontFamily:'monospace',fontSize:'10px',fontStyle:'bold',color:'#ffe8bc',stroke:'#76516b',strokeThickness:3}).setOrigin(.5).setDepth(foot.y-149);
+  for(const offset of [-.8,.8]){
+   const t=toScreen({u:site.u+offset,v:site.v+.65});
+   g.fillStyle(0x59495e,.35).fillEllipse(t.x+6,t.y+3,45,13);
+   g.fillStyle(0x745665).fillRect(t.x-2,t.y-15,4,15);
+   g.fillStyle(0xeac19f).fillEllipse(t.x,t.y-17,30,13);
+   g.fillStyle(0x9f7c86).fillEllipse(t.x,t.y-18,26,10);
+   g.fillStyle(0xffead3).fillRect(t.x-6,t.y-21,5,4).fillRect(t.x+5,t.y-20,5,4);
+   for(const side of [-1,1]){g.fillStyle(0x805868).fillRect(t.x+side*20-4,t.y-11,8,11);g.fillStyle(0xd5a0a6).fillRect(t.x+side*20-5,t.y-15,10,5);}
+  }
+ }else{
+  face(0x76576d,.39,4,.61,h*.35);face(0xb48a85,.42,7,.58,h*.32);
+  face(0xf8d99d,.45,h*.19,.55,h*.29);face(0xf4d4ae,.35,0,.65,5);
+  face(0x795d76,.08,10,.30,h*.36);face(0xeaca9f,.10,13,.28,h*.33);
+  face(0x795d76,.70,10,.92,h*.36);face(0xeaca9f,.72,13,.90,h*.33);
+ }
+ // Warm chimney and downspout details, and offset sunset shadows.
+ const p=pt(.82,h+19,.7);g.fillStyle(0x996d7c).fillRect(p[0]-4,p[1]-13,12,20);g.fillStyle(0x6e566f).fillRect(p[0]-6,p[1]-15,16,4);
+ return foot;
+}
+// Dense, blue woodland with a deliberately open playable corridor. The
+// placement samples the whole footprint, including optional side trails.
+export function forestDecorationSites(){
+ const sites:{u:number;v:number;side:number;kind:'tree'|'lamp'}[]=[];
+ for(let u=47.3;u<62.4;u+=1.15)for(const side of [-1,1]){
+  let edge=side<0?Infinity:-Infinity;
+  for(let x=u-.40;x<=u+.40;x+=.10){
+   const lim=routeLimits(x);
+   edge=side<0?Math.min(edge,lim.min):Math.max(edge,lim.max);
+  }
+  sites.push({u,v:edge+side*(1.05+hashCell(Math.round(u*10),side,89)*.95),side,kind:'tree'});
+ }
+ for(const u of [48.1,52.8,57.4,61.4]){
+  const side=u<55?-1:1,lim=routeLimits(u);
+  sites.push({u,v:(side<0?lim.min:lim.max)+side*.64,side,kind:'lamp'});
+ }
+ return sites;
+}
+function paintForestFloor(g:Phaser.GameObjects.Graphics,u:number,v:number,p:{x:number;y:number},path:boolean,edge:boolean){
+ const colors=path?[0x544d68,0xab97a2,0xb6a7ac]:[0x182e42,0x345d66,0x426479,0x566c80,0x31555a];
+ for(let i=0;i<20;i++){
+  const dy=Math.round((hashCell(u,v,710+i)-.5)*32),half=(1-Math.abs(dy)/20)*36;
+  const dx=Math.round((hashCell(u,v,740+i)-.5)*2*half);
+  g.fillStyle(colors[Math.floor(hashCell(u,v,770+i)*colors.length)],path?.36:.72).fillRect(Math.round(p.x+dx),Math.round(p.y+dy),2+i%4,1+i%2);
+ }
+ if(!path&&hashCell(u,v,802)>(edge?.63:.40)){
+  for(let i=0;i<6;i++){
+   const x=p.x-15+i*6,y=p.y-3+Math.sin(i*3+u)*5;
+   g.lineStyle(2,i%2?0x527e7e:0x365c62,.78).lineBetween(x,y+2,x+(i%2?3:-3),y-6-i%3);
+   if(i%3===0)g.fillStyle(0x8f9bb5,.72).fillRect(x,y-8,2,2);
+  }
+ }
+}
+function forestTree(scene:Phaser.Scene,u:number,v:number):ReactiveTree{
+ const p=toScreen({u,v}),x=p.x,y=p.y,seed=hashCell(Math.round(u*10),Math.round(v*10),912);
+ const h=94+Math.round(seed*34),width=32+Math.round(seed*10);
+ const trunk=scene.add.graphics().setDepth(y),crown=scene.add.graphics().setPosition(x,y).setDepth(y+.01);
+ trunk.fillStyle(0x142036,.42).fillEllipse(x+18,y+3,85,20);
+ trunk.fillStyle(0x34354a).fillRect(x-5,y-52,10,54);
+ trunk.fillStyle(0x6a5664).fillRect(x-4,y-49,3,48);
+ const colors=[0x172d43,0x213f55,0x31566a,0x437386,0x7392a2];
+ // Jagged silhouettes, layered branches and individual pixel clusters.
+ for(let row=0;row<4;row++){
+  const base=-h*.31-row*h*.16,w=width*(1-row*.17),top=base-h*.42;
+  poly(crown,colors[row%2],[[0,top],[-w*.55,base-14],[-w*.38,base-15],[-w,base],[0,base+7],[w,base],[w*.38,base-15],[w*.55,base-14]]);
+  poly(crown,colors[2],[[0,top],[-w*.55,base-14],[-w,base],[0,base-4]],.86);
+  for(let i=0;i<18;i++){
+   const dy=hashCell(row,i,Math.round(seed*1000))*h*.30,span=w*(.22+.78*dy/(h*.30));
+   const dx=(hashCell(i,row,913)-.5)*2*span;
+   crown.fillStyle(colors[2+i%3],.72).fillRect(Math.round(dx),Math.round(top+dy+5),3+i%4,2);
+  }
+ }
+ return {point:{u,v},screen:p,crown,alpha:1,phase:seed*Math.PI*2};
+}
 function drawBridge(scene:Phaser.Scene){
  const deck=scene.add.graphics().setDepth(1);
  for(let u=10;u<16;u++){
   for(let v=3;v<=6;v++){
-   diamond(deck,u,v,(u+v)%2?0xc39d85:0xd7b39a);
+   diamond(deck,u,v,(u+v)%2?0x96704d:0xad8258);
    const p=toScreen({u,v});
-   deck.lineStyle(1,0x907281,.22).lineBetween(p.x-25,p.y,p.x+25,p.y);
+   for(let j=0;j<4;j++){const a=toScreen({u:u-.48+j*.25,v:v-.48}),b=toScreen({u:u-.48+j*.25,v:v+.48});deck.lineStyle(2,0x563d36,.65).lineBetween(a.x,a.y,b.x,b.y);deck.lineStyle(1,0xd3a573,.60).lineBetween(a.x+2,a.y+1,b.x+2,b.y+1);}
+   deck.fillStyle(0x473638,.8).fillRect(p.x-19,p.y-2,3,2).fillRect(p.x+19,p.y+2,3,2);
   }
   for(const v of [2.6,6.4]){
    const p=toScreen({u,v}),rail=scene.add.graphics().setDepth(p.y);
@@ -711,8 +898,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  let parkedVan:Phaser.GameObjects.Image|undefined;
  g.clear();
  const back:Record<RescueMapId,number>={
-  morning_garden:0xf1e9d7,afternoon_meeting:0xf2ddc3,
-  dusk_search:0xb8afbd,night_neighborhood:0x6e7189};
+  morning_garden:0x42674c,afternoon_meeting:0xb18e92,
+  dusk_search:0x15263d,night_neighborhood:0x6e7189};
  g.fillStyle(dawn?0xf0dec4:back[map]).fillRect(-1600,-1300,7200,4500);
  let tiles=0;
  const low=Math.floor(cfg.minU),high=Math.ceil(cfg.maxU);
@@ -720,9 +907,9 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  // maps ended abruptly against a flat pastel void; these distant meadows,
  // wooded shoulders and river extensions remain purely decorative.
  const landscape:Record<RescueMapId,readonly [number,number,number]>={
-  morning_garden:[0xdfe4c9,0xcbd9b8,0x90b395],
-  afternoon_meeting:[0xe2d7b5,0xcbd1a8,0xa0ad83],
-  dusk_search:[0xa8b0aa,0x919f96,0x667f79],
+  morning_garden:[0x385c45,0x57814c,0x285d3e],
+  afternoon_meeting:[0x987d87,0xb4a28b,0x786c74],
+  dusk_search:[0x172b43,0x263c55,0x192e40],
   night_neighborhood:[0x79858d,0x687a81,0x566a73]
  };
  const [outer,inner,canopy]=dawn?[0xe0ddbd,0xbfcfa1,0x92b18b]:landscape[map];
@@ -753,8 +940,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   // Water continues beyond both banks of the viewport; the existing bridge
   // and walkable span keep exactly the same coordinates.
   const waterBand=(u:number,v:number)=>{const p=toScreen({u,v});return [p.x,p.y] as [number,number];};
-  poly(g,0x9ecdc5,[waterBand(9.6,-14),waterBand(16.2,-14),waterBand(16.2,25),waterBand(9.6,25)],.90);
-  poly(g,0x79bdc5,[waterBand(10.2,-14),waterBand(15.8,-14),waterBand(15.8,25),waterBand(10.2,25)],.75);
+  poly(g,0x23577a,[waterBand(9.5,-14),waterBand(15.5,-14),waterBand(15.5,25),waterBand(9.5,25)]);
+  poly(g,0x296a94,[waterBand(10.1,-14),waterBand(14.9,-14),waterBand(14.9,25),waterBand(10.1,25)]);
  }
  for(let u=low-5;u<=high+5;u++)for(let v=-10;v<=22;v++){
   const sample=clamp(u,low,high),lim=routeLimits(sample);
@@ -765,7 +952,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   if(bridge){
    if(v>=-3&&v<=13){
     const p=toScreen({u,v}),n=hashCell(u,v,2);
-    diamond(g,u,v,n>.62?0x8ed9d4:n>.30?0x73c5cd:0x65b5c7);
+    diamond(g,u,v,n>.62?0x326f99:n>.30?0x285e8c:0x24527c);
+    for(let k=0;k<8;k++){const x=p.x+Math.round((hashCell(u,v,130+k)-.5)*42),y=p.y+Math.round((hashCell(u,v,150+k)-.5)*15);g.fillStyle(k%3?0x5aa1bb:0x173d67,.20).fillRect(x,y,3+k%4,1+k%2);}
     // Little lily pads and flowers live far from the wooden crossing.
     if((v<2||v>7)&&n>.84){
      g.fillStyle(0x6e9d84,.68).fillEllipse(p.x-8,p.y+3,16,7);
@@ -802,15 +990,14 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const isPath=distance<1.38;
   const edge=distance>=1.38&&distance<2.15;
   if(map==='morning_garden'){
-   if(isPath)c=variation>.65?0xffe8c2:variation>.28?0xf4e4c5:0xe9dbc0;
-   else if(edge)c=variation>.5?0xd5d7ad:0xd9d9b5;
+   if(isPath)c=variation>.65?0xdab684:variation>.28?0xcaa679:0xbd986e;
+   else if(edge)c=variation>.5?0x83a45e:0x77934f;
   }else if(map==='afternoon_meeting'){
-   if(isPath)c=variation>.7?0xf1d4b6:variation>.26?0xe5caaa:0xddc2a4;
-   else if(edge)c=variation>.5?0xc6bc99:0xcac2a2;
-   if(u>=27&&u<=37&&distance>2.8&&variation>.34)c=0xb5bc94;
+   if(villagePaved(u,v))c=0x8b717b;
+   else if(edge)c=variation>.5?0xb69c87:0xbda58e;
   }else if(map==='dusk_search'){
-   if(isPath)c=variation>.55?0xbcb1b4:0xa69da9;
-   else if(edge)c=0x9b9d97;
+   if(isPath)c=dawn?(variation>.55?0xc6b99a:0xb5b496):(variation>.55?0x91839a:0x766f8c);
+   else if(edge)c=dawn?0x8ea77c:0x49566b;
   }else{
    if(isPath)c=variation>.58?0xb0a8aa:0x989ba6;
    else if(edge)c=0x92979e;
@@ -822,8 +1009,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    else if(surface==='yard')c=variation>.5?0xd4bfad:0xbda9a2;
   }
   diamond(g,u,v,c);
-  paintGroundTexture(g,u,v,p,map,isPath);
-  premiumGroundAccent(g,u,v,p,map,isPath||edge);
+  if(map==='morning_garden')paintGardenPixels(g,u,v,p,isPath,edge);
+  else if(map==='afternoon_meeting'&&villagePaved(u,v))paintVillagePaving(g,u,v);
+  else if(map==='dusk_search'&&!dawn)paintForestFloor(g,u,v,p,isPath,edge);
+  else{paintGroundTexture(g,u,v,p,map,isPath);premiumGroundAccent(g,u,v,p,map,isPath||edge);}
   if((u*7+v*13)%17===0){
    g.fillStyle(map==='morning_garden'?0xf4c0ce:0xe2bcbd,.52).fillRect(p.x+6,p.y+1,3,3);
   }
@@ -863,7 +1052,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  // the same coordinates as collision and the expanded terrain bounds.
  const trailPalette:Record<RescueMapId,readonly [number,number]>={
   morning_garden:[0xd7c8a5,0xf3dfbb],afternoon_meeting:[0xc3a890,0xe8c9a8],
-  dusk_search:[0x7e8881,0xb2a5a6],night_neighborhood:[0x858c97,0xb0a8aa]
+  dusk_search:dawn?[0x9ca682,0xc3bda0]:[0x4b536d,0x81778d],night_neighborhood:[0x858c97,0xb0a8aa]
  };
  for(const trail of SIDE_TRAILS.filter(t=>t.map===map)){
   const edge:Array<[number,number]>=[],other:Array<[number,number]>=[],inner:Array<[number,number]>=[],innerOther:Array<[number,number]>=[];
@@ -915,21 +1104,21 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    phase:hashCell(i,12,1),speed:.17+hashCell(i,8,3)*.19,
    wobble:hashCell(i,5,6)*Math.PI*2};
  });
- if(map==='morning_garden')drawBridge(scene);
+ if(map==='morning_garden'){paintGardenBanks(g);drawBridge(scene);}
  // Original Corazones flower/tree/mushroom functions are reused for each map.
  for(let u=low+2;u<high-1;u+=3){
   const lim=routeLimits(u),v=u%2?lim.min-.45:lim.max+.4;
   if(map==='morning_garden'){
    ornaments.flower(u,v);
    if(u%6===2)ornaments.shrub(u+.6,v+.4);
-   if(u%7===2&&!(u>=9&&u<=16))reactiveTrees.push(cherryTree(scene,u,lim.min-1.1,false,true));
+   if(!(u>=9&&u<=16)){reactiveTrees.push(cherryTree(scene,u,lim.min-1.65,false,u%2===0,true));reactiveTrees.push(cherryTree(scene,u+.8,lim.max+2.0,false,u%2!==0,true));}
   }else if(map==='afternoon_meeting'){
    ornaments.flower(u,v);
    if(u%5===0)ornaments.mushroom(u+.2,lim.max+.45);
    if(u%6===1)reactiveTrees.push(cherryTree(scene,u,lim.min-1.1));
   }else if(map==='dusk_search'){
    ornaments.shrub(u,v);
-   if(u%4===0)reactiveTrees.push(cherryTree(scene,u,lim.max+1.0,!dawn,true));
+   if(dawn&&u%4===0)reactiveTrees.push(cherryTree(scene,u,lim.max+1.0,false,true));
    if(u%5===0)ornaments.mushroom(u+1,lim.min-.3);
   }else{
    if(u%4===0)ornaments.shrub(u,lim.min-.5);
@@ -942,10 +1131,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   picketFence(scene,4.2,9.2,5);picketFence(scene,6.8,9.6,4);
   // River lookout furniture is now attached to the new trail.
  }else if(map==='afternoon_meeting'){
-  // An oval plaza gives room to approach people from different directions.
+  // Decorative buildings and terrace are placed outside the playable bounds.
+  const buildings=villageBuildingSites();
+  buildings.forEach((site,index)=>{const p=villageFacade(scene,site,index);g.fillStyle(0x58465e,.22).fillEllipse(p.x+50,p.y+12,155,42);});
+  for(const u of [25,30.8,36.8,41.8]){const lim=routeLimits(u);lamp(scene,u,lim.min-.65);lamp(scene,u+.45,lim.max+.85);}
   const plaza=scene.add.graphics().setDepth(.8),p=toScreen({u:29.3,v:4.6});
-  plaza.fillStyle(0xf7e0bb,.23).fillEllipse(p.x,p.y,230,115);
-  plaza.lineStyle(4,0xd7b2a7,.34).strokeEllipse(p.x,p.y,215,102);
+  plaza.lineStyle(2,0xe9c5ac,.65).strokeEllipse(p.x,p.y,215,102);
   for(let k=0;k<20;k++){
    const a=k*Math.PI/10,x=p.x+Math.cos(a)*101,y=p.y+Math.sin(a)*46;
    plaza.fillStyle(k%2?0xe6b9a3:0xf7ddbd,.68).fillEllipse(x,y,12,5);
@@ -954,9 +1145,13 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   picketFence(scene,25.1,8.9,5);picketFence(scene,41.3,8.9,5);
  }else if(map==='dusk_search'){
   const creek=scene.add.graphics().setDepth(.4);
+  if(!dawn)for(const site of forestDecorationSites()){
+   if(site.kind==='tree')reactiveTrees.push(forestTree(scene,site.u,site.v));
+   else lamp(scene,site.u,site.v);
+  }
   for(let u=49;u<60;u++){
    const p=toScreen({u,v:routeLimits(u).max+.4});
-   creek.fillStyle((u%2)?0x659ca5:0x7eacaf,.65).fillEllipse(p.x,p.y,85,17);
+   creek.fillStyle(dawn?((u%2)?0x659ca5:0x7eacaf):((u%2)?0x2c536d:0x35677c),.85).fillEllipse(p.x,p.y,85,17);
   }
   // Solid trees and rocks are drawn from RESCUE_SCENERY.
   for(const [u,v] of [[49,9.9],[53,10],[57,9.9],[60,9.5]])
@@ -1048,7 +1243,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  // Solid existing scenery and collision use the same coordinates.
  for(const item of RESCUE_SCENERY[map]){
   const {u,v}=item.point;
-  if(item.kind==='tree')reactiveTrees.push(cherryTree(scene,u,v,map==='dusk_search'&&!dawn,map==='morning_garden'||dawn&&map==='dusk_search'));
+  if(item.kind==='tree')reactiveTrees.push(map==='dusk_search'&&!dawn?forestTree(scene,u,v):cherryTree(scene,u,v,false,map==='morning_garden'&&Math.round(u)%2===0||dawn&&map==='dusk_search',map==='morning_garden'));
   else if(item.kind==='bench')bench(scene,u,v);
   else gardenFeature(scene,u,v,item.kind);
  }
@@ -1072,7 +1267,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const u=link.u+link.dir*i*.56,v=link.v,point=toScreen({u,v});
    const fade=1-i/9;
    const color=map==='morning_garden'?0xf4e4c5:map==='afternoon_meeting'?0xe5caaa:
-    map==='dusk_search'?0xbcb1b4:0x989ba6;
+    map==='dusk_search'?(dawn?0xc6b99a:0x91839a):0x989ba6;
    seam.fillStyle(color,.85*fade).fillEllipse(point.x,point.y,76,36);
    for(const side of [-1,1]){
     const edge=toScreen({u,v:v+side*1.25});
@@ -1111,6 +1306,9 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const riverReflections=map==='morning_garden'?Array.from({length:14},(_,i)=>toScreen({u:10.35+hashCell(i,17,4)*5.2,v:i%2?7.2+hashCell(i,9,5)*4.8:-1.7+hashCell(i,9,5)*3.4})):[];
  const riverShimmers=map==='morning_garden'?Array.from({length:11},(_,i)=>toScreen({u:10+hashCell(i,7,2)*6,v:i%2?1.2:9.2})):[];
  const afternoonPools=map==='afternoon_meeting'?Array.from({length:5},(_,i)=>{const u=26+i*3.7;return toScreen({u,v:routeCenter(u)+(i%2?1.8:-1.6)});}):[];
+ const villageLampPools=map==='afternoon_meeting'?[25,30.8,36.8,41.8].flatMap(u=>[toScreen({u,v:routeLimits(u).min-.65}),toScreen({u:u+.45,v:routeLimits(u).max+.85})]):[];
+ const forestLampPools=map==='dusk_search'&&!dawn?forestDecorationSites().filter(s=>s.kind==='lamp').map(toScreen):[];
+ const forestCreek=map==='dusk_search'&&!dawn?Array.from({length:15},(_,i)=>{const u=49+i*.70;return toScreen({u,v:routeLimits(u).max+.4});}):[];
  const forestMist=map==='dusk_search'?Array.from({length:8},(_,i)=>{const u=48+i*1.85,lim=routeLimits(u);return toScreen({u,v:i%2?lim.max+.4:lim.min-.4});}):[];
  const streetPools=map==='night_neighborhood'?NIGHT_LAMPS.map((point,i)=>({u:i,p:toScreen(point),street:toScreen(NIGHT_STREET[Math.min(i+1,NIGHT_STREET.length-1)])})):[];
  const doorLight=toScreen(NIGHT_HOUSE.door),gateLight=toScreen(NIGHT_HOUSE.gate);
@@ -1148,6 +1346,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
      water.lineStyle(1,0xe5ffff,.16).strokeEllipse(x-3,p.y+5,20+(Math.sin(visualT+u)+1)*8,6);
     }
    }
+   paintGardenFalls(water,visualT,reducedMotion);
    // Reflected sky strokes follow the existing current, not the bridge.
    // A small set of deterministic clusters is painted on the water buffer.
    for(let i=0;i<riverReflections.length;i++){
@@ -1168,10 +1367,13 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    // Warm pools break up the plaza; they cool and fade after the abduction.
    const tension=clamp((night-.22)/.16,0,1);
    for(const p of afternoonPools){
-    lightPool(atmosphere,p.x+10,p.y+2,120,32,tension>.4?0xc0b6d2:0xffe6b2,.17*(1-tension*.65));
+    lightPool(atmosphere,p.x+10,p.y+2,120,32,tension>.4?0xc0b6d2:0xffe6b2,.20*(1-tension*.65));
    }
+   for(const p of villageLampPools)lightPool(atmosphere,p.x,p.y,108,32,0xffd39a,.24+tension*.15);
   }
   if(map==='dusk_search'){
+   for(let i=0;i<forestCreek.length;i++){const p=forestCreek[i],x=p.x+Math.sin(visualT*1.8+i)*7;water.lineStyle(1,0x9fc7d9,.25+.12*Math.sin(visualT*1.9+i)).lineBetween(x-8,p.y,x+9,p.y);}
+   for(let i=0;i<forestLampPools.length;i++){const p=forestLampPools[i];lightPool(atmosphere,p.x,p.y+3,130,40,0xffc27b,.33+.018*Math.sin(visualT*.8+i));}
    // Layered ground mist on the shoulders, NEVER covering actors or clues.
    for(let i=0;i<forestMist.length;i++){
     const p=forestMist[i];
@@ -1211,9 +1413,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     motes.fillStyle(i%3?0xffe0ac:0xf3c1da,(alpha+.15*pulse)*(.55+night*.36));
     motes.fillCircle(x,y,1.3+(i%5===0?1.5:0));
    }else if(map==='dusk_search'){
-    motes.fillStyle(i%3?0xc9a0ad:0xe5c5d7,alpha*.6);
-    motes.fillEllipse(x,y,3.5,2);
-    if(i%7===0){motes.fillStyle(0xf5dea9,alpha*.55);motes.fillCircle(x+4,y-2,1.5);}
+    if(!dawn&&i%3!==0){const pulse=.25+.75*Math.pow(Math.sin(visualT*1.6+i),2);motes.fillStyle(0xffd78f,alpha*pulse*.12).fillCircle(x,y,5);motes.fillStyle(0xffedb0,alpha*pulse).fillRect(x-1,y-1,2,2);}
+    else{motes.fillStyle(0xaebad0,alpha*.55);motes.fillEllipse(x,y,3.5,2);}
    }else{
     const petal=map==='morning_garden'?0xf6bdce:0xe8a1bb;
     motes.fillStyle(i%4===0?0xffe7cc:petal,alpha);

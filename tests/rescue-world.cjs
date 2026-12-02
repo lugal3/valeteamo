@@ -19,6 +19,12 @@ const context={exports:{},require(name){
 }};
 vm.runInNewContext(js,context,{filename:'rescue-overworld.ts'});
 const world=context.exports;
+const forestSites=world.forestDecorationSites();assert.equal(forestSites.filter(s=>s.kind==='lamp').length,4);assert(forestSites.filter(s=>s.kind==='tree').length>=24);for(const s of forestSites){const lim=world.routeLimits(s.u);assert(s.side<0?s.v<lim.min:s.v>lim.max,'forest decoration outside playable route');}
+assert.equal(world.villageBuildingSites().length,5);assert.equal(world.villageBuildingSites().filter(s=>s.cafe).length,1);
+for(const s of world.villageBuildingSites())for(let u=s.u-s.width/2;u<=s.u+s.width/2;u+=.15)assert(s.v+.65<world.routeLimits(u).min,'building and cafe terrace clear the route');
+assert(world.villagePaved(30,world.routeCenter(30)));assert(!world.villagePaved(30,world.routeCenter(30)+6));
+assert.equal(world.GARDEN_FALLS.length,2);for(const f of world.GARDEN_FALLS){assert(f.v<2.45||f.v>6.55,'waterfalls outside walking bridge');assert(f.u-f.width/2>9.5&&f.u+f.width/2<15.5);}
+for(const t of [-1,0,.5,1,10,100])for(let i=0;i<10;i++)assert(world.gardenCurrent(t,i)>=0&&world.gardenCurrent(t,i)<1);
 const ids=['morning_garden','afternoon_meeting','dusk_search','night_neighborhood'];
 assert.deepEqual(Array.from(world.RESCUE_MAP_ORDER),ids,'exactly four chapters, not another long linear strip');
 for(const [i,id] of ids.entries()){
@@ -152,8 +158,8 @@ assert(src.includes('neighbor.style'),'night houses have distinctive shared rend
 const arcade=fs.readFileSync('src/iso-game.ts','utf8'),pro=fs.readFileSync('src/demo/GardenPrologue.tsx','utf8');
 assert(arcade.includes('buildRescueOverworld(this,this.floor')&&arcade.includes('constrainRescue(candidate,this.storyMap,this.p)'),
  'four maps belong to the original IsoAdventure and use its motion');
-assert(arcade.includes('camera.startFollow(this.player')&&arcade.includes('Math.min(width/800,height/450)*1.08'),
- 'zoom matches the original Corazones camera');
+assert(arcade.includes('camera.startFollow(this.shadow,false,follow,follow)')&&arcade.includes('Math.min(width/800,height/450)*1.08')&&arcade.includes('else camera.centerOn(400,225)'),
+ 'story follows the grounded anchor while original Corazones framing stays unchanged');
 assert(arcade.includes('this.storyWorld?.destroy()')&&arcade.includes('this.story.travel(exit.to,'),
  'map change destroys old scenery and uses the required gated transition');
 assert(pro.includes('prologue-curtain')&&pro.includes("setTransition({target,phase:'out'})")&&

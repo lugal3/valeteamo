@@ -19,6 +19,8 @@ export function InteractivePostcard({photo,letter,title}:Props){
  const [zoom,setZoom]=useState(1);
  const [loaded,setLoaded]=useState(true);
  const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const object=useRef<HTMLDivElement>(null);
+ useEffect(()=>{const el=object.current;if(!el||phase!=='inspecting')return;const orbit=(event:Event)=>{const p=(event as CustomEvent<{x:number;y:number}>).detail;setYaw(y=>y+p.x*2);setPitch(y=>clamp(y-p.y*1.3,-38,38));};el.addEventListener('vt-postcard-orbit',orbit);return()=>el.removeEventListener('vt-postcard-orbit',orbit);},[phase]);
  const pointers=useRef(new Map<number,Position>());
  const gesture=useRef<{pinchDistance:number;pinchZoom:number}|null>(null);
  const drag=useRef<{id:number;last:Position;start:Position}|null>(null);
@@ -99,7 +101,7 @@ export function InteractivePostcard({photo,letter,title}:Props){
     <div className="cx-postcard-envelope-pocket"/>
     <span className="cx-postcard-envelope-seal">♥</span>
    </div>
-   <div className="cx-postcard-object" style={transformStyle}
+   <div ref={object} className="cx-postcard-object" style={transformStyle}
     role={phase==='inspecting'?'button':undefined} tabIndex={phase==='inspecting'?0:-1}
     aria-label="Postal 3D: arrastra para girar, toca para darle la vuelta"
     onClick={rotate} onKeyDown={onKeyDown} onPointerDown={onPointerDown}

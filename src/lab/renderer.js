@@ -597,6 +597,7 @@ export class HouseRenderer {
      this.noiseVertices[k+7]=mesh[j+4]??1;
      this.noiseVertices[k+8]=mesh[j+5]||0;
      if(box.color){this.noiseVertices[k+3]=box.color[0];this.noiseVertices[k+4]=box.color[1];this.noiseVertices[k+5]=box.color[2];}
+     this.noiseVertices[k+12]=box.renderLiquidStyle??box.liquidStyle;
     }
     gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);continue;
    }
@@ -1173,10 +1174,9 @@ export class HouseRenderer {
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
   const lab=this.megaActive?(this.megaLab??MEGA_LAB_DEFAULT):null,mode=lab?.mode??0;
   this.emyCoatTexture.setFilter(lab?.filter??0);
-  const oldOriginal=this.postprocessing.temporaryOriginal;
-  if(mode>0)this.postprocessing.temporaryOriginal=true;
+  // Coat diagnostics no longer bypass the global compositor.
   const processing=this.postprocessing.beginWorld();
-  this.postprocessing.temporaryOriginal=oldOriginal;this.megaPostActive=!!processing;
+  this.megaPostActive=!!processing;
   if(processing||this.postprocessing.error)this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
