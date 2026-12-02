@@ -58,3 +58,17 @@ Reemplaza el orden histórico 01–07, sin invalidar sus resultados. Documento a
 | M7 | Matriz de T7, QA físico | PENDIENTE | Release candidate sin merge |
 
 Pruebas de este agente: SKIP de Node/Chromium por falta de checkout ejecutable confirmado; resultados locales anteriores siguen siendo los de Codex, no validaciones nuevas. Próximo cambio: distinguir actor no disponible y captura efectiva en el túnel, conservar transición manual como fallback. No repetir SAVE/LOU/RC-001 salvo regresión.
+
+
+### M1 · checkpoint de implementación (2 dic, continuación en chat)
+
+Estado EN CURSO, no candidato de publicación. Cambios remotos:
+- G-RC01/RC-002: f759e1f (guardas), 64eb06b (transición común closeRCTrap; rc-hit antes de crashRC; la animación existente termina el cierre, sonido y transición escape; cierre manual conservado como fallback; Kitty fuera del túnel). Guardas de actor disponible, posiciones finitas, cue real, fase rc-setup, trampa armada, ambos dentro del túnel. 9e8be4d y eac7a92 añaden casos y exigen cierre automático en navegador. IMPLEMENTADO, no verificado integrado.
+- G-RC02: mensaje de habitación/planta en vez de coordenadas y casos de recuperación repetida en rc-car.cjs; se conserva RC-001 de Codex. EN CURSO: aún no se ha reproducido el segundo golpe perdido en partida real ni demostrado ruta global al pickup. No marcar resuelto por el fallback.
+- G-DIFF01: de1eb6a, chase normal 3.75 -> 2.8125 (-25%), Kitty walk 2.60 / run 4.28; sin cambio de patrulla, dificultad Historia/Fácil/Tensión o RC chase. IMPLEMENTADO, calibración de partida real pendiente.
+- G-SAFE01: 0aa1d28, estilo específico data-pad-selected de caja fuerte; sin cambiar navegación ni código. IMPLEMENTADO, contraste/foco físico pendiente.
+- G-PIANO01: fbb1c8a, af0a875 y 1fb502e, reloj QTE mando factor .65 (intervalos y ventanas 1/.65), partitura intacta; al cambiar modo se reinicia frase parcialmente avanzada para evitar conservar progreso con un reloj distinto. Prueba añadida. IMPLEMENTADO, Playwright/mando pendiente.
+
+PASS aislado en JavaScript sobre blobs remotos de af0a875e6bd3f61a8ed539a3b65811a530847646: QTE (7 notas, reloj 0.65, rechazo temprano/tardío, paridad de progreso), valores dificultad y velocidades Kitty, guardas RC (hit válido, cuarentena, fuera/parcial, coche fuera, desarmada, cerrada, fase inválida, mero step, escotilla en movimiento), geometría basementGround/DriveLane real y fallback de groundHeight simulado. Esto no ejecuta Node suite completa, navegación real, renderer, DOM ni audio. No afirmar PASS de tests nuevos en CI. Terminal Node 22.16.0, git ls-remote falló por DNS (Could not resolve host: github.com); no checkout ejecutable. Push CI no encontrado en eac7a929. SKIP npm test/build/Playwright/checkpoints/QA física en este checkpoint. Inspeccionar CI al reanudar, no desplegar.
+
+Pendiente inmediato: G-LIGHT01 y G-MATCHA01 (sin editar), completar recuperación de RC segunda/tercera en mapa real y G-CONT01; revisar cambios en animación/colisiones y cierre una sola vez, ejecutar rc-car, rc-danger-feedback, rc-game-feel, rc-browser, piano-qte, house-gamepad-browser, pursuer-perception y checkpoints campaign/trials. Continuar M1, no saltar a M2. Main y Firebase no modificados.
