@@ -184,6 +184,49 @@ const fs=require('node:fs');
  }
  assert(climbedOut,'Legacy underground Emy can leave along the real tunnel slope: '+JSON.stringify({stage:oldCat.stage,x:oldCat.cat.x,y:oldCat.cat.y,z:oldCat.cat.z,route:oldCat.route.slice(0,5)}));
 
+ // Real arrival must initiate local cover before Kitty enters any hiding prop.
+ const arrivalWorld=createHouse(),arrivalCat=createEmyCompanion(arrivalWorld.emy,{waiting:false});
+ const standingKitty={x:5.7,y:0,z:9.0,hidden:null};
+ const arrivalStart={x:arrivalCat.cat.x,y:arrivalCat.cat.y,z:arrivalCat.cat.z};
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'arrival'});
+ assert.equal(arrivalCat.stage,'hold','H01: arrival itself initiates independent cover');
+ assert.equal(arrivalCat.cat.reaction,0);
+ for(let i=0;i<240;i++){
+  updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'hide'});
+  assert.equal(arrivalCat.stage,'hold');assert.equal(arrivalCat.cat.y,arrivalStart.y);
+ }
+ assert(Math.hypot(arrivalCat.cat.x-arrivalStart.x,arrivalCat.cat.z-arrivalStart.z)<=2.26);
+ standingKitty.hidden=wardrobe;
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'hide'});
+ standingKitty.hidden=null;
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'hide'});
+ assert.equal(arrivalCat.stage,'hold','H10: Kitty emerges but danger still holds');
+ const enemy={active:true,available:true,mode:'search',x:arrivalCat.cat.x+.8,y:arrivalCat.cat.y,z:arrivalCat.cat.z};
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'patrol',threat:enemy});
+ assert.equal(arrivalCat.stage,'hold');
+ enemy.available=false;
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'patrol',threat:enemy});
+ assert.equal(arrivalCat.stage,'following','H11: quarantined threat cannot keep Emy trapped');
+ const {commandEmyStay}=await import('../src/lab/emy-companion.js');
+ assert(commandEmyStay(arrivalCat));
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'arrival'});
+ assert.equal(arrivalCat.stage,'hold','H01/H05: stay yields to scripted danger');
+ assert.equal(snapshotEmyCompanion(arrivalCat).stage,'stay','H12: explicit hold order survives checkpoint');
+ updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'sleep'});
+ assert.equal(arrivalCat.stage,'stay','H11: resume prior stay order');
+ const interrupted=createEmyCompanion(createHouse().emy,{waiting:false}),interruptedWorld=createHouse();
+ assert(sendEmyDistract(interrupted,interruptedWorld,{x:interrupted.cat.x+.045,y:0,z:interrupted.cat.z+.045}));
+ assert.equal(updateEmyCompanion(interrupted,1/60,{world:interruptedWorld,player:standingKitty,storyPhase:'arrival',distractCooldown:24}),'distract-cover');
+ assert.equal(interrupted.distraction,null);
+ assert.equal(interrupted.stage,'hold','H06: arrival interrupts decoy with a distinct reconciliation cue');
+ assert.equal(updateEmyCompanion(interrupted,1/60,{world:interruptedWorld,player:standingKitty,storyPhase:'hide'}),null,'No repeated distraction/noise cue');
+ const closetWorld=createHouse(),closetCat=createEmyCompanion(closetWorld.emy,{waiting:false});
+ const closet=closetWorld.objects.find(o=>o.id==='wardrobe'),closedAmount=closet.amount;
+ Object.assign(closetCat.cat,{x:2.3,y:3.15,z:3.85});
+ const closetKitty={x:2.3,y:3.15,z:3.85,hidden:wardrobe};
+ for(let i=0;i<240;i++)updateEmyCompanion(closetCat,1/60,{world:closetWorld,player:closetKitty,storyPhase:'hide'});
+ assert.equal(closet.amount,closedAmount,'H08: Emy never drives closed wardrobe leaves');
+ assert.equal(closetCat.stage,'hold');
  // Kitty's player animation in house.js has no seven-second cat dependency.
  const house=fs.readFileSync('src/lab/house.js','utf8');
  const section=house.slice(house.indexOf(' function updateHiding(dt){'),house.indexOf(' function exitPose(){'));
