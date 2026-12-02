@@ -263,6 +263,10 @@ async function run(){
   await reloadHouse();
   assert.equal((await snapshot()).position.y,3.15);
   await page.waitForFunction(()=>window.__rescueHouse.story().phase==='arrival');
+  // H01: a real campaign arrival triggers Emy's independent cover before
+  // Kitty receives the hiding instruction or touches the wardrobe.
+  await page.waitForFunction(()=>window.__rescueHouse.story().phase==='arrival'&&window.__rescueHouse.emy().companion==='hold',null,{timeout:60000,polling:100});
+  assert.equal((await snapshot()).hidden,false,'Emy covers before Kitty hides');
   assert(await page.locator('[data-equip=key]').isHidden(),'The bedroom already consumed the study key');
 
   const interior=await read(RESCUE_KEY);
