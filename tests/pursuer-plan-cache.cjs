@@ -44,5 +44,21 @@ const assert=require('node:assert/strict');
  assert(entry,'Entrance door fixture should exist');
  setDoor(entry,true);verify();
  setDoor(entry,false);verify();
+ // The wall spans every grid row and floor; after it becomes passable,
+ // both the adult and companion profiles must recreate excluded nodes.
+ const divider={id:'navigation-test-divider',x:7,y:2,z:7.5,w:.2,h:10,d:18,solid:true};
+ const dynamic={boxes:[divider],objects:[],hatch:{amount:0}};
+ for(const profile of [null,{radius:.16,height:.62,cellSize:.4}]){
+  divider.walkSurface=false;dynamic.navigationRevision=0;
+  const actor=new Pursuer(dynamic,profile);Object.assign(actor,{x:3.3,y:0,z:3.6});
+  const goal={x:9,y:0,z:5};
+  assert(!actor.plan(goal));const original=actor.nodes;
+  assert(!actor.plan(goal));assert.equal(actor.nodes,original,'Unchanged topology reuses graph');
+  divider.walkSurface=true;dynamic.navigationRevision++;
+  assert(actor.plan(goal),'Newly released passage becomes navigable');
+  const updated=actor.nodes;assert.notEqual(updated,original);assert(actor.plan(goal));assert.equal(actor.nodes,updated);
+  divider.walkSurface=false;dynamic.navigationRevision++;
+  assert(!actor.plan(goal),'Reversal restores obstruction');assert.notEqual(actor.nodes,updated);
+ }
  console.log('PASS pursuer route cache: original waypoint sequences preserved across door-state changes');
 })().catch(e=>{console.error(e);process.exitCode=1;});
