@@ -31,3 +31,9 @@ PASS `node tests/kitchen-louis-hide.cjs` (incluye cajón a media y total extensi
 crashRC comprueba suelo, espacio y una aproximación corta transitable para Kitty en cada posición predefinida. Si ninguna sirve, empaqueta la misma instancia. La casa actualiza inventario/teléfono, quita la tablet, detiene la señal y conserva rcOwned en el último punto seguro de rc-setup, sin capturar una persecución parcial. Cuando hay posición válida continúa la penalización habitual de ir a recogerlo. La trampa conserva su estado.
 
 PASS `node tests/rc-car.cjs`: reubicación normal, cuatro puntos bloqueados, inventario único, pérdida de señal, redeploy, persistencia mediante captureHouseCheckpoint/restoreHouseCheckpoint sobre otra casa, trampa armada y ruta real del perseguidor. Siguiente: prueba integrada de checkpoints y final RC.
+
+### SAVE-002 · contrato de recarga corregido; verificación de navegador en curso
+
+En tests/house-checkpoint-browser.cjs la primera salida usa una pose segura explícita tanto con capturas como sin ellas. Compara el progreso y el inventario, valida la pose guardada al navegar y reabre el registro completo desde un contexto nuevo. Las recargas posteriores conservan la comparación exacta. Durante el peligro la prueba realiza una navegación real y exige que el último punto durable se mantenga. No se alteró el autoguardado de salida para acomodar la prueba.
+
+PASS local con Node 24.18.0: pause-save, campaign-slots, slot-management, epilogue-progress, louis-rescue-feel, kitchen-louis-hide, luis-choreography, lois-motion, rc-car, rc-game-feel y rc-danger-feedback (cada uno con node tests/<nombre>.cjs). npm ci --offline PASS desde lockfile. Pendiente registrar resultado de Chromium y build. El primer intento de esbuild encontró acceso denegado al enumerar un directorio ancestro de Windows; se reintenta desde una unidad temporal de la misma copia.

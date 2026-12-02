@@ -92,21 +92,32 @@ async function run(){
    assert.equal(await page.locator('#lab3d').count(),1);
    assert.equal(await page.locator('canvas').count(),1,'Only the WebGL house canvas remains');
   };
+  const treePose={x:5.65,y:3.15,z:2.8,yaw:Math.atan2(1.10,-1.925),pitch:-.12};
   let reloadCount=0;
   const reloadHouse=async()=>{
-   // Keep the first real same-page reload to test ordinary navigation and
-   // teardown. Subsequent checkpoint restores simulate closing/reopening
-   // the browser with its actual persisted origin storage, releasing the
-   // exhausted SwiftShader GPU process between long story scenarios.
-   const storage=await page.context().storageState();
    const expected=await read(RESCUE_KEY);
-   if(++reloadCount>1){
-    await freshPage(storage);
-   }
+   const firstExit=++reloadCount===1;
+   if(!firstExit)await freshPage(await page.context().storageState());
    try{
     await openMenu();
-    assert.deepEqual(await read(RESCUE_KEY),expected,'Browser restart/reload preserves the exact saved rescue');
+    const durable=await read(RESCUE_KEY);
+    if(firstExit){
+     // Leaving a stable house saves the live pose and Emy. Campaign progress must survive.
+     const storyFields=record=>{
+      const {pose,emy,...progress}=record.houseCheckpoint;
+      return {...record,houseCheckpoint:progress};
+     };
+     assert.deepEqual(storyFields(durable),storyFields(expected),'Exit autosave preserves story and inventory');
+     assert.deepEqual(durable.houseCheckpoint.pose,treePose,'Exit autosave writes the safe live pose');
+     const storage=await page.context().storageState();
+     await freshPage(storage);await openMenu();
+     assert.deepEqual(await read(RESCUE_KEY),durable,'A fresh context reads the exact post-exit snapshot');
+    }else assert.deepEqual(durable,expected,'Fresh browser preserves the exact durable rescue');
     await continueRescue();await waitForHouse();
+    if(firstExit){
+     const {x,y,z}=treePose;
+     assert.deepEqual((await snapshot()).position,{x,y,z},'The house restores the exit pose');
+    }
     console.log('Checkpoint restore '+reloadCount+' — '+(reloadCount===1?'same browser':'fresh browser, persisted origin storage'));
    }catch(error){
     console.error('CHECKPOINT_RELOAD_DIAGNOSTIC',JSON.stringify({reload:reloadCount,expectedStage:expected?.houseCheckpoint?.stage,errors}));
@@ -220,13 +231,11 @@ async function run(){
   await use('media-flashlight');
   assert.deepEqual(new Set((await checkpoint()).picked),new Set(['key','media-flashlight','screwdriver']),
    'The vent screwdriver collected earlier must survive checkpoint saves too');
-  if(SHOTS){
-   // Capture the relocated Christmas tree from the open upstairs corridor.
-   await page.evaluate(()=>window.__rescueHouse.setPose({x:5.65,y:3.15,z:2.8,yaw:Math.atan2(1.10,-1.925),pitch:-.12}));
-   await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x===5.65);
-   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   await shot('00b-arbol-navideno-pasillo-esquina-a');
-  }
+  // Use the same safe pose with or without optional screenshots.
+  await page.evaluate(pose=>window.__rescueHouse.setPose(pose),treePose);
+  await page.waitForFunction(x=>window.__rescueHouse.snapshot().position.x===x,treePose.x);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await shot('00b-arbol-navideno-pasillo-esquina-a');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await reloadHouse();
   assert.equal((await snapshot()).cinematic,false);
@@ -301,6 +310,10 @@ async function run(){
   await write(RESCUE_KEY,{...interior,houseCheckpoint:{...interior.houseCheckpoint,tutorials:seen}});
   await reloadHouse();
   await awaitArrivalHide(false);
+  const safeBeforeHide=await read(RESCUE_KEY);
+  await openMenu();
+  assert.deepEqual(await read(RESCUE_KEY),safeBeforeHide,'Leaving during danger preserves the last durable point');
+  await continueRescue();await waitForHouse();await awaitArrivalHide(false);
   assert.equal(await field().count(),0,'Hide tutorial does not repeat on retry');
   await awaitHideOutcome('failed');
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().pursuer.y),3.15);
