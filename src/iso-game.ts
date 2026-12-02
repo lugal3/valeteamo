@@ -7,7 +7,7 @@ import {installReferenceCharacter} from './reference-characters';
 import {facingOf,type Facing} from './animation';
 import {ISO,constrain,isoDistance,screenVector,toScreen,type IsoPoint} from './isometric';
 import {rescueMixFor,Sound} from './audio';
-import {RESCUE_FEEL,feelMotion,feelGait,feelCameraOffset,
+import {RESCUE_FEEL,feelMotion,feelGait,feelCameraOffset,storyCameraLerp,
  feelSurfaceAt,FEEL_FOOTSTEP,feelFacingToTarget,RESCUE_COMBAT,rescueFirstAttack,rescueAttackWarning,
  type FeelSurface} from './demo/rescue-game-feel';
 import {storyBubble,storyboardBeat,kidnappingReaction,
@@ -230,6 +230,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.story.epilogue){this.setupEpilogue(this.story.epilogue);return;}
   if(force)this.p=mapForStage(stage)===this.storyMap?storyArrivalPoint(stage):{...RESCUE_SCENES[this.storyMap].spawn};
   this.p=constrainRescue(this.p,this.storyMap);this.positionPlayer();
+  if(force){const at=toScreen(this.p);this.cameras.main.centerOn(at.x,at.y+1);}
   this.story.map(this.storyMap);
   const startArea=this.storyWorld?.area(this.p.u);
   if(startArea){this.storyArea=startArea;this.story.area(startArea);}
@@ -1168,6 +1169,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  }
  updateStoryCameraFeel(dt:number){
   this.storyLookAhead=feelCameraOffset(this.storyLookAhead,this.storyVelocity,dt,this.reducedMotion);
+  const follow=storyCameraLerp(dt,this.reducedMotion);this.cameras.main.setLerp(follow,follow);
   // Preserve the narrative zoom; no camera shake or
   // dramatic forced pans during ordinary exploration.
   const abduction=this.storyAbduction,kitty=toScreen(this.p);
@@ -1239,7 +1241,9 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.story&&this.player){
    // Keep Kitty large even on ultrawide phones without changing physics.
    camera.setZoom(Math.max(camera.zoom*1.42,width/640));
-   camera.startFollow(this.player,false,.12,.12);
+   // Follow the grounded shadow instead of the bobbing animated sprite.
+   const follow=storyCameraLerp(1000/60,this.reducedMotion);
+   camera.startFollow(this.shadow,false,follow,follow);
   }
   else camera.centerOn(400,225);
  }
@@ -1276,8 +1280,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  crystal(u:number,v:number){const p=toScreen({u,v}),g=this.add.graphics().setDepth(p.y);g.fillStyle(0x5b6750,.18);g.fillEllipse(p.x,p.y,28,8);g.fillStyle(0x98719e);g.fillPoints([new Phaser.Geom.Point(p.x,p.y-34),new Phaser.Geom.Point(p.x+10,p.y-19),new Phaser.Geom.Point(p.x+7,p.y-3),new Phaser.Geom.Point(p.x-7,p.y-3),new Phaser.Geom.Point(p.x-10,p.y-19)],true);g.fillStyle(0xd8b6d5);g.fillRect(p.x-3,p.y-26,4,17);}
  spawnEnemy(p:IsoPoint,boss:boolean,kind:'kuromi'|'cinna'='kuromi'){const xy=toScreen(p),shadow=this.add.ellipse(xy.x,xy.y,30,9,0x425c4c,.22).setDepth(xy.y-1),s=this.add.sprite(xy.x,xy.y,`${kind}-0`).setOrigin(.5,.85).setScale(boss?2.6:1.7).setDepth(xy.y);this.enemies.push({p:{...p},s,shadow,hp:boss?12:3,boss,kind,next:this.story?rescueFirstAttack(this.clock,this.enemies.length):1500+this.enemies.length*500,flash:0,phase:0});}
  sync(){const boss=this.enemies.find(e=>e.boss);this.report({hp:this.hp,objective:this.story?this.story.objective(this.storyStage):this.level===1?'Luces encontradas':this.level===2?'Travesuras resueltas':'Desafío final',complete:this.collected,total:this.total,bombs:this.bombs,shield:this.shield,offer:this.pendingOffer?{name:'Manto de pétalos',description:'Una burbuja bloquea el próximo golpe de este tramo. Puedes recogerla o dejarla aquí.'}:undefined,bossHp:boss?.hp,bossMax:boss?12:undefined});}
- clearInput(){this.left=this.right=undefined;this.mouse=false;if(this.keys)Object.values(this.keys).forEach(k=>k.reset());}
- setPaused(v:boolean){if(this.ended||this.wonAt)return;this.paused=v;this.clearInput();if(v)this.audio.suspend();else this.audio.resume();this.onPause(v);}
+ clearInput(){this.left=this.right=undefined;this.mouse=false;if(this.story)this.controllerInput=EMPTY_PAD;if(this.keys)Object.values(this.keys).forEach(k=>k.reset());}
+ setPaused(v:boolean){if(this.ended||this.wonAt)return;this.paused=v;this.clearInput();if(this.story){this.storyVelocity={u:0,v:0};this.storyStepTravel=0;}if(v)this.audio.suspend();else this.audio.resume();this.onPause(v);}
  positionPlayer(){const s=toScreen(this.p);this.player.setPosition(s.x,s.y).setDepth(s.y);this.shadow.setPosition(s.x,s.y+1).setDepth(s.y-1);}
  shoot(from:IsoPoint,du:number,dv:number,enemy=false){const xy=toScreen(from),s=this.add.text(xy.x,xy.y-9,enemy?'✦':'♥',{fontFamily:'Georgia',fontSize:enemy?'16px':'17px',color:enemy?'#a05c95':'#df6d91',stroke:'#fff5e4',strokeThickness:2}).setOrigin(.5);if(this.story&&!enemy){s.setColor('#e67fa4');s.setStroke('#fff2df',2);s.setShadow(0,2,'#85566d',1,false,true);}this.shots.push({p:{...from},du,dv,life:enemy?2500:1300,enemy,s});}
  burst(p:IsoPoint,color:number){const xy=toScreen(p);this.bursts.push({x:xy.x,y:xy.y,at:this.clock,color});if(this.bursts.length>28)this.bursts.shift();}
@@ -1373,13 +1377,13 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     const speedRatio=Math.min(1,Math.hypot(this.storyVelocity.u,this.storyVelocity.v)/RESCUE_FEEL.speed);
     this.moveClock+=dt*(.4+.6*speedRatio);
     this.storyFootfall(traveled);
-    if(Math.hypot(x,y)>.1)this.facing=facingOf(x,y,this.facing);
     const from=toScreen(previous),to=toScreen(next),direction={
      x:to.x-from.x,y:to.y-from.y};
     const magnitude=Math.hypot(direction.x,direction.y);
-    if(magnitude>.1)this.storyFollowHeading={
-     x:direction.x/magnitude,y:direction.y/magnitude
-    };
+    if(magnitude>.1){
+     this.facing=facingOf(direction.x,direction.y,this.facing);
+     this.storyFollowHeading={x:direction.x/magnitude,y:direction.y/magnitude};
+    }
    }else{
     this.storyStepTravel=0;
    }

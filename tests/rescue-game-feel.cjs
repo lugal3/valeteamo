@@ -39,6 +39,13 @@ assert(close(at30.v,at60.v,.005)&&close(at60.v,at120.v,.005),
  'acceleration is frame-rate independent at 30/60/120 fps');
 assert(Math.abs(at30.p-at60.p)<.04&&Math.abs(at60.p-at120.p)<.02,
  'travel after one second must be nearly identical on slow and fast devices');
+// A full second of camera tracking has the same residual at each refresh rate.
+const residual=hz=>Math.pow(1-F.storyCameraLerp(1000/hz),hz);
+assert(Math.abs(residual(30)-residual(120))<1e-8);
+assert.equal(F.storyCameraLerp(16,true),1);
+assert(F.storyCameraLerp(16,false)>0&&F.storyCameraLerp(16,false)<1);
+let turn={u:2.1,v:0};for(let i=0;i<3;i++)turn=F.feelMotion(turn,{u:-1,v:0},1,1000/60);
+assert(turn.u<0,'reversal crosses zero within 50ms at 60Hz');
 const gait=F.feelGait({u:1.8,v:0},250,1000);
 assert(gait.walking&&gait.frame>=1&&gait.frame<=4);
 assert(gait.footLift>=0&&gait.footLift<=2.2);
@@ -96,6 +103,7 @@ for(const key of ['feelMotion(this.storyVelocity','this.storyFootfall(traveled)'
  'RESCUE_FEEL.interactMs','if(this.story){\n   // Kinetic movement']){
  assert(original.includes(key),'rescue must integrate actual story game feel: '+key);
 }
+assert(original.includes('camera.startFollow(this.shadow,false,follow,follow)'),'narrative camera does not follow sprite bob');
 assert(original.includes('this.storyFollowTrail=state.trail')&&original.includes('const xy=toScreen(state.position)')&&original.includes('npc.setPosition(xy.x,xy.y)'),'actual NPC consumes the collision-aware world trajectory; full path behavior covered in rescue-world.cjs');
 assert(original.includes('next:this.story?rescueFirstAttack(this.clock,this.enemies.length):1500+this.enemies.length*500'),'story timing relative to spawn and classic timing untouched');
 assert(original.includes('constrainRescue(proposed,this.storyMap,e.p)'),'story shadows cannot cut through furniture');

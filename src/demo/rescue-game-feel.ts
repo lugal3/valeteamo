@@ -8,6 +8,8 @@ export const RESCUE_FEEL={
  accelerationSeconds:.09,    // responsive acceleration on keyboard / touch
  decelerationSeconds:.115,   // enough weight but no slippery sliding
  cameraFollowSeconds:.18,
+ cameraTrackingSeconds:.13,
+ reverseSeconds:.055,
  cameraMaxX:22, cameraMaxY:11,
  footstepDistance:.56,
  interactMs:360,
@@ -29,7 +31,8 @@ export function feelMotion(previous:IsoPoint,intent:IsoPoint,power:number,dtMs:n
   v:direction.v*RESCUE_FEEL.speed*amount};
  const moving=amount>.025;
  const dt=clamp(dtMs,0,65)/1000;
- const tau=moving?RESCUE_FEEL.accelerationSeconds:RESCUE_FEEL.decelerationSeconds;
+ const reversing=moving&&(previous.u*direction.u+previous.v*direction.v)<-.05;
+ const tau=moving?(reversing?RESCUE_FEEL.reverseSeconds:RESCUE_FEEL.accelerationSeconds):RESCUE_FEEL.decelerationSeconds;
  const a=1-Math.exp(-dt/tau);
  const result={u:mix(previous.u,target.u,a),v:mix(previous.v,target.v,a)};
  const speed=length(result);
@@ -54,6 +57,10 @@ export function feelGait(velocity:IsoPoint,walkingClock:number,clock:number,redu
  const squash=reducedMotion?0:walking?
   .017*Math.sin(walkingClock/(175-49*speed)*Math.PI):Math.sin(clock/880)*.008;
  return {frame,walking,speed,footLift,lean,squash};
+}
+// Exponential follow remains consistent across 30, 60 and 120 Hz.
+export function storyCameraLerp(dtMs:number,reducedMotion=false){
+ return reducedMotion?1:1-Math.exp(-clamp(dtMs,0,65)/1000/RESCUE_FEEL.cameraTrackingSeconds);
 }
 export function feelCameraOffset(
  previous:Vector,velocity:IsoPoint,dtMs:number,reducedMotion=false
