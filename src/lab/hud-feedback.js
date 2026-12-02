@@ -27,7 +27,7 @@ export function interactionIcon(target,{throwing=false,hidden=false,lying=false}
  if(throwing)return 'throw';if(hidden||lying)return 'exit';return kinds[target?.kind]||'examine';
 }
 export function feedbackIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.examine)+'</svg>';}
-const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,70,75,70,95],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55],'matcha-hit':[50],'matcha-wall':[38,24,25],'matcha-ground':[70],'glass-break':[24,35,20,35,32],'shelf-fall':[135,55,65],'rc-crash':[150,65,65,35,90],'prop-hit':[48],'rc-trap':[105,60,45]});
+const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,70,75,70,95],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55],'matcha-hit':[50],'matcha-wall':[38,24,25],'matcha-ground':[28],'glass-break':[24,35,20,35,32],'shelf-fall':[135,55,65],'rc-crash':[150,65,65,35,90],'prop-hit':[48],'rc-trap':[105,60,45]});
 const priority={landing:0,pickup:1,key:2,puzzle:2,'matcha-hit':3,'matcha-wall':3,'matcha-ground':1,arrival:3,chase:4,capture:5,'glass-break':2,'shelf-fall':2,'rc-crash':4,'prop-hit':2,'rc-trap':3};
 const rumbleProfiles=Object.freeze({
  pickup:{strong:.08,weak:.18},key:{strong:.12,weak:.30},arrival:{strong:.35,weak:.55},chase:{strong:.58,weak:.72},capture:{strong:.85,weak:.65},
