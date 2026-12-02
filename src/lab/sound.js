@@ -231,17 +231,25 @@ export class HouseSound {
    else{try{voice.source.stop();}catch{}}
    return;
   }
+  const recording=this.recordings?.buffers.get('custom:faucet-water');
+  // A tap opened before decode finishes should transition from the noise
+  // fallback to the authorised recording without a second tap.
+  if(this.faucetVoice&&this.faucetVoice.sampled!==!!recording){
+   const old=this.faucetVoice;this.faucetVoice=null;
+   old.gain.gain.setTargetAtTime(0,ctx.currentTime,.035);try{old.source.stop(ctx.currentTime+.18);}catch{}
+  }
   if(!this.faucetVoice){
    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner();
-   const recording=this.recordings?.buffers.get('custom:faucet-water');source.buffer=recording||this.atmosphere.noise;source.loop=true;filter.type=recording?'lowpass':'bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
+   source.buffer=recording||this.atmosphere.noise;source.loop=true;filter.type=recording?'lowpass':'bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.channels.objects);
    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
-   source.start();this.faucetVoice={source,filter,gain,pan};
+   source.start();this.faucetVoice={source,filter,gain,pan,sampled:!!recording};
   }
   this.faucetVoice.pan.pan.setTargetAtTime(stereo,ctx.currentTime,.10);
   this.faucetVoice.filter.frequency.setTargetAtTime(impact==='glass'?2600+fill*2100:2050,ctx.currentTime,.10);
   this.faucetVoice.filter.Q.setTargetAtTime(impact==='glass'?.65+fill*.55:.48,ctx.currentTime,.10);
-  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.14,level*(impact==='glass'?.085-fill*.022:.11)),ctx.currentTime,.065);
+  const calibration=recording?(this.recordings.calibration.get('custom:faucet-water')?.gain??1):1;
+  this.faucetVoice.gain.gain.setTargetAtTime(Math.min(.40,level*(impact==='glass'?.26-fill*.055:.30)*calibration),ctx.currentTime,.065);
  }
  stopPolishLoops(){for(const slot of this.polishLoops?.keys()||[])this.sampleLoop(slot,null);}
  preparePiano(){
@@ -377,7 +385,7 @@ export class HouseSound {
    ({'cat':'emy-meow','cat-purr':'emy-purr','matcha-punch':'matcha-punch','matcha-sip':'matcha-sip','drawer-open':'drawer-motion','drawer-close':'drawer-motion','clock-tick':'clock-tick'})[kind];
   const reflection=origin&&!['cat-purr','matcha-sip','clock-tick'].includes(kind)?roomReflection(listener.room):0;
   const cutoff=stepAcoustics({otherFloor,occluded,otherRoom});
-  if(custom&&this.recordings?.play?.('custom:'+custom,{gain:gain*(.92+Math.random()*.16),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
+  if(custom&&this.recordings?.play?.('custom:'+custom,{gain:gain*(kind==='cat-purr'?1.45:(.92+Math.random()*.16)),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   const matchaFoley={
@@ -556,6 +564,15 @@ export class HouseSound {
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   if(this.recordings?.kind(kind,{gain:gain*(kind==='cat-purr'?.70:1.8),pan:stereo,output,cutoff,reflection,rate:.96+Math.random()*.08})){this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;}
+  // A missing purr clip uses a short, soft, modulated low-frequency noise,
+  // not the generic sawtooth UI chirp. The pet cooldown owns retriggering.
+  if(kind==='cat-purr'&&this.atmosphere?.noise){
+   const at=ctx.currentTime,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain(),pan=ctx.createStereoPanner();
+   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='lowpass';filter.frequency.value=180;filter.Q.value=.8;pan.pan.value=stereo;
+   amp.gain.setValueAtTime(0,at);for(let i=1;i<=20;i++)amp.gain.linearRampToValueAtTime(gain*(i%2?.24:.10)*Math.min(1,i/3,(21-i)/4),at+i*.075);amp.gain.linearRampToValueAtTime(0,at+1.65);
+   source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);this.sequenceNodes.add(source);
+   source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};source.start(at);source.stop(at+1.65);this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   // Do not substitute artificial pitched tones for missing breathing recordings.
   if(kind==='kitty-breath-calm'||kind==='kitty-breath-fear'||kind==='rc-wheel-wood'||kind==='rc-wheel-tile'||kind==='rc-signal-loss'||kind==='rc-damage'||kind==='inspect-cloth')return;
   if(kind==='house-creak')kind='floor-groan';
