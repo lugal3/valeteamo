@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {createHouse,groundHeight,setDoor}=await import('../src/lab/world.js');
  const {poseHatch}=await import('../src/lab/basement.js');
- const {Pursuer}=await import('../src/lab/pursuer.js');
+ const {Pursuer,createRCRecoveryProbe}=await import('../src/lab/pursuer.js');
  const rcModule=await import('../src/lab/rc-car.js');
  const {createLouisEscape,updateLouisEscape,freeLouis,louisModel,LOUIS_UNTIE_SECONDS}=await import('../src/lab/louis-escape.js');
  const {interactionTarget}=await import('../src/lab/interactions.js');
@@ -59,10 +59,15 @@ const assert=require('node:assert/strict');
  // Three subsequent recoveries in the actual house, including the second spot
  // that was missed during play. Never introduce a second RC object.
  updateRC(rc,1.01);
+ const kitty={x:3.3,y:0,z:3.6};
+ let recoveredPhysically=0;
  for(let attempt=0;attempt<3;attempt++){
-  const pos=crashRC(rc,world);
+  const probe=createRCRecoveryProbe(world,kitty);let checkedRoutes=0;
+  const pos=crashRC(rc,world,target=>{checkedRoutes++;return probe(target);});
+  assert(checkedRoutes>0,'Locally accessible recovery candidates must be checked globally');
   assert.equal(world.objects.filter(o=>o.id===kit.id).length,1);
   if(pos){
+   recoveredPhysically++;
    assert.equal(rc.mode,'disabled');assert.equal(kit.taken,false);assert.equal(kit.interactable,true);
    assert.equal(kit.x,pos.x);assert.equal(kit.z,pos.z);assert.equal(kit.y,pos.y+.14);
    assert(recoverRC(rc));
@@ -71,6 +76,10 @@ const assert=require('node:assert/strict');
   }
   assert(deployRC(rc,spawn,world));updateRC(rc,1.01);
  }
+ assert(recoveredPhysically>0,'At least one real-house recovery should be reachable from the study');
+ let attempted=0;
+ assert.equal(crashRC(rc,world,()=>{attempted++;return false;}),null,'No global route: return the kit to inventory');
+ assert(attempted>0);assert.equal(rc.mode,'packed');assert.equal(kit.mode,'packed');assert(kit.taken&&!kit.interactable);
  const captured={active:true,available:true,x:8.55,y:-3.55,z:12.4};
  const toy={mode:'driving',x:8.55,y:-3.55,z:12.8};
  const trapState={armed:true,closed:false},auto=rcModule.canAutoTrapPursuer;
