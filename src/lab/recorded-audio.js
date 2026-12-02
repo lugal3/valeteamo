@@ -88,7 +88,7 @@ export class RecordedAudio{
       return;
      }catch(e){failure=e;}
     }
-    if(failure&&!this.dead)this.errors.push(id+': '+failure.message);
+    if(failure&&alive()){this.errors.push(id+': '+failure.message);throw failure;}
    }})),
    ...customIds.map(id=>({id:'custom:'+id,run:async()=>{
     for(const url of customCandidates(id)){
@@ -101,6 +101,7 @@ export class RecordedAudio{
       return;
      }catch{}
     }
+    if(alive())throw Error('No compatible custom recording: '+id);
    }})),
    {id:'user-sprite',run:async()=>{
     let failure=null;
@@ -117,7 +118,7 @@ export class RecordedAudio{
       failure=null;break;
      }catch(e){failure=e;}
     }
-    if(failure&&!this.dead)this.errors.push('user-sprite: '+failure.message);
+    if(failure&&alive()){this.errors.push('user-sprite: '+failure.message);throw failure;}
    }}
   ];
   this.loadMetrics={};const memory=typeof navigator==='undefined'?undefined:navigator.deviceMemory;
