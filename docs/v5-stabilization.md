@@ -100,3 +100,34 @@ M1 sigue implementado con QA integrada BLOQUEADA. Consulta del SHA 800e26e no de
 - CTRL-002: d035f4d. Instrumentación SOLO en tests/house-furniture-browser.cjs sobre toque CDP real: orden de pointer/touch/click/capture, hit-test, rect y modo HUD, cancelaciones y tv.on antes/después; conserva condición tv.on && frame real y ningún bypass. No se ha reproducido el fallo aquí, por lo que NO se altera TV ni se da por resuelto. QA-002: 41e2f57 agrega TV/muebles y HUD Chromium/WebKit a workflow exclusivo de rama; sin deploy; máximo de paralelo de matriz 2, cancelación por nuevo push. La ejecución de CI no está confirmada.
 - PASS aislado sobre 11f312be86cb9cd7e647c2c76adfe9e1b73ce82f: se ejecutó el test publicado de política de música, histéresis, actor en cuarentena, y sesión de entrada real con EventTarget/browser fakes. Primer uso, reconexión mismo índice, ID distinto, otro índice, evento entre polls, neutralidad de sticks y botones. PASS sobre 41e2f57: métodos reales RecordedAudio.setMood y HouseSound.setStoryPhase/setThreat/faucet con nodos WebAudio simulados: .10/.27, llegada y calma sin fallback de exploración, amenaza solo en fase, cambio de sample tardío y cap .40/cierre grifo. Parser JS de recorded-audio.js, sound.js, house.js, adaptive-input.js y ambos tests: PASS tras eliminar imports/export (no equivale a build). No reproducción de audio, iPhone/PS4 físicos, ni navegador. Tests TypeScript modificados al final NO ejecutados. Terminal repetida: node v22.16.0, git ls-remote falla DNS github.com. Push CI de af83c877a487033c999340af32c1cc971ea7012f: sin ejecuciones devueltas. 
 - Próxima iteración: verificar CI o conseguir checkout autorizado; usar trace real para corregir CTRL-002 solo si evidencia causa; pruebas 2D primer gesto/pausa/mute/carga tardía y audio real/faucet/purr. Mantener M1 bloqueado en matriz. M2 sigue EN CURSO; no confundir implementación con QA. Main y Firebase sin modificación.
+
+
+### M3 · refugio proactivo de Emy y caricias (2 dic)
+
+Al reanudar se verificó HEAD 24bb779d6e5db28d90f0dd73f63b2e67cef28004, que ya contenía los cambios M2 anteriores registrados arriba. Se preservó ese trabajo. M1 y M2 continúan con QA integrada BLOQUEADA; no se ha reproducido CTRL-002 ni oído el audio. No declarar esos bloques cerrados.
+
+- 07b42f4/491bc62/86bdaeb: Emy toma refugio local desde arrival y durante hide antes de que Kitty entre al escondite, incluso si el enemigo aún no existe como actor activo. Fuera de esos dos estados, utiliza amenaza disponible, misma planta aproximada, entrada 3.4 m / salida 5 m, modos coherentes y excluye cuarentena/KO/retreat/sleep. Mantiene el refugio aunque Kitty salga si sigue peligro. Búsqueda local existente una vez por entrada al estado, máximo 3 s de desplazamiento, fallback crouch visible en sitio; sin búsqueda global durante refugio. La orden stay se suspende y restaura, incluso en snapshot estable; la distracción explícita se mantiene durante patrulla ordinaria, pero llegada/hide la interrumpe con cue distract-cover, house.endEmyDistraction y sin reiniciar cooldown. Misiones de llave/vent y retirada al baúl conservan prioridad; no se ha validado físicamente una llegada durante fetch. Ninguna espera o cambio al reloj de Kitty. El código anterior podía volver a abrir el armario cerrado para Emy: se retiró esa escritura de las hojas. Solo entrada opcional ordinaria si hay paso real, puerta abierta >.85 y ventana suficiente >=.80 s (eadc68d/3bb383f), con comprobación de trayectoria; si no, refugio local. Compartir armario/cama durante llegada queda pendiente de una solución físicamente validada, se prioriza el refugio independiente.
+- 475f052/b27e1ef/4fd4beb/ffda695/4c7ae94: tres variantes de caricia (levantar mentón, frotar mejilla, inclinar cabeza relajada) alternan en la reacción purr existente, misma duración 3.4 s, ángulos locales acotados y entrada/salida suave, sin desplazamiento de raíz, sin modificar mesh, esqueleto, texturas ni modo RGB; aplicadas a Original/Polish/Corrected/Mega. Reduce Motion omite overlay. Se bloquea una nueva caricia mientras reaction sigue activa y la llegada cancela reacción. No se ha visto render ni oído purr real.
+- Regresiones publicadas: 3bb0e21/e3112e5/0bf4394/2b58bb3. Se modifica test antiguo que exigía atravesar armario sin abrirlo: ahora exige refugio físico y propiedad de las hojas por Kitty; no equivale a confirmar compartido. df242dc añade H01 a recorrido de llegada real de campaña; conserva 10 s y fallo/éxito. 1b348c7 agrega selector Chromium/WebKit y habilidades WebKit a workflow exclusivo de rama, sin deploy; npm test ya incluye emy-companion y emy-hide-independence.
+- PASS aislado sobre 0bf439449b6b0ece8390e19e5d7d705410d060be: funciones reales del controlador de Emy, groundHeight/blocked/lineBlocked y basement en recinto sintético con mesa, roomAt fijo y poseEmy stub que registra modo; no mesh ni mapa completo ni A*. Llegada -> hold, movimiento local y crouch, conservar hold si Kitty sale, enemigo cerca y cuarentena, suspender/restaurar stay y snapshot, interrupción decoy una vez, armario no modificado. PASS aislado de selector de caricia, 3 gestos, ángulos, reset de overlay, ciclo y reduced motion sobre 2b58bb3, renderer de variante simulado. Parser JS tras retirar declaraciones módulo: PASS de house, companion, original y tres variantes sobre 2b58bb3. No npm build/test, WebGL/Playwright ni QA física ejecutados.
+- Consulta de runs push para 24bb779d y 1b348c7: [[],[]]. Sin confirmación de ejecución si vacío. No deducir PASS ni workflow en cola.
+
+| Caso T4 | Resultado actual |
+|---|---|
+| H01 | PASS fixture controlador; navegador campaña añadido, pendiente |
+| H02 | Guardia de apertura/tiempo/ruta implementada; compartido real pendiente |
+| H03 | Refugio independiente prioritario; compartir cama durante llegada pendiente |
+| H04 | PASS fixture local mesa; otra habitación del mapa real pendiente |
+| H05 | No navegación global en hold; fixture histórico de otra planta no reejecutado |
+| H06 | PASS fixture cue de interrupción; reconciliación real y fetch pendiente |
+| H07 | Temporizador no modificado; prueba campaña existente pendiente |
+| H08 | PASS fixture hojas intactas; prueba real pendiente |
+| H09 | Fallback acotado existente; bloqueo real/ruta dinámica pendiente |
+| H10 | PASS fixture salida de Kitty durante peligro |
+| H11 | PASS fixture retorno stay/follow y cuarentena |
+| H12 | PASS fixture snapshot stay; recarga campaña y vida pendiente |
+| H13 | Gestos conectados a cuatro rigs; capturas RGB y otras skins pendientes |
+| H14 | Sin A* nuevo por frame en hold; coste y FPS físicos pendientes |
+| H15 | Sin dependencia de Emy en updateHiding; prueba real pendiente |
+
+M3 EN CURSO: faltan AI-001/002, PERF-002, PHY-001/002/003, pruebas de compartir refugio seguro, restauración y mediciones, según prompt. No repetir M2 ni modificar main. Conservar todos los pendientes de validación.
