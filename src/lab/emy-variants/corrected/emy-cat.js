@@ -113,7 +113,7 @@ function neuralGroomCycle(phase,reduced){
  const lick=reduced?0:lickWindow*smoothEmy((Math.sin((t-.42)*Math.PI*2/.36)-.04)/.75);
  return reduced?{lift:.82,wash:0,lick:0}:{lift,wash,lick};
 }
-export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null,sniff=0}={}){
+export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,lookUp=0,turnTravel=0,blend=1,leap,reunion=0,dt=null,stair=null,drink=null,sniff=0,petGesture=null}={}){
  const neural=!!cat.parts[0]?.box.emySpec.neural;
  // Cinematics also send a leap object during grounded running. Treat an
  // inactive rescue payload as normal gait, but never plant paws in flight.
@@ -332,6 +332,12 @@ export function poseEmy(cat,{walking=false,reduced=false,mode='idle',phase=cat.a
  }else if(moodMotion&&mode==='alert'){
   headRotation[0]=-.065+.065*moodMotion.fear-(cat.lookUp||0)*.4;
   headRotation[2]=.025*moodMotion.sway*moodMotion.fear;
+ }
+ // Apply comfort offsets in the authored face axes, without changing mesh or skin.
+ if(petGesture&&mode==='purr'&&!walking&&!leap&&!drink&&fear<.28){
+  const yaw=neural?EMY_FACE_YAW:0,c=Math.cos(yaw),s=Math.sin(yaw);
+  headRotation[0]+=petGesture.pitch*c+petGesture.roll*s;
+  headRotation[2]+=-petGesture.pitch*s+petGesture.roll*c;
  }
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  if(drink){headRotation[0]+=.48*drink.amount;}
