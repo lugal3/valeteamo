@@ -24,6 +24,7 @@ import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
 import {CHURU_TEXTURE,greyCatTexture,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
 import {installKittyMoments,kittySeatKey,KITTY_POSTCARD} from './demo/kitty-moments';
 import type {PrologueStage,PrologueCharacter} from './demo/prologue-story.js';
+import type {WildlifeEncounter} from './demo/rescue-ecology-render';
 import type {EpilogueChapter} from './demo/epilogue-route';
 import {buildRescueOverworld,constrainRescue,darknessAt,STORY_POSITIONS,storyArrivalPoint,nearbyRescueLandmark,
  mapForStage,exitReady,RESCUE_SCENES,stepRescueFollower,
@@ -104,7 +105,7 @@ export class IsoAdventure extends Phaser.Scene {
  controllerInput:PadSample=EMPTY_PAD;
  storyArea:RouteArea='sendero';storyMap:RescueMapId='morning_garden';storyExitPending=false;
  storyActionPressed=false;storyNear='';storyWalkTriggered=false;storyVictoryEmitted=false;
- storyOptional?:ReturnType<typeof nearbyRescueLandmark>;storyVisited=new Set<string>();
+ storyAnimal?:WildlifeEncounter;storyOptional?:ReturnType<typeof nearbyRescueLandmark>;storyVisited=new Set<string>();
  storyClueHint?:Phaser.GameObjects.Text;
  storyMomentId='';storyPetUntil=0;storyRestUntil=0;storyMomentCooldown=0;
  private photoActors:PhotoRestore[]=[];private storyPhoto=false;
@@ -214,7 +215,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyBeatPlayed=false;this.storyTargetCuePlayed=false;
   this.storyRevealAt=null;this.storyConversationAt=null;
   this.storyWalkTriggered=false;this.storyVictoryEmitted=false;this.companionWaitAt=null;
-  this.storyActionPressed=false;this.storyNear='';this.storyOptional=undefined;this.storyClueHint=undefined;this.storyPractice=undefined;
+  this.storyActionPressed=false;this.storyNear='';this.storyOptional=undefined;this.storyAnimal=undefined;this.storyClueHint=undefined;this.storyPractice=undefined;
   this.storyMomentId='';this.storyPetUntil=0;this.storyRestUntil=0;this.storyMomentCooldown=0;this.story?.moment?.(null);
   this.houseRoute=[];this.houseLastHint='';
   this.resetStoryFeel();this.clearStoryBubbles();
@@ -583,8 +584,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   return true;
  }
  storyInteract(){
-  if(!this.story||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
+  if(!this.story||this.paused||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
   if(this.story.epilogue){this.clearInput();this.story.interact(this.storyStage);return;}
+  if(this.storyAnimal){
+   const animal=this.storyWorld?.ecology.interact(this.storyAnimal.id,this.p,this.clock);
+   this.storyAnimal=undefined;this.storyNear='';this.story.near('');
+   if(animal){const foot=toScreen(this.p),target=toScreen(animal.point);
+    this.facing=feelFacingToTarget(target.x-foot.x,target.y-foot.y,this.facing);
+    this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;this.audio.tone(690,.11,.012,'sine');
+   }
+   return;
+  }
   const optional=this.storyOptional;
   const interactionAt=optional?optional.point:this.storyVanNear?VAN_NIGHT_POSITION:
    this.storyStage==='intro'?CHURU_POSITION:this.storyStage==='feed-cat'?this.storyCatPoint:
@@ -1062,7 +1072,10 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel'].includes(stage)?
    nearbyRescueLandmark(this.storyMap,this.p):undefined;
   this.storyOptional=optional&&!this.storyVisited.has(optional.id)?optional:undefined;
-  const target=mainTarget||(this.storyVanNear?'Inspeccionar furgoneta':this.storyOptional?.action??'');
+  this.storyAnimal=!mainTarget&&!this.storyVanNear&&!this.storyOptional&&
+   ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel'].includes(stage)?
+   this.storyWorld?.ecology.nearby(this.p,this.clock):undefined;
+  const target=mainTarget||(this.storyVanNear?'Inspeccionar furgoneta':this.storyOptional?.action??this.storyAnimal?.label??'');
   if(target!==this.storyNear){
    this.storyNear=target;this.story.near(target);
    if(target&&this.storyMap==='night_neighborhood'){
