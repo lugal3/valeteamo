@@ -792,7 +792,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
-  if(petAction>0||!petEmy(world.emy))return false;
+  if(petAction>0||world.emy.reaction>0||!petEmy(world.emy))return false;
   cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,1.0);say('Emy ronronea ♡',3);return true;
  }
  function operateLightSwitch(o){
