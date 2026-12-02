@@ -78,7 +78,7 @@ import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} 
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {NEWSPAPER_ID,NEWSPAPER_TITLE,newspaperHTML} from './upstairs-reading.js';
-import {createMatchaPower,activateMatchaPower,consumeMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS} from './matcha-power.js';
+import {createMatchaPower,activateMatchaPower,consumeMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS ,checkpointConsumedMatcha,checkpointLandedMatcha} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals,cancelPreparation} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
@@ -334,7 +334,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const haptics=createHaptics({vibrate:(pattern,profile)=>padSession.mode==='gamepad'?padSession.rumble(pattern,profile):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
  const points={ground:'Planta baja',upstairs:'Planta alta',sound:'Iluminación / sonido',interactions:'Interacciones',mirror:'Espejo del baño'};
- let kittyLine=null,lastMatchaHint='',matchaPrep=null,matchaVisuals=null,matchaPower=createMatchaPower(),matchaSaveBucket=-1,matchaPunch=0;
+ let kittyLine=null,lastMatchaHint='',matchaPrep=null,matchaVisuals=null,matchaPower=createMatchaPower(),matchaSaveBucket=-1,matchaLandingSaved=false,matchaPunch=0;
  const say=(text,seconds=2.4)=>{
   if(typeof text==='string'&&text.startsWith('Kitty: ')){
    const line=text.slice(7);if(kittyLine?.text!==line)kittyLine={text:line,remaining:seconds};
@@ -493,7 +493,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   Object.assign(target,{x:cat.x,y:cat.y+.38,z:cat.z,interactable:!cat.hidden&&(!emyCompanion||['following','stay','distract','distract-recover'].includes(emyCompanion.stage))&&cat.reaction<=0});
  }
  function reset(saved){
-  matchaPower=createMatchaPower(saved?.matchaPower);matchaSaveBucket=-1;matchaPunch=0;$('matcha-ko-marker').hidden=true;$('matcha-impact').hidden=true;
+  matchaPower=createMatchaPower(saved?.matchaPower);matchaSaveBucket=-1;matchaLandingSaved=false;matchaPunch=0;$('matcha-ko-marker').hidden=true;$('matcha-impact').hidden=true;
   cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
   closeInspection();recoveryFadeLeft=0;recoveryVeil.hidden=true;saveNoticeLeft=0;saveNotice.hidden=true;endPeek();rcStaticLeft=0;pursuerCreakLeft=3.6;rcStatic.hidden=true;peekButton.hidden=true;manual.clear();manual.restore(saved?.tutorials,!!saved);pendingTutorials.length=0;phoneIntroPending=false;phoneIntroAge=0;windowPeek=null;countdown.hidden=true;for(const node of guides)node.hidden=true;
   perfSampler.reset();perfAt=0;clearFPS();visualBudget.pause();altarVisit=createAltarVisit();secretAltar=altarSecret(saved?.altarSecret);
@@ -2162,7 +2162,7 @@ function runAction(act,node){
  function beginMatchaCounter(){
   if(matchaPower.remaining<=0||!pursuer.beginMatchaKnockout(s))return false;
   // Debit only after a successful counter, and preserve the last safe pose.
-  consumeMatchaPower(matchaPower);matchaSaveBucket=0;
+  consumeMatchaPower(matchaPower);matchaSaveBucket=0;matchaLandingSaved=false;
   if(lastSafeCheckpoint){lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower)};persistCheckpoint(lastSafeCheckpoint);}
   cancelPreparation(matchaPrep);matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();resetDrinkGesture(heldNoise);switchAction=0;switchTarget=null;
   phone.close();
@@ -2494,9 +2494,16 @@ function runAction(act,node){
    
    const powerHud=$('matcha-power'),burst=$('matcha-burst');powerHud.hidden=matchaPower.remaining<=0||!matchaActiveTime||phone.open;burst.hidden=matchaPower.burst<=0||!matchaActiveTime;
    if(!powerHud.hidden){const clock=matchaClock(matchaPower.remaining);if(powerHud.lastElementChild.textContent!==clock)powerHud.lastElementChild.textContent=clock;const low=String(matchaPower.remaining<=15);if(powerHud.dataset.low!==low)powerHud.dataset.low=low;const fill=Math.ceil(matchaPower.remaining/MATCHA_SECONDS*100)+'%';if(powerHud.style.getPropertyValue('--matcha-left')!==fill)powerHud.style.setProperty('--matcha-left',fill);}
-   if(matchaPower.used&&lastSafeCheckpoint){const bucket=Math.ceil(matchaPower.remaining/5);if(bucket!==matchaSaveBucket){matchaSaveBucket=bucket;const pursuit=lastSafeCheckpoint.pursuit;
-     const stableKO=pursuer.available&&pursuer.mode==='matcha-ko'&&pursuer.matchaAge>=MATCHA_LAND;
-     lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower),...(stableKO&&pursuit?.phase===events.phase?{pursuit:{...pursuit,actor:pursuer.checkpoint()}}:{})};checkpointStore?.save(lastSafeCheckpoint);}}
+   if(matchaPower.used&&lastSafeCheckpoint){
+    const bucket=Math.ceil(matchaPower.remaining/5);
+    const landed=!matchaLandingSaved?checkpointLandedMatcha(lastSafeCheckpoint,pursuer,events.phase,MATCHA_LAND):null;
+    if(landed||bucket!==matchaSaveBucket){
+     if(landed)matchaLandingSaved=true;
+     matchaSaveBucket=bucket;
+     lastSafeCheckpoint={...(landed||lastSafeCheckpoint),matchaPower:snapshotMatchaPower(matchaPower)};
+     checkpointStore?.save(lastSafeCheckpoint);
+    }
+   }
    if(!lifeNoticeLeft)updateStory(events.phase==='hide'&&!document.hidden&&hasFocus?Math.min(1,frameElapsed):shotDelta);
   matchaPunch=matchaPunchRemaining(pursuer);
   const impact=$('matcha-impact'),impactAge=pursuer.mode==='matcha-ko'?pursuer.matchaAge-MATCHA_HIT:-1;
@@ -2566,8 +2573,12 @@ function runAction(act,node){
      if(sip?.started)play('matcha-sip',null,.55);
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;
     if(sip?.finished){const magic=prop.matchaSipped>=.30&&hasRecipe(s);clearMatcha(prop);
-     if(magic&&activateMatchaPower(matchaPower,true)){matchaSaveBucket=-1;say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.matchaActivation();haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
-     else{say('Kitty: ¡Qué rico!',1.5);if(magic)saveCheckpoint();}
+     if(magic&&activateMatchaPower(matchaPower,true)){matchaSaveBucket=-1;say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.matchaActivation();haptics.pulse('puzzle');lastMatchaHint='';}
+     else say('Kitty: ¡Qué rico!',1.5);
+     if(magic&&saveCheckpoint()===undefined&&lastSafeCheckpoint){
+      lastSafeCheckpoint=checkpointConsumedMatcha(lastSafeCheckpoint,prop.id,matchaPower);
+      persistCheckpoint(lastSafeCheckpoint);
+     }
     }
     const pose=matchaPrep?preparationPose(matchaPrep,cam):fill?heldFaucetPose(tap,prop,cam):sip?drinkingPose(cam,sip,prop,reducedMotion.matches):null;
     holdNoiseProp(prop,cam,reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),shotDelta,reducedMotion.matches,world,pose);
