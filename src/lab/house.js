@@ -2513,7 +2513,7 @@ function runAction(act,node){
    if(emyShot||poseTransition)updateFurniture(world.objects,shotDelta,s,doorActors());
    const wasHidden=world.emy.hidden;
    if(emyCompanion){
-    const enteringHide=poseTransition?.entering?{objectId:poseTransition.object.id,returnX:poseTransition.outside.x,returnZ:poseTransition.outside.z}:null;
+    const enteringHide=poseTransition?.entering?{objectId:poseTransition.object.id,returnX:poseTransition.outside.x,returnZ:poseTransition.outside.z,openSeconds:Math.max(0,HIDE_SECONDS*.82-poseTransition.entryElapsed)}:null;
     updateEmySenses(emyCompanion,s,world,pursuer,objectives.active,shotDelta,flashlightBeam());
     const cue=updateEmyCompanion(emyCompanion,shotDelta,{world,player:s,enteringHide,reduced:reducedMotion.matches,finale:world.greyCat.active,threat:pursuer,distractCooldown:emyAbilities.distractCooldown,scriptedHide:events.phase==='hide',storyPhase:events.phase,optionalBusy:!!(emyAbilities.scan>0||emyMenuOpen||events.phase==='hide'||world.emy.dodge||finalCutscene)});
     // Optional companion foley never feeds the pursuer's hearing system.
