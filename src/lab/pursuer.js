@@ -340,9 +340,9 @@ export class Pursuer{
  }
  planningBoxes(){const leaves=new Set(this.world.objects.filter(o=>o.kind==='door'&&o.state!=='open'&&!o.locked&&!o.sealed).flatMap(o=>[o.box,...(o.parts||[]).map(p=>p.box)]));return this.world.boxes.filter(b=>b.solid&&!leaves.has(b));}
  buildGraph(){
-  const hatchOpen=this.world.hatch?.amount>.92;
-  if(this.nodes&&this.graphHatchOpen===hatchOpen)return;
-  this.graphHatchOpen=hatchOpen;
+  const hatchOpen=this.world.hatch?.amount>.92,revision=this.world.navigationRevision||0;
+  if(this.nodes&&this.graphHatchOpen===hatchOpen&&this.graphRevision===revision)return;
+  this.graphHatchOpen=hatchOpen;this.graphRevision=revision;
   const doors=new Set(this.world.objects.filter(o=>o.kind==='door').flatMap(o=>[o.box,...(o.parts||[]).map(p=>p.box)])),boxes=this.world.boxes.filter(b=>b.solid&&!doors.has(b));
   const profile=this.navigationProfile,ground=profile?.ground??groundHeight;
   const cellSize=profile?.cellSize??CELL,columns=profile?Math.ceil(HOUSE.width/cellSize):GRID_COLUMNS,rows=profile?Math.ceil(15.2/cellSize):GRID_ROWS;
