@@ -352,7 +352,7 @@ export class HouseSound {
   const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted)return;
   const output=this.channels[effectChannel(kind)];
   const distance=origin?Math.hypot(origin.x-listener.x,origin.y-listener.y,origin.z-listener.z):0;
-  const otherFloor=!!origin&&Math.abs(origin.y-listener.y)>1.85;
+  const otherFloor=!!origin&&Math.abs(origin.y-(actor==='pursuer'?(listener.feetY??listener.y):listener.y))>1.85;
   const floorMask=otherFloor?.55:1;
   const safeLevel=Number.isFinite(level)?Math.max(0,Math.min(1.5,level)):0;
   const gain=spatialGain({distance,otherFloor,occluded,level:safeLevel,profile:this.settings.profile});
@@ -366,8 +366,6 @@ export class HouseSound {
    ({'cat':'emy-meow','cat-purr':'emy-purr','matcha-punch':'matcha-punch','matcha-sip':'matcha-sip','drawer-open':'drawer-motion','drawer-close':'drawer-motion','clock-tick':'clock-tick'})[kind];
   const reflection=origin&&!['cat-purr','matcha-sip','clock-tick'].includes(kind)?roomReflection(listener.room):0;
   const cutoff=stepAcoustics({otherFloor,occluded,otherRoom});
-  // The source clock recording contains multiple ticks. Only use one short slice per tick below.
-  if(custom==='clock-tick')custom=null;
   if(custom&&this.recordings?.play('custom:'+custom,{gain:gain*(.92+Math.random()*.16),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }

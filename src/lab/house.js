@@ -507,7 +507,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   root.classList.remove('lab-intro-active');$('lab-window-intro').classList.add('lab-hidden');$('lab-camera-settings').open=false;
   world=createHouse(checkpoint);
   // The entry window lands behind the sofa in the living room.
-  if(campaignLook&&!Array.isArray(saved?.lights)){
+  if(config.campaignHandoff===true&&!Array.isArray(saved?.lights)){
    const firstRoom=world.lights.circuits.find(c=>c.id==='salon');
    if(firstRoom&&!firstRoom.on)toggleCircuit(firstRoom);
   }
@@ -639,7 +639,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   const loc=shotView??listener(),source=o?{x:o.x,y:o.y,z:o.z,material:o.material,surface:o.surface,breaking:o.breaking}:null;
   const occluded=source?lineBlocked(world.boxes,loc,source,o?.kind==='door'?'door-'+o.id:''):false;
   const sourceRoom=o?roomAt(o.x,o.z,o.y):ctxRoom(s),listenerRoom=ctxRoom(s);
-  sound.effect(name,source,{...loc,yaw:shotView?.yaw??s.yaw,room:listenerRoom},occluded,{level,actor:o===pursuer?'pursuer':!o?'kitty':null,otherRoom:sourceRoom!==listenerRoom});
+  sound.effect(name,source,{...loc,yaw:shotView?.yaw??s.yaw,room:listenerRoom,feetY:s.y},occluded,{level,actor:o===pursuer?'pursuer':!o?'kitty':null,otherRoom:sourceRoom!==listenerRoom});
   if(name==='pickup')haptics.pulse(['key','screwdriver','rc-car'].includes(o?.kind)||o===world.emy?'key':'pickup');
   if(name==='cat')caption(o===world.emy||o?.kind==='emy-cat'?'Maullido de Emy':'Maullido junto a la salida');
   if(name==='cat-purr')caption('Ronroneo de Emy');

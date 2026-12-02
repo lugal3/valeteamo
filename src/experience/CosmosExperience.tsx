@@ -26,40 +26,68 @@ function PhotoPlaceholder({label,portrait=false}:{label:string;portrait?:boolean
   <div className="cosmos-photo-caption"><span aria-hidden="true">✧</span><strong>{label}</strong><small>IMAGEN POR AÑADIR</small></div>
  </div>;
 }
+const galaxyAudioAssets=import.meta.glob<string>('../lab/audio/custom/galaxy-space.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
 function useAmbientSound(scene:CosmosScene){
- const context=useRef<AudioContext|null>(null);
- const oscillators=useRef<OscillatorNode[]>([]);
- const master=useRef<GainNode|null>(null);
+ const context=useRef<AudioContext|null>(null),oscillators=useRef<OscillatorNode[]>([]);
+ const master=useRef<GainNode|null>(null),synthetic=useRef<GainNode|null>(null),recorded=useRef<GainNode|null>(null);
+ const loading=useRef<AbortController|null>(null),source=useRef<AudioBufferSourceNode|null>(null),sceneRef=useRef(scene),activated=useRef(false);
+ sceneRef.current=scene;
  const [enabled,setEnabled]=useState(false);
+ const sync=useCallback(()=>{
+  const ctx=context.current;if(!ctx)return;
+  const useRecording=!!recorded.current&&['loading','galaxy','memory','letter'].includes(sceneRef.current);
+  synthetic.current?.gain.setTargetAtTime(useRecording?0:1,ctx.currentTime,.5);
+  recorded.current?.gain.setTargetAtTime(useRecording?.85:0,ctx.currentTime,.5);
+ },[]);
  const toggle=useCallback(()=>{
+  activated.current=true;
   if(enabled){master.current?.gain.setTargetAtTime(0,context.current?.currentTime??0,.2);setEnabled(false);return;}
   try{
    if(!context.current){
-    const ctx=new AudioContext(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+    const ctx=new AudioContext(),gain=ctx.createGain(),filter=ctx.createBiquadFilter(),fallback=ctx.createGain();
     filter.type='lowpass';filter.frequency.value=750;gain.gain.value=0;
-    filter.connect(gain);gain.connect(ctx.destination);
+    filter.connect(fallback);fallback.connect(gain);gain.connect(ctx.destination);
     [110,164.81,220].forEach((freq,i)=>{
      const osc=ctx.createOscillator(),voice=ctx.createGain();osc.type=i===1?'triangle':'sine';osc.frequency.value=freq;
      voice.gain.value=i===0?.12:i===1?.055:.028;
      osc.connect(voice);voice.connect(filter);osc.start();oscillators.current.push(osc);
     });
-    context.current=ctx;master.current=gain;
+    context.current=ctx;master.current=gain;synthetic.current=fallback;
+    const controller=new AbortController();loading.current=controller;
+    void (async()=>{
+     for(const ext of ['ogg','m4a']){
+      const url=galaxyAudioAssets['../lab/audio/custom/galaxy-space.'+ext];if(!url)continue;
+      try{
+       const response=await fetch(url,{signal:controller.signal});if(!response.ok)continue;
+       const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+       if(controller.signal.aborted||context.current!==ctx)return;
+       const loop=ctx.createBufferSource(),volume=ctx.createGain();loop.buffer=buffer;loop.loop=true;volume.gain.value=0;
+       loop.connect(volume);volume.connect(gain);source.current=loop;recorded.current=volume;loop.start();sync();return;
+      }catch{if(controller.signal.aborted)return;}
+     }
+    })();
    }
-   void context.current.resume();
-   master.current?.gain.setTargetAtTime(.45,context.current.currentTime,.8);setEnabled(true);
+   void context.current.resume().catch(()=>{});
+   master.current?.gain.setTargetAtTime(.45,context.current.currentTime,.8);setEnabled(true);sync();
   }catch{setEnabled(false);}
- },[enabled]);
+ },[enabled,sync]);
+ // Start only on a genuine interaction, never autoplay from a timer.
+ useEffect(()=>{
+  const start=()=>{if(!activated.current)toggle();};
+  window.addEventListener('pointerdown',start);window.addEventListener('keydown',start);
+  return()=>{window.removeEventListener('pointerdown',start);window.removeEventListener('keydown',start);};
+ },[toggle]);
  useEffect(()=>{
   if(!context.current)return;
   const frequency=scene==='suspense'?[82.4,116.5,123.5]:scene==='finale'?[130.81,164.81,261.63]:[110,164.81,220];
-  oscillators.current.forEach((osc,i)=>osc.frequency.setTargetAtTime(frequency[i],context.current!.currentTime,.8));
- },[scene]);
+  oscillators.current.forEach((osc,i)=>osc.frequency.setTargetAtTime(frequency[i],context.current!.currentTime,.8));sync();
+ },[scene,sync]);
  useEffect(()=>{
-  const hidden=()=>{const ctx=context.current;if(!ctx)return;if(document.hidden)void ctx.suspend();else if(enabled)void ctx.resume();};
+  const hidden=()=>{const ctx=context.current;if(!ctx)return;if(document.hidden)void ctx.suspend().catch(()=>{});else if(enabled)void ctx.resume().catch(()=>{});};
   document.addEventListener('visibilitychange',hidden);
   return ()=>document.removeEventListener('visibilitychange',hidden);
  },[enabled]);
- useEffect(()=>()=>{oscillators.current.forEach(osc=>{try{osc.stop();}catch{}});void context.current?.close();},[]);
+ useEffect(()=>()=>{loading.current?.abort();try{source.current?.stop();}catch{}oscillators.current.forEach(osc=>{try{osc.stop();}catch{}});void context.current?.close();context.current=null;},[]);
  return {enabled,toggle};
 }
 export default function CosmosExperience({preview=false,startAt='countdown',onExit,onEnterGame,onAdmin}:Props){
