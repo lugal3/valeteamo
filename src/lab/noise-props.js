@@ -363,7 +363,7 @@ export function rememberPropOrigins(props){
  for(const p of props)if(!p.recoveryOrigin&&finitePropPose(p))p.recoveryOrigin={x:p.x,y:p.y,z:p.z,floor:p.floor,yaw:p.box.yaw||0,roll:p.box.roll||0,pitch:p.box.pitch||0};
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
- if(!prop?.held||!finitePropPose(prop)||!finitePoint(camera)||!Number.isFinite(camera.yaw)||!Number.isFinite(camera.pitch??0)||!Number.isFinite(power))return false;
+ if(!prop?.held||!finitePropPose(prop)||!Number.isFinite(camera?.yaw)||!Number.isFinite(camera.pitch??0)||!Number.isFinite(power)||(world&&!finitePoint(camera)))return false;
  if(world){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  resetDrinkGesture(prop);
  prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;
