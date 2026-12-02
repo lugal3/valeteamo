@@ -13,6 +13,7 @@ import {BirthdayCountdown} from './BirthdayCountdown';
 import type {EpilogueStage} from './demo/epilogue-progress.js';
 import type {HouseTrialId} from './lab/house-trials';
 import './story.css';
+import {requestTestAccess} from './test-access.js';
 import {stopWelcomeMelody} from './demo/welcome-melody';
 
 const CosmosExperience=lazy(()=>import('./experience/CosmosExperience'));
@@ -47,7 +48,6 @@ export function StoryApp({ClassicApp,initialRoute,initialReplay}:{ClassicApp:Com
  const [screen,setScreen]=useState<'splash'|'cover'|'story'|'game'|'classic'|'rescue'|'tests'|'arcade'|'cosmos'|'cosmos-return'|'full-flow'|'daily-countdown'>(()=>
   initialRoute==='rescue'?(initialReplay||hasRescueProgress()?'rescue':'splash'):initialRoute==='classic'?'classic':initialRoute==='tests'?'tests':'cover');
  const [splashTarget,setSplashTarget]=useState<'rescue'|null>(screen==='splash'?'rescue':null);
- const [adminGranted]=useState(initialRoute==='tests');
  const [demoEntry,setDemoEntry]=useState<'garden'|'feeding'|'abduction'|'trail'|'house'|'drawer'|'lock'|'rescue'|'mirror'>(initialReplay?replayEntry(initialReplay):'garden');
  const [fullTrial,setFullTrial]=useState(false);
  const [publicReplay,setPublicReplay]=useState(!!initialReplay);
@@ -93,8 +93,8 @@ export function StoryApp({ClassicApp,initialRoute,initialReplay}:{ClassicApp:Com
    // These keys belong only to the rescue story; classic Corazones is untouched.
    openDemo('garden',true);
   }}/></Suspense>;
- if(screen==='cosmos-return')return <Suspense fallback={<main role="status" className="playtest-loading">Regresando a las estrellas…</main>}><CosmosExperience preview={fullTrial} startAt="galaxy" onExit={()=>{setScreen(fullTrial?'tests':'cover');setFullTrial(false);}} onEnterGame={replay=>replay?openDemo(replayEntry(replay),true,replay==='picnic'?'celebration':undefined,true):openDemo('garden',fullTrial)}/></Suspense>;
- if(screen==='rescue')return <Suspense fallback={<main className="playtest-loading" role="status">Preparando el rescate 2D…</main>}><RescueDemo key={demoEntry+(demoTrial?'-trial':'-story')} entry={demoEntry} epilogueEntry={epilogueEntry} test={demoTrial} returnToUniverse={!demoTrial||fullTrial||publicReplay} onComplete={()=>setScreen(demoTrial&&!fullTrial&&!publicReplay?'tests':'cosmos-return')} onExit={()=>{setScreen(demoTrial&&!fullTrial&&!publicReplay?'tests':'cosmos-return');if(!demoTrial)unlockAudio();}}/></Suspense>;
+ if(screen==='cosmos-return')return <Suspense fallback={<main role="status" className="playtest-loading">Regresando a las estrellas…</main>}><CosmosExperience preview={fullTrial} startAt="galaxy" onAdmin={!fullTrial?()=>setScreen('tests'):undefined} onExit={()=>{setScreen(fullTrial?'tests':'cover');setFullTrial(false);}} onEnterGame={replay=>replay?openDemo(replayEntry(replay),true,replay==='picnic'?'celebration':undefined,true):openDemo('garden',fullTrial)}/></Suspense>;
+ if(screen==='rescue')return <Suspense fallback={<main className="playtest-loading" role="status">Preparando el rescate 2D…</main>}><RescueDemo key={demoEntry+(demoTrial?'-trial':'-story')} entry={demoEntry} epilogueEntry={epilogueEntry} test={demoTrial} returnToUniverse={!demoTrial||fullTrial||publicReplay} onTests={()=>{setFullTrial(false);setScreen('tests');}} onComplete={()=>setScreen(demoTrial&&!fullTrial&&!publicReplay?'tests':'cosmos-return')} onExit={()=>{setScreen(demoTrial&&!fullTrial&&!publicReplay?'tests':'cosmos-return');if(!demoTrial)unlockAudio();}}/></Suspense>;
  if(screen==='tests')return houseTrial?<PlaytestHouse key={houseTrial} id={houseTrial} onExit={closeHouseTrial}/>:<PlaytestMenu
   onExit={()=>{unlockAudio();setScreen('cover');}}
   onSelect={id=>{
@@ -122,7 +122,7 @@ export function StoryApp({ClassicApp,initialRoute,initialReplay}:{ClassicApp:Com
  if(screen==='game'&&chapter.kind==='game')return <Suspense fallback={<main className="playtest-loading" role="status">Preparando el capítulo…</main>}><StoryGame level={chapter.level} character={progress.character} muted={progress.muted} audio={audio.current} audioNotice={audioNotice} onUnlockAudio={unlockAudio} onToggleAudio={toggleAudio} onComplete={next} onExit={()=>{unlockAudio();setScreen('story');}}/></Suspense>;
  return <div className="story-app" ref={container} onPointerDownCapture={unlockAudio} onKeyDownCapture={e=>{if((e.key==='Enter'||e.key===' ')&&(e.target as HTMLElement).closest('button'))unlockAudio();}} onClickCapture={e=>{const button=(e.target as HTMLElement).closest('button');if(button&&!button.disabled&&!button.classList.contains('sound-toggle'))audio.current.ui();}}>
   <div className="story-atmosphere" aria-hidden="true"><span>✿</span><span>✧</span><span>♡</span><span>✦</span><span>✿</span><span>✧</span><span>♡</span><span>✦</span></div>
-  <header className="story-nav"><button className="story-brand" onClick={()=>setScreen('cover')} aria-label="Ir a la portada"><img className="birthday-brand-icon" src={new URL('./birthday-kitty.jpg',document.baseURI).href} alt=""/> Feliz cumpleaños Vale</button><div><span className="nav-note">UN REGALO PARA VALE</span>{screen==='cover'&&adminGranted&&<button className="rescue-test-link" onClick={()=>setScreen('tests')}>Pruebas</button>}<button className="sound-toggle" aria-label={progress.muted?'Activar sonido':'Silenciar sonido'} onClick={toggleAudio}>{progress.muted?'♪ Activar sonido':'♪ Sonido activado'}</button><FullscreenControl compact/></div></header>
+  <header className="story-nav"><button className="story-brand" onClick={()=>setScreen('cover')} aria-label="Ir a la portada"><img className="birthday-brand-icon" src={new URL('./birthday-kitty.jpg',document.baseURI).href} alt=""/> Feliz cumpleaños Vale</button><div><span className="nav-note">UN REGALO PARA VALE</span>{screen==='cover'&&<button className="rescue-test-link" aria-label="Administración" onClick={()=>{void requestTestAccess().then(ok=>{if(ok)setScreen('tests');});}}>⚙</button>}<button className="sound-toggle" aria-label={progress.muted?'Activar sonido':'Silenciar sonido'} onClick={toggleAudio}>{progress.muted?'♪ Activar sonido':'♪ Sonido activado'}</button><FullscreenControl compact/></div></header>
   {!storageOK&&<div className="storage-warning" role="status">El navegador no permite guardar el avance. Puedes jugar, pero al cerrar la página se perderá.</div>}
   {audioNotice&&<div className="audio-warning" role="status">{audioNotice}</div>}
   {screen==='cover'?<main className="story-cover">

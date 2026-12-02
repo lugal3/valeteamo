@@ -1,3 +1,4 @@
+import {requestTestAccess} from '../test-access.js';
 import {canUseFreePaw} from './prop-grip.js';
 import {seatApproach,beginSeat,leaveSeat,advanceSeat,seatCamera} from './seating.js';
 import {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps} from './environment-checkpoint.js';
@@ -174,7 +175,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
      <div class="house-menu-actions">
        <button data-act="pause">Pausa</button>
        <button id="house-lock-mouse" data-act="mouse" hidden>Capturar ratón</button>
-       <button data-act="exit" class="lab-exit">← ${config.trial?'Pruebas':'Volver'}</button>
+       <button data-act="${config.trial?'tests-access':'exit'}" class="lab-exit">← ${config.trial?'Pruebas':'Volver'}</button>
+       ${!config.trial&&config.onTests?'<button data-act="tests-access">⚙ Menú de pruebas</button>':''}
      </div>
      <label>Velocidad de giro <input data-setting="sensitivity" aria-label="Sensibilidad de giro" type="range" min="${SENSITIVITY_MIN}" max="${SENSITIVITY_MAX}" step="${SENSITIVITY_STEP}" value="${DEFAULT_CAMERA_SETTINGS.sensitivity}"></label>
      <label class="lab-invert-label"><input data-setting="invertX" type="checkbox"> Invertir giro horizontal</label>
@@ -1422,6 +1424,11 @@ function syncLoisDialogue(delta=0){
 }
 function runAction(act,node){
  if(handoffFinishing)return;
+ if(act==='tests-access'){
+  if(!config.trial&&!config.onTests)return;
+  releaseMouse();resetInput();sound.pause();
+  void requestTestAccess().then(ok=>{if(!active)return;if(ok){if(campaignPause&&ready)saveForPause();try{stop();}finally{(config.onTests||onExit)();}}else resumeHouseAudio();});return;
+ }
  if(act==='pad-calibrate'){releaseMouse();resetInput();padSession.calibrate();return;}
  if(act.startsWith('lois:')){
   if(act==='lois:close'){loisDialogue.close();syncLoisDialogue();return;}

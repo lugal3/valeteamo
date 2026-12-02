@@ -17,7 +17,8 @@ import {ASSET_GUIDE,DEFAULT_PALETTE,MEMORIES,PALETTES,UNLOCK_AT,countdownParts,s
 import './cosmos.css';
 import './video-reference.css';
 
-type Props={preview?:boolean;startAt?:CosmosScene;onExit:()=>void;onEnterGame?:(replay?:ReplayChapter)=>void};
+import {requestTestAccess} from '../test-access.js';
+type Props={onAdmin?:()=>void;preview?:boolean;startAt?:CosmosScene;onExit:()=>void;onEnterGame?:(replay?:ReplayChapter)=>void};
 function Particles(){return <div className="cosmos-sparks" aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{left:((i*37+17)%100)+'%',top:((i*53+11)%100)+'%',animationDelay:(-i*.37)+'s',animationDuration:(3+i%5)+'s'}}/>)}</div>;}
 function PhotoPlaceholder({label,portrait=false}:{label:string;portrait?:boolean}){
  return <div className={'cosmos-photo-placeholder'+(portrait?' portrait':'')} role="img" aria-label={'Espacio para '+label}>
@@ -61,7 +62,7 @@ function useAmbientSound(scene:CosmosScene){
  useEffect(()=>()=>{oscillators.current.forEach(osc=>{try{osc.stop();}catch{}});void context.current?.close();},[]);
  return {enabled,toggle};
 }
-export default function CosmosExperience({preview=false,startAt='countdown',onExit,onEnterGame}:Props){
+export default function CosmosExperience({preview=false,startAt='countdown',onExit,onEnterGame,onAdmin}:Props){
  const [scene,setScene]=useState<CosmosScene>(startAt);
  const [finishedJourney]=useState(()=>!preview&&CAMPAIGN_SLOTS.some(slot=>{try{return hasCompletedEpilogue(campaignStorage(slot));}catch{return false;}}));
  const slotLabel=(slot:1|2|3)=>{try{const storage=campaignStorage(slot),rescue=parseRescue(storage.getItem(RESCUE_SAVE_KEY)),prologue=parsePrologue(storage.getItem(PROLOGUE_SAVE_KEY));return hasCompletedEpilogue(storage)?'Picnic · aventura completada':rescue.rescued?'Epílogo · continuar':rescue.house?'La casa · continuar':prologue.stage!=='intro'?'Prólogo 2D · continuar':'Nueva aventura';}catch{return 'Guardado no disponible';}};
@@ -253,6 +254,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
    <section className="cosmos-heart-menu" role="dialog" aria-modal="true" aria-label={albumSlot!==null?'Álbum de recuerdos':undefined} aria-labelledby={albumSlot===null?'cosmos-heart-menu-title':undefined}>
     {manageSlot!==null?<SlotManagement key={manageSlot} slot={manageSlot} onClose={()=>setManageSlot(null)} onReplay={chapter=>{setManageSlot(null);setHeartMenuOpen(false);enterGame(chapter);}}/>:albumSlot!==null?<CampaignAlbumView key={albumSlot} slot={albumSlot} onClose={()=>setAlbumSlot(null)}/>:<>
     <span className="cosmos-heart-menu-icon" aria-hidden="true">♡</span>
+    {!preview&&onAdmin&&<button type="button" className="cosmos-gear-button" aria-label="Administración" onClick={()=>{void requestTestAccess().then(ok=>{if(ok)onAdmin();});}}>⚙</button>}
     <h2 id="cosmos-heart-menu-title">{finishedJourney?'Un recuerdo que sigue vivo':'¿Comenzamos nuestra aventura?'}</h2>
     <p>{finishedJourney?'Todos están a salvo. Puedes volver al picnic cuando quieras.':'Elige tu partida para continuar nuestra historia.'}</p>
     {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><SlotCard key={slot} slot={slot} last={slot===lastSlot} onPlay={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}} onAlbum={()=>setAlbumSlot(slot)} onManage={()=>setManageSlot(slot)}/>)}</div>}

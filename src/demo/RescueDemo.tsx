@@ -32,7 +32,7 @@ const initial=(entry:Entry,test:boolean):RescueState=>{
 const checkpointFor=(entry:Entry):PrologueCheckpoint=>
  entry==='feeding'?'feed-cat':entry==='abduction'?'walk-together':entry==='trail'?'ribbon':'intro';
 
-export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,epilogueEntry,returnToUniverse=!test}:{onExit:()=>void;onComplete?:()=>void;entry?:Entry;test?:boolean;epilogueEntry?:Exclude<EpilogueStage,'complete'>;returnToUniverse?:boolean}){
+export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,epilogueEntry,returnToUniverse=!test,onTests}:{onTests?:()=>void;onExit:()=>void;onComplete?:()=>void;entry?:Entry;test?:boolean;epilogueEntry?:Exclude<EpilogueStage,'complete'>;returnToUniverse?:boolean}){
  const [album]=useState(()=>test?undefined:openCampaignAlbum());
  const [vipUnlocked,setVipUnlocked]=useState(()=>{try{return !test&&JSON.parse(campaignStorage().getItem(RESCUE_SAVE_KEY)??'null')?.altarSecret?.unlocked===true;}catch{return false;}});
  const recordEnding=(id:EndingId):'new'|'known'|'unsaved'|'preview'=>{
@@ -96,7 +96,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
     const checkpointStore=test?undefined:entryStore.current?.openHouse();
     if(!test&&!checkpointStore)setSaveWarning(true);
     teardown=launchHouse(onExit,checkpoint,{
-     demo:true,trial:test&&entry!=='garden',fieldTutorials:true,entry,
+     demo:true,trial:test&&entry!=='garden',fieldTutorials:true,entry,onTests,
      checkpointStore,
      initialMuted:test?undefined:muteRef.current,
      campaignHandoff:entry==='garden',defaultEmy,
