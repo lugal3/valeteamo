@@ -57,10 +57,21 @@ export function createStagedPreloader(env){
    if(!['countdown','garden','house'].includes(stage)||promoted.has(stage)||!env.enabled())return ()=>{};
    if(owner)owner.stop();
    let alive=true,raf=0,idle=null,last=0,stableSince=0,blockedUntil=0,frames=[];
+   // Diagnostics are opt-in and emit each reason at most once per attach.
+   const reasons=env.diagnostic?new Set():null;
+   const note=reason=>{if(reasons&&!reasons.has(reason)){reasons.add(reason);env.diagnostic(stage,reason);}};
+   note('attached');
    const clearIdle=()=>{if(idle!==null){env.cancelIdle(idle);idle=null;}};
    const stop=()=>{if(!alive)return;alive=false;env.cancelFrame(raf);clearIdle();for(const name of ['pointerdown','pointermove','touchstart','keydown','wheel','blur','visibilitychange'])env.events.removeEventListener(name,input);if(owner?.stop===stop)owner=null;abort();};
    const input=e=>{if(e?.type==='pointermove'&&!e.buttons&&e.pointerType!=='touch')return;blockedUntil=env.now()+1000;stableSince=0;clearIdle();abort();};
-   const eligible=()=>{try{return alive&&!promoted.has(stage)&&env.visible()&&networkAllows(env.connection(),env.memory(),env.enabled())&&allowed()&&env.now()>=blockedUntil;}catch{return false;}};
+   const eligible=()=>{try{
+    if(!alive||promoted.has(stage))return false;
+    if(!env.visible()){note('hidden-or-unfocused');return false;}
+    if(!networkAllows(env.connection(),env.memory(),env.enabled())){note('network-or-memory');return false;}
+    if(!allowed()){note('scene-busy');return false;}
+    if(env.now()<blockedUntil){note('recent-input');return false;}
+    return true;
+   }catch{note('eligibility-error');return false;}};
    const tick=now=>{
     if(!alive)return;
     raf=env.frame(tick);
@@ -69,14 +80,15 @@ export function createStagedPreloader(env){
     if(!eligible()){stableSince=0;frames=[];clearIdle();abort();return;}
     if(frames.length<12)return;
     const sorted=frames.slice().sort((a,b)=>a-b),median=sorted[Math.floor(sorted.length/2)],p90=sorted[Math.floor(sorted.length*.9)];
-    if(median>45||p90>Math.max(24,median*1.65)||frames.at(-1)>Math.max(45,median*2.2)){stableSince=0;clearIdle();abort();return;}
+    if(median>45||p90>Math.max(24,median*1.65)||frames.at(-1)>Math.max(45,median*2.2)){note('frame-pressure');stableSince=0;clearIdle();abort();return;}
     if(!stableSince)stableSince=now;
     if(now-stableSince<900||active||idle!==null)return;
-    const item=next(stage,env.mobile());if(!item){stop();return;}
-    idle=env.idle(deadline=>{
+    const item=next(stage,env.mobile());if(!item){note('queue-complete');stop();return;}
+    note('idle-requested');idle=env.idle(deadline=>{
      idle=null;
-     if(!eligible()||active||deadline.timeRemaining()<3)return;
-     void run(item,stage);
+     if(!eligible()||active)return;
+     if(deadline.timeRemaining()<3){note('idle-budget');return;}
+     note('idle-accepted');void run(item,stage);
     });
    };
    owner={stage,stop};for(const name of ['pointerdown','pointermove','touchstart','keydown','wheel','blur','visibilitychange'])env.events.addEventListener(name,input,{passive:true});
@@ -102,7 +114,8 @@ function browserPreloader(){
   idle:fn=>typeof w.requestIdleCallback==='function'?w.requestIdleCallback(fn):w.setTimeout(()=>fn({timeRemaining:()=>5}),50),
   cancelIdle:id=>typeof w.cancelIdleCallback==='function'?w.cancelIdleCallback(id):w.clearTimeout(id),
   events:{addEventListener:(name,fn,opts)=> (name==='visibilitychange'?d:w).addEventListener(name,fn,opts),removeEventListener:(name,fn)=>(name==='visibilitychange'?d:w).removeEventListener(name,fn)},
-  mark:name=>performance.mark(name)
+  mark:name=>performance.mark(name),
+  diagnostic:new URLSearchParams(w.location.search).has('preload-diagnostics')?(stage,reason)=>performance.mark('preload:'+stage+':diagnostic:'+reason):undefined
  });
  return browser;
 }
