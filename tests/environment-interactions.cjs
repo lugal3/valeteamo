@@ -119,13 +119,24 @@ const assert=require('node:assert/strict');
  assert.equal(savedProp.x,1,'Held object restores to last stable location');
  assert(glass.broken,'Broken glass stays broken');
  const carriedGlass={...cup,broken:false,held:false,flight:null,box:{...cup.box},waterAmount:.75};
- at(carriedGlass,2,.093,2);rememberEnvironmentalProps([carriedGlass]);
+ // The old x=2,z=2 fixture intersected the wall's end face. Use a
+ // genuinely free resting pose to test exact restoration of liquid state.
+ at(carriedGlass,3,.093,2);Object.assign(carriedGlass.box,{pitch:0,roll:0});
+ assert(!propPoseBlocked(fixture.boxes,carriedGlass,carriedGlass.box),'Liquid checkpoint starts on a free floor patch');
+ rememberEnvironmentalProps([carriedGlass]);
  const beforeSpill=captureEnvironment(fixture,[carriedGlass]);
  carriedGlass.held=true;at(carriedGlass,4,1.3,4);carriedGlass.waterAmount=.25;
  const afterSpill=captureEnvironment(fixture,[carriedGlass]);
  assert.equal(beforeSpill.props[0].waterAmount,.75,'Later spills cannot mutate an earlier checkpoint');
  assert(restoreEnvironment(afterSpill,fixture,[carriedGlass]));
- assert.deepEqual([carriedGlass.x,carriedGlass.y,carriedGlass.z,carriedGlass.waterAmount],[2,.093,2,.25]);
+ assert.deepEqual([carriedGlass.x,carriedGlass.y,carriedGlass.z,carriedGlass.waterAmount],[3,.093,2,.25]);
+ // Separately preserve the M3 safety contract: a legacy liquid checkpoint
+ // inside the wall must recover without discarding its saved fill level.
+ const blockedLiquid={...afterSpill,props:afterSpill.props.map(p=>({...p,x:2,y:.093,z:2}))};
+ assert(propPoseBlocked(fixture.boxes,carriedGlass,blockedLiquid.props[0]));
+ assert(restoreEnvironment(blockedLiquid,fixture,[carriedGlass]));
+ assert(!propPoseBlocked(fixture.boxes,carriedGlass,carriedGlass.box)&&carriedGlass.interactable&&!carriedGlass.flight);
+ assert.equal(carriedGlass.waterAmount,.25,'Collision recovery preserves liquid state');
  carriedGlass.flight={};carriedGlass.waterAmount=0;
  assert.equal(captureEnvironment(fixture,[carriedGlass]).props[0].waterAmount,0,'An empty airborne glass stays empty');
  assert.equal(curtain.open,true);
