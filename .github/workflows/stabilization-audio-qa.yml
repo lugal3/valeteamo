@@ -1,0 +1,36 @@
+name: V5 audio - archivos y codecs reales
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/audio-codecs.cjs'
+      - '.github/workflows/stabilization-audio-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio-browser:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node .github/qa/audio-codecs.cjs
+        env:
+          AUDIO_QA_ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audio-codecs-${{ matrix.engine }}
+          path: artifacts/audio-codecs/
+          if-no-files-found: ignore
