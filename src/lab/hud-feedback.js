@@ -27,8 +27,13 @@ export function interactionIcon(target,{throwing=false,hidden=false,lying=false}
  if(throwing)return 'throw';if(hidden||lying)return 'exit';return kinds[target?.kind]||'examine';
 }
 export function feedbackIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.examine)+'</svg>';}
-const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,90,75],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55],'matcha-hit':[50],'matcha-wall':[38,24,25],'matcha-ground':[28]});
-const priority={landing:0,pickup:1,key:2,puzzle:2,'matcha-hit':3,'matcha-wall':3,'matcha-ground':1,arrival:3,chase:4,capture:5};
+const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,70,75,70,95],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55],'matcha-hit':[50],'matcha-wall':[38,24,25],'matcha-ground':[70],'glass-break':[24,35,20,35,32],'shelf-fall':[135,55,65],'rc-crash':[150,65,65,35,90],'prop-hit':[48],'rc-trap':[105,60,45]});
+const priority={landing:0,pickup:1,key:2,puzzle:2,'matcha-hit':3,'matcha-wall':3,'matcha-ground':1,arrival:3,chase:4,capture:5,'glass-break':2,'shelf-fall':2,'rc-crash':4,'prop-hit':2,'rc-trap':3};
+const rumbleProfiles=Object.freeze({
+ pickup:{strong:.08,weak:.18},key:{strong:.12,weak:.30},arrival:{strong:.35,weak:.55},chase:{strong:.58,weak:.72},capture:{strong:.85,weak:.65},
+ landing:{strong:.08,weak:.12},puzzle:{strong:.14,weak:.35},'matcha-hit':{strong:.80,weak:.50},'matcha-wall':{strong:.65,weak:.40},'matcha-ground':{strong:.45,weak:.23},
+ 'glass-break':{strong:.12,weak:.65},'shelf-fall':{strong:.60,weak:.30},'rc-crash':{strong:.80,weak:.75},'prop-hit':{strong:.42,weak:.35},'rc-trap':{strong:.55,weak:.28}
+});
 export function createHaptics({vibrate=()=>false,now=()=>0,enabled=()=>true}={}){
  let last=-Infinity,lastPriority=-1;
  return {pulse(kind){
@@ -37,6 +42,6 @@ export function createHaptics({vibrate=()=>false,now=()=>0,enabled=()=>true}={})
   const matcha=kind.startsWith('matcha-');
   const cooldown=matcha&&lastPriority<=3?100:p>=3?1100:180;
   if(time-last<cooldown&&p<=lastPriority)return false;
-  try{if(vibrate([...patterns[kind]])===false)return false;last=time;lastPriority=p;return true;}catch{return false;}
+  try{if(vibrate([...patterns[kind]],rumbleProfiles[kind])===false)return false;last=time;lastPriority=p;return true;}catch{return false;}
  },stop(){try{vibrate(0);}catch{}last=-Infinity;lastPriority=-1;}};
 }
