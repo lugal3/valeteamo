@@ -1208,9 +1208,10 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   paused=true;haptics.stop();releaseMouse();if(emyMenuOpen)closeEmyMenu();phone.close();$('lab-camera-settings').open=false;
   const saveStatus=saveForPause();
   const saveMessage={saved:'Se conserva el último punto seguro de esta partida.',previous:'No se pudo guardar este avance. Puedes continuar desde el punto seguro anterior.',conflict:'La partida cambió en otra sesión. Este avance no se guardó.',none:'Esta partida aún no tiene un punto seguro guardado.',unavailable:'El guardado no está disponible en esta sesión.'};
-  sound.pause();showModal('Pausa',campaignPause?
+  const brightnessControl=`<label class="pause-brightness">Brillo <output data-brightness-value aria-live="polite">${options.brightness}%</output><input data-setting="brightness" aria-label="Brillo de la casa" type="range" min="${BRIGHTNESS_MIN}" max="${BRIGHTNESS_MAX}" step="${BRIGHTNESS_STEP}" value="${options.brightness}"></label>`;
+  sound.pause();showModal('Pausa',(campaignPause?
    '<div class="campaign-pause-copy"><small>VALETEAMO · LA CASA</small><p>Tu aventura está en pausa.</p><p>'+ saveMessage[saveStatus]+'</p></div>':
-   '<p>El tiempo de la casa y sus sonidos se han detenido.</p>',
+   '<p>El tiempo de la casa y sus sonidos se han detenido.</p>')+brightnessControl,
    [['Continuar','resume'],...(scenario?.v5==='look'?[['Onírico A05','v5-look-a05'],['Terror A02','v5-look-a02']]:[]),...(scenario?.v5?[['Reiniciar prueba','reset']]:[]),...(campaignPause?[['Controles y ajustes','pause-settings']]:[]),['Calibrar mando','pad-calibrate'],[exitLabel,campaignPause?'pause-exit':'exit']]);
   return true;
  }
@@ -1629,7 +1630,7 @@ function runAction(act,node){
   if(scenario?.v5==='look'&&['v5-look-a05','v5-look-a02'].includes(act)){renderer.postprocessing.applyPreset(act.endsWith('a05')?'A05':'A02');paused=false;modalClose();resumeHouseAudio();return;}
   if(act==='pause'){togglePause();return;}
   if(act==='resume'){backgroundPause=false;paused=false;modalClose();resumeHouseAudio();return;}
-  if(act==='pause-settings'&&modal==='Pausa'){paused=false;modalClose();$('lab-camera-settings').open=true;resetInput();sound.pause();return;}
+  if(act==='pause-settings'&&modal==='Pausa'){paused=false;modalClose();phone.show('settings');resetInput();if(phone.open)sound.pause();else openPause();return;}
   if((!ready||cinematic||contextLost)&&act!=='start')return;
   if(act==='close'){paused=false;modalClose();if(!isPaused())sound.resume();return;}
   if(act==='start'){intro=false;modalClose();ready=true;
