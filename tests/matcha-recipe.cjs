@@ -88,6 +88,25 @@ const assert=require('node:assert/strict');(async()=>{
  const state=power.createMatchaPower();assert(power.activateMatchaPower(state));assert.equal(power.matchaClock(state.remaining),'07:00');
  assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
  for(let i=0;i<419;i++)assert(!power.advanceMatchaPower(state,1,true));assert(power.advanceMatchaPower(state,1,true));assert.equal(state.remaining,0);assert(!power.activateMatchaPower(state));
+ const reusable=power.createMatchaPower(),vessel={form:'cup',held:true,waterAmount:0};
+ for(let cycle=0;cycle<3;cycle++){
+  vessel.held=true;assert.equal(m.scoopsOf(vessel),0);
+  for(let scoop=0;scoop<3;scoop++)assert(m.addScoop(vessel));
+  vessel.held=false;vessel.waterAmount=.72;assert(m.addMilk(vessel));assert(m.matchaReady(vessel));
+  assert(power.activateMatchaPower(reusable,true));assert.equal(reusable.remaining,420);
+  assert(!power.activateMatchaPower(reusable,true),'No stacked or renewed charges during the active seven minutes');
+  vessel.waterAmount=0;m.clearMatcha(vessel);
+  assert.equal(vessel.matchaSipped,0);assert.equal(vessel.appliedLiquidFill,null);
+  assert(power.consumeMatchaPower(reusable));assert(!power.consumeMatchaPower(reusable));
+  assert.equal(power.snapshotMatchaPower(reusable).remaining,0);
+ }
+ assert(!power.activateMatchaPower(reusable),'A previously used reward needs a fresh recipe');
+ assert(power.activateMatchaPower(reusable,true));
+ assert(power.advanceMatchaPower(reusable,420,true));
+ assert(power.activateMatchaPower(reusable,true),'A new recipe also works after expiry');
+ const {propGripContact}=await import('../src/lab/prop-grip.js');
+ const [gx,gy,gz]=propGripContact({form:'cup',box:{w:.13,h:.12,d:.13}});
+ assert(gx>.065&&gy<0&&gz===0,'Cup paw follows lower outer handle instead of rim');
  assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
  assert(power.matchaGameplayActive({phase:'hunt'}));assert(!power.matchaGameplayActive({phase:'hide'}));assert(!power.matchaGameplayActive({suspended:true}));assert(!power.matchaGameplayActive({finalCutscene:true}));
  const elapsed=power.createMatchaPower();power.activateMatchaPower(elapsed);power.advanceMatchaPower(elapsed,2.5,true);assert.equal(elapsed.remaining,417.5,'Active dropped frames count real elapsed time');power.advanceMatchaPower(elapsed,100,false);assert.equal(elapsed.remaining,417.5);
