@@ -160,3 +160,10 @@
 #lab3d .house-campaign-handoff.is-ending{opacity:1;pointer-events:auto}
 #lab3d .house-campaign-handoff[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#lab3d .house-campaign-handoff{transition:none}}
+
+/* Compact campaign pause: readable on small landscape displays. */
+.pad-pause-panel:has(.campaign-pause-copy){background:#211c29;color:#f9e5ee;border:1px solid #b68ba6;max-height:88dvh;overflow:auto;width:min(440px,88vw);}
+.pad-pause-panel .campaign-pause-copy small{color:#d4a4be;letter-spacing:.12em;}
+.pad-pause-panel:has(.campaign-pause-copy) .lab-paper-actions{display:grid;grid-template-columns:1fr 1fr;}
+.pad-pause-panel:has(.campaign-pause-copy) button{min-height:44px;min-width:0;}
+.pad-pause-panel:has(.campaign-pause-copy) button:last-child{grid-column:1/-1;}

@@ -4,6 +4,7 @@ import {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps} from '
 import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createCampaignLook} from './postprocessing/campaign-look.js';
+import {canSaveOnPause} from './pause-save.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
 import {trialCheckpoint,trialStartPose,trialEmyStage} from './trial-checkpoint.js';
@@ -110,7 +111,8 @@ const ctxRoom=state=>getStairDirection(state)==='Escaleras'?'Escaleras':roomAt(s
 export async function prepareCampaignEmy(){try{return await loadEmyVariant('mega');}catch(error){console.warn('Mega Emi no disponible al iniciar',error);return ORIGINAL_EMY;}}
 export function launchHouse(onExit,checkpoint='ground',config={}){
  const demo=config.demo===true;
- const exitLabel=config.trial?'Volver a pruebas':'Salir de la casa';
+ const campaignPause=config.campaignHandoff===true&&!config.trial;
+ const exitLabel=config.trial?'Volver a pruebas':campaignPause?'Guardar y regresar a la galaxia':'Salir de la casa';
  const scenario=config.trial?config.scenario:null;
  const checkpointStore=demo&&!config.trial&&checkpoint==='ground'?config.checkpointStore:null;
  const animator=new CharacterAnimator();
@@ -1154,7 +1156,29 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(!s.battery&&!startBatterySwap()){s.flashlight=false;play('light');say('La linterna se apagó · busca una pila o un interruptor.',5);}
   else if(before>FLASH_LOW&&s.battery<=FLASH_LOW)say('Batería baja · quedan '+FLASH_LOW+'%',4);
  }
- function togglePause(){if(!ready||contextLost)return;phone.close();$('lab-camera-settings').open=false;paused=!paused;if(paused){sound.pause();showModal('Pausa',`<p>El tiempo de la casa y sus sonidos se han detenido.</p>`,[['Continuar','resume'],['Calibrar mando','pad-calibrate'],[exitLabel,'exit']]);}else{modalClose();sound.resume();}}
+ function saveForPause(){
+  if(!checkpointStore)return false;
+  const stable=canSaveOnPause({ready,phase:events.phase,cinematic,emyShot,poseTransition,captureShot,finalCutscene,matchaPrep,matchaPunch,loisShotDirector,remote:remoteInUse(),held:heldNoise||propRelease,threat:pursuer.mode==='chase',caught:pursuer.caught});
+  if(stable)saveCheckpoint();
+  return !!lastSafeCheckpoint;
+ }
+ let backgroundPause=false;
+ function openPause(){
+  if(!ready||contextLost||handoffFinishing||manual.active||captureShot||modal&&modal!=='Pausa')return false;
+  if(modal==='Pausa')return true;
+  paused=true;releaseMouse();if(emyMenuOpen)closeEmyMenu();phone.close();$('lab-camera-settings').open=false;
+  const saved=saveForPause();
+  sound.pause();showModal('Pausa',campaignPause?
+   '<div class="campaign-pause-copy"><small>VALETEAMO · LA CASA</small><p>Tu aventura está en pausa.</p><p>'+ (saved?'Se conserva el último punto seguro de esta partida.':'El guardado no está disponible en esta sesión.')+'</p></div>':
+   '<p>El tiempo de la casa y sus sonidos se han detenido.</p>',
+   [['Continuar','resume'],...(campaignPause?[['Controles y ajustes','pause-settings']]:[]),['Calibrar mando','pad-calibrate'],[exitLabel,campaignPause?'pause-exit':'exit']]);
+  return true;
+ }
+ function togglePause(){if(modal==='Pausa'){paused=false;modalClose();resumeHouseAudio();return;}openPause();}
+ function resumeFromBackground(){
+  if(backgroundPause){if(openPause())backgroundPause=false;else if(!ready||contextLost||handoffFinishing)backgroundPause=false;}
+  resumeHouseAudio();
+ }
  const inBathroom=()=>roomAt(s.x,s.z,s.y)==='Baño';
  function useEquipment(){
   if(heldNoise){say('Lanza primero el objeto que llevas.');return;}
@@ -1510,7 +1534,8 @@ function runAction(act,node){
    world.objects.find(o=>o.id==='entrada').sealed=false;for(const box of world.boxes)if(box.id.startsWith('entry-padlock'))box.hiddenGeometry=true;
    world.entryWindow.latch.hiddenGeometry=true;poseFurniture(world.entryWindow,1);rebuild();sound.setThreat(true);resetInput();return;
   }
-  if(act==='exit'){try{stop();}finally{onExit();}return;}
+  if(act==='pause-exit'){saveForPause();try{stop();}finally{onExit();}return;}
+  if(act==='exit'){if(campaignPause&&ready)saveForPause();try{stop();}finally{onExit();}return;}
   if(act==='finish'){
     if(!handoff||reducedMotion.matches){config.onRescue?.(sound.settings.muted);return;}
     handoffFinishing=true;releaseMouse();resetInput();handoff.classList.add('is-ending');
@@ -1546,7 +1571,8 @@ function runAction(act,node){
   if(act.startsWith('piano:')){playPiano(Number(act.slice(6)));return;}
   if(act==='skip-intro'){if(cinematic)finishWindowIntro();return;}
   if(act==='pause'){togglePause();return;}
-  if(act==='resume'){paused=false;modalClose();sound.resume();return;}
+  if(act==='resume'){backgroundPause=false;paused=false;modalClose();resumeHouseAudio();return;}
+  if(act==='pause-settings'&&modal==='Pausa'){paused=false;modalClose();$('lab-camera-settings').open=true;resetInput();sound.pause();return;}
   if((!ready||cinematic||contextLost)&&act!=='start')return;
   if(act==='close'){paused=false;modalClose();if(!isPaused())sound.resume();return;}
   if(act==='start'){intro=false;modalClose();ready=true;
@@ -1813,6 +1839,8 @@ function runAction(act,node){
   const pad=padSession.poll();padState=EMPTY_PAD;
   if(padSession.calibrating||padSession.mode!=='gamepad'||!hasFocus||document.hidden||isPortrait()||handoffFinishing||contextLost){if(throwChargeSource==='pad')cancelThrowCharge();houseMenu.clear();snakePad.reset();if(padPeekHeld)endPeek();return;}
   if(manual.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[1])manual.close();return;}
+  if(pad.pressed[9]&&modal==='Pausa'){togglePause();return;}
+  if(campaignPause&&pad.pressed[9]&&!modal&&!captureShot&&ready){openPause();return;}
   if(loisDialogue.active){houseMenu.clear();if(pad.pressed[0]||pad.pressed[2])runAction('lois:next');if(pad.pressed[1])runAction('lois:close');return;}
   if(piano&&pianoRunning()){
     houseMenu.clear();piano.setControllerMode(true);
@@ -2345,6 +2373,7 @@ function runAction(act,node){
   if(now-lastPaint<limit-2)return;
   const frameElapsed=Math.max(0,(now-last)/1000||0),shotDelta=Math.min(.1,frameElapsed),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
   if(!s||!renderer)return;
+  if(backgroundPause&&!document.hidden&&hasFocus&&openPause())backgroundPause=false;
   pollHousePad();syncPortrait(now);
   if(recoveryFadeLeft>0&&!isSuspended())recoveryFadeLeft=Math.max(0,recoveryFadeLeft-shotDelta);
   if(recoveryFadeLeft>0&&!reducedMotion.matches){recoveryVeil.hidden=false;recoveryVeil.style.opacity=String((recoveryFadeLeft/.58)**1.5);}else recoveryVeil.hidden=true;
@@ -3184,8 +3213,8 @@ function runAction(act,node){
    }
    return;
   }
-  if(e.key==='Escape'&&mouseLocked()){e.preventDefault();releaseMouse();return;}
-  if(e.key==='Escape'&&rc?.mode==='driving'&&!isPaused()){e.preventDefault();runAction('rc:stop');return;}
+  if(e.key==='Escape'&&mouseLocked()){e.preventDefault();releaseMouse();if(campaignPause&&!e.repeat)openPause();return;}
+  if(e.key==='Escape'&&rc?.mode==='driving'&&!isPaused()){e.preventDefault();if(campaignPause)openPause();else runAction('rc:stop');return;}
   if(phone.editing){if(e.key==='Escape'){e.preventDefault();void phone.layoutAction('done');}else if(e.key==='Tab'){const panel=phone.host.querySelector(phone.preview?'.hud-preview-tools':'.hud-editor'),items=[...panel.querySelectorAll('button,input,select')];if(!panel.contains(document.activeElement)||(!e.shiftKey&&document.activeElement===items.at(-1))||(e.shiftKey&&document.activeElement===items[0])){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus();}}return;}
   if(['INPUT','SELECT','TEXTAREA'].includes(focused)&&e.key!=='Escape')return;
   // Preserve Space activation for keyboard-focused controls and dialogs, but
@@ -3242,9 +3271,9 @@ function runAction(act,node){
  window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='g'&&throwChargeSource==='keyboard'&&throwChargeStart!==null){throwPower=.45+.65*Math.min(1,(performance.now()-throwChargeStart)/850);throwChargeStart=null;throwChargeSource=null;runAction('noise:throw');throwPower=1;}if(e.key.toLowerCase()==='v')endPeek();const key=movementKey(e);if(key)keys.delete(key);},{signal,capture:true});
  window.addEventListener('blur',()=>{hasFocus=false;haptics.stop();clearMiniatureInput();releaseMouse();resetInput();suspendPianoClock();sound.pause();},{signal});
  window.addEventListener('focus',()=>{hasFocus=true;resetInput();last=performance.now();resumeHouseAudio();},{signal});
- window.addEventListener('pagehide',()=>{hasFocus=false;haptics.stop();clearMiniatureInput();releaseMouse();resetInput();suspendPianoClock();sound.pause();},{signal});
- window.addEventListener('pageshow',()=>{hasFocus=document.hasFocus();resetInput();last=performance.now();resumeHouseAudio();},{signal});
- document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){haptics.stop();resetInput();suspendPianoClock();sound.pause();}else resumeHouseAudio();},{signal});
+ window.addEventListener('pagehide',()=>{hasFocus=false;haptics.stop();clearMiniatureInput();releaseMouse();resetInput();suspendPianoClock();sound.pause();if(campaignPause&&ready){backgroundPause=true;saveForPause();}},{signal});
+ window.addEventListener('pageshow',()=>{hasFocus=document.hasFocus();resetInput();last=performance.now();resumeFromBackground();},{signal});
+ document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){haptics.stop();resetInput();suspendPianoClock();sound.pause();if(campaignPause&&ready){backgroundPause=true;saveForPause();}}else resumeFromBackground();},{signal});
  let previousPortrait=isPortrait();
  window.addEventListener('resize',()=>{last=performance.now();const portrait=isPortrait();if(portrait!==previousPortrait){previousPortrait=portrait;resetInput();}if(portrait){suspendPianoClock();sound.pause();}else resumeHouseAudio();},{signal});
  canvas.addEventListener('webglcontextlost',e=>{
