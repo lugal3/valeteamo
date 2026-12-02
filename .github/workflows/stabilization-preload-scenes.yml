@@ -1,0 +1,37 @@
+name: V5 precarga - transiciones 2D y 3D
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/preload-scene-flow.cjs'
+      - '.github/workflows/stabilization-preload-scenes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scene-flow:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node .github/qa/preload-scene-flow.cjs
+        env:
+          PRELOAD_QA_ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preload-scenes-${{ matrix.engine }}
+          path: artifacts/preload-scenes/
+          if-no-files-found: ignore
