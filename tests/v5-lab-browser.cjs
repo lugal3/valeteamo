@@ -20,7 +20,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   await start('v5-matcha');
   await wait(()=>{const m=window.__rescueHouse.emyModel();return m.id==='mega'&&m.selected==='mega'&&m.phone==='mega'&&m.ready&&!m.failed;});
   await wait(()=>window.__rescueHouse.story().pursuer.mode==='matcha-ko');
-  assert((await page.evaluate(()=>window.__rescueHouse.matcha())).remaining>0);
+  assert.equal((await page.evaluate(()=>window.__rescueHouse.matcha())).remaining,0,'Successful special counter consumes its one charge');
   await wait(()=>{const p=window.__rescueHouse.story().pursuer;return p.mode==='matcha-ko'&&p.matchaAge>=1.56;});
   const actor=await page.evaluate(()=>window.__rescueHouse.story().pursuer);
   assert([actor.x,actor.y,actor.z].every(Number.isFinite));assert(!actor.caught);assert(!actor.recoveryQuarantined);
@@ -30,10 +30,25 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   await wait(()=>window.__rescueHouse.emyModel().id==='mega'&&window.__rescueHouse.emyModel().ready&&window.__rescueHouse.postprocessing.diagnostics().active);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.postprocessing.settings().presetId),'A05');
   assert((await page.evaluate(()=>window.__rescueHouse.amenities().lights)).includes('salon'));
-  await shot('onirico');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Terror A02',exact:true}).click();
+  await shot('onirico');await page.keyboard.press('Escape');
+  const brightness=page.getByRole('slider',{name:'Brillo de la casa'});
+  assert.equal(await brightness.inputValue(),'135','New default brightness');
+  await brightness.focus();await brightness.press('Home');
+  assert.equal(await brightness.inputValue(),'100');
+  await page.getByRole('button',{name:'Continuar',exact:true}).click();
+  await shot('onirico-brillo-min');
+  await page.keyboard.press('Escape');await brightness.focus();await brightness.press('End');
+  assert.equal(await brightness.inputValue(),'175');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('valeteamo-house-camera-v4')).brightness),175);
+  await page.getByRole('button',{name:'Terror A02',exact:true}).click();
   await wait(()=>window.__rescueHouse.postprocessing.settings().presetId==='A02'&&window.__rescueHouse.postprocessing.diagnostics().active);
   assert.equal(await page.evaluate(()=>window.__rescueHouse.emyModel().id),'mega');
-  await shot('terror');await exit();assert.deepEqual(await keys(),baseline);assert.deepEqual(errors,[]);
+  await shot('terror-brillo-max');
+  await page.keyboard.press('Escape');await brightness.focus();await brightness.press('Home');
+  for(let i=0;i<7;i++)await brightness.press('ArrowRight');
+  assert.equal(await brightness.inputValue(),'135');
+  await page.getByRole('button',{name:'Continuar',exact:true}).click();
+  await shot('terror-brillo-default');await exit();assert.deepEqual(await keys(),baseline);assert.deepEqual(errors,[]);
   console.log('PASS V5 LP real Mega Emi, both profiles and compositor active');
  }catch(e){if(page)console.error('V5_LP_DIAGNOSTIC',await page.evaluate(()=>({body:document.body.innerText.slice(0,1000),story:window.__rescueHouse?.story(),model:window.__rescueHouse?.emyModel(),graphics:window.__rescueHouse?.postprocessing.diagnostics()})).catch(()=>null));throw e;}
  finally{await browser?.close();await server.close();}
