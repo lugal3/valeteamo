@@ -33,7 +33,7 @@ const capture=async(page)=>page.evaluate(({motion,planPath})=>{
  const resources=performance.getEntriesByType('resource');
  const matches=(e,p)=>new URL(e.name).pathname==='/'+p;
  const entries=p=>resources.filter(e=>matches(e,p)).map(e=>({initiator:e.initiatorType,transfer:e.transferSize,encoded:e.encodedBodySize,duration:e.duration}));
- return {motion:entries(motion),manifest:entries(planPath),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('preload:')||m.name.startsWith('valeteamo:')).map(m=>({name:m.name,time:m.startTime})),totalTransfer:resources.reduce((n,e)=>n+e.transferSize,0),resources:resources.length,visible:!document.hidden,focused:document.hasFocus(),memory:navigator.deviceMemory??null,connection:navigator.connection?.effectiveType??null,saveData:navigator.connection?.saveData??null,canvasCount:document.querySelectorAll('canvas').length,heap:performance.memory?.usedJSHeapSize??null};
+ return {wallClock:new Date().toISOString(),countdown:document.querySelector('[role="timer"]')?.textContent??null,motion:entries(motion),manifest:entries(planPath),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('preload:')||m.name.startsWith('valeteamo:')).map(m=>({name:m.name,time:m.startTime})),totalTransfer:resources.reduce((n,e)=>n+e.transferSize,0),resources:resources.length,visible:!document.hidden,focused:document.hasFocus(),memory:navigator.deviceMemory??null,connection:navigator.connection?.effectiveType??null,saveData:navigator.connection?.saveData??null,canvasCount:document.querySelectorAll('canvas').length,heap:performance.memory?.usedJSHeapSize??null};
 },{motion,planPath});
 async function run(){
  let browser;const rows=[],engine=process.env.PRELOAD_QA_ENGINE==='webkit'?'webkit':'chromium';
@@ -50,7 +50,7 @@ async function run(){
     const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>performance.setResourceTimingBufferSize(2000));
     await page.clock.setFixedTime(new Date('2026-12-04T17:59:00-03:00'));
-    await page.goto(base+(enabled?'':'?no-preload'),{waitUntil:'domcontentloaded'});await page.bringToFront();
+    await page.goto(base+'?preload-diagnostics'+(enabled?'':'&no-preload'),{waitUntil:'domcontentloaded'});await page.bringToFront();
     await page.getByRole('timer',{name:'Tiempo para abrir el regalo'}).waitFor();
     const beforeFrames=await sample(page,3000),before=await capture(page);
     assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'Gift remains locked before threshold');
@@ -73,7 +73,7 @@ async function run(){
     const galaxyReadyMs=await page.evaluate(t=>performance.now()-t,galaxyStart);
     const galaxyFrames=await sample(page,8000),galaxy=await capture(page);
     const row={iteration,enabled,preloadReady:ready,measurement:enabled&&!ready?'inconclusive-no-completed-speculation':'observed',beforeFrames,countdownFrames,galaxyFrames,before,warm,demand,galaxy,giftReadyMs,galaxyReadyMs,pageErrors:errors};
-    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,pageErrors:errors.length}));
+    rows.push(row);console.log(JSON.stringify({iteration,enabled,preloadReady:ready,giftReadyMs,galaxyReadyMs,countdownP95:countdownFrames.p95,galaxyP95:galaxyFrames.p95,preloadTransfer:warm.totalTransfer-before.totalTransfer,diagnostic:{wallClock:warm.wallClock,countdown:warm.countdown,focused:warm.focused,visible:warm.visible,memory:warm.memory,connection:warm.connection,saveData:warm.saveData,marks:warm.marks.map(m=>m.name),manifest:warm.manifest,motion:warm.motion},pageErrors:errors.length}));
     assert.equal(errors.length,0,'Unhandled page errors in production flow');
    }finally{await context.close();}
   }
