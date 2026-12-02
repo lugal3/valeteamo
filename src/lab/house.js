@@ -30,7 +30,7 @@ import {captureHouseCheckpoint,restoreHouseCheckpoint} from './house-checkpoint.
 import {PhoneUI} from './phone-ui.js';
 import {FloorSounds,floorSurface} from './floor-sounds.js';
 import {EMOTES} from './animations/emotes.js';
-import {Pursuer} from './pursuer.js';
+import {Pursuer,createRCRecoveryProbe} from './pursuer.js';
 import {createFrameSampler} from './frame-sampler.js';
  import {createHouseBudget,houseFrameLimit} from './frame-budget.js';
 import {difficultyProfile,validDifficulty} from './difficulty.js';
@@ -994,7 +994,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   else if(o.kind==='rc-car'){
    if(demo&&(!scenario||scenario.milestone)&&rc.mode==='packed'&&!['rc-setup','escape'].includes(events.phase)){say('Podrás usar el auto cuando Louis esté a salvo detrás del mesón.');return;}
    if(rc.mode==='packed'||recoverRC(rc)){
-    rc.mode='packed';o.taken=true;o.interactable=false;s.inventory.rc=true;
+    rc.mode='packed';o.taken=true;o.interactable=false;syncRCObject(rc);s.inventory.rc=true;
     phone.setInventory(s.inventory);equip('rc');rebuild();play('pickup',o);
     say('Auto de carreras rosa y tablet guardados como un solo objeto. Pulsa USAR.',4);tutorial('rc');
    }
@@ -2388,8 +2388,10 @@ function runAction(act,node){
     if(signal==='rc-hit'){
      if(closeRCTrap(signal))continue;
      rcStaticLeft=.85;play('rc-signal-loss',null,.85);play('rc-damage',null,.70);
-     const pos=crashRC(rc,world);s.inventory.rc=rc.mode==='packed';equipment='empty';
-     if(!pos&&lastSafeCheckpoint?.stage==='rc-setup'&&!lastSafeCheckpoint.rcOwned){
+     const pos=crashRC(rc,world,createRCRecoveryProbe(world,s));s.inventory.rc=rc.mode==='packed';equipment='empty';
+     // Both recovery branches restore a packed kit after reload. Never persist
+     // an inaccessible remote placement or an intermediate pursuit pose.
+     if(lastSafeCheckpoint?.stage==='rc-setup'&&!lastSafeCheckpoint.rcOwned){
       lastSafeCheckpoint={...lastSafeCheckpoint,rcOwned:true};
       persistCheckpoint(lastSafeCheckpoint);
      }
