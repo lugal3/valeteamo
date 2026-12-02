@@ -514,7 +514,7 @@ export function sharedBedCover(world,cat,hide){
  const offsets=[-.37,.37].sort((a,b)=>Math.abs(inside.x+a-cat.x)-Math.abs(inside.x+b-cat.x));
  for(const dx of offsets){
   // Past the rear legs of the bed, still inside the mattress footprint.
-  const to={x:inside.x+dx,y:cat.y,z:inside.z+.27};
+  const to={x:inside.x+dx,y:cat.y,z:inside.z-.29};
   if(distance(to,inside)<.45||!bedCoverPassage(world,from,to))continue;
   return {from,to,t:0};
  }
