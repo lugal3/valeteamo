@@ -75,7 +75,7 @@ import {rcControlHint,throwableHint,threatAccessibility,hopOffset,HOP_DURATION,H
 import {updateUpstairsEmy,petEmy,poseEmy} from './emy-cat.js';
 import {createEmyAbilities,advanceEmyAbilities,activateEmyScan,createEmyNameCue,advanceEmyNameCue,roomChoices,roomDestinations,isEmyRoomLocked,emyFloorList} from './emy-abilities.js';
 import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} from './emy-miniature.js';
-import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
+import {installNoiseProps,rememberPropOrigins,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {NEWSPAPER_ID,NEWSPAPER_TITLE,newspaperHTML} from './upstairs-reading.js';
 import {createMatchaPower,activateMatchaPower,tryMatchaCounter,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS,checkpointConsumedMatcha,checkpointLandedMatcha} from './matcha-power.js';
@@ -521,7 +521,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(selectedEmy.id!=='original'){
    try{replaceEmyVisuals(world,selectedEmy);}catch(error){console.warn('Restaurando Emy original',error);selectedEmy=ORIGINAL_EMY;phone.emyModel='original';phone.emyStatus='Se restauró el modelo original.';phone.last='';}
   }
-  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);installKitchenWater(world,noiseProps);matchaVisuals=installPreparationVisuals(noiseProps,world);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
+  noiseProps=installNoiseProps(world);installMovableFrames(world,noiseProps);installPortableHoliday(world,noiseProps);rememberPropOrigins(noiseProps);installKitchenWater(world,noiseProps);matchaVisuals=installPreparationVisuals(noiseProps,world);installCurtains(world,noiseProps);installPropContactShadows(world,noiseProps);
   puzzle=createHousePuzzle(scenario?.puzzleEntry??config.entry);pursuer=new Pursuer(world);sound.setThreat(false);
   // Every story trial uses the real companion controller, not the older
   // autonomous upstairs cat. Non-story lab previews keep their old behavior.
@@ -588,6 +588,13 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   resumed=!!restored;
   if(restored)({louis,equipment,encounterCheckpoint}=restored);
   if(restored&&saved.stage==='explore'&&!s.hidden){const pose=safeSavedPose(saved.pose,(x,z,y)=>groundHeight(x,z,y,world.hatch?.amount===1),(x,y,z)=>blocked(world.boxes,x,y,z,.23,1.72));if(pose)Object.assign(s,pose);}
+  // The environment can change collision geometry after the narrative pose
+  // was chosen. Validate the final standing spawn before camera/companion setup.
+  if(restored&&!s.hidden){const clear=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(groundHeight(p.x,p.z,p.y,world.hatch?.amount===1)-p.y)<=.035&&!blocked(world.boxes,p.x,p.y,p.z,.20,1.69);
+   if(!clear(s)){const anchors=[s.y>HEIGHT*.52?world.spawns.upstairs:world.spawns.interactions,world.spawns.ground,world.spawns.upstairs,WINDOW_LANDING];
+    const pose=anchors.find(clear);if(pose)Object.assign(s,{x:pose.x,y:pose.y,z:pose.z,yaw:pose.yaw??0,pitch:0,crouched:false,eye:1.63});
+   }
+  }
   if(seed){
    const start=trialStartPose(seed);
    if(start&&!blocked(world.boxes,start.x,start.y,start.z,.2,1.69))Object.assign(s,start);
