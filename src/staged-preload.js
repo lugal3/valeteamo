@@ -58,7 +58,7 @@ export function createStagedPreloader(env){
    if(owner)owner.stop();
    let alive=true,raf=0,idle=null,last=0,stableSince=0,blockedUntil=0,frames=[];
    const clearIdle=()=>{if(idle!==null){env.cancelIdle(idle);idle=null;}};
-   const stop=()=>{alive=false;env.cancelFrame(raf);clearIdle();for(const name of ['pointerdown','pointermove','touchstart','keydown','wheel','blur','visibilitychange'])env.events.removeEventListener(name,input);if(owner?.stop===stop)owner=null;abort();};
+   const stop=()=>{if(!alive)return;alive=false;env.cancelFrame(raf);clearIdle();for(const name of ['pointerdown','pointermove','touchstart','keydown','wheel','blur','visibilitychange'])env.events.removeEventListener(name,input);if(owner?.stop===stop)owner=null;abort();};
    const input=e=>{if(e?.type==='pointermove'&&!e.buttons&&e.pointerType!=='touch')return;blockedUntil=env.now()+1000;stableSince=0;clearIdle();abort();};
    const eligible=()=>alive&&!promoted.has(stage)&&env.visible()&&networkAllows(env.connection(),env.memory(),env.enabled())&&allowed()&&env.now()>=blockedUntil;
    const tick=now=>{
@@ -72,7 +72,7 @@ export function createStagedPreloader(env){
     if(median>45||p90>Math.max(24,median*1.65)||frames.at(-1)>Math.max(45,median*2.2)){stableSince=0;clearIdle();abort();return;}
     if(!stableSince)stableSince=now;
     if(now-stableSince<900||active||idle!==null)return;
-    const item=next(stage,env.mobile());if(!item)return;
+    const item=next(stage,env.mobile());if(!item){stop();return;}
     idle=env.idle(deadline=>{
      idle=null;
      if(!eligible()||active||deadline.timeRemaining()<3)return;
