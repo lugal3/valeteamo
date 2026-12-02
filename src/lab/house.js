@@ -320,7 +320,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let rcViewSmoothed=null,hopAge=HOP_COOLDOWN,hopCancelled=false,previousEquipment=null,lastHapticThreat=false,lastHapticPhase='';
  let renderer,world,emyCompanion=null,emyShot=null,bathCircuit,puzzle=createHousePuzzle(config.entry),sound=new HouseSound(),s,raf=0,last=0,lastPaint=0,fps=0,elapsed=0,lookPointer=null,stickPointer=null;
  if(typeof config.initialMuted==='boolean')sound.settings.muted=config.initialMuted;
- let qaRenderedFrames=0,qaGraphicsError=null;
+ let qaRenderedFrames=0,qaGraphicsError=null,firstFrameMarked=false;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
  let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
  let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,switchTarget=null,throwChargeStart=null,throwChargeSource=null,throwPower=1,chargePointer=null,lastInteraction=-Infinity,lastInteractionTarget=null,audioPreview=false;
@@ -2449,6 +2449,7 @@ function runAction(act,node){
  let audioMeterAt=0;
  const qualitySampleActive=()=>ready&&!isPaused()&&!phone.open&&!piano&&!finalCutscene&&!captureShot&&!loisShotDirector&&!remoteInUse()&&!matchaPunch&&!matchaPrep&&events.phase!=='arrival'&&events.phase!=='hide';
  function frame(now){
+  const frameCpuStart=perfEnabled?performance.now():0;
   if(audioPreview&&now-audioMeterAt>125){audioMeterAt=now;const m=sound.meter();const meter=root.querySelector('.mixer-meter meter'),label=root.querySelector('.mixer-meter-readout');if(m&&meter&&label){meter.value=Math.max(-60,m.peakDb);label.textContent='Pico '+m.peakDb.toFixed(1)+' dBFS · RMS '+m.rmsDb.toFixed(1)+' · compresión '+m.reduction.toFixed(1)+' dB';}}
   if(!active||contextLost)return;raf=requestAnimationFrame(frame);
   // The start card covers a static preview. Keep enough frames for resize
@@ -2471,7 +2472,7 @@ function runAction(act,node){
   const measuring=perfEnabled&&!isSuspended()&&!captureShot;
   const showFPS=options.showFPS===true&&!isPaused()&&!phone.open&&(!finalCutscene||finalCutscene.playable);
   if(!showFPS&&fpsWasActive)clearFPS();
-  const cpuStart=measuring?performance.now():0;
+  const cpuStart=measuring?frameCpuStart:0;
   if(perfEnabled&&!measuring)perfSampler.pause();
   if(!isSuspended()&&!pursuer.caught)warmPursuer();
   if(hopAge<HOP_COOLDOWN){
@@ -3061,6 +3062,7 @@ function runAction(act,node){
    campaignLook?.sync(events.phase,renderer.postprocessing);
    renderer.postprocessing.setContext({reducedMotion:s.reduceBob||reducedMotion.matches,qualityActive:qualitySampleActive(),threatProximity:pursuer.available&&!['matcha-ko','matcha-retreat'].includes(pursuer.mode)?Math.max(0,1-Math.hypot(pursuer.x-s.x,pursuer.z-s.z)/10):0,chasing:pursuer.available&&pursuer.mode==='chase',hiding:!!s.hidden,lifeLossPulse:lifeNoticeLeft>0?1:0,flashlightLow:s.flashlight&&s.battery<FLASH_LOW,basement:s.y<-.5,cinematic:!!(cinematic||captureShot||emyShot||poseTransition),emyScan:emyAbilities.scan>0,escaping:!!finalCutscene,romanticScene:['follow','garden'].includes(loisDialogue.active?.context),memory:phone.open&&phone.app==='heart'},Math.min(.1,(now-(renderer.postprocessing.contextTime??now))/1000));renderer.postprocessing.contextTime=now;
    renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);config.onAlbumPhoto?.('house-'+roomAt(s.x,s.z,s.y),roomAt(s.x,s.z,s.y),frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.available,bob:s.bob,action:handAction,clickAction,switchAction,switchTarget,matchaPunch,petAction,petTarget:petAction>0?{x:world.emy.x,y:world.emy.y+.44,z:world.emy.z}:null,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,carryingProp:!!(heldNoise||propRelease)&&!cinematic&&!phone.open,propCharge:reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),heldProp:heldNoise?.held?heldNoise:propRelease?{...propRelease.prop,box:propRelease.placing?propRelease.prop.box:propRelease.box}:null,propRelease:propRelease?Math.max(0,Math.min(1,propRelease.placing?(propRelease.age-.29)/.23:propRelease.age/.19)):0,freeSwitchPaw:switchAction>0&&!propRelease&&(heldNoise?canUseFreePaw(heldNoise):equipment!=='empty')&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse(),keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
+   if(!firstFrameMarked){firstFrameMarked=true;performance.mark('valeteamo:3d:first-submit');if(config.campaignHandoff&&performance.getEntriesByName('valeteamo:3d:demand','mark').length)performance.measure('valeteamo:3d:demand-to-first-submit','valeteamo:3d:demand','valeteamo:3d:first-submit');}
    if(import.meta.env.DEV)qaRenderedFrames++;
    if(handoff&&!handoffPainted){handoffPainted=true;handoff.classList.add('is-painted');root.dataset.campaignFrame='ready';}
   }catch(e){interruptGraphics('Error de renderizado',String(e.message||e));return;}
