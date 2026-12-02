@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {StoryGame} from '../StoryGame';
+import {startStagePreload,promoteStagePreload} from '../staged-preload.js';
 import {Sound,rescueMixFor} from '../audio';
 import catSound from '../lab/audio/preview-cat.wav';
 import churuSound from '../lab/audio/preview-churu.wav';
@@ -262,7 +263,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
      enteringRef.current=true;changed('enter');setHouseHandoff(true);
      onRememberJourney?.(phaseRef.current);
      // Begin loading only once the player has committed to the window entry.
-     onPrepareHouse?.();
+     promoteStagePreload('house');onPrepareHouse?.();
       // Finish the 2D window transition before mounting the 3D scene.
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(reduced)onEnterHouse();
@@ -396,6 +397,14 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
   return()=>window.clearInterval(interval);
  },[restartKey,map,run.stage]);
 
+ const quietHousePreload=!test&&['cat-fed','walk-together','ribbon','petals','wheel','door','window'].includes(run.stage)&&!dialog&&!feeding&&!transition&&!houseHandoff&&!postcard;
+ useEffect(()=>{
+  if(!quietHousePreload)return;
+  return startStagePreload('house',()=>{
+   const scene=sceneRef.current;
+   return !!scene&&!scene.paused&&!scene.ended&&!scene.story?.locked()&&!scene.storyAbduction&&!scene.storyFeeding&&!scene.enemies.length&&!scene.houseRoute.length&&Math.hypot(scene.storyVelocity.u,scene.storyVelocity.v)<.025;
+  });
+ },[quietHousePreload,run.stage,restartKey]);
  const currentLine=dialog?.lines[dialog.index];
  
  const glyphs=useMemo(()=>dialogueGlyphs(currentLine?.text??''),[currentLine]);
