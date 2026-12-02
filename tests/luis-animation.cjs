@@ -143,7 +143,7 @@ const opaqueHeight=frame=>{const ys=frame.pixels.map((row,i)=>row.some(Boolean)?
 const valeIdle=vals.get(introContext.exports.valeTexture(false,0));
 const ratio=opaqueHeight(valeIdle)*art.VALE_WORLD_SCALE/(opaqueHeight(front)*art.LUIS_WORLD_SCALE);
 assert(Math.abs(ratio-.80)<.015,'Visible Vale height should be 80% of Luis: '+ratio);
-const arcade=fs.readFileSync('src/iso-game.ts','utf8');
+const arcade=fs.readFileSync('src/iso-game.ts','utf8').replace(/\r\n/g,'\n');
 assert(arcade.includes('.setScale(VALE_WORLD_SCALE)')&&arcade.includes("kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE"),'Prologue and epilogue use same scale');
 assert(arcade.includes('this.animateStoryLuis();')&&
  arcade.includes("this.story.speaker?.()==='Luis'&&(this.story.speaking?.()??true)")&&
