@@ -119,7 +119,8 @@ export function PlaytestHouse({id,onExit}:{id:HouseTrialId;onExit:()=>void}){
   let stop:(()=>void)|undefined;
   void import('./lab/house.js').then(async({launchHouse,prepareCampaignEmy})=>{
    if(cancelled)return;
-   const defaultEmy=trial.v5==='look'?await prepareCampaignEmy():undefined;
+   // LP previews use the same default as the actual adventure.
+   const defaultEmy=await prepareCampaignEmy();
    if(cancelled)return;
    stop=launchHouse(onExit,trial.checkpoint??'interactions',{demo:true,trial:true,fieldTutorials:!trial.v5,scenario:trial,defaultEmy});
    setStatus('ready');

@@ -18,6 +18,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   const start=async id=>{await page.locator('[data-trial-id="'+id+'"]').click();await page.locator('#lab-dialog [data-act=start]').click();await wait(()=>!!window.__rescueHouse);};
   const exit=async()=>{await page.keyboard.press('Escape');await page.locator('#lab-dialog [data-act=exit]').click();await page.locator('#lab3d').waitFor({state:'detached'});await page.locator('[data-admin-panel=lp]').waitFor();};
   await start('v5-matcha');
+  await wait(()=>{const m=window.__rescueHouse.emyModel();return m.id==='mega'&&m.selected==='mega'&&m.phone==='mega'&&m.ready&&!m.failed;});
   await wait(()=>window.__rescueHouse.story().pursuer.mode==='matcha-ko');
   assert((await page.evaluate(()=>window.__rescueHouse.matcha())).remaining>0);
   await wait(()=>{const p=window.__rescueHouse.story().pursuer;return p.mode==='matcha-ko'&&p.matchaAge>=1.56;});

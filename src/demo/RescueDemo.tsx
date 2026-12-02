@@ -88,7 +88,8 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
    try{
     const {launchHouse,prepareCampaignEmy}=await import('../lab/house.js');
     if(cancelled)return;
-    const defaultEmy=entry==='garden'?await prepareCampaignEmy():undefined;
+    // Every player-facing house entry (including direct chapter replays) starts with Mega Emi.
+     const defaultEmy=await prepareCampaignEmy();
     if(cancelled)return;
     const checkpoint=entry==='mirror'?'mirror':
       entry==='drawer'?'interactions':
