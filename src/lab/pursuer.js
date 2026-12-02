@@ -20,7 +20,8 @@ const RECOVERY_SAMPLE=.35,RECOVERY_STALL=4.2,RECOVERY_RETRY=2.4;
 const finitePosition=p=>!!p&&[p.x,p.y,p.z].every(Number.isFinite);
 const recoveryPosition=p=>({x:p.x,y:p.y,z:p.z});
 // Keep this watchdog out of the companion navigator and scripted scenes.
-const RECOVERY_MODES=new Set(['search','cooldown','investigate','chase','noise-investigate','trail-search','matcha-ko','matcha-retreat','rc-chase']);
+const TASK_RECOVERY_MODES=new Set(['to-bed','to-entry']);
+const RECOVERY_MODES=new Set(['search','cooldown','investigate','chase','noise-investigate','trail-search','matcha-ko','matcha-retreat','rc-chase',...TASK_RECOVERY_MODES]);
 function koWall(b){return b.solid&&b.h>1.5&&(/^wall/.test(b.mat||'')||/^tunnel-(earth|shoulder|end)/.test(b.id));}
 function koColliders(world,actor,range){
  // Normal walking intentionally ignores fully open door leaves. A launched
@@ -188,6 +189,8 @@ export class Pursuer{
  }
  recoverPosition(player,reason){
   const old=finitePosition(this)?recoveryPosition(this):null,safe=this.recoverySafe,base=old&&this.recoveryClear(old)?old:safe||old;
+  const taskMode=TASK_RECOVERY_MODES.has(this.mode)?this.mode:null;
+  const taskGoal=taskMode?(finitePosition(this.task)?{...this.task}:taskMode==='to-bed'?BED_EXIT:ENTRY_APPROACH):null;
   const floor=Number.isFinite(base?.y)?base.y:0,choices=[];
   const add=q=>{
    if(!finitePosition(q)||q.x<.22||q.x>HOUSE.width-.22||q.z<.22||q.z>HOUSE.depth-.22||!this.recoveryClear(q,true))return;
@@ -212,12 +215,23 @@ export class Pursuer{
   // Verify actual movement using the same swept navigation used by patrol,
   // not merely a clear point on the collision grid.
   let chosen=null;
+  // For a scripted task, reject locally free anchors that cannot reach its
+  // original destination. A separate bounded planner leaves the live path intact.
+  const taskPlanner=taskMode?new Pursuer(this.world,{radius:.16,height:1.72,cellSize:CELL}):null;
+  let routeChecks=0;
   for(const q of choices){
+   let movable=false;
    for(let k=0;k<8;k++){
     const probe=recoveryPosition(q),dx=Math.sin(k*Math.PI/4)*.36,dz=Math.cos(k*Math.PI/4)*.36;
-    if(navigate(probe,this.world,dx,dz,1.72)>.30){chosen=q;break;}
+    if(navigate(probe,this.world,dx,dz,1.72)>.30){movable=true;break;}
    }
-   if(chosen)break;
+   if(!movable)continue;
+   if(taskPlanner){
+    if(++routeChecks>12)break;
+    Object.assign(taskPlanner,q);
+    if(!taskPlanner.plan(taskGoal))continue;
+   }
+   chosen=q;break;
   }
   if(!chosen)return false;
   const wasKO=this.mode==='matcha-ko',wasRetreat=this.mode==='matcha-retreat';
@@ -230,6 +244,7 @@ export class Pursuer{
    this.matchaAge=Number.isFinite(this.matchaAge)?Math.max(MATCHA_LAND,this.matchaAge):MATCHA_LAND;
    this.matchaFloor=this.y;this.matchaWall=false;this.matchaWallCue=false;this.matchaSlideLimit=0;this.matchaSlide=0;this.matchaRebound=0;this.matchaPoseSpace=0;this.matchaPoseClock=0;this.matchaPoseBlockedAge=0;this.matchaFlightYaw=this.facing+Math.PI;this.matchaFallYaw=this.facing;this.matchaBodyYaw=null;this.matchaFallLimit=koBodyClearance(this,koColliders(this.world,this,2.5));this.matchaFall=1;
   }else if(wasRetreat){this.beginMatchaRetreat(player,true);}
+  else if(taskMode){this.mode=taskMode;this.task=taskGoal;this.plan(taskGoal);}
   else{this.cooldown();this.modeTime=Math.max(3,this.modeTime);}
   return true;
  }
@@ -257,10 +272,14 @@ export class Pursuer{
   if(this.mode!=='matcha-ko'&&(!this.recoverySafe||this.recoverySafeClock>=1.4||Math.abs(this.y-this.recoverySafe.y)>.35)){
    this.recoverySafeClock=0;if(this.recoveryClear(this,true))this.recoverySafe=recoveryPosition(this);
   }
-  if(this.mode==='matcha-retreat'){
+  const taskMoving=TASK_RECOVERY_MODES.has(this.mode)&&finitePosition(this.task)&&this.doorWait<=0&&dist(this,this.task)>(this.mode==='to-bed'?.05:.8);
+  if(this.mode==='matcha-retreat'||taskMoving){
    const progress=previous?Math.hypot(this.x-previous.x,this.y-previous.y,this.z-previous.z):.2;
    this.recoveryStall=progress>.09?0:this.recoveryStall+elapsed;
-   if(this.recoveryStall>=RECOVERY_STALL&&this.recoveryWait<=0)return this.recoverPosition(player,'retreat-stalled')?'recovered':'waiting';
+   if(this.recoveryStall>=RECOVERY_STALL&&this.recoveryWait<=0){
+    const reason=taskMoving?'task-stalled':'retreat-stalled';
+    return this.recoverPosition(player,reason)?'recovered':'waiting';
+   }
   }else this.recoveryStall=0;
   return null;
  }
