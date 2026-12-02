@@ -214,7 +214,7 @@ const fs=require('node:fs');
  assert.equal(snapshotEmyCompanion(arrivalCat).stage,'stay','H12: explicit hold order survives checkpoint');
  updateEmyCompanion(arrivalCat,1/60,{world:arrivalWorld,player:standingKitty,storyPhase:'sleep'});
  assert.equal(arrivalCat.stage,'stay','H11: resume prior stay order');
- const interrupted=createEmyCompanion(createHouse().emy,{waiting:false}),interruptedWorld=createHouse();
+ const interruptedWorld=createHouse(),interrupted=createEmyCompanion(interruptedWorld.emy,{waiting:false});
  assert(sendEmyDistract(interrupted,interruptedWorld,{x:interrupted.cat.x+.045,y:0,z:interrupted.cat.z+.045}));
  assert.equal(updateEmyCompanion(interrupted,1/60,{world:interruptedWorld,player:standingKitty,storyPhase:'arrival',distractCooldown:24}),'distract-cover');
  assert.equal(interrupted.distraction,null);
