@@ -56,6 +56,34 @@ const assert=require('node:assert/strict');
  assert(canTrapPursuer({active:true,x:8.55,y:-2.5,z:7},tunnel,true));
  assert(!canTrapPursuer({active:true,x:8.55,y:0,z:3},tunnel,true));
  assert(!canTrapPursuer({active:true,x:8.55,y:-2.5,z:7},tunnel,false));
+ // Three subsequent recoveries in the actual house, including the second spot
+ // that was missed during play. Never introduce a second RC object.
+ updateRC(rc,1.01);
+ for(let attempt=0;attempt<3;attempt++){
+  const pos=crashRC(rc,world);
+  assert.equal(world.objects.filter(o=>o.id===kit.id).length,1);
+  if(pos){
+   assert.equal(rc.mode,'disabled');assert.equal(kit.taken,false);assert.equal(kit.interactable,true);
+   assert.equal(kit.x,pos.x);assert.equal(kit.z,pos.z);assert.equal(kit.y,pos.y+.14);
+   assert(recoverRC(rc));
+  }else{
+   assert.equal(rc.mode,'packed');assert.equal(kit.taken,true);assert.equal(kit.interactable,false);
+  }
+  assert(deployRC(rc,spawn,world));updateRC(rc,1.01);
+ }
+ const captured={active:true,available:true,x:8.55,y:-3.55,z:12.4};
+ const toy={mode:'driving',x:8.55,y:-3.55,z:12.8};
+ const trapState={armed:true,closed:false},auto=rcModule.canAutoTrapPursuer;
+ assert(auto(captured,tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,toy,'rc-setup','step'),'Entering alone cannot close the hatch');
+ assert(!auto({...captured,available:false},tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!canTrapPursuer({...captured,available:false},tunnel,true));
+ assert(!auto({...captured,y:0,z:3},tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,{...toy,x:6,z:10,y:0},'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,{armed:false,closed:false},toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,{armed:true,closed:true},toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,toy,'escape','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,{...toy,mode:'parked'},'rc-setup','rc-hit'));
  const hunter=new Pursuer(world);hunter.start();hunter.nodes=null;
  const planned=hunter.plan({x:8.55,y:-3.55,z:12.4});
  if(!planned){
