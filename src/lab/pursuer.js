@@ -1,5 +1,5 @@
 import {blocked,groundHeight,lineBlocked,HEIGHT,HOUSE,WORLD_BOUNDS} from './world.js';
-import {navigate} from './navigation.js';
+import {navigate,PLAYER_RADIUS,PLAYER_HEIGHT} from './navigation.js';
 import {difficultyProfile} from './difficulty.js';
 import {indexNavigationColliders} from './navigation-collision.js';
 import {sampleMatchaFall,matchaImpactYaw,MATCHA_FLIGHT_DISTANCE,MATCHA_HIT,MATCHA_CONTACT,MATCHA_LAND,MATCHA_WAKE,MATCHA_STAND} from './matcha-knockout.js';
@@ -658,4 +658,19 @@ export class Pursuer{
   return cues;
  }
  snapshot(){return {...this.checkpoint(),yaw:this.yaw,mode:this.mode,modeTime:this.modeTime,awareness:this.awareness,lost:this.lost,walk:this.walk,speed:this.speed,age:this.age,bedTime:this.bedTime,active:this.available,witnessed:this.witnessed,path:this.path.length,caught:this.caught,stunned:this.stunned,matchaAge:this.matchaAge,matchaFall:this.matchaFall,matchaFallYaw:this.matchaFallYaw,matchaBodyYaw:this.matchaBodyYaw,matchaFallLimit:this.matchaFallLimit,matchaPoseSpace:this.matchaPoseSpace,matchaWall:this.matchaWall,matchaWallCue:!!this.matchaWallCue,matchaTravel:this.matchaSlideLimit,matchaRetreatFloor:this.matchaRetreatFloor,recoveryCount:this.recoveryCount,recoveryReason:this.recoveryReason,recoveryQuarantined:this.recoveryQuarantined,difficulty:this.difficulty.id,assistance:this.difficulty.assistance,captureGrace:this.captureGrace,doorReach:this.doorReach,turnRate:this.turnRate,searching:this.mode==='trail-search',searchStops:this.trailPoints.length-this.trailIndex};}
+}
+
+// One-shot route query for RC recovery. This uses an independent planner with
+// Kitty's actual swept body dimensions; it cannot change the live enemy's path.
+// The graph is shared across candidate probes within this crash only, because
+// doors and movable furniture can change before the next crash.
+export function createRCRecoveryProbe(world,player){
+ const start={x:player?.x,y:player?.y,z:player?.z};
+ let planner=null;
+ return target=>{
+  if(!finitePosition(start)||!finitePosition(target))return false;
+  planner??=new Pursuer(world,{radius:PLAYER_RADIUS,height:PLAYER_HEIGHT,cellSize:CELL,ground:groundHeight});
+  Object.assign(planner,start);
+  return planner.plan(target);
+ };
 }
