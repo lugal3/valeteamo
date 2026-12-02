@@ -207,7 +207,7 @@ export function createLivingEcology(
    if(item.graphics.x!==x||item.graphics.y!==y)item.graphics.setPosition(x,y);
    if(item.graphics.depth!==y+1)item.graphics.setDepth(y+1);
    const frame={...next.frame,lift:Math.round(next.frame.lift),wing:next.frame.wing>0?1:-1};
-   const key=[frame.lift,frame.wing,frame.alert>.4,friendly,Math.floor(elapsed/180)%2].join(':');
+   const key=[frame.lift,frame.wing,frame.alert>.18,frame.alert>.4,friendly,friendly&&!reducedMotion?Math.floor(elapsed/180)%2:0].join(':');
    if(key!==item.paintKey){item.paintKey=key;animal(item.graphics,item.seed.kind,frame,item.seed.id);
     if(friendly){const bob=reducedMotion?0:Math.floor(elapsed/180)%2*2;item.graphics.fillStyle(0xf6c2d4,.94).fillRect(-4,-40-bob,3,3).fillRect(1,-40-bob,3,3).fillRect(-4,-37-bob,8,2).fillRect(-2,-35-bob,4,2);}
    }
