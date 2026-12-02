@@ -20,10 +20,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   await start('v5-matcha');
   await wait(()=>{const m=window.__rescueHouse.emyModel();return m.id==='mega'&&m.selected==='mega'&&m.phone==='mega'&&m.ready&&!m.failed;});
   await wait(()=>window.__rescueHouse.story().pursuer.mode==='matcha-ko');
-  assert.equal((await page.evaluate(()=>window.__rescueHouse.matcha())).remaining,0,'Successful special counter consumes its one charge');
+  const firstRemaining=(await page.evaluate(()=>window.__rescueHouse.matcha())).remaining;
+  assert(firstRemaining>400&&firstRemaining<=420,'First special counter preserves the active seven-minute effect');
   await wait(()=>{const p=window.__rescueHouse.story().pursuer;return p.mode==='matcha-ko'&&p.matchaAge>=1.56;});
   const actor=await page.evaluate(()=>window.__rescueHouse.story().pursuer);
   assert([actor.x,actor.y,actor.z].every(Number.isFinite));assert(!actor.caught);assert(!actor.recoveryQuarantined);
+  const landedRemaining=(await page.evaluate(()=>window.__rescueHouse.matcha())).remaining;
+  assert(landedRemaining>0&&landedRemaining<=firstRemaining,'Landing does not consume or renew the remaining effect');
   await shot('matcha-landed');await exit();assert.deepEqual(await keys(),baseline);
   console.log('PASS V5 LP real counter, landing, pause and trial isolation');
   await start('v5-look');
