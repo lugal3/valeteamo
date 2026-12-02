@@ -1,5 +1,6 @@
 // House-only recorded effects and music, with procedural fallback for missing clips.
 import {scheduleTensionStep,TENSION_BEAT} from './tension-music.js';
+import {houseScoreMood,scoreFallbackGain} from './threat-audio.js';
 import {HouseAtmosphere,playFoley} from './atmosphere.js';
 import {spookyFoley} from './spooky-foley.js';
 import {buildCaptureScream} from './capture-scream.js';
@@ -27,7 +28,7 @@ const effectChannel=kind=>{
  return ['notification','alert','danger-alert'].includes(kind)?'alerts':'objects';
 };
 export class HouseSound {
- constructor(){let saved,legacy=false;try{const current=localStorage.getItem(KEY);legacy=!current;saved=JSON.parse(current||localStorage.getItem(LEGACY_KEY)||'{}')}catch{}this.settings={...defaults};for(const key of Object.keys(defaults))if(saved?.[key]!==undefined&&!(legacy&&key in legacyDefaults&&saved[key]===legacyDefaults[key]))this.settings[key]=this.settingValue(key,saved[key]);this.context=null;this.ambientNodes=[];this.musicNodes=new Set();this.musicTimer=null;this.musicStep=0;this.tension=.55;this.paused=false;}
+ constructor(){let saved,legacy=false;try{const current=localStorage.getItem(KEY);legacy=!current;saved=JSON.parse(current||localStorage.getItem(LEGACY_KEY)||'{}')}catch{}this.settings={...defaults};for(const key of Object.keys(defaults))if(saved?.[key]!==undefined&&!(legacy&&key in legacyDefaults&&saved[key]===legacyDefaults[key]))this.settings[key]=this.settingValue(key,saved[key]);this.context=null;this.ambientNodes=[];this.musicNodes=new Set();this.musicTimer=null;this.musicStep=0;this.tension=.55;this.paused=false;this.storyPhase='explore';this.threat=false;this.scoreMood='ambient';}
  save(){try{localStorage.setItem(KEY,JSON.stringify(this.settings))}catch{}}
  async start(){
   if(!this.context){
@@ -41,7 +42,7 @@ export class HouseSound {
    this.roomFilter=this.context.createBiquadFilter();this.roomFilter.type='lowpass';this.roomFilter.Q.value=.35;
    this.roomBus.connect(this.roomFilter);this.roomFilter.connect(this.master);
    this.updateRoomAcoustics(true);
-   this.musicBus=this.context.createGain();this.musicBus.gain.value=this.channelLevel('music');this.musicBus.connect(this.roomBus);
+   this.musicBus=this.context.createGain();this.musicBus.gain.value=this.fallbackMusicLevel();this.musicBus.connect(this.roomBus);
    this.effectsBus=this.context.createGain();this.effectsBus.gain.value=this.channelLevel('effects');this.effectsBus.connect(this.master);this.sequenceNodes=new Set();
    this.recordedMusicBus=this.context.createGain();this.recordedMusicBus.gain.value=this.channelLevel('music');this.recordedMusicBus.connect(this.roomBus);
    this.recordedAmbientBus=this.context.createGain();this.recordedAmbientBus.gain.value=this.channelLevel('ambient');this.recordedAmbientBus.connect(this.roomBus);
@@ -56,7 +57,7 @@ export class HouseSound {
    this.presenceBus.connect(this.presenceEQ);this.presenceEQ.connect(this.presenceMid);this.presenceMid.connect(this.presenceComp);this.presenceComp.connect(this.presenceWet);this.presenceWet.connect(this.effectsBus);
    const clarity=this.settings.profile==='clear';this.presenceDry.gain.value=clarity?0:1;this.presenceWet.gain.value=clarity?3.2:0;
    this.channels=Object.fromEntries(MIX_CHANNELS.slice(4).map(([name])=>{const gain=this.context.createGain();gain.gain.value=this.categoryLevel(name);gain.connect(['doors','steps','objects','creaks'].includes(name)?this.presenceBus:this.effectsBus);return [name,gain];}));
-   this.recordings=new RecordedAudio(this.context,this.effectsBus,this.recordedMusicBus,this.recordedAmbientBus);const ctx=this.context;void this.recordings.load().then(()=>{if(this.context===ctx){this.applySettings();if(!this.paused)this.recordings.setMood(this.threat?'tension':'ambient');}});
+   this.recordings=new RecordedAudio(this.context,this.effectsBus,this.recordedMusicBus,this.recordedAmbientBus);const ctx=this.context;void this.recordings.load().then(()=>{if(this.context===ctx){this.applySettings();if(!this.paused)this.recordings.setMood(this.scoreMood);}});
    this.startAmbience();
   }
   return this.resume();
@@ -71,12 +72,22 @@ export class HouseSound {
   const schedule=()=>{const ctx=this.context;if(!ctx||ctx.state!=='running'||this.paused)return;
    // Skip missed beats after a stalled/background tab instead of stacking old notes.
    this.atmosphere?.tick();if(this.nextBeat<ctx.currentTime-.10)this.nextBeat=ctx.currentTime+.035;
-   while(this.nextBeat<ctx.currentTime+.20){if(!this.recordings?.buffers.has('ambient'))scheduleTensionStep(ctx,this.musicBus,this.nextBeat,this.musicStep,this.tension,voice=>{this.musicNodes.add(voice);voice.osc.onended=()=>{voice.osc.disconnect();voice.filter.disconnect();voice.gain.disconnect();this.musicNodes.delete(voice);};});this.musicStep++;this.nextBeat+=TENSION_BEAT;}};
+   while(this.nextBeat<ctx.currentTime+.20){if(this.scoreMood!=='silent'&&!this.recordings?.buffers.has(this.scoreMood))scheduleTensionStep(ctx,this.musicBus,this.nextBeat,this.musicStep,this.tension,voice=>{this.musicNodes.add(voice);voice.osc.onended=()=>{voice.osc.disconnect();voice.filter.disconnect();voice.gain.disconnect();this.musicNodes.delete(voice);};});this.musicStep++;this.nextBeat+=TENSION_BEAT;}};
   schedule();this.musicTimer=window.setInterval(schedule,80);
  }
  stopMusic(){if(this.musicTimer!==null){window.clearInterval(this.musicTimer);this.musicTimer=null;}for(const voice of this.musicNodes){try{voice.osc.stop();voice.osc.disconnect();voice.filter.disconnect();voice.gain.disconnect();}catch{}}this.musicNodes.clear();}
  setTension(value){this.tension=Math.max(0,Math.min(1,value));}
- setThreat(value){if(this.threat===!!value)return;this.threat=!!value;if(!this.paused)this.recordings?.setMood(this.threat?'tension':'ambient');}
+ setStoryPhase(phase){if(this.storyPhase===phase)return;this.storyPhase=phase;this.syncScore();}
+ setThreat(value){if(this.threat===!!value)return;this.threat=!!value;this.syncScore();}
+ fallbackMusicLevel(){return scoreFallbackGain(this.scoreMood,this.recordings?.buffers.has(this.scoreMood),this.channelLevel('music'));}
+ syncScore(){
+  const mood=houseScoreMood(this.storyPhase,this.threat);
+  if(this.scoreMood===mood)return;
+  this.scoreMood=mood;
+  const ctx=this.context;
+  if(ctx&&this.musicBus){this.musicBus.gain.cancelScheduledValues(ctx.currentTime);this.musicBus.gain.setTargetAtTime(this.fallbackMusicLevel(),ctx.currentTime,.18);}
+  if(!this.paused)this.recordings?.setMood(mood);
+ }
  // First and loudest cue on confirmed visual discovery. Unlike regular foley,
  // this is NON-positional: walls, floors and camera distance cannot bury it.
  // Keep the existing master/effects/alerts/mute controls and output limiter.
@@ -87,7 +98,7 @@ export class HouseSound {
   if(this.dangerLastAt!==undefined&&now-this.dangerLastAt<1.5)return false;
   this.dangerLastAt=now;
   const duck=[
-   [this.musicBus,this.recordings?.buffers.has('ambient')?0:this.channelLevel('music')],
+   [this.musicBus,this.fallbackMusicLevel()],
    [this.recordedMusicBus,this.channelLevel('music')],
    [this.recordedAmbientBus,this.channelLevel('ambient')]
   ];
@@ -125,7 +136,7 @@ export class HouseSound {
   const now=this.context.currentTime,volume=key=>this.channelLevel(key);
   this.master.gain.setTargetAtTime(this.masterLevel(),now,.025);
   this.atmosphere?.setVolume(volume('ambient'));
-  this.musicBus.gain.setTargetAtTime(this.recordings.buffers.has('ambient')?0:volume('music'),now,.06);
+  this.musicBus.gain.setTargetAtTime(this.fallbackMusicLevel(),now,.06);
   this.recordedMusicBus.gain.setTargetAtTime(volume('music'),now,.06);
   this.recordedAmbientBus.gain.setTargetAtTime(volume('ambient'),now,.06);
   this.effectsBus.gain.setTargetAtTime(volume('effects'),now,.025);
@@ -658,7 +669,7 @@ export class HouseSound {
    if(this.context!==ctx)return false;
    if(this.paused){if(ctx.state==='running')await ctx.suspend();return false;}
    if(ctx.state!=='running')return false;
-   this.atmosphere?.resume();this.startMusic();this.startPhoneMusic();this.recordings?.setMood(this.threat?'tension':'ambient');
+   this.atmosphere?.resume();this.startMusic();this.startPhoneMusic();this.recordings?.setMood(this.scoreMood);
    return true;
   }catch{return false;}
  }
