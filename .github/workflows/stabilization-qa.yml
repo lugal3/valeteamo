@@ -54,6 +54,18 @@ jobs:
           - name: TV y muebles táctiles
             script: tests/house-furniture-browser.cjs
             section: all
+          - name: Emy selector Chromium
+            script: tests/emy-model-selector-browser.cjs
+            section: all
+            engine: chromium
+          - name: Emy selector WebKit
+            script: tests/emy-model-selector-browser.cjs
+            section: all
+            engine: webkit
+          - name: Emy habilidades WebKit
+            script: tests/emy-abilities-browser.cjs
+            section: all
+            engine: webkit
           - name: Checkpoints campaña
             script: tests/house-checkpoint-browser.cjs
             section: campaign
@@ -68,9 +80,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install chromium --with-deps
+      - run: npx playwright install ${{ matrix.engine || 'chromium' }} --with-deps
       - run: node ${{ matrix.script }}
         env:
+          EMY_MODEL_ENGINE: ${{ matrix.engine || 'chromium' }}
+          EMY_QA_ENGINE: ${{ matrix.engine || 'chromium' }}
+          EMY_MODEL_QA_DIR: artifacts/emy-model-selector
+          EMY_QA_DIR: artifacts/emy-abilities
           CHECKPOINT_QA_SECTION: ${{ matrix.section }}
           CHECKPOINT_QA_DIR: artifacts/checkpoints
           RC_QA_DIR: artifacts/rc
