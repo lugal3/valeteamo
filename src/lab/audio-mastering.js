@@ -8,7 +8,7 @@ export const AUDIO_PROFILES=Object.freeze({
  clear:{effects:1.35,ambient:.42,music:.48,wall:.72,floor:.82,distance:.065,presence:1.65}
 });
 export const audioProfile=id=>AUDIO_PROFILES[id]||AUDIO_PROFILES.balanced;
-export function measurePCM(buffer,start=0,duration=buffer.duration-start){
+function* measurePCMBlocks(buffer,start=0,duration=buffer.duration-start){
  const first=clamp(Math.round(start*buffer.sampleRate),0,buffer.length);
  const last=clamp(first+Math.round(duration*buffer.sampleRate),first,buffer.length);
  const block=Math.max(1,Math.round(buffer.sampleRate*.04)),levels=[];
@@ -21,11 +21,24 @@ export function measurePCM(buffer,start=0,duration=buffer.duration-start){
    peak=Math.max(peak,Math.abs(value));sum+=value*value;n++;
   }
   if(n){levels.push(Math.sqrt(sum/n));energy+=sum;count+=n;}
+  if(Math.floor((at-first)/block)%16===15)yield;
  }
  // Ignore silence/tails when estimating the typical audible portion.
  const active=levels.filter(v=>v>Math.max(.0001,peak*dbToGain(-35))).sort((a,b)=>a-b);
  const typical=active.length?active[Math.floor((active.length-1)*.75)]:0;
  return {peakDb:gainToDb(peak),rmsDb:gainToDb(Math.sqrt(energy/Math.max(1,count))),activeDb:gainToDb(typical),seconds:(last-first)/buffer.sampleRate,activeFraction:active.length/Math.max(1,levels.length)};
+}
+export function measurePCM(buffer,start=0,duration=buffer.duration-start){
+ const work=measurePCMBlocks(buffer,start,duration);let next=work.next();
+ while(!next.done)next=work.next();
+ return next.value;
+}
+export async function measurePCMCooperative(buffer,start=0,duration=buffer.duration-start,signal,yieldControl=()=>new Promise(resolve=>setTimeout(resolve,0))){
+ const work=measurePCMBlocks(buffer,start,duration);
+ if(signal?.aborted)return null;
+ let next=work.next();
+ while(!next.done){await yieldControl();if(signal?.aborted)return null;next=work.next();}
+ return signal?.aborted?null:next.value;
 }
 export function calibrationGain(id,m){
  // Preserve quiet intentional sounds and dynamic music/piano. Bound both
