@@ -190,7 +190,7 @@ export function sendEmyToTrunk(companion){
  // a closed prop. Resume at its recorded walkable entrance, not its camera.
  if(companion.stage==='closet-entry'&&companion.closetEntry)Object.assign(companion.cat,{x:companion.closetEntry.x,z:companion.closetEntry.z});
  if(companion.sharedBed){Object.assign(companion.cat,companion.sharedBed.from);companion.sharedBed=null;}
- companion.stage='trunk-run';clearNavigation(companion);companion.distraction=null;companion.refuge=null;companion.hiddenAt=null;companion.closetEntry=null;companion.altarWait=false;
+ companion.stage='trunk-run';clearNavigation(companion);companion.coverResume=null;companion.dangerCover=false;companion.distraction=null;companion.refuge=null;companion.hiddenAt=null;companion.closetEntry=null;companion.altarWait=false;
  companion.cat.reaction=0;
  setVisibility(companion,false);
  return true;
@@ -340,7 +340,7 @@ export function snapshotEmyCompanion(companion){
  if(companion.sharedBed)return {stage:stage==='hiding'?'hiding':'following',...companion.sharedBed.from,yaw:cat.yaw};
  if(stage==='closet-entry')return {stage:'following',x:companion.closetEntry.x,y:cat.y,z:companion.closetEntry.z,yaw:cat.yaw};
  if(stage==='fetch'&&['leap-in','crawl','leap-out'].includes(companion.fetch.phase))return {stage:'following',...companion.fetch.vent.takeoff,yaw:0};
- return {stage:['entrance','fetch','distract','distract-recover','hold'].includes(stage)?'following':stage==='trunk-enter'?'trunk':stage,
+ return {stage:stage==='hold'&&companion.coverResume==='stay'?'stay':['entrance','fetch','distract','distract-recover','hold'].includes(stage)?'following':stage==='trunk-enter'?'trunk':stage,
   x:cat.x,y:cat.y,z:cat.z,yaw:cat.yaw};
 }
 export function restoreEmyCompanion(companion,saved,storyPhase='explore'){
@@ -583,7 +583,9 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
  // Complete an already committed leap/fetch before withdrawing; never lose the
  // ribbon key or silently cancel a story task. Optional stay/distract can yield
  // to the arrival, without resetting the independent ability cooldown.
- if(coverDanger&&!cat.dodge&&['following','stay','distract','distract-recover'].includes(companion.stage)){
+ const arrivalDanger=storyPhase==='arrival'||storyPhase==='hide';
+ const canWithdraw=['following','stay'].includes(companion.stage)||arrivalDanger&&['distract','distract-recover'].includes(companion.stage);
+ if(coverDanger&&!cat.dodge&&canWithdraw){
   const interrupted=['distract','distract-recover'].includes(companion.stage);
   companion.coverResume=companion.stage==='stay'?'stay':'following';
   companion.distraction=null;
@@ -618,7 +620,9 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    companion.closetEntry=null;beginIndependentCover(companion,world,player,threat);return null;
   }
   const t=smooth((step.time+=dt)/.76);
-  cat.x=step.x+(step.inside.x-step.x)*t;cat.z=step.z+(step.inside.z-step.z)*t;
+  const next={x:step.x+(step.inside.x-step.x)*t,y:cat.y,z:step.z+(step.inside.z-step.z)*t};
+  if(!clearPassage(world,cat,next)){companion.closetEntry=null;beginIndependentCover(companion,world,player,threat);return null;}
+  Object.assign(cat,next);
   cat.yaw=Math.atan2(step.inside.x-step.x,step.inside.z-step.z);
   poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,reduced});
   if(t===1){
