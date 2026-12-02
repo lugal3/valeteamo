@@ -78,7 +78,7 @@ import {defaultMiniatureView,changeMiniatureView,miniatureSVG,miniatureMarkers} 
 import {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,surfacePlacement,placeOnSurface,floorGlassPlacement,placeGlassOnFloor,animatePropPlacement} from './noise-props.js';
 import {MATCHA_HIT,MATCHA_LAND,MATCHA_WAKE,MATCHA_PUNCH_SECONDS,matchaPunchRemaining} from './matcha-knockout.js';
 import {NEWSPAPER_ID,NEWSPAPER_TITLE,newspaperHTML} from './upstairs-reading.js';
-import {createMatchaPower,activateMatchaPower,consumeMatchaPower,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS ,checkpointConsumedMatcha,checkpointLandedMatcha} from './matcha-power.js';
+import {createMatchaPower,activateMatchaPower,tryMatchaCounter,advanceMatchaPower,snapshotMatchaPower,matchaClock,matchaGameplayActive,MATCHA_SECONDS,checkpointConsumedMatcha,checkpointLandedMatcha} from './matcha-power.js';
 import {matchaAction,hasRecipe,addScoop,addMilk,scoopsOf,matchaWaterLimit,canFillVessel,clearMatcha,MATCHA_NOTE_ID,matchaGuidance} from './matcha-recipe.js';
 import {installPreparationVisuals,hidePreparationVisuals,beginPreparation,advancePreparation,preparationPose,samplePreparationVisuals,cancelPreparation} from './matcha-preparation.js';
 import {resolveHeldAction,isDrinkVessel,advanceDrinkGesture,resetDrinkGesture,drinkingPose} from './held-interactions.js';
@@ -2160,9 +2160,10 @@ function runAction(act,node){
   notice.hidden=false;lifeNoticeLeft=LIFE_NOTICE_SECONDS;
  }
  function beginMatchaCounter(){
-  if(matchaPower.remaining<=0||!pursuer.beginMatchaKnockout(s))return false;
-  // Debit only after a successful counter, and preserve the last safe pose.
-  consumeMatchaPower(matchaPower);matchaSaveBucket=0;matchaLandingSaved=false;
+  if(!tryMatchaCounter(matchaPower,pursuer,s))return false;
+  // A counter never consumes or renews the effect. Keep the live timer,
+  // and persist its current value and the next stable landing separately.
+  matchaLandingSaved=false;
   if(lastSafeCheckpoint){lastSafeCheckpoint={...lastSafeCheckpoint,matchaPower:snapshotMatchaPower(matchaPower)};persistCheckpoint(lastSafeCheckpoint);}
   cancelPreparation(matchaPrep);matchaPrep=null;hidePreparationVisuals(matchaVisuals);cancelThrowCharge();resetDrinkGesture(heldNoise);switchAction=0;switchTarget=null;
   phone.close();
