@@ -422,7 +422,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
   <StoryGame key={restartKey} level={2} character="kitty" teachControls={!test&&run.stage==='intro'}
    story={story} audio={audio} muted={muted} audioNotice={!muted&&audioBlocked?"Toca el jardín para activar el sonido.":""}
    onUnlockAudio={unlockAudio}
-   onToggleAudio={toggleAudio} onExit={onExit} onComplete={()=>{}}
+   onToggleAudio={toggleAudio} onExit={onExit} onRestartStory={restart} onComplete={()=>{}}
    onSceneReady={scene=>{
     sceneRef.current=scene;
     if(import.meta.env.DEV&&scene){
@@ -484,7 +484,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
     vecindario:'Villa de los faroles',casa:'La casa de dos pisos'
    }[area]}
   </span>
-  {!dialog&&houseNav&&<aside className="prologue-house-nav" aria-label="Guía para llegar a la casa">
+  {!dialog&&houseNav&&(!houseNav.near||houseNav.guided||houseNav.vanInspected)&&<aside className="prologue-house-nav" aria-label="Guía para llegar a la casa">
    <div className="prologue-house-heading">
     <span className="prologue-house-arrow" aria-hidden="true"
      style={{transform:`rotate(${houseNav.heading}deg)`}}>➜</span>
@@ -544,6 +544,5 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
     </button>
    </div>
   </div>}
-  {test&&<button type="button" className="prologue-restart" onClick={restart}>↻ Reiniciar prólogo</button>}
  </main>;
 }
