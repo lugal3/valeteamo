@@ -197,10 +197,11 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   // of wall-clock waits (software WebGL may render below 7 FPS).
   // A bounded game-time budget still fails a genuinely stuck pursuer.
   const began=(await story()).pursuer.age,deadline=Date.now()+480000;
-  let descended=false,lastLog=-Infinity;
+  let descended=false,autoClosed=false,lastLog=-Infinity;
   while(Date.now()<deadline){
    const state=await rc(),enemy=(await story()).pursuer;
-   if(state.pursuer.y<-.55&&state.pursuer.z>4.35){descended=true;break;}
+   if(state.pursuer.y<-.55&&state.pursuer.z>4.35)descended=true;
+   if(state.trap.closed){autoClosed=true;break;}
    assert.equal(state.mode,'driving','RC must remain controllable while luring: '+JSON.stringify(state));
    assert(enemy.age-began<55,'Pursuer exceeded simulation-time budget: '+JSON.stringify(enemy));
    if(enemy.age-lastLog>=5){console.log('RC lure progress',JSON.stringify({age:enemy.age-began,x:enemy.x,y:enemy.y,z:enemy.z,mode:enemy.mode}));lastLog=enemy.age;}
@@ -208,7 +209,8 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
    await new Promise(resolve=>setTimeout(resolve,500));
   }
   assert(descended,'Pursuer must physically enter the basement');
-  await page.locator('[data-act="rc:trap"]').click();
+  assert(autoClosed,'The hit must close the hatch automatically, without a manual click');
+  await page.waitForFunction(()=>window.__rescueHouse.amenities().hatch===0);
   assert.equal((await story()).phase,'escape');
   assert.equal((await rc()).trap.closed,true);
   assert.equal((await louis()).phase,'follow');
