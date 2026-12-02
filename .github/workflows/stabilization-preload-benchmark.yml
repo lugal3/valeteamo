@@ -1,0 +1,43 @@
+name: V5 precarga - medición de producción
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/preload-production.cjs'
+      - '.github/workflows/stabilization-preload-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stabilization-preload-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  browser-measure:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node tests/preload-build.cjs
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node .github/qa/preload-production.cjs
+        env:
+          PRELOAD_QA_ENGINE: ${{ matrix.engine }}
+          PRELOAD_QA_REPEATS: '3'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preload-production-${{ matrix.engine }}
+          path: artifacts/preload-production/
+          if-no-files-found: ignore
