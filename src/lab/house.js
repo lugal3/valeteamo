@@ -2008,7 +2008,7 @@ function runAction(act,node){
  }
  function doorActors(includeProps=world.objects.some(o=>o.motion&&o.kind!=='door')){
   const others=[];
-  if(pursuer?.active)others.push({x:pursuer.x,y:pursuer.y,z:pursuer.z,radius:.19,bodyHeight:1.72});
+  if(pursuer&&(pursuer.available??pursuer.active))others.push({x:pursuer.x,y:pursuer.y,z:pursuer.z,radius:.19,bodyHeight:1.72});
   if(world?.emy&&!world.emy.hidden)others.push({x:world.emy.x,y:world.emy.y,z:world.emy.z,radius:.24,bodyHeight:.72});
   if(louis)others.push({x:louis.x,y:louis.y,z:louis.z,radius:.20,bodyHeight:1.70});
   if(rc&&['driving','parked','disabled','deploying'].includes(rc.mode))others.push({x:rc.x,y:rc.y,z:rc.z,radius:.22,bodyHeight:.38});
@@ -2529,7 +2529,7 @@ function runAction(act,node){
    const wasHidden=world.emy.hidden;
    if(emyCompanion){
     const enteringHide=poseTransition?.entering?{objectId:poseTransition.object.id,returnX:poseTransition.outside.x,returnZ:poseTransition.outside.z,openSeconds:Math.max(0,HIDE_SECONDS*.82-poseTransition.entryElapsed)}:null;
-    updateEmySenses(emyCompanion,s,world,pursuer,objectives.active,shotDelta,flashlightBeam());
+    updateEmySenses(emyCompanion,s,world,pursuer,objectives.active,shotDelta,flashlightBeam(),events.phase);
     const cue=updateEmyCompanion(emyCompanion,shotDelta,{world,player:s,enteringHide,reduced:reducedMotion.matches,finale:world.greyCat.active,threat:pursuer,distractCooldown:emyAbilities.distractCooldown,scriptedHide:events.phase==='hide',storyPhase:events.phase,optionalBusy:!!(emyAbilities.scan>0||emyMenuOpen||events.phase==='hide'||world.emy.dodge||finalCutscene)});
     // Optional companion foley never feeds the pursuer's hearing system.
     const cat=world.emy,job=emyCompanion.drink;
