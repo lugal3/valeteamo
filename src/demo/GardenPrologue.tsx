@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {StoryGame} from '../StoryGame';
-import {Sound} from '../audio';
+import {Sound,rescueMixFor} from '../audio';
 import catSound from '../lab/audio/preview-cat.wav';
 import churuSound from '../lab/audio/preview-churu.wav';
 import vanDoorSound from '../lab/audio/preview-van-door.wav';
@@ -73,8 +73,19 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  const feedingRef=useRef<Feeding|null>(null);
  const lockedRef=useRef(false),enteringRef=useRef(false),nextDialogRef=useRef<()=>void>(()=>{});
  const travelingRef=useRef(false),travelTimers=useRef<number[]>([]);
- const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url,PROLOGUE_SCORE);sound.muted=muted;return sound;});
- useEffect(()=>{audio.muted=muted;},[audio,muted]);
+ const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url,PROLOGUE_SCORE);sound.muted=muted;sound.setRescueMix(rescueMixFor(run.stage,map,0,false));return sound;});
+ const [audioBlocked,setAudioBlocked]=useState(false);
+ const audioAlive=useRef(true),audioAttempt=useRef(0);
+ const unlockAudio=useCallback(()=>{
+  if(audio.muted||document.hidden)return;
+  if(audio.ctx?.state==='running'){setAudioBlocked(false);return;}
+  const attempt=++audioAttempt.current;
+  void audio.start().then(ok=>{if(audioAlive.current&&attempt===audioAttempt.current&&!audio.muted)setAudioBlocked(!ok);});
+ },[audio]);
+ useEffect(()=>{audio.muted=muted;if(muted){audioAttempt.current++;setAudioBlocked(false);}},[audio,muted]);
+ // The entry button may still have transient activation when React mounts.
+ // Never manufacture a gesture; otherwise the first real input retries.
+ useEffect(()=>{audioAlive.current=true;if(!audio.muted&&navigator.userActivation?.isActive&&!document.hidden)unlockAudio();return()=>{audioAlive.current=false;audioAttempt.current++;};},[audio,unlockAudio]);
  const showFeeding=useCallback((phase:Feeding|null)=>{
   feedingRef.current=phase;lockedRef.current=phase!==null;setFeeding(phase);
  },[]);
@@ -335,7 +346,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  };
  const toggleAudio=()=>{
   const next=!muted;audio.muted=next;onMute?.(next);
-  if(!next)void audio.start();
+  if(!next)unlockAudio();
  };
  const restart=()=>{
   closePostcard();setMoment(null);
@@ -404,13 +415,13 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
    data-story-act={chapter.id} data-house-handoff={houseHandoff}
   data-fed-grey-cat={run.fedGreyCat} data-feeding={feeding??'none'} data-conversation={!!dialog} data-postcard={!!postcard}
   onClickCapture={event=>{
-   if(!muted&&event.target instanceof Element&&!event.target.closest('.adventure-wrap')){
-    void audio.start();
+   if(event.nativeEvent.isTrusted&&!muted&&event.target instanceof Element&&!event.target.closest('.adventure-wrap')){
+    unlockAudio();
    }
   }}>
   <StoryGame key={restartKey} level={2} character="kitty" teachControls={!test&&run.stage==='intro'}
-   story={story} audio={audio} muted={muted} audioNotice=""
-   onUnlockAudio={()=>{void audio.start();}}
+   story={story} audio={audio} muted={muted} audioNotice={!muted&&audioBlocked?"Toca el jardín para activar el sonido.":""}
+   onUnlockAudio={unlockAudio}
    onToggleAudio={toggleAudio} onExit={onExit} onComplete={()=>{}}
    onSceneReady={scene=>{
     sceneRef.current=scene;
