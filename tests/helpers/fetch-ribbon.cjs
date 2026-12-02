@@ -22,7 +22,22 @@ module.exports=async page=>{
    await page.bringToFront();
    const resume=page.locator('#lab-dialog [data-act=resume]');
    if(await resume.isVisible())await resume.click();
-   await page.waitForFunction(()=>window.__rescueHouse.emy().companion==='following',null,{timeout:90000});
+   // The entrance advances using capped simulation deltas, not wall time.
+   // Sparse Node-side polling avoids adding RAF work to software WebGL.
+   // Require genuine progress and completion, not a modified game clock.
+   const deadline=Date.now()+360000;
+   let lastAge=-1,lastProgress=Date.now();
+   while(true){
+    const state=await page.evaluate(()=>{const api=window.__rescueHouse;return api?{emy:api.emy(),suspended:api.vent().suspended}:null;});
+    if(!state)throw Error('House closed during Emy entrance');
+    if(state.emy.companion==='following')break;
+    if(state.emy.companion!=='entrance')throw Error('Unexpected Emy entrance stage: '+state.emy.companion);
+    if(Number.isFinite(state.emy.entrance)&&state.emy.entrance>lastAge){lastAge=state.emy.entrance;lastProgress=Date.now();}
+    if(state.suspended&&await resume.isVisible())await resume.click();
+    if(Date.now()>deadline||Date.now()-lastProgress>90000)
+     throw Error('Emy entrance did not complete: '+JSON.stringify(state));
+    await new Promise(resolve=>setTimeout(resolve,500));
+   }
   }catch(error){console.log('RIBBON_ENTRANCE_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({emy:window.__rescueHouse.emy(),story:window.__rescueHouse.story(),snapshot:window.__rescueHouse.snapshot(),visibleOverlay:document.querySelector('.field-overlay:not([hidden])')?.textContent,dialog:document.querySelector('#lab-dialog')?.innerText,focused:document.hasFocus(),visibility:document.visibilityState}))));throw error;}
  }
  const studyOpen=await page.evaluate(()=>window.__rescueHouse.snapshot().doors.find(o=>o.id==='estudio').open);
