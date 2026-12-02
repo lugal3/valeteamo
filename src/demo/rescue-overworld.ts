@@ -302,8 +302,10 @@ export function mainPathBands(map:RescueMapId){
 export function mainPathCenter(map:RescueMapId,u:number){
  const cfg=RESCUE_SCENES[map],sample=clamp(u,cfg.minU,cfg.maxU);
  if(map==='morning_garden'){
-  const weight=clamp(Math.min(Math.abs(u-9.5),Math.abs(u-15.5))/.95,0,1);
-  return 4.45+(routeCenter(sample)-4.45)*weight;
+  const t=clamp(Math.min(Math.abs(u-9.5),Math.abs(u-15.5))/.95,0,1),weight=t*t*(3-2*t);
+  // routeCenter switches abruptly to the bridge's collision centre; the
+  // painted bank continues the same garden sinusoid on either side.
+  return 4.45+(4.5+Math.sin(sample*.31)*.56-4.45)*weight;
  }
  return routeCenter(sample);
 }
