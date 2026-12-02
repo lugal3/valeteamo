@@ -5,6 +5,7 @@ import {captureEnvironment,restoreEnvironment,rememberEnvironmentalProps} from '
 import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createCampaignLook} from './postprocessing/campaign-look.js';
+import {threatAudioState} from './threat-audio.js';
 import {canSaveOnPause} from './pause-save.js';
 import {safeSavedPose} from './safe-save-pose.js';
 import {bumpBookShelves,advanceBookShelves} from './shelf-books.js';
@@ -294,7 +295,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let emergencyEvidence=[];
  let equipmentBeforeNote='empty',batterySwap=null;
  const canUseHotbar=()=>ready&&!heldNoise&&matchaPunch<=0&&!matchaPrep&&!isSuspended()&&!cinematic&&!emyShot&&events.phase!=='arrival'&&events.phase!=='failed'&&events.phase!=='safe'&&rc?.mode!=='driving'&&rc?.mode!=='deploying';
- const campaignLook=config.campaignHandoff===true?createCampaignLook():null;
+ const campaignLook=(config.campaignHandoff===true||config.trial||config.defaultEmy)&&scenario?.v5!=='look'?createCampaignLook():null;
  let selectedEmy=config.defaultEmy??ORIGINAL_EMY;
  const phone=new PhoneUI(root,(kind,toggle=true)=>equip(kind,toggle),()=>resetInput(),{postprocessing:()=>renderer?.postprocessing,megaRenderer:()=>renderer,canEquip:canUseHotbar,canUse:()=>canUseHotbar()&&!notePresentation&&events.phase!=='hide',onEdit:()=>{releaseMouse();resetInput();if(isSuspended())sound.pause();else sound.resume();},onPhoto:()=>{if(!isPaused()&&phone.open&&phone.app==='camera')capturePhoto=true;},onMap:()=>openHouseMap(true),onAppChange:app=>{capturePhoto=false;resetInput();if(app&&tutorialEnabled&&!manual.seen.includes('phone')&&!manual.seen.includes('phone-chat')&&!phoneIntroPending&&events.phase!=='hide')queueTutorial('phone');},onEmyModel:selectEmyModel,onManual:id=>tutorial(id,true),manualHTML:()=>manualListHTML(manual.seen),onHint:()=>phone.objective,onMusic:enabled=>sound.setPhoneMusic(enabled)});phone.emyModel=phone.emyDraft=selectedEmy.id;phone.equip(equipment);
  const danger=document.createElement('div');danger.className='house-danger';danger.hidden=true;danger.setAttribute('role','status');root.querySelector('#house-messages').append(danger);
@@ -623,6 +624,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint.chat=phone.snapshotChat(events);
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);
+   sound.setHideQuiet(false);
   if(scenario?.v5==='look'){renderer.postprocessing.persistEnabled=false;renderer.postprocessing.applyPreset('A05');}
   if(secretAltar.unlocked&&!s.inventory.notes.some(n=>n.id===ALTAR_REWARD.id))s.inventory.notes.push({...ALTAR_REWARD});
   phone.setInventory(s.inventory);phone.equip(equipment);
@@ -636,7 +638,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(name==='footstep'){const room=ctxRoom(s);name=s.x<0||s.x>HOUSE.width||s.z<0||s.z>HOUSE.depth?(Math.abs(s.x-5.9)<.9?'stone':'grass'):room==='Baño'||room==='Cocina y comedor'?'tile':'wood';}
   const loc=shotView??listener(),source=o?{x:o.x,y:o.y,z:o.z,material:o.material,surface:o.surface,breaking:o.breaking}:null;
   const occluded=source?lineBlocked(world.boxes,loc,source,o?.kind==='door'?'door-'+o.id:''):false;
-  sound.effect(name,source,{...loc,yaw:shotView?.yaw??s.yaw},occluded,{level});
+  const sourceRoom=o?roomAt(o.x,o.z,o.y):ctxRoom(s),listenerRoom=ctxRoom(s);
+  sound.effect(name,source,{...loc,yaw:shotView?.yaw??s.yaw,room:listenerRoom},occluded,{level,actor:o===pursuer?'pursuer':!o?'kitty':null,otherRoom:sourceRoom!==listenerRoom});
   if(name==='pickup')haptics.pulse(['key','screwdriver','rc-car'].includes(o?.kind)||o===world.emy?'key':'pickup');
   if(name==='cat')caption(o===world.emy||o?.kind==='emy-cat'?'Maullido de Emy':'Maullido junto a la salida');
   if(name==='cat-purr')caption('Ronroneo de Emy');
@@ -2317,6 +2320,7 @@ function runAction(act,node){
    return;
   }
   if(change==='arrival'){
+   campaignLook?.sync('arrival',renderer.postprocessing);
    sound.setThreat(true);
    cancelEmote();$('house-emotes').hidden=true;
    phone.close();resetInput();encounterCheckpoint={x:s.x,y:s.y,z:s.z,yaw:s.yaw,pitch:s.pitch};
@@ -2527,7 +2531,7 @@ function runAction(act,node){
     const tap=allowed&&!matchaPrep&&!drinking&&heldFaucetTarget(world,prop,cam),fill=tap?.on&&canFillVessel(prop);
     const sip=advanceDrinkGesture(prop,cam.pitch,shotDelta,allowed&&!fill&&!matchaPrep);
     if(sip?.started){lookTarget.pitch=0;say('Kitty: Un sorbito…',1.5);play('cloth',prop,.22);}
-     if(sip?.gulp)play('matcha-sip',null,.38);
+     if(sip?.started)play('matcha-sip',null,.55);
     if(sip&&scoopsOf(prop)===3&&prop.matchaMilk===true)prop.matchaSipped=(prop.matchaSipped||0)+sip.consumed;
     if(sip?.finished){const magic=prop.matchaSipped>=.30&&hasRecipe(s);clearMatcha(prop);
      if(magic&&activateMatchaPower(matchaPower)){say('Kitty: ¡¿Qué fue eso?! ¡Tengo un poder secreto!',4);sound.matchaActivation();haptics.pulse('puzzle');lastMatchaHint='';saveCheckpoint();}
@@ -2980,6 +2984,13 @@ function runAction(act,node){
   const outdoor=s.y<-.12?0:view.x<0||view.x>HOUSE.width||view.z<0||view.z>HOUSE.depth?1:Math.max(0,1-Math.min(view.x,HOUSE.width-view.x,view.z,HOUSE.depth-view.z)/1.5)*.22;
   sound.locate({room:roomAt(view.x,view.z,s.y),outdoor,hidden:!!s.hidden,powered:housePowered(world.lights.power)});
   sound.faucet(isPaused()?0:faucetSoundProfile(world,view));
+  const audioState=threatAudioState(s,pursuer,{roomAt,hidden:!!s.hidden,paused:isPaused(),finale:!!finalCutscene});
+  sound.setHideQuiet(audioState.quiet);
+  sound.sampleLoop('heartbeat',audioState.heartbeat?'heartbeat':null,.52);
+  const refrigerator=world.objects.find(o=>o.id==='fridge');
+  const fridgeDistance=refrigerator?Math.hypot(s.x-refrigerator.x,s.y-refrigerator.y,s.z-refrigerator.z):Infinity;
+  sound.sampleLoop('fridge',!isPaused()&&!audioState.quiet&&refrigerator?.amount>.08?'fridge-motor':null,.12/(1+fridgeDistance*fridgeDistance*.4));
+  sound.sampleLoop('matcha-stir',!isPaused()&&matchaPrep?.kind==='matcha-scoop'?'matcha-stir':null,.14);
   try{
    const wave=$('house-emy-wave');
    if(emyAbilities.wave>0&&!world.emy.hidden){
@@ -3333,7 +3344,7 @@ function runAction(act,node){
   if(!active||!contextLost)return;
   try{
    renderer=new HouseRenderer(canvas,options.quality);if(scenario?.v5==='look')renderer.postprocessing.persistEnabled=false;renderer.adaptiveScale=visualBudget.state().scale;
-   phone.last='';rebuild();contextLost=false;paused=false;modalClose();
+   phone.last='';rebuild();campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);contextLost=false;paused=false;modalClose();
    if(captureShot){captureLayer.hidden=false;resumeHouseAudio();}
    if(!ready)startHouse();
    last=performance.now();lastPaint=0;visualBudget.pause();clearFPS();perfSampler.pause();

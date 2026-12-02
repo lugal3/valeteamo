@@ -4,6 +4,7 @@ import {HouseAtmosphere,playFoley} from './atmosphere.js';
 import {spookyFoley} from './spooky-foley.js';
 import {buildCaptureScream} from './capture-scream.js';
 import {RecordedAudio} from './recorded-audio.js';
+import {stepAcoustics,roomReflection} from './threat-audio.js';
 import {audioProfile,spatialGain,outputGuardCurve,meterPCM} from './audio-mastering.js';
 import {playEmoteRhythm} from './emote-audio.js';
 import pianoReference from './audio/piano-reference.wav';
@@ -97,10 +98,10 @@ export class HouseSound {
    bus.gain.setTargetAtTime(normal,now+1.35,.20);
   }
   // Strong, centred recording, independent of the pursuer's spatial distance.
-  const voice=this.recordings?.kind('danger-alert',{gain:2.15,pan:0,output:this.channels.alerts});
+  const voice=this.recordings?.play('custom:danger-alert',{gain:1.2,pan:0,output:this.channels.alerts});
   if(!voice){
    // Temporary immediate signal if the sound asset is still downloading.
-   for(const [hz,delay] of [[540,0],[760,.11]]){
+   for(const [hz,delay] of [[220,0],[165,.12]]){
     const osc=ctx.createOscillator(),vol=ctx.createGain(),start=now+delay;
     osc.type='sawtooth';osc.frequency.setValueAtTime(hz,start);
     osc.frequency.exponentialRampToValueAtTime(hz*.73,start+.28);
@@ -190,7 +191,7 @@ export class HouseSound {
  // Optional recorded loops (never synthetic fallback). A slot has at most
  // one active loop; fading an old one does not affect the next voice.
  sampleLoop(slot,id,level=0,rate=1){
-  const ctx=this.context,buffer=id&&this.recordings?.clipBuffer(id);
+  const ctx=this.context,buffer=id&&(this.recordings?.buffers.get('custom:'+id)||this.recordings?.clipBuffer(id));
   const enabled=!!buffer&&!!ctx&&!this.paused&&ctx.state==='running'&&!this.settings.muted&&level>0;
   this.polishLoops??=new Map();let voice=this.polishLoops.get(slot);
   if(voice&&(!enabled||voice.id!==id)){
@@ -201,10 +202,10 @@ export class HouseSound {
   if(!voice){
    const source=ctx.createBufferSource(),gain=ctx.createGain();
    source.buffer=buffer;source.loop=true;gain.gain.value=0;source.playbackRate.value=rate;
-   source.connect(gain);gain.connect(this.channels.objects);source.onended=()=>{source.disconnect();gain.disconnect();};
+   source.connect(gain);gain.connect(slot==='heartbeat'?this.channels.alerts:this.channels.objects);source.onended=()=>{source.disconnect();gain.disconnect();};
    source.start();voice={id,source,gain};this.polishLoops.set(slot,voice);
   }
-  voice.gain.gain.setTargetAtTime(Math.min(.16,Math.max(0,level)),ctx.currentTime,.12);
+  voice.gain.gain.setTargetAtTime(Math.min(slot==='heartbeat'?.65:.16,Math.max(0,level)),ctx.currentTime,.12);
   voice.source.playbackRate.setTargetAtTime(Math.max(.65,Math.min(1.5,rate)),ctx.currentTime,.09);
  }
  faucet(profile=0){
@@ -221,7 +222,7 @@ export class HouseSound {
   }
   if(!this.faucetVoice){
    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner();
-   source.buffer=this.atmosphere.noise;source.loop=true;filter.type='bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
+   const recording=this.recordings?.buffers.get('custom:faucet-water');source.buffer=recording||this.atmosphere.noise;source.loop=true;filter.type=recording?'lowpass':'bandpass';filter.frequency.value=2600;filter.Q.value=.45;gain.gain.value=0;
    source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.channels.objects);
    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();};
    source.start();this.faucetVoice={source,filter,gain,pan};
@@ -346,7 +347,7 @@ export class HouseSound {
   if(ctx.state==='running')strike();else void ctx.resume().then(strike).catch(()=>{});
  }
  // Simple location-dependent stereo and attenuation, including room/floor obstruction.
- effect(kind,origin,listener,occluded=false,{level=1}={}){
+ effect(kind,origin,listener,occluded=false,{level=1,actor=null,otherRoom=false}={}){
   if(kind==='danger-alert'){this.playDangerAlert();return;}
   const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted)return;
   const output=this.channels[effectChannel(kind)];
@@ -358,6 +359,18 @@ export class HouseSound {
   if(gain<.0007)return;
   const yaw=listener.yaw||0,dx=origin?origin.x-listener.x:0,dz=origin?origin.z-listener.z:0;
   const stereo=Math.max(-.85,Math.min(.85,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,distance)));
+  const foot=['wood','stair','tile','carpet','grass','stone','dirt'].includes(kind);
+  const choose=(prefix,count)=>{this.customIndices??={};const i=this.customIndices[prefix]??0;this.customIndices[prefix]=(i+1)%count;return prefix+(i+1);};
+  let custom=foot&&actor==='pursuer'?choose('pursuer-step-',6):foot&&actor==='kitty'&&['wood','stair','tile','carpet'].includes(kind)?choose('kitty-step-',6):
+   kind==='clatter'&&!origin?.breaking?choose('object-fall-',4):
+   ({'cat':'emy-meow','cat-purr':'emy-purr','matcha-punch':'matcha-punch','matcha-sip':'matcha-sip','drawer-open':'drawer-motion','drawer-close':'drawer-motion','clock-tick':'clock-tick'})[kind];
+  const reflection=origin&&!['cat-purr','matcha-sip','clock-tick'].includes(kind)?roomReflection(listener.room):0;
+  const cutoff=stepAcoustics({otherFloor,occluded,otherRoom});
+  // The source clock recording contains multiple ticks. Only use one short slice per tick below.
+  if(custom==='clock-tick')custom=null;
+  if(custom&&this.recordings?.play('custom:'+custom,{gain:gain*(.92+Math.random()*.16),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
+   this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+  }
   const matchaFoley={
    'matcha-punch':[.15,185,49,900,.78,.009,'triangle'],
    'matcha-flight':[.22,680,155,1250,.23,.032,'sine'],
@@ -533,7 +546,7 @@ export class HouseSound {
    playFoley(ctx,output,this.atmosphere.noise,kind,gain*(kind==='clock-tick'?.82:1.7),stereo);
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
-  if(this.recordings?.kind(kind,{gain:gain*(kind==='cat-purr'?.70:1.8),pan:stereo,output})){this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;}
+  if(this.recordings?.kind(kind,{gain:gain*(kind==='cat-purr'?.70:1.8),pan:stereo,output,cutoff,reflection,rate:.96+Math.random()*.08})){this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;}
   // Do not substitute artificial pitched tones for missing breathing recordings.
   if(kind==='kitty-breath-calm'||kind==='kitty-breath-fear'||kind==='rc-wheel-wood'||kind==='rc-wheel-tile'||kind==='rc-signal-loss'||kind==='rc-damage'||kind==='inspect-cloth')return;
   if(kind==='house-creak')kind='floor-groan';
@@ -580,6 +593,7 @@ export class HouseSound {
  matchaActivation(){
   const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted||this.sequenceNodes.size>28)return;
   const notes=[72,76,79,84,88],output=this.channels.alerts;
+  if(this.recordings?.play('custom:matcha-bonus',{gain:.75,output}))return;
   for(let i=0;i<notes.length;i++){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+i*.085;
    osc.type=i===4?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(notes[i]-69)/12);
    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(i===4?.105:.065,at+.018);gain.gain.exponentialRampToValueAtTime(.0001,at+.36);
@@ -593,16 +607,17 @@ export class HouseSound {
   this.captureOccluded=occluded;
   this.updateRoomAcoustics();
  }
+ setHideQuiet(quiet){if(this.hideQuiet===quiet)return;this.hideQuiet=quiet;this.updateRoomAcoustics();}
  updateRoomAcoustics(immediate=false){
   if(!this.roomBus||!this.roomFilter)return;
   const {currentTime,sampleRate}=this.context;
   const occluded=this.captureQuiet&&this.captureOccluded;
-  const level=occluded?.08:this.captureQuiet?.26:1;
-  const cutoff=occluded?370:this.captureQuiet?1460:sampleRate*.48;
+  const level=occluded?.08:this.captureQuiet?.26:this.hideQuiet?.025:1;
+  const cutoff=occluded?370:this.captureQuiet?1460:this.hideQuiet?900:sampleRate*.48;
   for(const [parameter,target] of [[this.roomBus.gain,level],[this.roomFilter.frequency,cutoff]]){
    parameter.cancelScheduledValues(currentTime);
    if(immediate)parameter.setValueAtTime(target,currentTime);
-   else parameter.setTargetAtTime(target,currentTime,this.captureQuiet?.12:.25);
+   else parameter.setTargetAtTime(target,currentTime,this.captureQuiet?.12:this.hideQuiet?.35:.40);
   }
  }
  captureCue(kind,pan=0){

@@ -8,4 +8,5 @@ const assert=require('node:assert/strict');
  assert.deepEqual(applied,['A05','A02']);
  look.reset();assert(look.sync('hunt',controller));assert.equal(applied.at(-1),'A02');
  console.log('PASS campaign look: onset, intruder arrival, reload and manual override');
+ require('./threat-audio.cjs');
 })().catch(error=>{console.error(error);process.exitCode=1});

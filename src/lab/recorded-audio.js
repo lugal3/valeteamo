@@ -32,6 +32,9 @@ const polishURLs=import.meta.glob('./audio/{kitty-breath-calm,kitty-breath-fear,
 const scoreAssets=import.meta.glob('./audio/music/*.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
 const scoreCandidates=(name)=>['ogg','m4a'].map(ext=>scoreAssets['./audio/music/'+name+'.'+ext]).filter(Boolean);
 const houseScore={ambient:scoreCandidates('3d-exploracion'),tension:scoreCandidates('3d-peligro')};
+const customAssets=import.meta.glob('./audio/custom/*.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
+const customIds=[...new Set(Object.keys(customAssets).map(path=>path.split('/').at(-1).replace(/\.[^.]+$/,'')))].filter(id=>id!=='galaxy-space');
+const customCandidates=id=>['ogg','m4a'].map(ext=>customAssets['./audio/custom/'+id+'.'+ext]).filter(Boolean);
 export const SAMPLE_URLS=Object.fromEntries([
  ...Object.entries(polishURLs).map(([path,url])=>[path.split('/').at(-1).replace(/\.[^.]+$/,''),url]),
  ...Object.entries(emoteURLs).map(([path,url])=>[path.split('/').at(-1).replace(/\.[^.]+$/,''),url]),
@@ -61,7 +64,12 @@ export const SAMPLE_URLS=Object.fromEntries([
  ['upright-12',sample23]
 ]);
 export class RecordedAudio{
- constructor(ctx,effects,music,ambient=music){this.ctx=ctx;this.effects=effects;this.music=music;this.ambient=ambient;this.buffers=new Map();this.voices=new Set();this.loops=new Map();this.offsets={};this.indices={};this.abort=new AbortController();this.dead=false;this.mood='ambient';this.played=0;this.errors=[];this.sprite=null;this.userBufferCache=new Map();this.calibration=new Map();}
+ constructor(ctx,effects,music,ambient=music){this.ctx=ctx;this.effects=effects;this.music=music;this.ambient=ambient;this.buffers=new Map();this.voices=new Set();this.loops=new Map();this.offsets={};this.indices={};this.abort=new AbortController();this.dead=false;this.mood='ambient';this.played=0;this.errors=[];this.sprite=null;this.userBufferCache=new Map();this.calibration=new Map();
+  // Short deterministic diffuse reflections; shared across positional recordings.
+  const length=Math.floor(ctx.sampleRate*.85),impulse=ctx.createBuffer(1,length,ctx.sampleRate),data=impulse.getChannelData(0);let seed=1337;
+  for(let i=0;i<length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=(seed/4294967296*2-1)*Math.pow(1-i/length,4);}
+  this.reverb=ctx.createConvolver();this.reverb.buffer=impulse;this.reverb.connect(effects);
+ }
  async load(){
   await Promise.all([
    ...Object.entries(SAMPLE_URLS).map(async([id,url])=>{
@@ -74,6 +82,16 @@ export class RecordedAudio{
      }catch(e){failure=e;}
     }
     if(failure&&!this.dead)this.errors.push(id+': '+failure.message);
+   }),
+   ...customIds.map(async id=>{
+    for(const url of customCandidates(id)){
+     if(this.dead||this.abort.signal.aborted)return;
+     try{const response=await fetch(url,{signal:this.abort.signal});if(!response.ok)continue;
+      const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
+      if(!this.dead){this.buffers.set('custom:'+id,buffer);this.measure('custom:'+id,buffer);}
+      return;
+     }catch{}
+    }
    }),
    (async()=>{
     let failure=null;
@@ -105,12 +123,15 @@ export class RecordedAudio{
   }
   this.userBufferCache.set(id,buffer);return buffer;
  }
- play(id,{gain=1,pan=0,rate=1,output=this.effects}={}){
+ play(id,{gain=1,pan=0,rate=1,output=this.effects,cutoff=18000,reflection=0}={}){
   const clip=USER_AUDIO_SPRITE[id];
   const buffer=clip&&this.sprite?this.sprite:this.buffers.get(id);
   if(this.dead||!buffer||this.ctx.state!=='running'||this.voices.size>=18)return false;
-  const source=this.ctx.createBufferSource(),vol=this.ctx.createGain(),stereo=this.ctx.createStereoPanner();source.buffer=buffer;source.playbackRate.value=rate;vol.gain.value=gain*(this.calibration.get(id)?.gain??1);stereo.pan.value=pan;source.connect(vol);vol.connect(stereo);stereo.connect(output);
-  const voice={stop:()=>{source.onended=null;try{source.stop();}catch{}source.disconnect();vol.disconnect();stereo.disconnect();this.voices.delete(voice);}};source.onended=voice.stop;this.voices.add(voice);if(clip&&this.sprite){const trim=Math.max(0,Math.min(clip.leadIn||0,clip.duration-.05));source.start(0,clip.start+trim,clip.duration-trim);}
+  const source=this.ctx.createBufferSource(),vol=this.ctx.createGain(),stereo=this.ctx.createStereoPanner();source.buffer=buffer;source.playbackRate.value=rate;vol.gain.value=gain*(this.calibration.get(id)?.gain??1);stereo.pan.value=pan;const lowpass=this.ctx.createBiquadFilter();lowpass.type='lowpass';lowpass.frequency.value=Math.min(this.ctx.sampleRate*.48,cutoff);
+  source.connect(lowpass);lowpass.connect(vol);vol.connect(stereo);stereo.connect(output);
+  let wet;
+  if(reflection>0&&this.reverb){wet=this.ctx.createGain();wet.gain.value=reflection;stereo.connect(wet);wet.connect(this.reverb);}
+  const voice={stop:()=>{source.onended=null;try{source.stop();}catch{}source.disconnect();lowpass.disconnect();vol.disconnect();stereo.disconnect();wet?.disconnect();this.voices.delete(voice);}};source.onended=voice.stop;this.voices.add(voice);if(clip&&this.sprite){const trim=Math.max(0,Math.min(clip.leadIn||0,clip.duration-.05));source.start(0,clip.start+trim,clip.duration-trim);}
   else source.start();this.lastPlayed=id;this.played++;return voice;
  }
  kind(kind,options={}){
@@ -125,5 +146,5 @@ export class RecordedAudio{
   loop.gain.gain.setTargetAtTime(id===audible?(id==='ambient'?.20:.27):0,this.ctx.currentTime,.35);
  }}
  pause(preserve=null){for(const v of this.voices)if(v!==preserve)v.stop();for(const [id,l]of this.loops){this.offsets[id]=(l.offset+this.ctx.currentTime-l.started)%l.source.buffer.duration;try{l.source.stop();}catch{}l.source.disconnect();l.gain.disconnect();}this.loops.clear();}
- destroy(){this.dead=true;this.abort.abort();this.pause();this.buffers.clear();this.userBufferCache.clear();this.calibration.clear();this.sprite=null;}
+ destroy(){this.dead=true;this.abort.abort();this.pause();this.buffers.clear();this.userBufferCache.clear();this.calibration.clear();this.sprite=null;this.reverb?.disconnect();}
 }
