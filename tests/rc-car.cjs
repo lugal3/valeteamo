@@ -80,6 +80,21 @@ const assert=require('node:assert/strict');
  let attempted=0;
  assert.equal(crashRC(rc,world,()=>{attempted++;return false;}),null,'No global route: return the kit to inventory');
  assert(attempted>0);assert.equal(rc.mode,'packed');assert.equal(kit.mode,'packed');assert(kit.taken&&!kit.interactable);
+ // Controlled partition spanning the graph's entire extent: a local free
+ // patch can exist beyond the wall while the player has no route to it.
+ const partition={id:'rc-test-divider',x:7,y:2,z:7.5,w:.2,h:10,d:18,solid:true};
+ const partitionWorld={objects:[],boxes:[partition],hatch:{amount:0}};
+ const partitionProbe=createRCRecoveryProbe(partitionWorld,kitty);
+ assert(partitionProbe({x:5,y:0,z:5}));
+ assert(!partitionProbe({x:9,y:0,z:5}),'A continuous partition must reject an otherwise free pickup area');
+ const fixtureKit={id:'rc-fixture',x:3,y:.14,z:3},fixtureRC=createRC(fixtureKit);
+ partitionWorld.objects.push(fixtureKit);
+ for(let i=0;i<3;i++){
+  fixtureRC.mode='driving';fixtureKit.taken=false;
+  const pos=crashRC(fixtureRC,partitionWorld,createRCRecoveryProbe(partitionWorld,kitty));
+  assert(pos&&pos.x<7,'Choose a physical recovery in the connected half of the map');
+  assert(recoverRC(fixtureRC));assert.equal(fixtureKit.mode,'packed');
+ }
  const captured={active:true,available:true,x:8.55,y:-3.55,z:12.4};
  const toy={mode:'driving',x:8.55,y:-3.55,z:12.8};
  const trapState={armed:true,closed:false},auto=rcModule.canAutoTrapPursuer;
