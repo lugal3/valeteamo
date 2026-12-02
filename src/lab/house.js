@@ -1605,6 +1605,7 @@ function runAction(act,node){
    if(remoteInUse()||captureShot||finalCutscene||poseTransition||modal&&!node?.closest('#lab-dialog'))return;
    phone.close();$('lab-camera-settings').open=false;bag();return;
   }
+  if(act==='retry-ending'&&lastSafeCheckpoint){const saved=lastSafeCheckpoint;reset(saved);if(pursuer.active)pursuer.cooldown();saveCheckpoint();sound.resume();return;}
   if(act==='reset'){
    phone.close();
    if(scenario){ready=false;intro=true;}
@@ -2125,9 +2126,12 @@ function runAction(act,node){
   countdown.hidden=true;for(const node of guides)node.hidden=true;
   haptics.pulse('capture');
   // Save the debit immediately so reloading during the cinematic cannot undo it.
+  const safeBeforeCapture=lastSafeCheckpoint;
   const loss=captureLoss(s.lives,lastSafeCheckpoint,pursuer.witnessed,s.emyRescueUsed,options.difficulty==='easy');
-  s.lives=loss.lives;s.emyRescueUsed=loss.emyRescueUsed;lastSafeCheckpoint=loss.checkpoint;
-  checkpointStore?.save(loss.checkpoint);
+  const retrySave=campaignPause&&loss.ending&&safeBeforeCapture?{...safeBeforeCapture,lives:1,emyRescueUsed:true,hide:undefined}:null;
+  if(loss.ending)config.onEnding?.('captured');
+  s.lives=loss.lives;s.emyRescueUsed=loss.emyRescueUsed;lastSafeCheckpoint=loss.checkpoint??retrySave;
+  checkpointStore?.save(lastSafeCheckpoint);
   const from=cameraOf(s);
   const hiding=world.objects.find(object=>object.id===(s.hidden?.objectId||poseTransition?.object.id));
   if(hiding?.wardrobeLeaves){poseFurniture(hiding,1);renderer.updateVisibility();}
@@ -2211,10 +2215,10 @@ function runAction(act,node){
    }else{
     // Genuine second ending; do NOT auto-restart or erase the story decision.
     events.phase='failed';s.emyRescueUsed=true;
-    checkpointStore?.save(null);
+    if(!campaignPause)checkpointStore?.save(null);
     showModal('Final 2 · La casa se queda en silencio',
      '<p>Kitty agotó sus oportunidades. Emy ya la había rescatado una vez, pero esta vez el secuestrador la atrapó.</p><p>Louis sigue esperando. Puedes comenzar de nuevo para cambiar el desenlace.</p>',
-     [['Volver a intentarlo desde el principio','reset'],['Salir','exit']]);
+     [...(campaignPause&&lastSafeCheckpoint?[['Reintentar desde el punto seguro','retry-ending']]:[]),['Volver a intentarlo desde el principio','reset'],['Salir','exit']]);
    }
    last=performance.now();
    return;
@@ -2969,7 +2973,7 @@ function runAction(act,node){
    const cameraFlash=takingPhoto&&phone.flash;
    campaignLook?.sync(events.phase,renderer.postprocessing);
    renderer.postprocessing.setContext({reducedMotion:s.reduceBob||reducedMotion.matches,qualityActive:ready&&!isPaused()&&!phone.open&&!finalCutscene,threatProximity:pursuer.available&&!['matcha-ko','matcha-retreat'].includes(pursuer.mode)?Math.max(0,1-Math.hypot(pursuer.x-s.x,pursuer.z-s.z)/10):0,chasing:pursuer.available&&pursuer.mode==='chase',hiding:!!s.hidden,lifeLossPulse:lifeNoticeLeft>0?1:0,flashlightLow:s.flashlight&&s.battery<FLASH_LOW,basement:s.y<-.5,cinematic:!!(cinematic||captureShot||emyShot||poseTransition),emyScan:emyAbilities.scan>0,escaping:!!finalCutscene,romanticScene:['follow','garden'].includes(loisDialogue.active?.context),memory:phone.open&&phone.app==='heart'},Math.min(.1,(now-(renderer.postprocessing.contextTime??now))/1000));renderer.postprocessing.contextTime=now;
-   renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.available,bob:s.bob,action:handAction,clickAction,switchAction,switchTarget,matchaPunch,petAction,petTarget:petAction>0?{x:world.emy.x,y:world.emy.y+.44,z:world.emy.z}:null,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,carryingProp:!!(heldNoise||propRelease)&&!cinematic&&!phone.open,propCharge:reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),heldProp:heldNoise?.held?heldNoise:propRelease?{...propRelease.prop,box:propRelease.placing?propRelease.prop.box:propRelease.box}:null,propRelease:propRelease?Math.max(0,Math.min(1,propRelease.placing?(propRelease.age-.29)/.23:propRelease.age/.19)):0,freeSwitchPaw:switchAction>0&&!propRelease&&(heldNoise?canUseFreePaw(heldNoise):equipment!=='empty')&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse(),keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
+   renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);config.onAlbumPhoto?.('house-'+roomAt(s.x,s.z,s.y),roomAt(s.x,s.z,s.y),frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.available,bob:s.bob,action:handAction,clickAction,switchAction,switchTarget,matchaPunch,petAction,petTarget:petAction>0?{x:world.emy.x,y:world.emy.y+.44,z:world.emy.z}:null,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,carryingProp:!!(heldNoise||propRelease)&&!cinematic&&!phone.open,propCharge:reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),heldProp:heldNoise?.held?heldNoise:propRelease?{...propRelease.prop,box:propRelease.placing?propRelease.prop.box:propRelease.box}:null,propRelease:propRelease?Math.max(0,Math.min(1,propRelease.placing?(propRelease.age-.29)/.23:propRelease.age/.19)):0,freeSwitchPaw:switchAction>0&&!propRelease&&(heldNoise?canUseFreePaw(heldNoise):equipment!=='empty')&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse(),keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
    if(import.meta.env.DEV)qaRenderedFrames++;
    if(handoff&&!handoffPainted){handoffPainted=true;handoff.classList.add('is-painted');root.dataset.campaignFrame='ready';}
   }catch(e){interruptGraphics('Error de renderizado',String(e.message||e));return;}

@@ -34,8 +34,8 @@ const initial=(test:boolean,checkpoint:PrologueCheckpoint):PrologueState=>
 
 const label=(speaker:string)=>speaker;
 
-export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHouse,onPrepareHouse,muted=false,onMute,onSaveWarning,onRememberJourney}:{
- test?:boolean;checkpoint?:PrologueCheckpoint;onExit:()=>void;onEnterHouse:()=>void;onPrepareHouse?:()=>void;muted?:boolean;onMute?:(muted:boolean)=>void;onSaveWarning?:()=>void;onRememberJourney?:(state:PrologueState)=>void;
+export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHouse,onPrepareHouse,muted=false,onMute,onSaveWarning,onRememberJourney,onAlbumPhoto}:{
+ test?:boolean;checkpoint?:PrologueCheckpoint;onExit:()=>void;onEnterHouse:()=>void;onPrepareHouse?:()=>void;muted?:boolean;onMute?:(muted:boolean)=>void;onSaveWarning?:()=>void;onRememberJourney?:(state:PrologueState)=>void;onAlbumPhoto?:(id:string,title:string,source:HTMLImageElement)=>void;
 }){
  const [prologueStore]=useState(()=>test?undefined:openPrologueSave());
  const [run,setRun]=useState<PrologueState>(()=>prologueStore?.state??initial(test,checkpoint));
@@ -325,7 +325,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
    renderer.snapshot(result=>{
     if(postcardRequest.current!==request)return;
     if(!(result instanceof HTMLImageElement)){finish('',true);return;}
-    try{finish(makeGardenPostcard(result,memory.title));}
+    try{const image=makeGardenPostcard(result,memory.title);onAlbumPhoto?.(memory.id,memory.title,result);finish(image);}
     catch{finish('',true);}
    });
   }catch{finish('',true);}

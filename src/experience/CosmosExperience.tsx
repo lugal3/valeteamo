@@ -6,7 +6,8 @@ import {InteractivePostcard} from './InteractivePostcard';
 import {GalaxyCouple} from './ReferenceCharacters';
 import {createPreviewBridge} from './game-bridge';
 import {hasCompletedEpilogue} from '../demo/epilogue-progress.js';
-import {CAMPAIGN_SLOTS,campaignStorage,selectCampaignSlot} from '../demo/campaign-slots.js';
+import {CAMPAIGN_SLOTS,campaignStorage,selectCampaignSlot,type CampaignSlot} from '../demo/campaign-slots.js';
+import {CampaignAlbumView} from '../demo/CampaignAlbumView';
 import {RESCUE_SAVE_KEY,parseRescue} from '../demo/progression.js';
 import {PROLOGUE_SAVE_KEY,parsePrologue} from '../demo/prologue-story.js';
 import {ASSET_GUIDE,DEFAULT_PALETTE,MEMORIES,PALETTES,UNLOCK_AT,countdownParts,secondsUntil,type CosmosPalette,type CosmosScene,type GalaxyMemory,type Quality} from './cosmos-config';
@@ -68,6 +69,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const [arrivalReady,setArrivalReady]=useState(false);
  const [gearOpen,setGearOpen]=useState(false);
  const [heartMenuOpen,setHeartMenuOpen]=useState(false);
+ const [albumSlot,setAlbumSlot]=useState<CampaignSlot|null>(null);
  const [replaySignal,setReplaySignal]=useState(0);
  const [skipSignal,setSkipSignal]=useState(0);
  const [installOpen,setInstallOpen]=useState(false);
@@ -141,7 +143,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   setScene('loading');
  };
  const leave=()=>{setHeartMenuOpen(false);setGearOpen(false);window.clearTimeout(timeout.current);onExit();};
- useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen,preferred:scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory')setScene('galaxy');else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
+ useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen+':'+albumSlot,preferred:scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(albumSlot!==null)setAlbumSlot(null);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory')setScene('galaxy');else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
  return <main ref={root} data-visual-version="directional-tunnel-v3" className={'cosmos-experience cosmos-'+scene+' cosmos-palette-'+palette} style={vars}>
   {!isVideoCosmos&&<CosmosCanvas interactive={false} quality={quality}/>}
   <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady&&!heartMenuOpen&&!gearOpen&&!installOpen}
@@ -231,13 +233,14 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   {/* La llegada se dibuja sin recuadro de carga: deja el túnel completamente visible. */}
 
   {scene==='galaxy'&&arrivalReady&&<><span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Selecciona la carta de Robin y Starfire o el corazón.</span>{!heartMenuOpen&&!gearOpen&&<nav className="galaxy-pad-targets" aria-label="Recuerdos disponibles"><button data-galaxy-target="heart" onClick={()=>setHeartMenuOpen(true)}>♡ Aventura</button><button data-galaxy-target="letter" onClick={()=>selectMemory(MEMORIES.find(m=>m.id==='cartas')!)}>✉ Carta de Robin</button></nav>}</>}
-  {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget)setHeartMenuOpen(false);}}>
+  {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget){setAlbumSlot(null);setHeartMenuOpen(false);}}}>
    <section className="cosmos-heart-menu" role="dialog" aria-modal="true" aria-labelledby="cosmos-heart-menu-title">
+    {albumSlot!==null?<CampaignAlbumView key={albumSlot} slot={albumSlot} onClose={()=>setAlbumSlot(null)}/>:<>
     <span className="cosmos-heart-menu-icon" aria-hidden="true">♡</span>
     <h2 id="cosmos-heart-menu-title">{finishedJourney?'Un recuerdo que sigue vivo':'¿Comenzamos nuestra aventura?'}</h2>
     <p>{finishedJourney?'Todos están a salvo. Puedes volver al picnic cuando quieras.':'La historia continúa en el juego 2D original.'}</p>
-    {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><button key={slot} type="button" className="cosmos-heart-start cosmos-save-slot" onClick={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}}><strong>Partida 0{slot}</strong><small>{slotLabel(slot)}</small></button>)}</div>}
-    <button type="button" className="cosmos-heart-continue" onClick={()=>setHeartMenuOpen(false)}>Seguir explorando</button>
+    {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><div key={slot} className="cosmos-slot-row"><button type="button" className="cosmos-heart-start cosmos-save-slot" onClick={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}}><strong>Partida 0{slot}</strong><small>{slotLabel(slot)}</small></button><button className="cosmos-album-button" onClick={()=>setAlbumSlot(slot)} aria-label={'Álbum de partida 0'+slot}>Álbum ♡</button></div>)}</div>}
+    <button type="button" className="cosmos-heart-continue" onClick={()=>setHeartMenuOpen(false)}>Seguir explorando</button></>}
    </section>
   </div>}
 
