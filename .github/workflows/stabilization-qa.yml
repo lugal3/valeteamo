@@ -66,6 +66,9 @@ jobs:
             script: tests/emy-abilities-browser.cjs
             section: all
             engine: webkit
+          - name: Prólogo 2D y HUD
+            script: tests/prologue-browser.cjs
+            section: all
           - name: Checkpoints campaña
             script: tests/house-checkpoint-browser.cjs
             section: campaign
