@@ -895,7 +895,7 @@ export function updateEmyCompanion(companion,delta,{world,player,enteringHide=nu
    // Do not open or cross a closed wardrobe. The player's door animation
    // owns the leaves; share only a genuinely open, traversable entrance.
    const from={x:cat.x,y:cat.y,z:cat.z},inside=closet?.hideCamera;
-   if(enteringHide&&closet?.amount>.85&&inside&&clearPassage(world,from,{x:inside.x,y:cat.y,z:inside.z})){
+   if(enteringHide?.openSeconds>=.80&&closet?.amount>.85&&inside&&clearPassage(world,from,{x:inside.x,y:cat.y,z:inside.z})){
     companion.closetEntry={x:cat.x,z:cat.z,time:0,inside,shared:false};
     companion.stage='closet-entry';return null;
    }
