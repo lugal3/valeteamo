@@ -13,3 +13,9 @@ Rama [fix/v5-release-stabilization](https://github.com/lugal3/valeteamo/tree/fix
 | 07 | Matriz global, RC y QA físico PC/iPhone 14/DualShock 4 | PENDIENTE |
 
 Primer checkpoint de continuidad. Aún no se ha cerrado ni aprobado ningún bloque. Sin pruebas de ejecución en este checkpoint. Próxima acción: reproducir la ruta de Louis y ejecutar las regresiones de guardado y RC. Criterios y comandos completos en [el prompt](v5-stabilization-prompt.md). Recuperar el SHA de cada checkpoint mediante el historial de esta rama.
+
+### SAVE-001 · corrección y prueba enfocada
+
+El guardado de la casa devuelve el resultado de la escritura. Pausa distingue snapshot escrito o idéntico, punto previo conservado tras un fallo, ausencia de punto y conflicto de sesión. La consulta usa el mismo lease y la misma clave del slot. La API booleana de save/finish se conserva para los demás consumidores. El cambio compartido en progression.js se limita a openRescueHouseSave, sin cambiar reglas de progreso 2D.
+
+Reproducción: el código anterior devolvía true desde la pausa al tener lastSafeCheckpoint en memoria, aunque setItem fallara. En la nueva prueba se simulan cuota agotada antes y después de un guardado, contenido idéntico, error de lectura, final y borrado concurrente. PASS `node tests/pause-save.cjs` y `node --check src/lab/house.js` sobre los archivos del cambio (Node 24.18.0). Pruebas de slots y navegación pendientes de ejecución integrada. Siguiente: RC-001 y comparación del contrato de recarga SAVE-002.

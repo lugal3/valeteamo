@@ -53,26 +53,34 @@ export function openRescueHouseSave(storage,expectedRaw){
   function write(record){
    try{
     // A newer checkpoint, a reset or the ending in another tab takes precedence.
-    if(storage.getItem(RESCUE_SAVE_KEY)!==raw)return false;
+    if(storage.getItem(RESCUE_SAVE_KEY)!==raw)return 'conflict';
     const next=JSON.stringify(record);
-    if(next===raw)return false;
+    if(next===raw)return 'unchanged';
     storage.setItem(RESCUE_SAVE_KEY,next);
-    raw=next;return true;
-   }catch{return false;}
+    raw=next;return 'written';
+   }catch{return 'unavailable';}
+  }
+  function saveResult(checkpoint){
+   const record=JSON.parse(raw);
+   if(record.rescued===true)return 'finished';
+   if(checkpoint===null)delete record.houseCheckpoint;
+   else record.houseCheckpoint=checkpoint;
+   return write(record);
   }
   return {
    checkpoint:JSON.parse(raw).houseCheckpoint,
-   save(checkpoint){
-    const record=JSON.parse(raw);
-    if(record.rescued===true)return false;
-    if(checkpoint===null)delete record.houseCheckpoint;
-    else record.houseCheckpoint=checkpoint;
-    return write(record);
+   checkpointStatus(){
+    try{
+     if(storage.getItem(RESCUE_SAVE_KEY)!==raw)return 'conflict';
+     return JSON.parse(raw).houseCheckpoint?'saved':'none';
+    }catch{return 'unavailable';}
    },
+   saveResult,
+   save(checkpoint){return saveResult(checkpoint)==='written';},
    finish(){const record=JSON.parse(raw),next=advanceRescue(parseRescue(raw),'rescue');
     // Optional collectibles survive the canonical finish, without retaining the house checkpoint.
     if(record.houseCheckpoint?.altarSecret?.unlocked)next.altarSecret=record.houseCheckpoint.altarSecret;
-    return write(next);
+    return write(next)==='written';
    }
   };
  }catch{}

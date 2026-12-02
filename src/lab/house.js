@@ -285,7 +285,12 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(stamp===chatSaveStamp)return;chatSaveStamp=stamp;
   lastSafeCheckpoint={...lastSafeCheckpoint,chat};checkpointStore.save(lastSafeCheckpoint);
  }
- function persistCheckpoint(value){if(!checkpointStore)return false;const result=checkpointStore.save(value);if(result===true&&value){saveNoticeLeft=1.65;}return result===true;}
+ function persistCheckpoint(value){
+  if(!checkpointStore)return 'unavailable';
+  const result=checkpointStore.saveResult?checkpointStore.saveResult(value):checkpointStore.save(value)?'written':'unavailable';
+  if(result==='written'&&value)saveNoticeLeft=1.65;
+  return result;
+ }
  const guides=['wardrobe','underbed','mirror-note','mirror-safe','dormitorio'].map(id=>{const n=document.createElement('div');n.className='field-guide';n.hidden=true;n.dataset.target=id;n.innerHTML='<i>✧</i><span></span>';root.append(n);return n;});
  const loisDialogue=createLoisDialogue();
  let rc=null,louis=null,loisShotDirector=null,rcTrap={armed:false,closed:false},finalCutscene=null;
@@ -449,7 +454,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint.matchaPower=snapshotMatchaPower(matchaPower);
   lastSafeCheckpoint.tutorials=manual.seen;lastSafeCheckpoint.chat=phone.snapshotChat(events);
   if(lastSafeCheckpoint.hide&&lastSafeCheckpoint.hide===pursuer.witnessed)lastSafeCheckpoint.hide=undefined;
-  persistCheckpoint(lastSafeCheckpoint);
+  return persistCheckpoint(lastSafeCheckpoint);
  }
  function finishWindowIntro(){
   poseFurniture(world.entryWindow,1);sound.setTension(.55);
@@ -1187,19 +1192,23 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   else if(before>FLASH_LOW&&s.battery<=FLASH_LOW)say('Batería baja · quedan '+FLASH_LOW+'%',4);
  }
  function saveForPause(){
-  if(!checkpointStore)return false;
+  if(!checkpointStore)return 'unavailable';
   const stable=canSaveOnPause({ready,phase:events.phase,cinematic,emyShot,poseTransition,captureShot,finalCutscene,matchaPrep,matchaPunch,loisShotDirector,remote:remoteInUse(),held:heldNoise||propRelease,threat:pursuer.mode==='chase',caught:pursuer.caught});
-  if(stable)saveCheckpoint(true);
-  return !!lastSafeCheckpoint;
+  const result=stable?saveCheckpoint(true):undefined;
+  if(result==='written'||result==='unchanged')return 'saved';
+  if(result==='conflict'||result==='finished')return 'conflict';
+  const status=checkpointStore.checkpointStatus?.()??'unavailable';
+  return result==='unavailable'&&status==='saved'?'previous':status;
  }
  let backgroundPause=false;
  function openPause(){
   if(!ready||contextLost||handoffFinishing||manual.active||captureShot||modal&&modal!=='Pausa')return false;
   if(modal==='Pausa')return true;
   paused=true;haptics.stop();releaseMouse();if(emyMenuOpen)closeEmyMenu();phone.close();$('lab-camera-settings').open=false;
-  const saved=saveForPause();
+  const saveStatus=saveForPause();
+  const saveMessage={saved:'Se conserva el último punto seguro de esta partida.',previous:'No se pudo guardar este avance. Puedes continuar desde el punto seguro anterior.',conflict:'La partida cambió en otra sesión. Este avance no se guardó.',none:'Esta partida aún no tiene un punto seguro guardado.',unavailable:'El guardado no está disponible en esta sesión.'};
   sound.pause();showModal('Pausa',campaignPause?
-   '<div class="campaign-pause-copy"><small>VALETEAMO · LA CASA</small><p>Tu aventura está en pausa.</p><p>'+ (saved?'Se conserva el último punto seguro de esta partida.':'El guardado no está disponible en esta sesión.')+'</p></div>':
+   '<div class="campaign-pause-copy"><small>VALETEAMO · LA CASA</small><p>Tu aventura está en pausa.</p><p>'+ saveMessage[saveStatus]+'</p></div>':
    '<p>El tiempo de la casa y sus sonidos se han detenido.</p>',
    [['Continuar','resume'],...(scenario?.v5==='look'?[['Onírico A05','v5-look-a05'],['Terror A02','v5-look-a02']]:[]),...(scenario?.v5?[['Reiniciar prueba','reset']]:[]),...(campaignPause?[['Controles y ajustes','pause-settings']]:[]),['Calibrar mando','pad-calibrate'],[exitLabel,campaignPause?'pause-exit':'exit']]);
   return true;
