@@ -1072,13 +1072,13 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel'].includes(stage)?
    nearbyRescueLandmark(this.storyMap,this.p):undefined;
   this.storyOptional=optional&&!this.storyVisited.has(optional.id)?optional:undefined;
-  this.storyAnimal=!mainTarget&&!this.storyVanNear&&!this.storyOptional&&
-   ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel'].includes(stage)?
+  this.storyAnimal=!mainTarget&&!this.storyVanNear&&!this.storyOptional&&!this.houseRoute.length&&
+   ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel','door','window'].includes(stage)?
    this.storyWorld?.ecology.nearby(this.p,this.clock):undefined;
   const target=mainTarget||(this.storyVanNear?'Inspeccionar furgoneta':this.storyOptional?.action??this.storyAnimal?.label??'');
   if(target!==this.storyNear){
    this.storyNear=target;this.story.near(target);
-   if(target&&this.storyMap==='night_neighborhood'){
+   if(target&&!this.storyAnimal&&this.storyMap==='night_neighborhood'){
     // Keep assisted walking until Kitty reaches the actual doorstep.
     // Proximity merely ENABLES interaction, not a premature route stop.
     this.burst(this.storyTarget,0xffdfb5);
