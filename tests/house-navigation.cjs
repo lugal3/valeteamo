@@ -45,6 +45,21 @@ const assert=require('node:assert/strict');
   for(let i=0;i<80;i++){updateFurniture(scene.objects,1/60,p);navigate(p,scene,sign*2.6/60,0);if(canApproachDoor(scene,p,door))animateFurniture(door,true,{player:p});}
   assert(door.open&&(id==='estudio'?p.x<4.2:p.x>7.7),'Automatic opening leaves space for an approaching player: '+id+' '+JSON.stringify(p));
  }
+ // New nook must fit the existing walkable floor without blocking the
+ // stair approach, central route, music door or the piano seat.
+ const {NEWSPAPER_ID,READING_NOOK,newspaperHTML}=await import('../src/lab/upstairs-reading.js');
+ const {pickupGeometry}=await import('../src/lab/pickup-models.js');
+ const upstairs=w.createHouse(),paper=upstairs.objects.find(o=>o.id===NEWSPAPER_ID);
+ assert(paper&&paper.kind==='note'&&!paper.taken&&paper.newspaper);
+ const parts=upstairs.boxes.filter(b=>b.id.startsWith('landing-reading-'));
+ assert(parts.length>=25);assert(parts.filter(b=>b.id.includes('rug')).every(b=>!b.solid));
+ const top=parts.find(b=>b.id==='landing-reading-table-top');
+ assert(Math.abs(paper.y-.054-(top.y+top.h/2))<1e-6,'Newspaper rests on the actual table');
+ for(const [x,z] of [[12,4.2],[6,2.8],[6,5.8],[6,8],[9.6,8],[5.7,10.4]])assert(!w.blocked(parts,x,w.HEIGHT,z,.18,1.72),'Nook cannot block route '+x+','+z);
+ const mesh=pickupGeometry([paper]);assert(mesh.length>12&&mesh.every(b=>b.dynamic&&b.source===paper&&!b.solid));
+ assert(mesh.every(b=>b.y-b.h/2>=top.y+top.h/2-.001),'Printed sheet stays above the table');
+ paper.taken=true;assert.equal(pickupGeometry([paper]).length,0,'Collected newspaper disappears');
+ assert(newspaperHTML().includes('FICCIÓN · SÁTIRA')&&newspaperHTML().includes('No es un anuncio real')&&newspaperHTML().includes('<svg'));
  await require('./house-space-audit.cjs')();
  console.log('PASS V5: eight doorways, generous stairs/landings, connected rooms/objectives, grounded exterior and swept collision');
 })().catch(e=>{console.error(e);process.exitCode=1;});

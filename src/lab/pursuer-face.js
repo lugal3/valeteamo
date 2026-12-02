@@ -250,7 +250,11 @@ export function pursuerShell(parts,capture){
   return {...part,faceMaterial:id.startsWith('hair')?HAIR:SKIN};
  });
  if(capture)return pieces;
- return pieces.map(piece=>piece.joint.startsWith('face-')?{...piece,joint:'head'}:piece);
+ const normal=pieces.map(piece=>{const id=piece.id;const side=id.endsWith('-1')?-1:1;const joint=id.startsWith('human-upper-lid')?'ko-lid'+side:id.startsWith('human-lower-lid')?'ko-lower-lid'+side:id.startsWith('eye-white')?'ko-eye'+side:id.startsWith('capture-brow')?'ko-brow'+side:piece.joint.startsWith('face-')?'head':piece.joint;return {...piece,joint};});
+ // A dedicated upper eyelid surface, hidden at rest. The capture shell
+ // returns above and retains its original fractured geometry.
+ for(const side of [-1,1])normal.push(solid('ko-eyelid-cover'+side,'ko-cover'+side,side*.074,1.714,.140,.066,.032,.022,[.66,.46,.40],SKIN,{segments:12,rings:6}));
+ return normal;
 }
 
 function woundDetails(pieces){

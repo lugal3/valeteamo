@@ -16,6 +16,7 @@ import {STUDY_SIGN} from './artwork.js';
 import {HATCH,floorAroundHatch,installBasement} from './basement.js';
 import {decorateKitchen,installPiano,installKitchenBar,installExtraHides,PIANO_SHEET_ID} from './house-additions.js';
 import {installArrivalCar} from './arrival-car.js';
+import {installUpstairsReading} from './upstairs-reading.js';
 // V5: generous landings and an independent, open stairwell. Dimensions in metres.
 export const HEIGHT=3.15;
 export const HOUSE=Object.freeze({width:14,depth:12});
@@ -306,6 +307,17 @@ export function buildHouse(spawn='ground'){
  add('tap-lever',10.13,1.065,.214,.105,.027,.028,'torchmetal',false);
  obj('kitchen-tap','tap','Llave de la cocina',10.05,1.15,.447,{on:false,flowOrigin:{x:10.05,y:1.189,z:.447},basinY:.905});
  installKitchenBar(add,obj);
+ // Matcha station, using the existing static counter and normal prop batch.
+ add('matcha-board-counter',11.03,1.115,2.65,.49,.035,.43,'wood',true,{color:[.66,.43,.25],surface:'wood'});
+ add('matcha-tin-body',11.03,1.18,2.19,.17,.16,.17,'cream',false,{shape:'upright-lathe',segments:24,profile:[[-.5,0],[-.5,.94],[-.42,1],[.5,1],[.5,.85],[-.30,.85],[-.30,0]],color:[.28,.43,.20]});
+ add('matcha-tin-powder',11.03,1.231,2.19,.138,.018,.138,'cream',false,{shape:'upright-cylinder',segments:24,color:[.47,.65,.19]});
+ const matchaLid=add('matcha-tin-lid',11.03,1.272,2.19,.182,.025,.182,'cream',false,{dynamic:true,shape:'upright-lathe',segments:32,profile:[[-.5,0],[-.5,.86],[-.44,.97],[-.18,1],[.32,1],[.5,.90],[.5,0]],color:[.24,.37,.15]});
+ const matchaLidRim=add('matcha-tin-lid-rim',11.03,1.284,2.19,.174,.006,.174,'cream',false,{dynamic:true,shape:'upright-cylinder',segments:32,color:[.39,.52,.25]});
+ add('matcha-tin-rim',11.03,1.259,2.19,.17,.008,.17,'cream',false,{shape:'torus',majorRadius:.078,tubeRadius:.004,segments:32,tubeSegments:6,color:[.60,.68,.39]});
+ add('matcha-tin-label',11.03,1.18,2.19,.172,.075,.172,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.85,.88,.62]});
+ add('matcha-tin-label-band',11.03,1.156,2.19,.173,.009,.173,'paper',false,{shape:'upright-lathe',segments:24,profile:[[-.5,1],[.5,1]],color:[.39,.53,.25]});
+ obj('matcha-tin','inspect','Matcha en polvo',11.03,1.22,2.19,{interactable:false,text:'Matcha en polvo.',lid:matchaLid,lidRim:matchaLidRim,lidRest:{x:11.27,y:1.110,z:2.19},spoonRest:{x:10.82,y:1.105,z:2.10,yaw:Math.PI,pitch:0,roll:0},opened:false});
+ obj('matcha-board','inspect','Tabla de preparación',11.03,1.15,2.65,{interactable:false,text:'Tabla de madera.'});
  decorateKitchen(add);
  const rugZ=(HATCH.minZ+HATCH.maxZ)/2;
  const rug=[add('hatch-rug',8.55,.120,rugZ,1.48,.030,1.81,'carpet',false,{dynamic:true,color:[.62,.17,.30]})];
@@ -424,6 +436,7 @@ export function buildHouse(spawn='ground'){
  const landingTorch=obj('media-flashlight','flashlight','Linterna',landingCabinet.x,HEIGHT+.90,landingCabinet.z+.06,{dynamic:true});
  add('reading-rug',1.92,HEIGHT+.012,8.0,2.9,.024,4,'carpet',false,{ao:.88});add('upper-bench',4.95,HEIGHT+.43,11.65,1.15,.18,.48,'velvet');for(const x of [4.55,5.35])add('bench-leg-'+x,x,HEIGHT+.20,11.65,.08,.4,.35,'wood');plant('landing-plant',8.3,HEIGHT,11.54);frame('landing',8.0,HEIGHT+1.85,11.83,'north',0);
  const piano=installPiano(add,obj,{x:4.84,z:10.40,floor:HEIGHT});
+ installUpstairsReading(add,obj,HEIGHT);
  const pianoSheet=objects.find(item=>item.id===PIANO_SHEET_ID);
  add('living-folded-throw',.81,.6575,9.18,.28,.065,.37,'velvet',false,{color:[.53,.36,.45],yaw:.08});
  add('living-magazine',1.98,.9365,9.19,.19,.025,.23,'paper',false,{color:[.68,.51,.42],yaw:-.23});

@@ -1,0 +1,45 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ const {resolveHeldAction}=await import('../src/lab/held-interactions.js');
+ const prop={form:'glass',waterAmount:1},tap={kind:'tap',on:true};
+ assert.equal(resolveHeldAction({prop,tap,surface:true}).label,'Cerrar grifo');
+ assert.equal(resolveHeldAction({prop,surface:true}).label,'Colocar vaso');
+ assert.equal(resolveHeldAction({prop}).kind,'throw');
+ assert.equal(resolveHeldAction({prop:{...prop,drinking:true},tap,surface:true}).kind,'matcha-busy');
+ assert.equal(resolveHeldAction({prop,tap,allowed:false}).kind,'throw');
+ assert.equal(resolveHeldAction({prop,target:{kind:'light-switch'},freePaw:true,tap}).kind,'switch');
+ const {advanceDrinkGesture,isDrinkVessel,resetDrinkGesture,drinkingPose}=await import('../src/lab/held-interactions.js');
+ const {heldFaucetTarget,heldFaucetPose}=await import('../src/lab/kitchen-water.js');
+ const p={form:'cup',held:true,waterAmount:.5,box:{h:.12}};
+ assert(isDrinkVessel(p));assert.equal(resolveHeldAction({prop:p,tap}).label,'Llenar taza');
+ assert.equal(resolveHeldAction({prop:{...p,matchaScoops:3,matchaMilk:true},tap}).label,'Cerrar grifo');
+ const t={kind:'tap',on:true,basinY:.905,flow:{origin:{x:0,y:1.2,z:1}}};
+ const camera={x:0,y:1.6,z:0,yaw:0,pitch:-.5};
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},p,camera),t);
+ assert.equal(heldFaucetPose(t,p,camera).x,0);
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},p,{...camera,pitch:Math.atan2(t.flow.origin.y-camera.y,1)}),t);
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p,{x:0,y:1,z:1,held:false}]},p,camera),null);
+ assert.equal(heldFaucetTarget({boxes:[],objects:[t],noiseProps:[p]},{...p},{...camera,yaw:Math.PI}),null);
+ for(let i=0;i<7;i++)assert.equal(advanceDrinkGesture(p,.9,.05),null);
+ let cue;for(let i=0;i<3;i++)cue=advanceDrinkGesture(p,.9,.05);
+ assert(cue&&p.drinking&&p.waterAmount===.5,'Raise cup before drinking');
+ for(let i=0;i<6;i++)cue=advanceDrinkGesture(p,.9,.05);
+ assert(cue&&p.drinking&&p.waterAmount<.5&&cue.raised===1);resetDrinkGesture(p);assert(!p.drinking);
+ const amount=p.waterAmount;assert.equal(advanceDrinkGesture(p,1,.05,false),null);assert.equal(p.waterAmount,amount);
+ const mug={form:'cup',held:true,waterAmount:.72,box:{w:.13,h:.12,d:.13}};
+ for(let i=0;i<10;i++)advanceDrinkGesture(mug,.9,.05);
+ assert(mug.drinking);
+ let finished=false,lowering=false;
+ for(let i=0;i<90;i++){const result=advanceDrinkGesture(mug,i%2?-.8:.1,.05);if(result?.finished)finished=true;if(result?.lowering)lowering=true;}
+ assert(finished&&lowering&&!mug.drinking&&mug.drinkLower===0&&mug.waterAmount===0,'Looking elsewhere does not cancel the drink or lowering');
+ const view={x:1,y:1.6,z:2,yaw:0,pitch:0},rest=drinkingPose(view,{raised:0},mug,true),raised=drinkingPose(view,{raised:1},mug,true);
+ assert(Math.abs(rest.z-view.z-.71)<1e-9);assert(Math.abs(raised.z-view.z-.32)<1e-9);
+ const moved=drinkingPose({...view,x:3,z:5,yaw:Math.PI/2,pitch:-.4},{raised:1},mug,true);
+ assert([moved.x,moved.y,moved.z,moved.pitch].every(Number.isFinite));
+ assert(Math.abs(moved.pitch+.81)<1e-9);
+ const {liquidGeometry,vesselInterior}=await import('../src/lab/liquid-geometry.js');
+ const ceramic={w:.13,h:.12,d:.13,surface:'porcelain'};
+ assert(vesselInterior(ceramic).bottomRadius<vesselInterior({...ceramic,surface:'glass'}).bottomRadius);
+ for(const pitch of [0,.2,.6,1.2]){const mesh=liquidGeometry({...ceramic,pitch},.72);assert(mesh.capacity>=0&&mesh.capacity<=1);assert(mesh.shell.length/6<=240&&mesh.surface.length/6<=96);assert(mesh.shell.every(Number.isFinite));}
+ console.log('PASS contextual held actions and drinking gestures');
+})().catch(e=>{console.error(e);process.exitCode=1});

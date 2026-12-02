@@ -74,5 +74,19 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=
   assert(petEmy(cat));updateUpstairsEmy(cat,.1);assert.equal(cat.phase,'purr');
   updateUpstairsEmy(cat,.1,{hidden:true});assert(cat.parts.every(p=>p.box.hiddenGeometry),'only one Emy is visible during the escape finale');
  }
+ // Approved Mega Emi's stair support is independent of the original
+ // model and the new upstairs furniture. Exercise all tread boundaries.
+ const {emyStairPose:megaStair,emyBlink:megaBlink}=await import('../src/lab/emy-variants/mega/emy-motion.js');
+ const {MEGA_LAB_DEFAULT}=await import('../src/lab/mega-lab.js');
+ const {STAIR,HEIGHT}=await import('../src/lab/house-layout.js');
+ for(let n=0;n<=16;n++)for(const yaw of [0,Math.PI]){
+  const z=STAIR.zBottom-(STAIR.zBottom-STAIR.zTop)*n/16,y=HEIGHT*n/16;
+  const pose=megaStair({x:STAIR.centerX,y,z,yaw},STAIR,HEIGHT);
+  assert(pose&&Number.isFinite(pose.grade)&&Number.isFinite(pose.lift));
+  assert(Math.abs(pose.support(STAIR.centerX,z)-y)<=.023,'Mega stair support follows the real tread height');
+  assert(pose.onRun>=0&&pose.onRun<=1);assert.equal(megaBlink(1,'sleep',0,true),1);
+ }
+ assert.equal(megaStair({x:3,y:0,z:7,yaw:0},STAIR,HEIGHT),null);
+ assert(MEGA_LAB_DEFAULT.mode===8&&MEGA_LAB_DEFAULT.filter===1,'Keep the approved RGB presentation unchanged');
  console.log('PASS Emy: held treat proximity, 30/60/120Hz feeding, upstairs route/collisions, five behaviors, pet reaction, bounded rig and finale visibility.');
 })().catch(e=>{console.error(e);process.exitCode=1});

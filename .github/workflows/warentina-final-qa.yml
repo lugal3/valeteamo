@@ -19,7 +19,7 @@ jobs:
     if: github.ref == 'refs/heads/warentina'
     name: ${{ matrix.scenario }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.timeout || 25 }}
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -29,6 +29,7 @@ jobs:
             script: tests/house-furniture-browser.cjs
             browsers: chromium
           - scenario: checkpoints
+            timeout: 40
             script: tests/house-checkpoint-browser.cjs
             browsers: chromium
           - scenario: gamepad

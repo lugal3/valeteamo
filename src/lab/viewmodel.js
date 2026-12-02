@@ -1,3 +1,4 @@
+import {matchaPunchMotion} from './matcha-knockout.js';
 import {propGrip,propContactWorld} from './prop-grip.js';
 import {screwdriverModel} from './study-vent.js';
 import {CHIBI,chibiPiece,placePieces,torchModel,grippingPaw} from './chibi-model.js';
@@ -134,7 +135,7 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
    Object.assign(offset,{x:weight*bound(dot(right)+.32,-.35,.65),y:weight*bound(dot(up)+.58+.04*stroke,-.30,.65),z:weight*bound(dot(forward)-.68+.065*stroke,-.12,.60),pitch:weight*(-.32+.13*stroke),roll:weight*.18});
  }else if(kind==='switch-free-paw'||kind==='switch-paw'){
   const left=kind==='switch-free-paw',t=1-Math.max(0,Math.min(1,motion.switchAction||0));
-  const reach=ease(t/.38)*ease((1-t)/.44);
+  const reach=Number.isFinite(motion.switchTarget?.reach)?Math.max(0,Math.min(1,motion.switchTarget.reach)):ease(t/.38)*ease((1-t)/.44);
   const base=left?[-.32,-.58,.68]:[.26,-.34,.72];
   const target=motion.switchTarget;
   const bound=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -149,6 +150,33 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
    }
   }
   Object.assign(offset,{x:dx*reach,y:dy*reach,z:dz*reach,pitch:.24*reach,roll:(left?.16:-.12)*reach});
+  if(left&&target?.preparationGrip&&[target.x,target.y,target.z].every(Number.isFinite)){
+   // The spoon supplies the actual handle grip instead of a switch-button
+   // target. Rotate the palm with its tilt and solve the same contact
+   // offset used for carried objects in the camera's local basis.
+   const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z],dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   const gripPitch=bound((target.pitch||0)-(camera.pitch||0),-.95,.95),gripRoll=bound((target.roll||0)+.16,-.65,.65);
+   const py=-.095*.85,pz=-.125*.85,ry=py*Math.cos(gripPitch)-pz*Math.sin(gripPitch),rz=py*Math.sin(gripPitch)+pz*Math.cos(gripPitch);
+   if(dot(forward)>.15){
+    const x=bound(dot(right),-.85,.85)-base[0]+ry*Math.sin(gripRoll);
+    const y=bound(dot(up),-1.10,.50)-base[1]-ry*Math.cos(gripRoll);
+    const z=bound(dot(forward),.23,1.65)-base[2]-rz;
+    Object.assign(offset,{x:x*reach,y:y*reach,z:z*reach,pitch:gripPitch*reach,roll:gripRoll*reach});
+   }
+  }
+  if(left&&target?.preparationGrip&&[target.x,target.y,target.z].every(Number.isFinite)){
+   // Put the centre of the actual gripping palm on the utensil anchor.
+   // The same pitch-then-roll transform is used below for the mesh.
+   const d=[target.x-camera.x,target.y-camera.y,target.z-camera.z];
+   const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+   if(dot(forward)>.15){
+    const pitch=bound(.24+(target.pitch||0)*.65,-.75,.95),roll=bound(.12+(target.roll||0),-.60,.60);
+    const px=-.005*.85,py=-.095*.85,pz=-.125*.85,ly=py*Math.cos(pitch)-pz*Math.sin(pitch),lz=py*Math.sin(pitch)+pz*Math.cos(pitch);
+    const palmX=px*Math.cos(roll)-ly*Math.sin(roll),palmY=px*Math.sin(roll)+ly*Math.cos(roll);
+    const x=bound(dot(right)-base[0]-palmX,-.95,1.20),y=bound(dot(up)-base[1]-palmY,-.85,1.15),z=bound(dot(forward)-base[2]-lz,-.48,1.22);
+    Object.assign(offset,{x:x*reach,y:y*reach,z:z*reach,pitch:pitch*reach,roll:roll*reach});
+   }
+  }
  }
  if(Number.isFinite(motion.keyTurn)&&!reduced){
   const turn=Math.sin(Math.PI*motion.keyTurn/.52);offset.z+=.16*turn;offset.roll+=.85*turn;
@@ -181,6 +209,10 @@ export function drawViewModel(renderer, kind='flashlight', state={}){
   offset.z=cz-.72-rotatedZ;
   const retreat=motion.propRelease??0;
   offset.y-=.48*retreat;offset.z-=.22*retreat;offset.pitch+=.12*retreat;
+ }
+ if(kind==='switch-paw'&&motion.matchaPunch>0){
+  const {wind,hit}=matchaPunchMotion(motion.matchaPunch);
+  offset.x-=.10*hit;offset.y+=.23*hit-.05*wind;offset.z+=.70*hit-.25*wind;offset.pitch=-.25*hit;offset.roll=.24*wind-.15*hit;
  }
  const cp=Math.cos(offset.pitch),sp=Math.sin(offset.pitch),cr=Math.cos(offset.roll),sr=Math.sin(offset.roll);
  const grip=kind==='prop-paw'||kind==='prop-paw-left'?{x:kind==='prop-paw-left'?-.20:.20,y:-.22,z:.72}:kind==='switch-free-paw'?{x:-.32,y:-.58,z:.68}:kind==='switch-paw'?{x:.26,y:-.34,z:.72}:kind==='phone'?{x:.37,y:-.25,z:.85}:kind==='flashlight'?VIEWMODEL_CONFIG.flashlight:noteGrip;

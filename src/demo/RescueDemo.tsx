@@ -96,6 +96,9 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
       epilogueStore.current=!test&&committed?openEpilogueSave():undefined;
       if(!test&&!epilogueStore.current)setSaveWarning(true);
       const next=epilogueStore.current?.state??{...EPILOGUE_START};
+      // Finish the 3D teardown before React mounts the next Phaser world.
+      // The checkpoint was committed above; the next scene owns its GPU/input.
+      const closeHouse=teardown;teardown=undefined;closeHouse?.();
       epilogueRef.current=next;setEpilogue(next);setMode('epilogue');
      }
     });

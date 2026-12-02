@@ -4,6 +4,7 @@ import {impactResponse,surfaceMaterial,throwSpeed,THROWABLE_MATERIALS,propMateri
 import {floorOverlay,floorSurface} from './floor-sounds.js';
 import {settleInitialProps} from './prop-settlement.js';
 import {propGrip} from './prop-grip.js';
+import {isDrinkVessel,resetDrinkGesture} from './held-interactions.js';
 import {installRoomProps} from './room-props.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin,fitCarriedPose,propPoseBlocked,sweepActor} from './prop-collision.js';
 const SPECS=[
@@ -13,7 +14,8 @@ const SPECS=[
  ['plate-kitchen','Plato',10.97,1.13,3.66,0,'plate'],
  ['cup-study','Taza',3.10,.965,4.04,0,'cup'],
  ['cup-reading','Taza',1.72,4.13,8.11,3.15,'cup'],
- ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal']
+ ['can-kitchen','Lata',13.38,1.10,2.64,0,'metal'],
+ ['cup-kitchen','Taza',11.03,1.194,2.65,0,'cup']
 ];
 // Fixed shelf slots have enough clearance for upright kitchen objects.
 const FRIDGE_SLOTS=[.0665,.5315,.884].flatMap((surface,row)=>
@@ -48,6 +50,10 @@ function decorateFood(prop,id){
   add('fold',[0,.122,0],[.096,.010,.023],'box',[.77,.85,.87]);
   add('label',[0,-.025,.043],[.085,.12,.004],'box',[.37,.64,.74],{mat:'paper'});
   add('milk-mark',[0,-.021,.046],[.035,.046,.004],'round',[.93,.94,.88]);
+  add('cap-neck',[.025,.119,0],[.029,.018,.029],'upright-lathe',[.87,.91,.88],{segments:12,profile:[[-.5,0],[-.5,1],[.5,1],[.5,.64],[-.32,.64],[-.32,0]]});
+  add('cap',[.025,.132,0],[.035,.014,.035],'upright-cylinder',[.32,.57,.68],{segments:16});
+  parts[parts.length-1].pourCap=true;
+  add('label-stripe',[0,-.073,.046],[.075,.012,.004],'rounded-box',[.84,.91,.88]);
  }else if(id==='yogurt'){
   p.surface='paint';
   upright([[-.5,0],[-.5,.65],[-.4,.72],[.44,1],[.5,1],[.5,0]]);
@@ -71,11 +77,16 @@ function decorateFood(prop,id){
 }
 function syncFoodParts(prop){
  if(!prop.parts?.length)return;
- const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0,cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+ const b=prop.box,r=b.roll||0,p=b.pitch||0,y=b.yaw||0;
+ const last=prop.partsPose??={};
+ if(last.x===b.x&&last.y===b.y&&last.z===b.z&&last.roll===r&&last.pitch===p&&last.yaw===y&&
+    last.held===prop.held&&last.broken===prop.broken&&last.hidden===prop.carryHidden&&last.concealed===prop.concealed&&last.pouring===!!prop.matchaPouring)return;
+ Object.assign(last,{x:b.x,y:b.y,z:b.z,roll:r,pitch:p,yaw:y,held:prop.held,broken:prop.broken,hidden:prop.carryHidden,concealed:prop.concealed,pouring:!!prop.matchaPouring});
+ const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
  for(const part of prop.parts){
   const [x,yy,z]=part.local,rx=x*cr-yy*sr,ry=x*sr+yy*cr,py=ry*cp-z*sp,pz=ry*sp+z*cp;
   Object.assign(part.box,{x:b.x+rx*cy-pz*sy,y:prop.broken?-100:b.y+py,z:b.z+rx*sy+pz*cy,roll:r,pitch:p,yaw:y});
-  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;part.concealed=!!prop.concealed;
+  part.held=prop.held;part.broken=prop.broken;part.carryHidden=!!prop.carryHidden;part.concealed=!!prop.concealed||!!(part.pourCap&&prop.matchaPouring);
  }
 }
 const FOODS=[
@@ -159,20 +170,23 @@ export function storeNoiseProp(world,prop,camera){
 export function placementOccupied(world,prop,pose,supportId=''){
  const obstacles=[];
  for(const b of world.boxes){
-  if(b.id===supportId||b.hiddenGeometry||b.dynamic||b.solid)continue;
-  if(!/^(v2-|v3-|living-magazine|cup-coffee|cup-saucer|study-papers|study-lamp|reading-light|bedroom-writing-book|prep-recipe|island-towel|island-fruit-dish|island-fruit-rim|record-deck|record-player|record-arm|pantry-jar|pantry-lid)/.test(b.id))continue;
+  const matchaObstacle=/^matcha-tin-(body|lid)$/.test(b.id);
+  if(b.id===supportId||b.hiddenGeometry||b.solid||(b.dynamic&&!matchaObstacle))continue;
+  if(!matchaObstacle&&!/^(v2-|v3-|living-magazine|cup-coffee|cup-saucer|study-papers|study-lamp|reading-light|bedroom-writing-book|prep-recipe|island-towel|island-fruit-dish|island-fruit-rim|record-deck|record-player|record-arm|pantry-jar|pantry-lid)/.test(b.id))continue;
   if(Math.abs(b.x-pose.x)>1||Math.abs(b.z-pose.z)>1||Math.abs(b.y-pose.y)>1)continue;
   obstacles.push({...b,solid:true});
  }
  for(const p of world.noiseProps||[]){
-  if(p===prop||p.held||p.broken||p.concealed||p.flight)continue;
-  const pos=p.placementMotion?.to||p.box;
+  if(p===prop||p.held||p.broken||p.concealed)continue;
+  // An airborne prop returns to its last support on reload. Keep that space free until it lands.
+  const pos=p.flight?p.environmentRest:p.placementMotion?.to||p.box;
+  if(!pos)continue;
   if(Math.abs(pos.x-pose.x)>1.3||Math.abs(pos.z-pose.z)>1.3||Math.abs(pos.y-pose.y)>1.3)continue;
   obstacles.push({...p.box,...pos,solid:true});
  }
  return propPoseBlocked(obstacles,prop,pose);
 }
-export function surfacePlacement(world,prop,camera){
+export function surfacePlacement(world,prop,camera,boardAssist=false){
  if(!prop?.held)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  const w=prop.box.w,h=prop.portableFrame?prop.box.d:prop.box.h,d=prop.portableFrame?prop.box.h:prop.box.d;
@@ -182,8 +196,11 @@ export function surfacePlacement(world,prop,camera){
   if((!b.solid&&b.id!=='table-runner')||b.dynamic||b.h>.25||b.id.startsWith('fridge-')||b.w<w||b.d<d)continue;
   if(!/table|desk|counter|shelf|cabinet|console|dresser|nightstand|bar-top|prep-top|drawer-top|bedside/.test(b.id))continue;
   const y=b.y+b.h/2+h/2+.003,t=(y-camera.y)/dy;
-  if(t<.25||t>1.6||t>=bestT)continue;
-  const aimX=camera.x+dx*t,aimZ=camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
+  const board=boardAssist&&b.id==='matcha-board-counter'&&isDrinkVessel(prop);
+  const bx=b.x-camera.x,by=y-camera.y,bz=b.z-camera.z,bd=Math.hypot(bx,by,bz);
+  const snap=board&&bd>=.25&&bd<=1.65&&(bx*dx+by*dy+bz*dz)/bd>=.85;
+  if(!snap&&(t<.25||t>1.6||t>=bestT))continue;
+  const aimX=snap?b.x:camera.x+dx*t,aimZ=snap?b.z:camera.z+dz*t,c=Math.cos(b.yaw||0),ss=Math.sin(b.yaw||0);
   const localX=(aimX-b.x)*c+(aimZ-b.z)*ss,localZ=-(aimX-b.x)*ss+(aimZ-b.z)*c;
   // Allow a small edge correction only when the entire footprint fits.
   // The final pose still passes line-of-sight, obstacle and puzzle checks.
@@ -193,17 +210,18 @@ export function surfacePlacement(world,prop,camera){
   if(Math.hypot(localX-fitX,localZ-fitZ)>.065)continue;
   const x=b.x+fitX*c-fitZ*ss,z=b.z+fitX*ss+fitZ*c;
   const at={x,y,z,pitch:prop.portableFrame?-Math.PI/2:0,yaw:b.yaw||0};
-  if(lineBlocked(world.boxes,camera,at,b.id)||blocked(world.boxes,x,y-h/2,z,Math.min(w,d)/2,h))continue;
+  if(lineBlocked(world.boxes,camera,at,b.id)||propPoseBlocked(world.boxes,prop,at,b))continue;
   if(placementOccupied(world,prop,{...at,roll:0},b.id))continue;
   // Leave story pickups and the controls of existing puzzles unobstructed.
   if(world.objects.some(o=>o!==prop&&!o.taken&&!o.concealed&&['note','key','battery','flashlight','screwdriver','piano','safe','television','rc-car','gift'].includes(o.kind)&&Math.abs(o.y-y)<h/2+.10&&Math.hypot(o.x-x,o.z-z)<Math.max(w,d)/2+.11))continue;
+  if(snap)return at;
   best=at;bestT=t;
  }
  return best;
 }
 // A downward contextual drop is a deliberate placement, not a falling throw.
 export function floorGlassPlacement(world,prop,camera){
- if(!prop?.held||prop.form!=='glass'||prop.broken||camera.pitch>-.55)return null;
+ if(!prop?.held||!isDrinkVessel(prop)||prop.broken||camera.pitch>-.55)return null;
  const dx=Math.sin(camera.yaw)*Math.cos(camera.pitch),dy=Math.sin(camera.pitch),dz=Math.cos(camera.yaw)*Math.cos(camera.pitch);
  const floor=prop.floor,half=prop.box.h/2,t=(floor+half+.003-camera.y)/dy;
  if(t<.30||t>2.5)return null;
@@ -222,8 +240,8 @@ export function placeGlassOnFloor(world,prop,camera){
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null,carefulWater:prop.waterAmount>.12});
  Object.assign(prop.box,at);prop.pickupLift=null;prop.mountLift=null;prop.frameLift=null;syncFoodParts(prop);return true;
 }
-export function placeOnSurface(world,prop,camera){
- const at=surfacePlacement(world,prop,camera);if(!at)return false;
+export function placeOnSurface(world,prop,camera,boardAssist=false){
+ const at=surfacePlacement(world,prop,camera,boardAssist);if(!at)return false;
  Object.assign(prop,at,{held:false,flight:null,interactable:true,fridgeSlot:null});
  prop.floor=groundHeight(at.x,at.z,camera.y-1.2,world.hatch?.amount>.92);
  Object.assign(prop.box,at,{roll:0});prop.frameLift=null;prop.pickupLift=null;prop.mountLift=null;syncFoodParts(prop);return true;
@@ -232,7 +250,7 @@ export function installNoiseProps(world){
  const props=[];
  for(const [id,label,x,oldY,z,floor,form] of SPECS){
   const size=form==='plate'?[.22,.027,.22]:form==='glass'?[.105,.18,.105]:[.13,.12,.13];
-  const supportId=id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
+  const supportId=id==='cup-kitchen'?'matcha-board-counter':id.endsWith('-living')?'coffee-table':id==='plate-kitchen'?'kitchen-bar-top':id.endsWith('-kitchen')?'kitchen-prep-top':id.endsWith('-study')?'study-desk':'reading-table';
   const support=world.boxes.find(b=>b.id===supportId);
   const runner=id.endsWith('-living')?world.boxes.find(b=>b.id==='table-runner'):null;
   const base=runner&&Math.abs(x-runner.x)+size[0]/2<=runner.w/2&&Math.abs(z-runner.z)+size[2]/2<=runner.d/2?runner:support;
@@ -240,7 +258,7 @@ export function installNoiseProps(world){
   const box={id:'noise-'+id,x,y,z,w:size[0],h:size[1],d:size[2],mat:form==='glass'?'glass':form==='metal'?'torchmetal':'cream',solid:false,dynamic:true,
    shape:form==='plate'?'upright-lathe':form==='metal'?'upright-cylinder':'upright-lathe',segments:20,surface:form==='cup'||form==='plate'?'porcelain':undefined,color:form==='glass'?[.89,.94,.97]:form==='metal'?[.62,.66,.68]:[.91,.87,.83]};
   if(form==='plate')box.profile=[[-.5,0],[-.5,.53],[-.37,.60],[.18,.87],[.38,.98],[.49,1],[.5,.96],[.3,.85],[-.10,.57],[-.14,0]];
-  if(form==='cup')box.profile=[[-.5,0],[-.5,.66],[-.42,.76],[.42,1],[.5,1],[.5,.83],[-.35,.61],[-.35,0]];
+  if(form==='cup'){box.segments=28;box.profile=[[-.5,0],[-.5,.62],[-.46,.72],[-.35,.78],[.12,.91],[.43,1],[.49,.99],[.5,.94],[.48,.86],[.39,.85],[-.30,.65],[-.36,.52],[-.36,0]];}
   // Do not insert these meshes into world.boxes: the existing Emy/Lois rig
   // almost exhausts the single 16-bit dynamic index buffer on iPhone.
   const prop={id:'noise-'+id,kind:'noise-prop',label:'Recoger '+label.toLowerCase(),x,y,z,floor,box,form,held:false,flight:null,spent:false,fragile:form==='glass'||form==='plate'||form==='cup',broken:false,breakThreshold:form==='glass'?3.8:5.2,spawnSupport:supportId};
@@ -278,7 +296,7 @@ export function grabNoiseProp(prop){
   prop.mounted=false;if(prop.holidayMount.kind==='ornament')prop.label='Recoger adorno';
  }
  if(!prop.portableFrame&&!prop.holidayMount)prop.pickupLift={age:0,from:{x:prop.x,y:prop.y,z:prop.z,yaw:prop.box.yaw||0,roll:prop.box.roll||0,pitch:prop.box.pitch||0}};
- prop.held=true;prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carryHidden=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
+ prop.held=true;prop.specialCarry=false;resetDrinkGesture(prop);prop.carryCamera=null;prop.carryLag=null;prop.carryObstructed=false;prop.carryHidden=false;prop.carefulWater=false;prop.fridgeSlot=null;prop.frameSecretOf=null;prop.concealed=false;prop.interactable=false;return true;
 }
 function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  const mass=THROWABLE_MATERIALS[propMaterial(prop.form)]?.mass||.5;
@@ -296,8 +314,15 @@ function applyCarry(prop,camera,goal,dt,reduced,world,lifting){
  if(fitted){Object.assign(prop,{x:fitted.x,y:fitted.y,z:fitted.z});Object.assign(prop.box,fitted);}
  syncFoodParts(prop);
 }
-export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null){
+export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=null,specialPose=null){
  if(!prop?.held)return;
+ if(specialPose){
+  prop.pickupLift=null;const {blend=1,...goal}=specialPose;
+  const k=reduced?1:Math.max(.025,Math.min(1,1-Math.exp(-Math.max(0,dt)*19))),a=reduced?1:Math.max(.10,Math.min(1,blend));
+  for(const axis of ['x','y','z','pitch','roll'])if(Number.isFinite(prop.box[axis]))goal[axis]=prop.box[axis]+(goal[axis]-prop.box[axis])*k*a;
+  if(Number.isFinite(prop.box.yaw))goal.yaw=prop.box.yaw+Math.atan2(Math.sin(goal.yaw-prop.box.yaw),Math.cos(goal.yaw-prop.box.yaw))*k*a;
+  applyCarry(prop,camera,goal,dt,reduced,world,true);prop.specialCarry=true;return;
+ }
  const yaw=camera.yaw||0,pitch=camera.pitch||0,cp=Math.cos(pitch);
  const forward={x:Math.sin(yaw)*cp,y:Math.sin(pitch),z:Math.cos(yaw)*cp};
  // The prop follows the gaze but stays offset to Kitty's right hand.
@@ -317,7 +342,8 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
   applyCarry(prop,camera,goal,dt,reduced,world,!!lift);return;
  }
  const up={x:-Math.sin(yaw)*Math.sin(pitch),y:cp,z:-Math.cos(yaw)*Math.sin(pitch)},drop=-grip.drop+.09*ease;
- const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:prop.form==='glass'?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
+ const goal={x:camera.x+forward.x*reach+Math.cos(yaw)*side+up.x*drop,y:camera.y+forward.y*reach+up.y*drop,z:camera.z+forward.z*reach-Math.sin(yaw)*side+up.z*drop,roll:grip.roll-.22*ease,pitch:isDrinkVessel(prop)?Math.max(-1.05,Math.min(.30,grip.pitch-.25*ease+Math.min(0,pitch+.90)*5.0)):grip.pitch-.22*ease,yaw:grip.kind==='handle'?-yaw:Math.PI-yaw};
+ if(prop.specialCarry&&!reduced){const k=1-Math.exp(-Math.max(0,dt)*16);let error=0;for(const axis of ['x','y','z','pitch','roll']){const old=prop.box[axis]||0;error+=Math.abs(goal[axis]-old);goal[axis]=old+(goal[axis]-old)*k;}const delta=Math.atan2(Math.sin(goal.yaw-(prop.box.yaw||0)),Math.cos(goal.yaw-(prop.box.yaw||0)));goal.yaw=(prop.box.yaw||0)+delta*k;prop.specialCarry=error+Math.abs(delta)>.025;}else prop.specialCarry=false;
  if(prop.mountLift||prop.pickupLift){
   const m=prop.mountLift||prop.pickupLift;m.age+=reduced?1:dt;
   const t=Math.min(1,m.age/.28),e=t*t*(3-2*t);
@@ -329,6 +355,7 @@ export function holdNoiseProp(prop,camera,charge=0,dt=.016,reduced=false,world=n
  applyCarry(prop,camera,goal,dt,reduced,world,!!(prop.mountLift||prop.pickupLift));
 }
 export function releaseNoiseProp(prop,camera,throwing=true,power=1,world=null){
+ resetDrinkGesture(prop);
  if(!prop?.held)return false;
  if(world&&Number.isFinite(camera.x)&&Number.isFinite(camera.y)&&Number.isFinite(camera.z)){const at=safeReleaseOrigin(world,prop,camera);if(!at)return false;Object.assign(prop,{x:at.x,y:at.y,z:at.z});Object.assign(prop.box,at);}
  prop.held=false;prop.carryHidden=false;prop.carryObstructed=false;prop.carefulWater=false;prop.frameLift=null;prop.mountLift=null;prop.pickupLift=null;

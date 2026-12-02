@@ -27,14 +27,16 @@ export function interactionIcon(target,{throwing=false,hidden=false,lying=false}
  if(throwing)return 'throw';if(hidden||lying)return 'exit';return kinds[target?.kind]||'examine';
 }
 export function feedbackIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.examine)+'</svg>';}
-const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,90,75],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55]});
-const priority={landing:0,pickup:1,key:2,puzzle:2,arrival:3,chase:4,capture:5};
+const patterns=Object.freeze({pickup:[24],key:[35,45,55],arrival:[75,90,75],chase:[90,55,90],capture:[140,75,100],landing:[18],puzzle:[30,40,30,40,55],'matcha-hit':[50],'matcha-wall':[38,24,25],'matcha-ground':[28]});
+const priority={landing:0,pickup:1,key:2,puzzle:2,'matcha-hit':3,'matcha-wall':3,'matcha-ground':1,arrival:3,chase:4,capture:5};
 export function createHaptics({vibrate=()=>false,now=()=>0,enabled=()=>true}={}){
  let last=-Infinity,lastPriority=-1;
  return {pulse(kind){
   if(!enabled()||!patterns[kind])return false;
   const time=now(),p=priority[kind];
-  if(time-last<(p>=3?1100:180)&&p<=lastPriority)return false;
+  const matcha=kind.startsWith('matcha-');
+  const cooldown=matcha&&lastPriority<=3?100:p>=3?1100:180;
+  if(time-last<cooldown&&p<=lastPriority)return false;
   try{if(vibrate([...patterns[kind]])===false)return false;last=time;lastPriority=p;return true;}catch{return false;}
  },stop(){try{vibrate(0);}catch{}last=-Infinity;lastPriority=-1;}};
 }

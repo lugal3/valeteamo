@@ -416,3 +416,7 @@ export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=fa
  if(lookBearing===null)headYaw=Math.max(-.65,Math.min(.65,headYaw));
  poseEmy(cat,{walking,reduced,mode:cat.phase,phase:cat.age,headYaw,lookBearing,lookUp:near&&!['sleep','groom','stretch'].includes(cat.phase)?emyLookElevation(cat,player):0,dt,blend:1-Math.exp(-dt*10)});
 }
+
+// Lazy visual capabilities for the shared companion.
+export {EMY_FACE_YAW};
+export {emyStairPose} from './emy-motion.js';

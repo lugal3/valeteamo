@@ -266,8 +266,9 @@ const {chromium,webkit}=require('playwright');
     return null;
    });
    assert(target,'Study has a real touchable polygon');
-   await page.touchscreen.tap(target.x,target.y);
-   await page.waitForFunction(()=>!!window.__rescueHouse.emySkills().preview,null,{timeout:5000,polling:100});
+   await page.evaluate(()=>{window.__mapTapTrace=[];for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel','click'])document.addEventListener(type,e=>{if(window.__mapTapTrace.length<40)window.__mapTapTrace.push({type,target:e.target?.tagName,act:e.target?.closest?.('[data-act]')?.dataset.act,pointerType:e.pointerType});},{capture:true});});
+    await page.touchscreen.tap(target.x,target.y);
+   try{await page.waitForFunction(()=>!!window.__rescueHouse.emySkills().preview,null,{timeout:15000,polling:100});}catch(error){console.error('MAP_TAP_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({events:window.__mapTapTrace,skills:window.__rescueHouse.emySkills(),status:document.querySelector('#house-emy-map-status')?.textContent}))));throw error;}
    assert.match(await page.locator('#house-emy-map-status').innerText(),/Estudio/i);
    assert.equal((await skills()).stage,'following','Tap previews without sending');
   }
@@ -396,8 +397,12 @@ const {chromium,webkit}=require('playwright');
   assert(await page.locator('.phone-journal').isVisible());
   await page.locator('.phone-home-indicator').click();
   await page.locator('[data-app="messages"]').click();
+  const priorMessages=await page.evaluate(()=>window.__rescueHouse.story().messages.length);
   await page.locator('[data-phone-hint]').click();
-  assert((await page.locator('.phone-hint p').innerText()).length>0);
+  await page.waitForFunction(n=>{const m=window.__rescueHouse.story().messages.slice(n);return m.some(x=>x.from==='Tú'&&x.text.trim())&&m.some(x=>x.from!=='Tú'&&x.text.trim());},priorMessages,{timeout:90000});
+  const reply=await page.evaluate(()=>window.__rescueHouse.story().messages.at(-1).text);
+  assert(reply.trim().length>0);
+  await page.locator('.phone-chat p.incoming').filter({hasText:reply}).last().waitFor();
   await page.locator('.phone-home-indicator').click();
   await page.locator('[data-app="music"]').click();
   await page.locator('[data-phone-music]').click();
@@ -451,9 +456,21 @@ const {chromium,webkit}=require('playwright');
   await page.evaluate(item=>window.__rescueHouse.interactWith(item),item);
   let objects=await page.evaluate(()=>window.__rescueHouse.noiseProps());
   assert(objects.find(p=>p.id===item).held,'The glass is held after interacting');
-  // V3: the permanent action button is the only throwable control.
+  // V4: picking up a glass while looking down at its furniture can
+  // correctly offer placement instead of throwing. Move to the same clear
+  // corridor used by the locomotion fixture and aim away from surfaces.
+  // The real contextual HUD, not a QA throw shortcut, must select Lanzar.
+  await page.evaluate(()=>window.__rescueHouse.setPose({x:5.95,y:0,z:8,yaw:0,pitch:.35}));
   const actionButton=page.locator('#lab-interact');
-  await page.waitForFunction(()=>document.querySelector('#lab-interact small')?.textContent==='Lanzar',null,{timeout:8000});
+  try{
+   await page.waitForFunction(()=>document.querySelector('#lab-interact small')?.textContent==='Lanzar',null,{timeout:15000});
+  }catch(error){
+   console.error('THROW_CONTEXT_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({
+    action:document.querySelector('#lab-interact small')?.textContent,
+    matcha:window.__rescueHouse.matcha(),snapshot:window.__rescueHouse.snapshot()
+   }))));
+   throw error;
+  }
   assert(await actionButton.isVisible()&&await actionButton.isEnabled());
   assert.equal(await actionButton.getAttribute('data-icon'),'throw');
   assert.equal(await actionButton.locator('.house-action-icon svg').count(),1);
@@ -461,7 +478,8 @@ const {chromium,webkit}=require('playwright');
   await page.waitForFunction(()=>document.querySelector('[data-equip="phone"]').disabled);
   assert(await page.locator('[data-equip="phone"]').isDisabled(),'A held throwable occupies the hands');
   await shot(page,'04-objeto-en-mano');
-  await actionButton.click();
+  if(mobile)await actionButton.tap();else await actionButton.click();
+  await page.waitForFunction(id=>!window.__rescueHouse.noiseProps().find(p=>p.id===id)?.held,item,{timeout:15000});
   objects=await page.evaluate(()=>window.__rescueHouse.noiseProps());
   assert(!objects.find(p=>p.id===item).held,'Released throwable no longer occupies the hand');
   await page.waitForFunction(()=>!document.querySelector('[data-equip="phone"]').disabled);

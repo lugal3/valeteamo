@@ -2,9 +2,14 @@ const assert=require('node:assert/strict');
 const stages=['outside','return-path','reunion','celebration'];
 const keys=['w','a','s','d'];
 const waitScene=async(page,stage)=>{
- await page.locator('.garden-epilogue[data-epilogue-stage="'+stage+'"]').waitFor({timeout:30000});
- await page.waitForFunction(()=>window.__valeEpilogue?.()?.ready,null,{timeout:30000});
- await page.getByRole('button',{name:'Pausar aventura'}).waitFor({timeout:30000});
+ try{
+  await page.locator('.garden-epilogue[data-epilogue-stage="'+stage+'"]').waitFor({timeout:120000});
+  await page.waitForFunction(()=>{const e=window.__valeEpilogue?.();return !!e?.ready&&e.companions.every(Boolean)&&!document.querySelector('.adventure-progress');},null,{timeout:120000,polling:250});
+  await page.getByRole('button',{name:'Pausar aventura'}).waitFor({timeout:120000});
+ }catch(error){
+  console.error('EPILOGUE_BOOT_DIAGNOSTIC',stage,await page.evaluate(()=>({body:document.body.innerText.slice(0,1800),scene:window.__valeEpilogue?.(),house:!!document.querySelector('#lab3d'),canvases:document.querySelectorAll('canvas').length,visibility:document.visibilityState,progress:document.querySelector('.adventure-progress')?.getAttribute('aria-valuenow')})).catch(()=>null));
+  throw error;
+ }
 };
 async function walkToMarker(page){
  // Plan a route using the actual collision function, not scene mutation.

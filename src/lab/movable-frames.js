@@ -1,5 +1,6 @@
 // Movable pictures use the original artwork atlas and existing physical props.
 import {groundHeight,lineBlocked} from './world.js';
+import {MATCHA_NOTE_ID,MATCHA_NOTE} from './matcha-recipe.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const yawFor=dir=>dir==='east'?-Math.PI/2:dir==='west'?Math.PI/2:dir==='north'?Math.PI:0;
 const facing=dir=>({x:dir==='east'?1:dir==='west'?-1:0,z:dir==='south'?1:dir==='north'?-1:0});
@@ -24,6 +25,11 @@ export function installMovableFrames(world,props){
     box:box(id,x,-100,z,.13,.095,.012,'paper',{yaw,color:[.88,.81,.67],art:prop.art,front:'south',noHeldFill:true}),
     concealed:true,interactable:false,held:false,spent:false,flight:null,fragile:false,broken:false,breakThreshold:Infinity,shards:[],frameSecretOf:prop.id,frameSecretHome:prop.id};
    world.objects.push(secret);props.push(secret);
+   if(prop.id==='picture-living-tour'){
+    const nx=x+n.x*.006,nz=z+n.z*.006,ny=y+.24;
+    const note={...secret,id:MATCHA_NOTE_ID,kind:'note',label:'Receta secreta de matcha',text:MATCHA_NOTE,x:nx,y:ny,z:nz,taken:false,box:box(MATCHA_NOTE_ID,nx,-100,nz,.19,.15,.012,'paper',{yaw,color:[.93,.87,.66],front:'south',noHeldFill:true})};
+    world.objects.push(note);props.push(note);
+   }
   }
  }
  advanceMovableFrames(world,props,0);
@@ -71,7 +77,7 @@ export function advanceMovableFrames(world,props,dt){
   if(!secret.frameSecretOf)continue;
   const frame=props.find(p=>p.id===secret.frameSecretOf);
   // The picture still covers its secret during the initial lift from the hook.
-  const hide=!!frame?.hung||!!frame?.frameLift?.hung&&frame.frameLift.age<.30||!!frame?.mountMotion&&frame.mountMotion.age>=.46*.72;
+  const hide=!!secret.taken||!!frame?.hung||!!frame?.frameLift?.hung&&frame.frameLift.age<.30||!!frame?.mountMotion&&frame.mountMotion.age>=.46*.72;
   secret.concealed=hide;secret.interactable=!hide&&!frame?.mountMotion&&!secret.held&&!secret.flight&&!secret.broken&&!secret.spent&&!secret.placementMotion;
   secret.box.y=hide?-100:secret.y;
  }

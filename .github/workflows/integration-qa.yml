@@ -1,0 +1,66 @@
+name: Integración maestra - regresiones
+on:
+  push:
+    branches: [vltmtnhstlpcctw]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regressions:
+    if: github.ref == 'refs/heads/vltmtnhstlpcctw'
+    runs-on: ubuntu-latest
+    # The full checkpoint path includes four real Phaser maps on software GL.
+    timeout-minutes: ${{ matrix.name == 'Checkpoints' && 65 || 40 }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - name: Emi selector Chromium
+            engine: chromium
+            script: tests/emy-model-selector-browser.cjs
+          - name: Emi selector WebKit
+            engine: webkit
+            script: tests/emy-model-selector-browser.cjs
+          - name: Habilidades Emy WebKit
+            engine: webkit
+            script: tests/emy-abilities-browser.cjs
+          - name: Mando PS4
+            engine: chromium
+            script: tests/house-gamepad-browser.cjs
+          - name: Muebles y entorno
+            engine: chromium
+            script: tests/house-furniture-browser.cjs
+          - name: Matcha físico y controles
+            engine: chromium
+            script: tests/matcha-browser.cjs
+          - name: Checkpoints
+            engine: chromium
+            script: tests/house-checkpoint-browser.cjs
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node ${{ matrix.script }}
+        env:
+          EMY_MODEL_ENGINE: ${{ matrix.engine }}
+          EMY_QA_ENGINE: ${{ matrix.engine }}
+          EMY_MODEL_QA_DIR: artifacts/emy-model-selector
+          EMY_QA_DIR: artifacts/emy-abilities
+          CHECKPOINT_QA_DIR: artifacts/checkpoints
+          HOUSE_QA_DIR: artifacts/furniture
+          MATCHA_QA_DIR: artifacts/matcha
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-${{ strategy.job-index }}
+          path: artifacts/
+          if-no-files-found: ignore

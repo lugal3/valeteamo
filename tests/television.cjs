@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ let now=0,plays=0,loads=0;
+ const v={style:{},readyState:1,networkState:2,currentTime:0,paused:true,isConnected:false,attrs:new Set(),setAttribute(k){this.attrs.add(k)},hasAttribute(k){return this.attrs.has(k)},set src(x){this.attrs.add('src')},removeAttribute(k){this.attrs.delete(k)},play(){plays++;this.paused=false;return Promise.resolve()},pause(){this.paused=true},load(){loads++},remove(){this.isConnected=false}};
+ Object.defineProperty(globalThis,'performance',{value:{now:()=>now},configurable:true});
+ global.document={createElement:()=>v,body:{appendChild:node=>{node.isConnected=true}}};
+ const {HouseTelevision}=await import('../src/lab/television.js');
+ const tv=new HouseTelevision();
+ tv.sync(false,false);assert.equal(plays,0);
+ tv.sync(true,true);assert.equal(plays,1);assert(v.isConnected);
+ await Promise.resolve();
+ now=13000;tv.sync(true,true);assert.equal(loads,1);assert.equal(plays,2);
+ await Promise.resolve();
+ v.readyState=2;v.currentTime=.5;now=14000;tv.sync(true,true);assert.equal(tv.recoveries,0);
+ tv.sync(true,false);assert(v.paused);
+ now=40000;tv.sync(true,false);assert.equal(loads,1);
+ tv.sync(true,true);assert.equal(plays,3);
+ tv.sync(false,false);assert(v.paused);assert.equal(v.currentTime,0);
+ tv.destroy();assert(!v.isConnected);assert.equal(loads,2);
+ tv.sync(true,true);assert.equal(plays,3);
+ console.log('PASS television: attached playback, bounded stalled decoder recovery, pause, power and teardown');
+})().catch(error=>{console.error(error);process.exitCode=1});

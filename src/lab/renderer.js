@@ -1,4 +1,5 @@
 import {PostprocessingController} from './postprocessing/controller.js';
+import {MEGA_LAB_DEFAULT,MEGA_MODES} from './mega-lab.js';
 import {interactionOutlineMatcher} from './interaction-outline.js';
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
 import {createEmyCoatTexture} from './emy-texture.js';
@@ -321,15 +322,24 @@ export function geometry(boxes){
     if(box.shape==='round'){const lat=(v-.5)*Math.PI;return [Math.cos(angle)*Math.cos(lat),Math.sin(lat),Math.sin(angle)*Math.cos(lat)];}
     return [Math.cos(angle),Math.sin(angle),v*2-1];
    };
+   // Dynamic primitives share identical side vertices between adjacent quads.
+   // Keep the UV seam and cap normals separate; triangle winding and surface
+   // samples are unchanged. This preserves the WebGL1 uint16 scene budget.
+   const shared=box.dynamic&&!box.rigBone&&!box.photoMapped?new Map():null;
    for(let row=0;row<rings;row++)for(let column=0;column<segments;column++){
-    const coords=[[column/segments,row/rings],[(column+1)/segments,row/rings],[(column+1)/segments,(row+1)/rings],[column/segments,(row+1)/rings]];
-    for(const [u,v] of coords){
+    const corners=[[column,row],[column+1,row],[column+1,row+1],[column,row+1]],ids=[];
+    for(const [col,r] of corners){
+     const key=r*(segments+1)+col;
+     if(shared?.has(key)){ids.push(shared.get(key));continue;}
+     const u=col/segments,v=r/rings;
      const p=point(u,v),n=box.shape==='round'?[p[0]/box.w,p[1]/box.h,p[2]/box.d]:[p[0],p[1],0],length=Math.hypot(...n)||1;
      const tangent=box.shape==='round'?[-Math.sin(u*Math.PI*2),0,Math.cos(u*Math.PI*2)]:[-p[1],p[0],0];
      vertices.push(box.x+p[0]*box.w/2,box.y+p[1]*box.h/2,box.z+p[2]*box.d/2,...color,...n.map(x=>x/length),u,v,0,style,...tangent);
+     ids.push(offset);shared?.set(key,offset);offset++;
     }
-    if(box.shape==='cylinder')indices.push(offset,offset+2,offset+1,offset,offset+3,offset+2);
-    else indices.push(offset,offset+1,offset+2,offset,offset+2,offset+3);offset+=4;
+    const [a,b,c,d]=ids;
+    if(box.shape==='cylinder')indices.push(a,c,b,a,d,c);
+    else indices.push(a,b,c,a,c,d);
    }
    if(box.shape==='cylinder')for(const sign of [-1,1])for(let i=0;i<segments;i++){
     for(const angle of [null,i*Math.PI*2/segments,(i+1)*Math.PI*2/segments]){
@@ -410,10 +420,21 @@ function uploadShadowIndices(gl,buffer,mesh,flags){
  return indices.length;
 }
 export class HouseRenderer {
+ setMegaLab(settings){this.megaLab={...settings};}
  constructor(canvas,quality='medium'){
   this.canvas=canvas;this.quality=quality;this.adaptiveScale=1;
   const gl=canvas.getContext('webgl',{alpha:false,stencil:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)throw Error('El navegador no permite WebGL. Activa aceleración gráfica o prueba otro navegador.');
+  // Opt-in device diagnosis: never changes saved effects or the default game.
+  this.megaDiagMode=MEGA_LAB_DEFAULT.mode;this.megaLab=null;this.megaActive=false;this.megaPostActive=false;
+  if(new URLSearchParams(window.location.search).get('megaDiag')==='1'){
+   const panel=this.megaDiagPanel=document.createElement('button');
+   panel.type='button';panel.style.cssText='position:fixed;left:8px;top:8px;z-index:99999;max-width:90vw;padding:8px;background:#161616;color:white;border:1px solid #ddd;border-radius:6px;font:12px monospace;text-align:left;touch-action:none';
+   panel.textContent='Mega diagnóstico: normal';
+   for(const type of ['pointerdown','pointerup','touchstart','touchend'])panel.addEventListener(type,e=>e.stopPropagation());
+   panel.addEventListener('click',e=>{e.stopPropagation();this.megaDiagMode=((this.megaLab?.mode??this.megaDiagMode)+1)%MEGA_MODES.length;this.setMegaLab({...MEGA_LAB_DEFAULT,...this.megaLab,mode:this.megaDiagMode});});
+   document.body.append(panel);
+  }
   this.gl=gl;this.postprocessing=new PostprocessingController(gl);this.programs={medium:program(gl),low:program(gl,true)};this.program=this.programs[quality==='low'?'low':'medium'];this.texture=createAtlas(gl);this.disposeArtwork=loadPosterTiles(gl,this.texture);this.materialQuality=quality;this.materialTextures=createMaterials(gl,quality);this.loisFaceTexture=createLoisFaceTexture(gl,quality);
   this.pursuerTexture=createPursuerTexture(gl);
   this.emyCoatTexture=createEmyCoatTexture(gl);
@@ -434,7 +455,7 @@ export class HouseRenderer {
   for(const [quality,p] of Object.entries(this.programs)){
    const atrib={},uniform={};for(const key of ['aPos','aCol','aNormal','aUV','aArt','aStyle','aTangent'])atrib[key]=gl.getAttribLocation(p,key);
    for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uFridgeLight','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
-   uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');
+   uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');uniform.uMegaDiag=gl.getUniformLocation(p,'uMegaDiag');uniform.uMegaTune=gl.getUniformLocation(p,'uMegaTune');
    uniform.uLamps=gl.getUniformLocation(p,'uLamps[0]');
    this.locations[quality]={atrib,uniform};
   }
@@ -453,6 +474,7 @@ export class HouseRenderer {
   const {vertices,indices}=mesh;this.worldVertices=vertices;this.worldIndices=indices;this.count=indices.length;this.staticBatches=buildStaticBatches(vertices,indices);this.focusStatic=staticBoxes.map((box,i)=>({box,...mesh.ranges[i]}));this.focusTarget=null;this.focusParts=[];
   this.dynamicBoxes=boxes.filter(b=>b.dynamic);
   const emyBox=this.dynamicBoxes.find(box=>box.emySpec?.neural)||this.dynamicBoxes.find(box=>box.emySpec);
+  this.megaActive=emyBox?.emyVariant?.id==='mega';
   if(emyBox)this.emyCoatTexture.enable(emyBox.emyVariant?.url);
   // Avoid fetching the face atlas in unrelated 3D scenes and editor previews.
   // The only retained atlas is Photo-A; no source swapping or duplicate GPU texture.
@@ -574,6 +596,7 @@ export class HouseRenderer {
      this.noiseVertices[k+6]=mesh[j+3]||0;
      this.noiseVertices[k+7]=mesh[j+4]??1;
      this.noiseVertices[k+8]=mesh[j+5]||0;
+     if(box.color){this.noiseVertices[k+3]=box.color[0];this.noiseVertices[k+4]=box.color[1];this.noiseVertices[k+5]=box.color[2];}
     }
     gl.bufferSubData(gl.ARRAY_BUFFER,start*4,this.noiseUploadViews[i]);continue;
    }
@@ -847,11 +870,21 @@ export class HouseRenderer {
    this.shadowMeshes.push(this.pursuerShadowCaster);
   }
   const caster=this.pursuerShadowCaster;
-  posePursuer(caster.mesh.vertices,caster.posed,caster.mesh.groups,actor,reduced);
+  // The shadow proxy has different extents from the visible mesh. Ground
+   // both with the visible pose's exact offset; reuse that pose when drawn.
+   let groundOffset=null;
+   if(actor.mode==='matcha-ko'&&!actor.captureFace){
+    const prepared=this.preparePursuerMesh('patrol'),{mesh,posed,shell}=prepared,groups=shell.groups;
+    groundOffset=posePursuer(mesh.vertices,posed,groups,actor,reduced);
+    this.pursuerFramePose={actor,reduced,groups,prepared};
+    this.pursuerPoseEvaluations=(this.pursuerPoseEvaluations||0)+1;
+    this.pursuerUploaded=null;
+   }
+   posePursuer(caster.mesh.vertices,caster.posed,caster.mesh.groups,actor,reduced,groundOffset);
   gl.bindBuffer(gl.ARRAY_BUFFER,caster.vertices);
   gl.bufferData(gl.ARRAY_BUFFER,caster.posed,gl.DYNAMIC_DRAW);
   caster.count=caster.mesh.indices.length;
-  this.pursuerShadowPose={x:actor.x,y:actor.y,z:actor.z,yaw:actor.facing??actor.yaw,walk:actor.walk||0,bedTime:actor.bedTime||0,mode:actor.mode,time};
+  this.pursuerShadowPose={x:actor.x,y:actor.y,z:actor.z,yaw:actor.facing??actor.yaw,walk:actor.walk||0,bedTime:actor.bedTime||0,matchaAge:actor.matchaAge||0,matchaPoseSpace:actor.matchaPoseSpace,matchaFallLimit:actor.matchaFallLimit,matchaBodyYaw:actor.matchaBodyYaw,matchaWallCue:actor.matchaWallCue,recoveryCount:actor.recoveryCount,mode:actor.mode,time};
  }
  updateShadows(camera,flash,light,basis){
   const lamps=nearbyLights(this.fixtures,camera);
@@ -1138,12 +1171,27 @@ export class HouseRenderer {
   this.updatePursuerShadow(motion.pursuer,time,motion.reduced);
   this.updateShadows(camera,flash,light,{right,up,forward});
   this.postprocessing.resize(this.canvas.width,this.canvas.height);
-  if(this.postprocessing.beginWorld()||this.postprocessing.error)this.restorePostprocessingState();
+  const lab=this.megaActive?(this.megaLab??MEGA_LAB_DEFAULT):null,mode=lab?.mode??0;
+  this.emyCoatTexture.setFilter(lab?.filter??0);
+  const oldOriginal=this.postprocessing.temporaryOriginal;
+  if(mode>0)this.postprocessing.temporaryOriginal=true;
+  const processing=this.postprocessing.beginWorld();
+  this.postprocessing.temporaryOriginal=oldOriginal;this.megaPostActive=!!processing;
+  if(processing||this.postprocessing.error)this.restorePostprocessingState();
   this.program=this.programs[quality];Object.assign(this,this.locations[quality]);gl.useProgram(this.program);
   gl.uniform1i(this.uniform.uAtlas,0);gl.uniform1i(this.uniform.uLightDepth,1);gl.uniform1i(this.uniform.uMaterials,2);gl.uniform1i(this.uniform.uLoisFace,4);
   gl.uniform1i(this.uniform.uFascia,5);gl.uniform1f(this.uniform.uFasciaReady,Number(this.pursuerTexture.ready));
   gl.uniform1i(this.uniform.uPursuerSkin,6);gl.uniform1f(this.uniform.uPursuerSkinReady,Number(this.pursuerTexture.skinReady));
+  // Other passes must not be able to leave an unrelated texture in Emi's sampler.
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,this.emyCoatTexture.texture);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(this.uniform.uEmyCoat,7);
+  gl.uniform1f(this.uniform.uMegaDiag,mode);gl.uniform4f(this.uniform.uMegaTune,lab?.exposure??1,lab?.flash??.65,lab?.lamp??.45,lab?.sheen??1);
+  if(this.megaDiagPanel){
+   const coat=this.emyCoatTexture,names=MEGA_MODES;
+   const actual=coat.uploaded,atlas=actual?.url?.split('/').pop()??'sin atlas';
+   const info=names[mode]+' | '+(coat.failed?'ERROR '+(coat.error??''):coat.ready?'GPU OK':'cargando')+' | '+atlas+' '+(actual?actual.width+'x'+actual.height:'')+' | '+this.canvas.width+'x'+this.canvas.height+' '+quality+' | post '+(processing?'ON':'OFF');
+   if(this.megaDiagPanel.textContent!==info)this.megaDiagPanel.textContent=info;
+  }
   this.updateTelevision(motion.television);
   const isLow=quality==='low';
   gl.uniform1f(this.uniform.uAtlasSize,isLow?ATLAS_SIZE:ATLAS_SIZE_MED);
@@ -1217,6 +1265,7 @@ export class HouseRenderer {
   if(processingWorld&&!this.postprocessing.active&&!motion.postprocessingFallback)return this.render(camera,flash,time,showHand,{...motion,postprocessingFallback:true});
  }
  destroy({keepCanvas=false}={}){
+  this.megaDiagPanel?.remove();
   if(this.destroyed)return;
   this.destroyed=true;
   const gl=this.gl;
@@ -1228,6 +1277,11 @@ export class HouseRenderer {
   }
   for(const texture of [this.texture,this.tvTexture,...this.materialTextures])gl.deleteTexture(texture);
   for(const program of Object.values(this.programs))gl.deleteProgram(program);
-  if(!keepCanvas){this.canvas.width=1;this.canvas.height=1;}
+  if(!keepCanvas){
+   // Permanent teardown: release the GPU context before the next world
+   // creates its own renderer. Never lose the context during a live rebuild.
+   this.canvas.width=1;this.canvas.height=1;
+   try{gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* Browser may already have released it. */}
+  }
  }
 }

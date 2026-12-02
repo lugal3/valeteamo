@@ -6,12 +6,15 @@ const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>mul(a,1/(Math.hypot(...a)||1));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function vesselInterior(box){
+ return box.surface==='porcelain'?{bottomY:-.33,bottomRadius:.28,rimY:.44,rimRadius:.418}:{bottomY:-.355,bottomRadius:.335,rimY:.448,rimRadius:.428};
+}
 function vessel(box){
- const bottom=[],rim=[];
+ const bottom=[],rim=[],interior=vesselInterior(box);
  for(let i=0;i<N;i++){
   const a=i*2*Math.PI/N,c=Math.cos(a),s=Math.sin(a);
-  bottom.push([c*box.w*.335,-box.h*.355,s*box.d*.335]);
-  rim.push([c*box.w*.428,box.h*.448,s*box.d*.428]);
+  bottom.push([c*box.w*interior.bottomRadius,box.h*interior.bottomY,s*box.d*interior.bottomRadius]);
+  rim.push([c*box.w*interior.rimRadius,box.h*interior.rimY,s*box.d*interior.rimRadius]);
  }
  const faces=[bottom, [...rim].reverse()];
  for(let i=0;i<N;i++){const j=(i+1)%N;faces.push([bottom[i],rim[i],rim[j],bottom[j]]);}
@@ -45,18 +48,18 @@ function clip(v,n,level,makeMesh=false){
  for(const f of [...clipped,...(cap.length>=3?[cap]:[])])for(let i=1;i<f.length-1;i++)volume+=dot(f[0],cross(f[i],f[i+1]))/6;
  return {volume:Math.abs(volume),faces:makeMesh?clipped:null,cap:makeMesh?cap:null};
 }
-function rotate(p,box){
+export function vesselLocalOffset(p,box){
  const r=box.roll||0,t=box.pitch||0,y=box.yaw||0,cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(t),sp=Math.sin(t),cy=Math.cos(y),sy=Math.sin(y);
  const x=p[0]*cr-p[1]*sr,yy=p[0]*sr+p[1]*cr,z=yy*sp+p[2]*cp;
  return [x*cy-z*sy,yy*cp-p[2]*sp,x*sy+z*cy];
 }
 const vessels=new Map();
 export function liquidGeometry(box,amount,sloshX=0,sloshZ=0){
- const key=[box.w,box.h,box.d].join(',');
+ const key=[box.w,box.h,box.d,box.surface==='porcelain'].join(',');
  let v=vessels.get(key);if(!v){v=vessel(box);v.full=clip(v,[0,1,0],box.h).volume;vessels.set(key,v);}
  const up=unit([sloshX,1,sloshZ]);
  // Inverse rotation via dot products with the vessel's rotated basis.
- const n=unit([[1,0,0],[0,1,0],[0,0,1]].map(axis=>dot(rotate(axis,box),up)));
+ const n=unit([[1,0,0],[0,1,0],[0,0,1]].map(axis=>dot(vesselLocalOffset(axis,box),up)));
  const dots=[...v.bottom,...v.rim].map(p=>dot(p,n)),min=Math.min(...dots),max=Math.max(...dots);
  const full=v.full;
  const limit=Math.min(...v.rim.map(p=>dot(p,n)))-.00015;
@@ -68,8 +71,8 @@ export function liquidGeometry(box,amount,sloshX=0,sloshZ=0){
  const level=(lo+hi)/2,fill=clip(v,n,level,true),shell=[],surface=[];
  function triangulate(face,normal,out){
   if(face.length<3)return;
-  const norm=rotate(normal,box);
-  for(let i=1;i<face.length-1;i++)for(const p of [face[0],face[i],face[i+1]])out.push(...rotate(p,box),...norm);
+  const norm=vesselLocalOffset(normal,box);
+  for(let i=1;i<face.length-1;i++)for(const p of [face[0],face[i],face[i+1]])out.push(...vesselLocalOffset(p,box),...norm);
  }
  if(wanted>1e-9){
   for(const face of fill.faces){const normal=unit(cross(sub(face[1],face[0]),sub(face[2],face[0])));triangulate(face,normal,shell);}
