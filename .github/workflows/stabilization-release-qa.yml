@@ -1,0 +1,49 @@
+name: V5 entrega - universo y producción
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/workflows/stabilization-release-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-browser:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: Universo público y slots
+            script: tests/cosmos-public-flow.cjs
+            engines: chromium
+          - name: Administración y álbum
+            script: tests/admin-panel-browser.cjs
+            engines: chromium
+          - name: Producción móvil Chromium y WebKit
+            script: tests/ios-production-smoke.cjs
+            engines: chromium webkit
+          - name: Aventura clásica y audio
+            script: tests/browser.cjs
+            engines: chromium
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - if: matrix.script == 'tests/ios-production-smoke.cjs'
+        run: npm run build
+      - run: npx playwright install ${{ matrix.engines }} --with-deps
+      - run: node ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-qa-${{ strategy.job-index }}
+          path: artifacts/
+          if-no-files-found: ignore
