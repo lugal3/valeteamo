@@ -315,7 +315,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
  const cameraSettings=(()=>{try{return readCameraSettings(window.localStorage)}catch{return {...DEFAULT_CAMERA_SETTINGS}}})();
- const options={...cameraSettings,bob:cameraSettings.bob??!motionMedia.matches,quality:'medium',qualityMode:'fixed',difficulty:cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
+ const qualityMode=cameraSettings.qualityMode??(config.campaignHandoff&&!config.trial?'medium':'fixed');
+ const options={...cameraSettings,bob:cameraSettings.bob??!motionMedia.matches,quality:qualityMode==='low'?'low':'medium',qualityMode,difficulty:cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
  const reducedMotion={get matches(){return motionMedia.matches||options.motion===true;}};
  const haptics=createHaptics({vibrate:pattern=>padSession.mode==='gamepad'?padSession.rumble(pattern):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
@@ -2377,6 +2378,7 @@ function runAction(act,node){
   if(events.phase==='arrival')poseArrivalCar(world.car,clamp(events.time/CAR_ARRIVAL_SECONDS,0,1));
  }
  let audioMeterAt=0;
+ const qualitySampleActive=()=>ready&&!isPaused()&&!phone.open&&!piano&&!finalCutscene&&!captureShot&&!loisShotDirector&&!remoteInUse()&&!matchaPunch&&!matchaPrep&&events.phase!=='arrival'&&events.phase!=='hide';
  function frame(now){
   if(audioPreview&&now-audioMeterAt>125){audioMeterAt=now;const m=sound.meter();const meter=root.querySelector('.mixer-meter meter'),label=root.querySelector('.mixer-meter-readout');if(m&&meter&&label){meter.value=Math.max(-60,m.peakDb);label.textContent='Pico '+m.peakDb.toFixed(1)+' dBFS · RMS '+m.rmsDb.toFixed(1)+' · compresión '+m.reduction.toFixed(1)+' dB';}}
   if(!active||contextLost)return;raf=requestAnimationFrame(frame);
@@ -2385,7 +2387,7 @@ function runAction(act,node){
   // Once started, preserve the existing gameplay/paused rendering budgets.
   const idle=!ready||isSuspended()&&!captureShot&&!piano||paused||!!modal&&!piano||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus;
   const targetFPS=houseFrameLimit({ready,paused:idle,pianoPractice:!!piano&&piano.mode!=='performance'});
-  if(idle||isPaused()||phone.open||piano||finalCutscene||captureShot)visualBudget.pause();
+  if(idle||!qualitySampleActive())visualBudget.pause();
   const limit=1000/targetFPS;
   if(now-lastPaint<limit-2)return;
   const frameElapsed=Math.max(0,(now-last)/1000||0),shotDelta=Math.min(.1,frameElapsed),dt=Math.min(.055,shotDelta);last=now;lastPaint=now;
@@ -2972,7 +2974,7 @@ function runAction(act,node){
    const emyMemory=!phone.emyMemory&&!world.emy.hidden&&!reducedMotion.matches&&((emyShot&&emyShot.elapsed>1.25&&emyShot.elapsed<2.6)||(pet.reaction>1&&pet.reaction<2.4&&!phone.open&&!isSuspended()));
    const cameraFlash=takingPhoto&&phone.flash;
    campaignLook?.sync(events.phase,renderer.postprocessing);
-   renderer.postprocessing.setContext({reducedMotion:s.reduceBob||reducedMotion.matches,qualityActive:ready&&!isPaused()&&!phone.open&&!finalCutscene,threatProximity:pursuer.available&&!['matcha-ko','matcha-retreat'].includes(pursuer.mode)?Math.max(0,1-Math.hypot(pursuer.x-s.x,pursuer.z-s.z)/10):0,chasing:pursuer.available&&pursuer.mode==='chase',hiding:!!s.hidden,lifeLossPulse:lifeNoticeLeft>0?1:0,flashlightLow:s.flashlight&&s.battery<FLASH_LOW,basement:s.y<-.5,cinematic:!!(cinematic||captureShot||emyShot||poseTransition),emyScan:emyAbilities.scan>0,escaping:!!finalCutscene,romanticScene:['follow','garden'].includes(loisDialogue.active?.context),memory:phone.open&&phone.app==='heart'},Math.min(.1,(now-(renderer.postprocessing.contextTime??now))/1000));renderer.postprocessing.contextTime=now;
+   renderer.postprocessing.setContext({reducedMotion:s.reduceBob||reducedMotion.matches,qualityActive:qualitySampleActive(),threatProximity:pursuer.available&&!['matcha-ko','matcha-retreat'].includes(pursuer.mode)?Math.max(0,1-Math.hypot(pursuer.x-s.x,pursuer.z-s.z)/10):0,chasing:pursuer.available&&pursuer.mode==='chase',hiding:!!s.hidden,lifeLossPulse:lifeNoticeLeft>0?1:0,flashlightLow:s.flashlight&&s.battery<FLASH_LOW,basement:s.y<-.5,cinematic:!!(cinematic||captureShot||emyShot||poseTransition),emyScan:emyAbilities.scan>0,escaping:!!finalCutscene,romanticScene:['follow','garden'].includes(loisDialogue.active?.context),memory:phone.open&&phone.app==='heart'},Math.min(.1,(now-(renderer.postprocessing.contextTime??now))/1000));renderer.postprocessing.contextTime=now;
    renderer.render(view,cameraFlash?1.4:torch,elapsed,hand,{weather:finaleWeather(finalCutscene,s),altarPulse:altarVisit.pulse,phoneTurn,captureProjection:cameraMode ? .82 : cinematicLight?.projection??1,pursuerLight:cinematicLight?.pursuer,pursuerKey:cinematicLight?.key,onWorldFrame:cameraMode||emyMemory?frame=>{if(emyMemory)phone.rememberEmy(frame);if(takingPhoto){phone.takePhoto(frame);config.onAlbumPhoto?.('house-'+roomAt(s.x,s.z,s.y),roomAt(s.x,s.z,s.y),frame);play('click');}if(cameraMode)phone.updateCamera(frame,now);}:undefined,rcView:rc?.mode==='driving'&&!!rc,interactionOutline:padSession.mode==='gamepad'&&!isSuspended()&&!phone.open&&!cinematic&&!finalCutscene&&!s.hidden&&!s.lying&&!remoteInUse()&&!heldNoise&&root.classList.contains('house-action-ready')?focus:null,scanOutline:emyAbilities.scan>0&&pursuer.available,bob:s.bob,action:handAction,clickAction,switchAction,switchTarget,matchaPunch,petAction,petTarget:petAction>0?{x:world.emy.x,y:world.emy.y+.44,z:world.emy.z}:null,speed:animator.speed,acceleration:animator.acceleration,walkWeight:animator.weight,reduced:s.reduceBob,swayX:handDrift.x,swayY:handDrift.y,introHands,animator,feetY:s.y,crouched:s.crouched,equipment:visualEquipment,carryingProp:!!(heldNoise||propRelease)&&!cinematic&&!phone.open,propCharge:reducedMotion.matches||throwChargeStart===null?0:Math.min(1,(performance.now()-throwChargeStart)/850),heldProp:heldNoise?.held?heldNoise:propRelease?{...propRelease.prop,box:propRelease.placing?propRelease.prop.box:propRelease.box}:null,propRelease:propRelease?Math.max(0,Math.min(1,propRelease.placing?(propRelease.age-.29)/.23:propRelease.age/.19)):0,freeSwitchPaw:switchAction>0&&!propRelease&&(heldNoise?canUseFreePaw(heldNoise):equipment!=='empty')&&!phone.open&&!keyTurn&&!raisedNote&&!notePresentation&&batterySwap===null&&!cinematic&&!remoteInUse(),keyTurn:keyTurn?.time,noteRaise,batterySwap,tabletLift,equipLift,hop:hopMotion,equipGesture:normalEquip&&!reducedMotion.matches?Math.sin(Math.PI*Math.min(1,equipmentAge/.38)):0,bathDoorAmount:world.objects.find(o=>o.id==='bano').amount,thirdPerson,actorTime,actorWalk,actorPiano,shotLight:cameraFlash?Math.max(.58,shotLight||0):shotLight,pursuer:finalCutscene&&!finalCutscene.playable?finaleThreat(pursuer.snapshot(),finalCutscene.elapsed,reducedMotion.matches):pursuer.snapshot(),television});
    if(import.meta.env.DEV)qaRenderedFrames++;
    if(handoff&&!handoffPainted){handoffPainted=true;handoff.classList.add('is-painted');root.dataset.campaignFrame='ready';}
@@ -2999,12 +3001,12 @@ function runAction(act,node){
   }
   updateKittyDialog(shotDelta,isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||events.phase==='hide'||remoteInUse());
   hudMessages.update({dt:isPaused()?0:shotDelta,blocked:isSuspended()||!!cinematic,danger:danger.hidden||options.threatText!==true&&events.phase!=='hide'?'':danger.textContent,showObjective:!finalCutscene&&(options.hints===true||!!scenario),revelation:readingMirror&&mirrorSafe.collected&&mirrorSafe.revealed&&!mirrorSafe.opened?'En el espejo: '+SAFE_CODE+' · combinación de la caja fuerte':'',unread:phone.messageCount>phone.readCount,messageCount:phone.messageCount,phoneOpen:phone.open,dock:phone.rect});
-  const sample=visualBudget.record(now,ready&&!isPaused()&&!phone.open&&!piano&&!finalCutscene&&!captureShot&&!loisShotDirector);
+  const sample=visualBudget.record(now,qualitySampleActive());
   if(sample){
    fps=Math.round(sample.fps);
    if(sample.changed){
     options.quality=sample.quality;renderer.quality=sample.quality;renderer.adaptiveScale=sample.scale;
-    say(sample.quality==='low'?'Modo fluido · hasta 60 FPS':'Ajustando resolución para mejorar fluidez',2.6);
+    if(options.showFPS===true)say(sample.direction==='up'?'Recuperando calidad gráfica':sample.quality==='low'?'Modo fluido · hasta 60 FPS':'Ajustando resolución para mejorar fluidez',2.6);
    }
   }
   syncLoisDialogue(isSuspended()?0:shotDelta);
@@ -3184,7 +3186,7 @@ function runAction(act,node){
   const field=e.target,key=field.dataset.setting;if(!key)return;
   if(key==='showFPS'){options.showFPS=field.checked;saveCamera();clearFPS();return;}
   if(key==='perf'&&config.trial){perfEnabled=field.checked;perfSampler.reset();perfAt=0;$('house-perf').hidden=!perfEnabled;$('house-perf').textContent='Midiendo…';return;}
-  if(key==='quality'){options.qualityMode=field.value;const setting=visualBudget.select(field.value);options.quality=setting.quality;renderer.quality=setting.quality;renderer.adaptiveScale=setting.scale;clearFPS();root.querySelectorAll('[data-setting="quality"]').forEach(el=>{if(el!==field)el.value=field.value;});}
+  if(key==='quality'){options.qualityMode=field.value;const setting=visualBudget.select(field.value);options.quality=setting.quality;renderer.quality=setting.quality;renderer.adaptiveScale=setting.scale;saveCamera();clearFPS();root.querySelectorAll('[data-setting="quality"]').forEach(el=>{if(el!==field)el.value=field.value;});}
   if(key==='sensitivity'){options.sensitivity=Number(field.value);root.querySelectorAll('[data-setting="sensitivity"]').forEach(el=>{if(el!==field)el.value=field.value;});saveCamera();}
   if(key==='invertX'){options.invertX=field.checked;saveCamera();}
   if(key==='difficulty'||key==='adaptive'){if(key==='difficulty')options.difficulty=validDifficulty(field.value);else options.adaptive=field.checked;pursuer.setDifficulty(difficultyProfile(options.difficulty,options.adaptive,s.lives,s.emyRescueUsed));saveCamera();}
