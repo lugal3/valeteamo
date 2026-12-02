@@ -41,3 +41,20 @@ PASS local con Node 24.18.0: pause-save, campaign-slots, slot-management, epilog
 ### QA en Chromium · verificación parcial
 
 Código del bloque publicado en f21bde07e7f145571a244bfe124d57e5642e40d8; el contenido de los ocho archivos modificados en la copia de pruebas coincidió con los blobs remotos. PASS npm test y npm run build (Node 24.18.0, Chromium 158, Vite 6.4.5); FFmpeg no disponible, se conservaron los WAV originales según la lógica existente. La primera suite de navegador se detuvo en hito-1 al esperar la estabilidad del botón de cierre de Emy durante 60 s. La captura mostraba el menú y el botón. Se reutiliza el clic físico del propio test, con comprobación de hit-test y cierre real. CHECKPOINT_QA_SECTION=campaign o trials permite reproducir las dos partes independientes; el valor predeterminado sigue ejecutando ambas. Sin aumentar timeouts. Resultados completos aún pendientes; no hay aprobación del bloque siguiente.
+
+
+## Megaprompt vigente M1–M7 · 2 dic 2026
+
+Reemplaza el orden histórico 01–07, sin invalidar sus resultados. Documento actualizado en d18511e7380d710bbee19f531f0480b4e60229cc. HEAD inicial 6f58e244d9c706a5bb5b5f802246d077f23d60dd y main 186a194de5905ca2036d43fdb8ddaae62431432b comprobados por conector. No se ha desplegado ni fusionado.
+
+| Bloque | IDs principales | Estado | Próximo paso |
+|---|---|---|---|
+| M1 | G-RC01/02, RC-001/002, G-LIGHT01, G-DIFF01, G-PIANO01, G-SAFE01, G-MATCHA01, G-CONT01, LOU-001, SAVE-001/002 | EN CURSO | RC automático y recuperación repetida; validar QA histórica |
+| M2 | G-AUD01/02/03, CTRL-001/002, HAPT-001, QA-001/002, AUD-001/002 | PENDIENTE | Audio y controles |
+| M3 | EMY-001–006, EMY-H01–H15, AI-001/002, PERF-002, PHY-001/002/003 | PENDIENTE | Refugios y actores |
+| M4 | 2D-PATH01, 2D-HUD01, 2D-ANIM01 | PENDIENTE | Gameplay 2D |
+| M5 | PRE-01–04, PERF-01, PERF-001/003/004 | PENDIENTE | Precarga y métricas |
+| M6 | AUD-001 y deudas de M1–M5 | PENDIENTE | Cierre de regresiones |
+| M7 | Matriz de T7, QA físico | PENDIENTE | Release candidate sin merge |
+
+Pruebas de este agente: SKIP de Node/Chromium por falta de checkout ejecutable confirmado; resultados locales anteriores siguen siendo los de Codex, no validaciones nuevas. Próximo cambio: distinguir actor no disponible y captura efectiva en el túnel, conservar transición manual como fallback. No repetir SAVE/LOU/RC-001 salvo regresión.
