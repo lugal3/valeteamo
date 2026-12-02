@@ -172,7 +172,14 @@ export function rcDeploymentView(rc,world,player,view,reduced=false){
 }
 
 export function canTrapPursuer(pursuer,hatch,armed){
- return !!armed&&hatch.open&&hatch.amount>.92&&pursuer.active&&pursuer.y<-.55&&pursuer.z>4.35&&Math.abs(pursuer.x-8.55)<1.05;
+ return !!armed&&hatch.open&&hatch.amount>.92&&(pursuer.available??pursuer.active)&&[pursuer.x,pursuer.y,pursuer.z].every(Number.isFinite)&&pursuer.y<-.55&&pursuer.z>4.35&&Math.abs(pursuer.x-8.55)<1.05;
+}
+// The normal automatic trigger is a real hit, not merely entering the tunnel.
+// Both bodies must be on the underground surface and clear of the hatch throat.
+export function canAutoTrapPursuer(pursuer,hatch,trap,rc,phase,signal){
+ if(signal!=='rc-hit'||phase!=='rc-setup'||trap.closed||rc.mode!=='driving'||hatch.amount!==1||!canTrapPursuer(pursuer,hatch,trap.armed))return false;
+ const inside=(body,height)=>[body.x,body.y,body.z].every(Number.isFinite)&&body.z>4.35&&body.y+height<0&&!!basementDriveLane(body.x,body.y,body.z,true)&&Math.abs(groundHeight(body.x,body.z,body.y,true)-body.y)<.30;
+ return inside(pursuer,1.72)&&inside(rc,RC_HEIGHT)&&Math.abs(pursuer.y-rc.y)<.55&&Math.hypot(pursuer.x-rc.x,pursuer.z-rc.z)<.75;
 }
 export function rcCarModel(piece,kit=false){
  const parts=[],add=(id,x,y,z,w,h,d,mat,color,extra={})=>parts.push(piece(id,x,y,z,w,h,d,mat,{color,...extra}));
