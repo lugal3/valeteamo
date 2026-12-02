@@ -1,0 +1,32 @@
+name: V5 muebles - regresión escalera
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/furniture-regression.cjs'
+      - '.github/workflows/stabilization-furniture-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  furniture:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - run: node .github/qa/furniture-regression.cjs
+        env:
+          HOUSE_QA_DIR: artifacts/furniture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: furniture-regression
+          path: artifacts/
+          if-no-files-found: ignore
