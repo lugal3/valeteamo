@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 (async()=>{
- const {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,animatePropPlacement,recoverNoiseProp}=await import('../src/lab/noise-props.js');
+ const {installNoiseProps,grabNoiseProp,holdNoiseProp,releaseNoiseProp,kickNoiseProp,canKickNoiseProp,stepNoiseProps,fridgePlacement,storeNoiseProp,animatePropPlacement,recoverNoiseProp,rememberPropOrigins}=await import('../src/lab/noise-props.js');
  const {liquidGeometry}=await import('../src/lab/liquid-geometry.js');
  const vessel={w:.105,h:.18,d:.105,roll:.08,yaw:.7};
  let last=1;
@@ -137,6 +137,41 @@ const assert=require('node:assert/strict');
  const mounting={...savedProp,id:'mounting-fixture',box:{...savedProp.box},portableFrame:true,frameHome:{x:3,y:1.5,z:1,yaw:1},mountMotion:{age:.1},shards:[]};
  const mounted=captureEnvironment(fixture,[mounting]);assert(mounted.props[0].hung&&mounted.props[0].yaw===1);
  restoreEnvironment(mounted,fixture,[mounting]);assert(mounting.hung&&!mounting.mountMotion&&mounting.box.pitch===0);
+ // Malformed input and impossible physics: never propagate NaN into collision
+ // or create a second object. Use a known stable authored origin if needed.
+ const cleanWorld={boxes:[],objects:[],noiseProps:[],navigationRevision:0};
+ const makeProbe=(id='physics-probe')=>({id,form:'metal',x:3,y:.11,z:3,floor:0,box:{x:3,y:.11,z:3,w:.1,h:.2,d:.1},held:false,broken:false,spent:false,interactable:true,parts:[],shards:[]});
+ const malformed=makeProbe();cleanWorld.noiseProps.push(malformed);rememberPropOrigins([malformed]);
+ assert(grabNoiseProp(malformed));
+ assert(!releaseNoiseProp(malformed,{...cam,yaw:NaN}));assert(malformed.held&&!malformed.flight);
+ assert(!releaseNoiseProp(malformed,cam,true,NaN));assert(malformed.held);
+ assert(releaseNoiseProp(malformed,cam,false));
+ malformed.x=NaN;malformed.box.x=NaN;malformed.flight.vx=NaN;malformed.floor=NaN;
+ stepNoiseProps([malformed],.016,cleanWorld,null,null);
+ assert(!malformed.flight&&malformed.interactable&&!malformed.concealed);
+ assert([malformed.x,malformed.y,malformed.z,malformed.floor].every(Number.isFinite));
+ assert(!kickNoiseProp(malformed,{...cam,yaw:NaN}));assert(!malformed.flight);
+ const prison={id:'all-blocked',x:7,y:1,z:7,w:100,h:20,d:100,solid:true};
+ cleanWorld.boxes.push(prison);
+ malformed.flight={vx:NaN,vy:0,vz:0,ttl:1};
+ stepNoiseProps([malformed],.016,cleanWorld,null,null);
+ assert(malformed.recoveryPending&&malformed.concealed&&!malformed.interactable&&!malformed.flight);
+ const parked={x:malformed.x,y:malformed.y,z:malformed.z};
+ for(let j=0;j<10;j++)stepNoiseProps([malformed],.016,cleanWorld,null,null);
+ assert.deepEqual({x:malformed.x,y:malformed.y,z:malformed.z},parked);
+ const pendingSave=captureEnvironment(cleanWorld,[malformed]);assert(pendingSave.props[0].recoveryPending);
+ cleanWorld.boxes.length=0;cleanWorld.navigationRevision++;
+ stepNoiseProps([malformed],.016,cleanWorld,null,null);
+ assert(!malformed.recoveryPending&&malformed.interactable&&!malformed.concealed);
+ assert.equal(cleanWorld.noiseProps.length,1);
+ // A corrupt but finite saved position inside a solid is relocated, not
+ // accepted as a permanently uncollectable stable pose.
+ const corrupt=makeProbe('corrupt-save');rememberPropOrigins([corrupt]);cleanWorld.noiseProps=[corrupt];
+ cleanWorld.boxes.push({id:'solid-save',x:4,y:.5,z:4,w:.3,h:1,d:.3,solid:true});
+ assert(restoreEnvironment({version:1,props:[{id:corrupt.id,x:4,y:.5,z:4,floor:0}]},cleanWorld,[corrupt]));
+ assert(corrupt.interactable&&!corrupt.flight&&!propPoseBlocked(cleanWorld.boxes,corrupt,corrupt.box));
+ const fragile={...makeProbe('broken-probe'),fragile:true,broken:true,spent:true,interactable:false,flight:{vx:NaN,vy:0,vz:0,ttl:1}};
+ stepNoiseProps([fragile],.016,cleanWorld,null,null);assert(fragile.broken&&fragile.spent&&!fragile.interactable&&!fragile.flight);
  console.log('PASS environmental isolated physics, water, curtains, seating and checkpoint persistence');
  // Real house integration: use actual furniture, routes and render geometry.
  const {createHouse}=await import('../src/lab/world.js');
