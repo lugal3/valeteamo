@@ -511,9 +511,10 @@ export function sharedBedCover(world,cat,hide){
  if(blocked(world.boxes,from.x,from.y,from.z,.16,.62))return null;
  // Kitty occupies the centre. Choose a side rather than her camera/body
  // position, and require the full crouched corridor, not just an end point.
- const offsets=[-.33,.33].sort((a,b)=>Math.abs(inside.x+a-cat.x)-Math.abs(inside.x+b-cat.x));
+ const offsets=[-.37,.37].sort((a,b)=>Math.abs(inside.x+a-cat.x)-Math.abs(inside.x+b-cat.x));
  for(const dx of offsets){
-  const to={x:inside.x+dx,y:cat.y,z:inside.z+.35};
+  // Past the rear legs of the bed, still inside the mattress footprint.
+  const to={x:inside.x+dx,y:cat.y,z:inside.z+.27};
   if(distance(to,inside)<.45||!bedCoverPassage(world,from,to))continue;
   return {from,to,t:0};
  }
