@@ -1,5 +1,6 @@
 import {cloneElement,isValidElement,lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactElement,type ReactNode,type CSSProperties} from 'react';
 import './birthday-countdown.css';
+import {useMenuPad} from './use-menu-pad';
 import './birthday-daily.css';
 import {DAILY_THEMES,dailyThemeIndex,previewSeconds} from './birthday-daily.js';
 import {DailyAtmosphere} from './DailyAtmosphere';
@@ -28,6 +29,8 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  const [code,setCode]=useState('');
  const [invalid,setInvalid]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
+ const countdownRoot=useRef<HTMLElement>(null);
+ useMenuPad(countdownRoot,{enabled:!entered&&!giftLaunched,page:String(seconds===0),back:()=>{if(dialog.current?.open)dialog.current.close();else if(installOpen)setInstallOpen(false);else stylePreview?.onExit();}});
  const locked=seconds>0&&!entered;
 
  useEffect(()=>{
@@ -71,7 +74,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  ] as const;
 
  const editorial=seconds>0&&!simulation;
- return <main className={editorial?"birthday-countdown ed-countdown":"birthday-countdown"} data-daily-theme={theme.id} data-daily-date={theme.date}>
+ return <main ref={countdownRoot} className={editorial?"birthday-countdown ed-countdown":"birthday-countdown"} data-daily-theme={theme.id} data-daily-date={theme.date}>
   {!editorial&&<DailyAtmosphere key={theme.id} theme={theme}/>}
   {stylePreview?<button className="birthday-admin-toggle" type="button" onClick={stylePreview.onExit} aria-label="Volver a pruebas">←</button>:simulation?<button className="birthday-admin-toggle" type="button" onClick={simulation.onExit} aria-label="Volver a pruebas">←</button>:<button className="birthday-admin-toggle" type="button" aria-label="Administración" aria-haspopup="dialog" onClick={openAdmin}>
    <span aria-hidden="true">⚙</span>

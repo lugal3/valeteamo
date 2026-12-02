@@ -74,8 +74,8 @@ async function main(){
    'no admin gear displayed on the unlocked public galaxy');
   assert.equal(await page.locator('.cosmos-bottomline,.cosmos-decor-side,.cosmos-topbar').count(),0,
    'no decorative bars surrounding the public galaxy');
-  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),0,
-   'only the heart inside the canvas starts the public game');
+  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),2,
+   'only two accessible galaxy targets: adventure and letter');
   assert.equal(await page.locator('main.cosmos-galaxy').getAttribute('data-visual-version'),
    'directional-tunnel-v3');
 
@@ -90,7 +90,7 @@ async function main(){
   await page.mouse.click(heart.x,heart.y);
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   await page.screenshot({path:'artifacts/public-heart-2d-choice.png'});
-  await page.getByRole('button',{name:/Comenzar juego 2D/}).click();
+  await page.getByRole('button',{name:/Partida 01/}).click();
   const rescueCover=page.locator('.valeteamo-splash');
   await rescueCover.getByRole('button',{name:'Presiona cualquier botón para iniciar'}).waitFor();
   assert.equal(await rescueCover.locator('img[src="./demo-assets/portada-v2.webp"]').count(),1,'picnic cover belongs to 2D rescue entry');

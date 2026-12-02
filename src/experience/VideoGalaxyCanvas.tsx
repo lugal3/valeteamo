@@ -342,11 +342,12 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     ctx.restore();
     for(let i=0;i<MEMORIES.length;i++){
      const m=MEMORIES[i];
+     if(m.id!=='cartas')continue;
      const a=i/MEMORIES.length*TAU+t*.035+.8;
      const rad=1.94+(i%2)*.46;
      const p=project(Math.cos(a)*rad,.12+Math.sin(t*.5+i)*.04,Math.sin(a)*rad,camYaw,camPitch);
      if(p.depth<=.6)continue;
-     const b=10+Math.sin(t*2+i)*1.4;
+     const b=15+Math.sin(t*2+i)*1.4;
      const alpha=.78*labelProgress;
      const glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,b*3);
      glow.addColorStop(0,'rgba(255,233,251,'+alpha+')');
@@ -358,7 +359,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
      ctx.textAlign='center';ctx.font='600 10px system-ui';ctx.fillStyle='rgba(255,235,246,'+alpha+')';
      ctx.shadowColor='#ee4393';ctx.shadowBlur=5;ctx.fillText(m.title,p.x,p.y+29);
      ctx.shadowBlur=0;
-     hot.push({id:m.id,x:p.x,y:p.y});
+     if(m.id==='cartas'){hot.push({id:m.id,x:p.x,y:p.y});element.dataset.letterX=p.x.toFixed(1);element.dataset.letterY=p.y.toFixed(1);}
     }
    }
    ctx.globalCompositeOperation='source-over';
@@ -430,6 +431,8 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    const normalized=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?220:1);
    targetZoom=clamp(targetZoom*Math.exp(-normalized*.00115),.50,2.65);
   };
+  const onPadOrbit=(event:Event)=>{if(!interaction.current||!completed)return;const p=(event as CustomEvent<{x:number;y:number;zoom:number}>).detail;userYaw-=p.x*.035;userPitch=clamp(userPitch+p.y*.025,-.40,.54);targetZoom=clamp(targetZoom*Math.exp(p.zoom*.022),.50,2.65);};
+  el.addEventListener('vt-galaxy-orbit',onPadOrbit);
   const onVisibility=()=>{if(!document.hidden){last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);}else cancelAnimationFrame(raf);};
   const resizeObserver=new ResizeObserver(resize);
   resizeObserver.observe(el);resize();
@@ -446,7 +449,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    el.removeEventListener('pointermove',pointerMove);
    el.removeEventListener('pointerup',pointerUp);
    el.removeEventListener('pointercancel',pointerCancel);
-   el.removeEventListener('wheel',wheel);
+   el.removeEventListener('wheel',wheel);el.removeEventListener('vt-galaxy-orbit',onPadOrbit);
    document.removeEventListener('visibilitychange',onVisibility);
   };
  },[visible,quality,palette]);

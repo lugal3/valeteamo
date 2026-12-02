@@ -1,15 +1,18 @@
 import {useEffect,useRef,useState} from 'react';
 import './splash.css';
+import {useMenuPad} from '../use-menu-pad';
 import {playWelcomeMelody} from './welcome-melody';
 
 export function Splash({onStart,muted}:{onStart:()=>void,muted:boolean}){
  const [hasPicture,setHasPicture]=useState(true),begun=useRef(false);
+ const splashRoot=useRef<HTMLElement>(null);
  const start=()=>{if(begun.current)return;begun.current=true;playWelcomeMelody(muted);onStart();};
+ useMenuPad(splashRoot,{confirmAny:start});
  useEffect(()=>{
   const key=(event:KeyboardEvent)=>{if(event.key==='Tab'||event.key==='Shift'||event.key==='Escape'||event.repeat)return;start();};
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
  },[onStart,muted]);
- return <main className="valeteamo-splash" onClick={start} onPointerDown={e=>{if(e.pointerType==='touch')start();}}>
+ return <main ref={splashRoot} className="valeteamo-splash" onClick={start} onPointerDown={e=>{if(e.pointerType==='touch')start();}}>
   <div className="splash-frame">
    <div className="splash-backdrop" aria-hidden="true"/>
    {hasPicture?<img src="./demo-assets/portada-v2.webp" alt="VALETEAMO: Kitty y Louis comparten un picnic bajo los árboles junto a un sendero luminoso" onError={()=>setHasPicture(false)}/>:<div className="splash-fallback" role="img" aria-label="Portada temporal del jardín de Valeteamo">

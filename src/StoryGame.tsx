@@ -6,6 +6,7 @@ import {Sound} from './audio';
 import {FullscreenControl} from './FullscreenControl';
 import {isPhonePortrait} from './LandscapeGate';
 import {createInputSession,initialInputMode,padMenu,EMPTY_PAD,type InputMode} from './adaptive-input.js';
+import {createHouseMenu} from './lab/gamepad-menu.js';
 
 function AdventureHearts({hp}:{hp:number}){return <span className="adventure-hearts" aria-label={`${hp} de 6 puntos de vida`}>{[0,1,2].map(i=><span className="adventure-heart" key={i}><span>♥</span><i style={{width:`${Math.max(0,Math.min(2,hp-i*2))*50}%`}}>♥</i></span>)}</span>;}
 function OfferDialog({offer,choose}:{offer:AdventureOffer,choose:(value:boolean)=>void}){
@@ -31,13 +32,13 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
  useEffect(()=>{
   if(!story||!surface.current)return;const root=surface.current.closest('main')??surface.current;
   const session=createInputSession(root,mode=>{scene.current?.clearInput();setInputMode(mode);});setInputMode(session.mode);inputSession.current=session;
-  let raf=0,lastDiagnostic=0;
+  let raf=0,lastDiagnostic=0;const spatialMenu=createHouseMenu();
   const frame=(now:number)=>{raf=requestAnimationFrame(frame);const pad=session.poll(),s=scene.current;if(!s)return;
    if(session.calibrating){s.controllerInput=EMPTY_PAD;return;}
    if(helpRef.current&&now-lastDiagnostic>200){lastDiagnostic=now;setPadInfo(session.diagnostic().map(p=>p.id+' · '+p.mapping+' · ejes '+p.axes.join(', ')+' · botones '+p.buttons.join(', ')).join('\n'));}
    const menu=Array.from(root.querySelectorAll<HTMLElement>('.adventure-controls-help,.prologue-dialog-backdrop,.epilogue-dialog,.emy-feeding,.item-backdrop,.adventure-overlay,.garden-postcard[open],[role="dialog"][aria-modal="true"]')).find(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
    if(story&&pad.pressed[9]&&s.paused&&menu?.matches('.campaign-pause-overlay')){s.setPaused(false);return;}
-   if(menu){s.controllerInput=EMPTY_PAD;if(menu.matches('.emy-feeding'))menu.dispatchEvent(new CustomEvent('vt-pad-feed',{detail:pad}));else if(menu.matches('.prologue-dialog-backdrop,.epilogue-dialog')&&pad.pressed[2])padMenu(menu,{...pad,pressed:pad.pressed.map((v,i)=>i===0||v)});else padMenu(menu,pad);return;}
+   if(menu){s.controllerInput=EMPTY_PAD;if(session.mode!=='gamepad'){spatialMenu.clear();return;}if(menu.matches('.emy-feeding'))menu.dispatchEvent(new CustomEvent('vt-pad-feed',{detail:pad}));else if(menu.matches('.prologue-dialog-backdrop,.epilogue-dialog')&&pad.pressed[2])spatialMenu.step(menu,{...pad,pressed:pad.pressed.map((v,i)=>i===0||v)});else if(pad.pressed[1]&&menu.matches('.campaign-pause-overlay'))s.setPaused(false);else spatialMenu.step(menu,pad);return;}spatialMenu.clear();
    if(session.mode!=='gamepad'){s.controllerInput=EMPTY_PAD;return;}
    s.controllerInput=pad;
    if(pad.pressed[9]&&!s.story?.locked()){s.controllerInput=EMPTY_PAD;s.setPaused(!s.paused);return;}
@@ -47,7 +48,7 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
    if(pad.pressed[0]){const focused=document.activeElement as HTMLElement|null;if(focused&&root.contains(focused)&&focused.matches('button:focus-visible:not(:disabled)'))focused.click();}
    if(pad.pressed[3])root.querySelector<HTMLElement>('.prologue-moment button:not(:disabled),.epilogue-picnic-tools button:not(:disabled)')?.click();
    if(pad.pressed[12]||pad.pressed[13]||pad.pressed[14]||pad.pressed[15])padMenu(root,pad);
-  };raf=requestAnimationFrame(frame);return()=>{cancelAnimationFrame(raf);session.destroy();inputSession.current=null;};
+  };raf=requestAnimationFrame(frame);return()=>{cancelAnimationFrame(raf);spatialMenu.clear();session.destroy();inputSession.current=null;};
  },[story!==undefined,attempt]);
  const choose=useCallback((value:boolean)=>scene.current?.chooseItem(value),[]);
  useEffect(()=>{

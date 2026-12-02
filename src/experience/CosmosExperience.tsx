@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
+import {useMenuPad} from '../use-menu-pad';
 import {CosmosCanvas} from './CosmosCanvas';
 import {VideoGalaxyCanvas} from './VideoGalaxyCanvas';
 import {InteractivePostcard} from './InteractivePostcard';
@@ -71,7 +72,8 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const [skipSignal,setSkipSignal]=useState(0);
  const [installOpen,setInstallOpen]=useState(false);
  const [letterOpen,setLetterOpen]=useState(false);
- const [selected,setSelected]=useState<GalaxyMemory>(MEMORIES[0]);
+ const root=useRef<HTMLElement>(null);
+ const [selected,setSelected]=useState<GalaxyMemory>(MEMORIES.find(m=>m.id==='cartas')!);
  const [seen,setSeen]=useState<string[]>([]);
  const timeout=useRef<number|undefined>(undefined);
  const {enabled:audioEnabled,toggle:toggleAudio}=useAmbientSound(scene);
@@ -93,10 +95,11 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   timeout.current=window.setTimeout(()=>{setScene('intro');setGiftOpening(false);},1550);
  };
  const selectMemory=useCallback((memory:GalaxyMemory)=>{
+  if(!preview&&memory.id!=='cartas')return;
   setHeartMenuOpen(false);
   setGearOpen(false);
   setSelected(memory);setSeen(v=>v.includes(memory.id)?v:[...v,memory.id]);setLetterOpen(false);setScene('memory');
- },[]);
+ },[preview]);
  const parts=useMemo(()=>countdownParts(clock),[clock]);
  const isGalaxy=scene==='galaxy';
  const isVideoCosmos=scene==='loading'||scene==='galaxy';
@@ -138,9 +141,10 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   setScene('loading');
  };
  const leave=()=>{setHeartMenuOpen(false);setGearOpen(false);window.clearTimeout(timeout.current);onExit();};
- return <main data-visual-version="directional-tunnel-v3" className={'cosmos-experience cosmos-'+scene+' cosmos-palette-'+palette} style={vars}>
+ useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen,preferred:scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory')setScene('galaxy');else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
+ return <main ref={root} data-visual-version="directional-tunnel-v3" className={'cosmos-experience cosmos-'+scene+' cosmos-palette-'+palette} style={vars}>
   {!isVideoCosmos&&<CosmosCanvas interactive={false} quality={quality}/>}
-  <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady}
+  <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady&&!heartMenuOpen&&!gearOpen&&!installOpen}
    quality={quality} palette={palette} onSelect={selectMemory} onHeartSelect={()=>{setGearOpen(false);setHeartMenuOpen(true);}}
    onArrivalComplete={arrivalComplete} startCompleted={arrivalReady}
    replaySignal={replaySignal} skipSignal={skipSignal}/>
@@ -226,7 +230,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
 
   {/* La llegada se dibuja sin recuadro de carga: deja el túnel completamente visible. */}
 
-  {scene==='galaxy'&&arrivalReady&&<span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Toca los corazones para descubrir recuerdos; engranaje para pruebas.</span>}
+  {scene==='galaxy'&&arrivalReady&&<><span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Selecciona la carta de Robin y Starfire o el corazón.</span>{!heartMenuOpen&&!gearOpen&&<nav className="galaxy-pad-targets" aria-label="Recuerdos disponibles"><button data-galaxy-target="heart" onClick={()=>setHeartMenuOpen(true)}>♡ Aventura</button><button data-galaxy-target="letter" onClick={()=>selectMemory(MEMORIES.find(m=>m.id==='cartas')!)}>✉ Carta de Robin</button></nav>}</>}
   {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget)setHeartMenuOpen(false);}}>
    <section className="cosmos-heart-menu" role="dialog" aria-modal="true" aria-labelledby="cosmos-heart-menu-title">
     <span className="cosmos-heart-menu-icon" aria-hidden="true">♡</span>

@@ -132,7 +132,7 @@ async function main(){
   await page.getByRole('button',{name:'Ajustes de la galaxia'}).waitFor({timeout:20000});
   await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:20000});
   assert.equal(await cinematicCanvas.getAttribute('data-qa-persistent'),'yes','loading-to-galaxy must preserve the same canvas/camera');
-  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),1,'only the tiny gear is visible over the galaxy');
+  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),3,'preview gear and two accessible galaxy targets');
   await page.waitForTimeout(350);
   await page.screenshot({path:'artifacts/cosmos-galaxia-iphone.png'});
 
