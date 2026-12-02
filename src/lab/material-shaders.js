@@ -35,7 +35,7 @@ varying vec2 vUV;
 varying float vArt,vStyle,vDistance;
 uniform vec3 uEye,uLightEye,uForward,uRight,uUp,uPursuerKey;
 uniform sampler2D uAtlas,uLightDepth,uMaterials,uTV,uLoisFace,uFascia,uPursuerSkin,uEmyCoat;
-uniform float uFlash,uOcclude;
+uniform float uFlash,uOcclude,uWorldBrightness;
 uniform float uShot,uFasciaReady,uPursuerSkinReady;
 uniform float uHasShadows,uMegaDiag;
 uniform vec4 uMegaTune;
@@ -460,6 +460,10 @@ void main(){
  float outdoors=smoothstep(.10,.65,boundary)*step(-.04,world.y);
  ambient+=outdoors*uDawn*vec3(.54,.43,.35);
  ambient=mix(ambient,vec3(.056,.048,.047),smoothstep(.18,1.1,-world.y));
+ // Lift only base environmental fill: no changes to lamps, flashlight, shadows,
+ // emissive material colors, postprocessing presets or capture lighting.
+ float brightness=clamp(uWorldBrightness,1.0,1.75);
+ ambient=max(ambient*brightness,vec3(.105,.105,.115)*brightness);
  // Local, power-gated warmth around the small Christmas tree. Restrict it
  // to the actual upstairs hall corner: no leak into adjacent rooms or the floor.
  // This is a bounded diffuse fill in the existing batch, not a new lamp,
