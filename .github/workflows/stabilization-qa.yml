@@ -48,6 +48,9 @@ jobs:
           - name: Mando PS4 y piano
             script: tests/house-gamepad-browser.cjs
             section: all
+          - name: V5 brillo y golpe matcha
+            script: tests/v5-lab-browser.cjs
+            section: all
           - name: Checkpoints campaña
             script: tests/house-checkpoint-browser.cjs
             section: campaign
