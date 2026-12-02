@@ -140,10 +140,11 @@ export class RecordedAudio{
   if(kind==='wood'||kind==='stair'){const i=this.indices[kind]||0;this.indices[kind]=(i+1)%3;id=kind+'-'+(i+1);}
   return this.play(id,options);
  }
- setMood(mood){this.mood=mood;if(this.dead||this.ctx.state!=='running')return;const audible=this.buffers.has(mood)?mood:'ambient';for(const id of ['ambient','tension']){
+ setMood(mood){this.mood=mood;if(this.dead||this.ctx.state!=='running')return;const audible=this.buffers.has(mood)?mood:null;for(const id of ['ambient','tension']){
   const buffer=this.buffers.get(id);if(!buffer)continue;let loop=this.loops.get(id);
+  if(!loop&&id!==audible)continue;
   if(!loop){const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(id==='ambient'?this.ambient:this.music);gain.gain.value=0;source.start(0,(this.offsets[id]||0)%buffer.duration);loop={source,gain,started:this.ctx.currentTime,offset:this.offsets[id]||0};this.loops.set(id,loop);}
-  loop.gain.gain.setTargetAtTime(id===audible?(id==='ambient'?.20:.27):0,this.ctx.currentTime,.35);
+  loop.gain.gain.setTargetAtTime(id===audible?(id==='ambient'?.10:.27):0,this.ctx.currentTime,.35);
  }}
  pause(preserve=null){for(const v of this.voices)if(v!==preserve)v.stop();for(const [id,l]of this.loops){this.offsets[id]=(l.offset+this.ctx.currentTime-l.started)%l.source.buffer.duration;try{l.source.stop();}catch{}l.source.disconnect();l.gain.disconnect();}this.loops.clear();}
  destroy(){this.dead=true;this.abort.abort();this.pause();this.buffers.clear();this.userBufferCache.clear();this.calibration.clear();this.sprite=null;this.reverb?.disconnect();}
