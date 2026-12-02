@@ -4,17 +4,20 @@
 import {captureShelfStates,restoreShelfStates} from './shelf-books.js';
 import {settleMatchaLid} from './matcha-preparation.js';
 import {resetDrinkGesture} from './held-interactions.js';
+import {propPoseBlocked} from './prop-collision.js';
+import {recoverNoiseProp,quarantineNoiseProp} from './noise-props.js';
 const finite=v=>Number.isFinite(v);
 const validPosition=p=>!!p&&finite(p.x)&&finite(p.y)&&finite(p.z)&&p.x>=-10&&p.x<=26&&p.z>=-8&&p.z<=32&&p.y>=-8&&p.y<=7;
 const stable=p=>!p.held&&!p.flight&&!p.mountMotion&&!p.holidayMotion&&!p.placementMotion;
 function snapshot(p,pose=p.box){
  return {id:p.id,x:pose.x,y:pose.y,z:pose.z,floor:p.floor,yaw:pose.yaw||0,roll:pose.roll||0,pitch:pose.pitch||0,
-  broken:!!p.broken,fridgeSlot:p.fridgeSlot||null,hung:!!p.hung,mounted:!!p.mounted,
+  broken:!!p.broken,recoveryPending:!!p.recoveryPending,fridgeSlot:p.fridgeSlot||null,hung:!!p.hung,mounted:!!p.mounted,
   frameSecretOf:p.frameSecretOf||null,carefulWater:!!p.carefulWater,waterAmount:Math.max(0,Math.min(1,p.waterAmount||0)),matchaScoops:Math.max(0,Math.min(3,Math.floor(p.matchaScoops||0))),matchaMilk:p.matchaMilk===true,matchaMilkFraction:p.matchaMilk?1:Math.max(0,Math.min(1,Number(p.matchaMilkFraction)||0)),matchaSipped:Math.max(0,Math.min(1,Number(p.matchaSipped)||0)),
   shards:p.broken?(p.shards||[]).map(({box,active})=>!active&&validPosition(box)?({x:box.x,y:box.y,z:box.z,yaw:box.yaw||0,roll:box.roll||0,pitch:box.pitch||0}):null):undefined};
 }
 export function rememberEnvironmentalProps(props){
  for(const p of props){
+  if(p.recoveryPending){if(validPosition(p))p.environmentRest=snapshot(p);continue;}
   // A put-down has already reserved its destination. Persist that endpoint,
   // not the former shelf position or an intermediate animated pose.
   if(p.placementMotion?.to&&validPosition(p.placementMotion.to)){p.environmentRest=snapshot(p,p.placementMotion.to);continue;}
@@ -52,6 +55,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   Object.assign(p.box,{x:p.x,y:p.y,z:p.z,yaw:finite(at.yaw)?at.yaw:finite(record.yaw)?record.yaw:0,roll:isHung||isMounted?0:finite(record.roll)?record.roll:0,pitch:isHung||isMounted?0:finite(record.pitch)?record.pitch:0});
   const secretHome=p.frameSecretHome||p.frameSecretOf;
   if(secretHome)p.frameSecretOf=record.frameSecretOf===secretHome?secretHome:null;
+  p.recoveryPending=false;
   if(!p.frameSecretOf)p.concealed=!!slot;
   if(p.portableFrame)p.label=isHung?'Descolgar cuadro':'Recoger cuadro';
   if(p.holidayMount?.kind==='ornament')p.label=isMounted?'Retirar adorno':'Recoger adorno';
@@ -63,7 +67,7 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
    else shard.box.y=-100;
   }
  }
- if(partial){rememberEnvironmentalProps(props);return true;}
+ if(partial){validateRestoredProps(world,props,records);rememberEnvironmentalProps(props);return true;}
  const curtains=new Map((Array.isArray(saved.curtains)?saved.curtains:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.open===true]));
  const taps=new Map((Array.isArray(saved.taps)?saved.taps:[]).filter(o=>o&&typeof o.id==='string').map(o=>[o.id,o.on===true]));
  for(const o of world.objects){
@@ -73,6 +77,24 @@ export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtai
   if(o.id==='fridge'&&poseFurniture&&typeof saved.fridge==='boolean'){o.open=saved.fridge===true;o.state=o.open?'open':'closed';o.motion=null;poseFurniture(o,Number(o.open));}
  }
  restoreShelfStates(world,saved.fallenShelves);
+ validateRestoredProps(world,props,records);
  rememberEnvironmentalProps(props);
  return true;
+}
+
+// Only check restored loose props, after furniture and shelves have settled.
+// Shrink the collision envelope slightly to tolerate normal support contact;
+// authored nested, mounted and refrigerator placements are not loose props.
+function validateRestoredProps(world,props,records){
+ if(!world.boxes?.length)return;
+ for(const p of props){
+  const record=records.get(p.id);
+  if(!record||p.broken||p.spent||p.hung||p.mounted||p.fridgeSlot||p.frameSecretOf||p.form==='fabric'||p.flight||p.held)continue;
+  const b=p.box;
+  if(![b.w,b.h,b.d].every(Number.isFinite))continue;
+  const probe={...p,box:{...b,w:Math.max(.001,b.w-.024),h:Math.max(.001,b.h-.024),d:Math.max(.001,b.d-.024)}};
+  if(!record.recoveryPending&&!propPoseBlocked(world.boxes,probe,b))continue;
+  p.environmentRest={...record};p.flight={vx:0,vy:0,vz:0,ttl:0};
+  if(!recoverNoiseProp(world,p))quarantineNoiseProp(world,p);
+ }
 }
