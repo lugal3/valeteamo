@@ -49,7 +49,7 @@ import {HouseRenderer,pickupGeometry} from './renderer.js';
 import {inspectionMesh,inspectionHTML,mountInspection} from './object-inspection.js';
 import {HouseSound,MIX_CHANNELS,mixLimit} from './sound.js';
 import {multiplierLabel} from './audio-mastering.js';
-import {applyLookDelta,deviceLookMultiplier,followLook,readCameraSettings,writeCameraSettings,DEFAULT_CAMERA_SETTINGS,SENSITIVITY_MIN,SENSITIVITY_MAX,SENSITIVITY_STEP} from './camera-controls.js';
+import {applyLookDelta,deviceLookMultiplier,followLook,readCameraSettings,writeCameraSettings,DEFAULT_CAMERA_SETTINGS,SENSITIVITY_MIN,SENSITIVITY_MAX,SENSITIVITY_STEP,BRIGHTNESS_MIN,BRIGHTNESS_MAX,BRIGHTNESS_DEFAULT,BRIGHTNESS_STEP,normalizeBrightness} from './camera-controls.js';
 import {WINDOW_SHOT_SECONDS,WINDOW_LANDING,windowIntroCamera,windowIntroState,windowIntroLighting,shouldPlayWindowIntro,WINDOW_ESTABLISH_SECONDS,windowEstablishCamera,windowSequenceCamera} from './window-intro.js';
 import {navigate,getStairDirection} from './navigation.js';
 import {KITTY_SPEED,advanceMoveIntent,advanceMoveSpeed,advanceCameraFloor,advanceEye,isOnStairs} from './locomotion-feel.js';
@@ -180,6 +180,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
        ${!config.trial&&config.onTests?'<button data-act="tests-access">⚙ Menú de pruebas</button>':''}
      </div>
      <label>Velocidad de giro <input data-setting="sensitivity" aria-label="Sensibilidad de giro" type="range" min="${SENSITIVITY_MIN}" max="${SENSITIVITY_MAX}" step="${SENSITIVITY_STEP}" value="${DEFAULT_CAMERA_SETTINGS.sensitivity}"></label>
+     <label>Brillo <output data-brightness-value aria-live="polite">${BRIGHTNESS_DEFAULT}%</output><input data-setting="brightness" aria-label="Brillo de la casa" type="range" min="${BRIGHTNESS_MIN}" max="${BRIGHTNESS_MAX}" step="${BRIGHTNESS_STEP}" value="${BRIGHTNESS_DEFAULT}"></label>
      <label class="lab-invert-label"><input data-setting="invertX" type="checkbox"> Invertir giro horizontal</label>
      <label>Calidad de imagen <select data-setting="quality" aria-label="Calidad gráfica"><option value="fixed">Detalles (calidad fija · hasta 60 FPS)</option><option value="medium">Detalles (auto · hasta 60 FPS)</option><option value="low">Modo fluido (hasta 60 FPS)</option></select></label>
      <label class="lab-preference"><input data-setting="showFPS" type="checkbox"> Mostrar FPS durante el juego</label>
@@ -328,7 +329,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  const keys=new Set(),joystick={x:0,z:0,sprint:false},velocity={forward:0,side:0,speed:KITTY_SPEED.walk};
  const cameraSettings=(()=>{try{return readCameraSettings(window.localStorage)}catch{return {...DEFAULT_CAMERA_SETTINGS}}})();
  const qualityMode=cameraSettings.qualityMode??(config.campaignHandoff&&!config.trial?'medium':'fixed');
- const options={...cameraSettings,bob:cameraSettings.bob??!motionMedia.matches,quality:qualityMode==='low'?'low':'medium',qualityMode,difficulty:scenario?.v5==='defeat'?'normal':cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
+ const options={...cameraSettings,brightness:normalizeBrightness(cameraSettings.brightness),bob:cameraSettings.bob??!motionMedia.matches,quality:qualityMode==='low'?'low':'medium',qualityMode,difficulty:scenario?.v5==='defeat'?'normal':cameraSettings.difficulty??(scenario?'normal':'story'),adaptive:cameraSettings.adaptive!==false};
  const reducedMotion={get matches(){return motionMedia.matches||options.motion===true;}};
  const haptics=createHaptics({vibrate:(pattern,profile)=>padSession.mode==='gamepad'?padSession.rumble(pattern,profile):navigator.vibrate?.(pattern)??false,now:()=>performance.now(),enabled:()=>options.haptics!==false&&!document.hidden&&hasFocus});
  const saveCamera=()=>{try{writeCameraSettings(window.localStorage,options)}catch{}};
@@ -3088,7 +3089,7 @@ function runAction(act,node){
   renderer?.destroy({keepCanvas:true});
   showModal(title,`<p>${escapeHTML(message)}</p>`,[[exitLabel,'exit']]);
  }
- try{renderer=new HouseRenderer(canvas,options.quality);reset(checkpointStore?.checkpoint);}catch(e){
+ try{renderer=new HouseRenderer(canvas,options.quality);renderer.brightness=options.brightness;reset(checkpointStore?.checkpoint);}catch(e){
   // No gameplay controls exist in the fallback screen. Detach adaptive
   // input listeners before replacing the HUD so Exit cannot trigger them.
   padSession.destroy();
@@ -3249,6 +3250,7 @@ function runAction(act,node){
   if(key==='perf'&&config.trial){perfEnabled=field.checked;perfSampler.reset();perfAt=0;$('house-perf').hidden=!perfEnabled;$('house-perf').textContent='Midiendo…';return;}
   if(key==='quality'){options.qualityMode=field.value;const setting=visualBudget.select(field.value);options.quality=setting.quality;renderer.quality=setting.quality;renderer.adaptiveScale=setting.scale;saveCamera();clearFPS();root.querySelectorAll('[data-setting="quality"]').forEach(el=>{if(el!==field)el.value=field.value;});}
   if(key==='sensitivity'){options.sensitivity=Number(field.value);root.querySelectorAll('[data-setting="sensitivity"]').forEach(el=>{if(el!==field)el.value=field.value;});saveCamera();}
+  if(key==='brightness'){options.brightness=normalizeBrightness(Number(field.value));field.value=String(options.brightness);renderer.brightness=options.brightness;root.querySelectorAll('[data-brightness-value]').forEach(el=>el.textContent=options.brightness+'%');saveCamera();}
   if(key==='invertX'){options.invertX=field.checked;saveCamera();}
   if(key==='difficulty'||key==='adaptive'){if(key==='difficulty')options.difficulty=validDifficulty(field.value);else options.adaptive=field.checked;pursuer.setDifficulty(difficultyProfile(options.difficulty,options.adaptive,s.lives,s.emyRescueUsed));saveCamera();}
   if(['bob','motion','captions','hints','threatText','haptics','immersive'].includes(key)){
@@ -3369,7 +3371,7 @@ function runAction(act,node){
  canvas.addEventListener('webglcontextrestored',()=>{
   if(!active||!contextLost)return;
   try{
-   renderer=new HouseRenderer(canvas,options.quality);if(scenario?.v5==='look')renderer.postprocessing.persistEnabled=false;renderer.adaptiveScale=visualBudget.state().scale;
+   renderer=new HouseRenderer(canvas,options.quality);renderer.brightness=options.brightness;if(scenario?.v5==='look')renderer.postprocessing.persistEnabled=false;renderer.adaptiveScale=visualBudget.state().scale;
    phone.last='';rebuild();campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);contextLost=false;paused=false;modalClose();
    if(captureShot){captureLayer.hidden=false;resumeHouseAudio();}
    if(!ready)startHouse();
@@ -3395,6 +3397,8 @@ function runAction(act,node){
   syncMixer();
   root.querySelectorAll('[data-setting="bob"]').forEach(el=>el.checked=options.bob);
   root.querySelectorAll('[data-setting="sensitivity"]').forEach(el=>el.value=options.sensitivity);
+  root.querySelectorAll('[data-setting="brightness"]').forEach(el=>el.value=options.brightness);
+  root.querySelectorAll('[data-brightness-value]').forEach(el=>el.textContent=options.brightness+'%');
   root.querySelector('[data-setting="invertX"]').checked=options.invertX;
   root.querySelector('[data-setting="motion"]').checked=options.motion===true;
   root.querySelector('[data-setting="captions"]').checked=options.captions!==false;
