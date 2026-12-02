@@ -5,6 +5,9 @@ import {InteractivePostcard} from './InteractivePostcard';
 import {GalaxyCouple} from './ReferenceCharacters';
 import {createPreviewBridge} from './game-bridge';
 import {hasCompletedEpilogue} from '../demo/epilogue-progress.js';
+import {CAMPAIGN_SLOTS,campaignStorage,selectCampaignSlot} from '../demo/campaign-slots.js';
+import {RESCUE_SAVE_KEY,parseRescue} from '../demo/progression.js';
+import {PROLOGUE_SAVE_KEY,parsePrologue} from '../demo/prologue-story.js';
 import {ASSET_GUIDE,DEFAULT_PALETTE,MEMORIES,PALETTES,UNLOCK_AT,countdownParts,secondsUntil,type CosmosPalette,type CosmosScene,type GalaxyMemory,type Quality} from './cosmos-config';
 import './cosmos.css';
 import './video-reference.css';
@@ -56,6 +59,7 @@ function useAmbientSound(scene:CosmosScene){
 export default function CosmosExperience({preview=false,startAt='countdown',onExit,onEnterGame}:Props){
  const [scene,setScene]=useState<CosmosScene>(startAt);
  const [finishedJourney]=useState(()=>!preview&&hasCompletedEpilogue());
+ const slotLabel=(slot:1|2|3)=>{try{const storage=campaignStorage(slot),rescue=parseRescue(storage.getItem(RESCUE_SAVE_KEY)),prologue=parsePrologue(storage.getItem(PROLOGUE_SAVE_KEY));return hasCompletedEpilogue(storage)?'Picnic · aventura completada':rescue.rescued?'Epílogo · continuar':rescue.house?'La casa · continuar':prologue.stage!=='intro'?'Prólogo 2D · continuar':'Nueva aventura';}catch{return 'Guardado no disponible';}};
  const [palette,setPalette]=useState<CosmosPalette>(DEFAULT_PALETTE);
  const [quality,setQuality]=useState<Quality>('auto');
  const [clock,setClock]=useState(()=>secondsUntil());
@@ -228,7 +232,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
     <span className="cosmos-heart-menu-icon" aria-hidden="true">♡</span>
     <h2 id="cosmos-heart-menu-title">{finishedJourney?'Un recuerdo que sigue vivo':'¿Comenzamos nuestra aventura?'}</h2>
     <p>{finishedJourney?'Todos están a salvo. Puedes volver al picnic cuando quieras.':'La historia continúa en el juego 2D original.'}</p>
-    <button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>{finishedJourney?'Volver al picnic':'Comenzar juego 2D'} <span aria-hidden="true">↗</span></button>
+    {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><button key={slot} type="button" className="cosmos-heart-start cosmos-save-slot" onClick={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}}><strong>Partida 0{slot}</strong><small>{slotLabel(slot)}</small></button>)}</div>}
     <button type="button" className="cosmos-heart-continue" onClick={()=>setHeartMenuOpen(false)}>Seguir explorando</button>
    </section>
   </div>}

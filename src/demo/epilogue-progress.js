@@ -1,6 +1,7 @@
 // The epilogue belongs to the existing rescue save, not a second independent
 // flag. A fresh game or an older house checkpoint cannot unlock a good ending.
 import {RESCUE_SAVE_KEY,parseRescue} from './progression.js';
+import {campaignStorage} from './campaign-slots.js';
 export const EPILOGUE_STAGES=Object.freeze(['outside','return-path','reunion','celebration','complete']);
 export const EPILOGUE_START=Object.freeze({version:1,stage:'outside'});
 export function parseEpilogue(raw){
@@ -21,8 +22,9 @@ export function advanceEpilogue(state,next){
 }
 // Snapshot lease: a reset, a newer tab, or a changed rescue record invalidates
 // this writer. Tests use their own in-memory session and never call this API.
-export function openEpilogueSave(storage=globalThis.localStorage){
+export function openEpilogueSave(storage){
  try{
+  storage??=campaignStorage();
   let raw=storage.getItem(RESCUE_SAVE_KEY),state=parseEpilogue(raw);
   if(!state)return undefined;
   return {
@@ -42,4 +44,4 @@ export function openEpilogueSave(storage=globalThis.localStorage){
  }catch{return undefined;}
 }
 
-export function hasCompletedEpilogue(storage){try{return parseEpilogue((storage??globalThis.localStorage).getItem(RESCUE_SAVE_KEY))?.stage==='complete';}catch{return false;}}
+export function hasCompletedEpilogue(storage){try{return parseEpilogue((storage??campaignStorage()).getItem(RESCUE_SAVE_KEY))?.stage==='complete';}catch{return false;}}
