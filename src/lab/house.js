@@ -36,7 +36,7 @@ import {createFrameSampler} from './frame-sampler.js';
 import {difficultyProfile,validDifficulty} from './difficulty.js';
 import {STARTING_LIVES,LIFE_NOTICE_SECONDS,captureLoss,lifeSlots} from './capture-lives.js';
 import {captureFrame,capturePath,captureTiming,captureBasis} from './capture-shot.js';
-import {movementKey,releasedPointer,hasControlTouch,advanceHudDrag} from './movement-input.js';
+import {movementKey,releasedPointer,hasControlTouch,advanceHudDrag,createHudClickGuard} from './movement-input.js';
 import {CharacterAnimator} from './animator.js';
 import {BATH_MIRROR} from './mirror.js';
 import {MirrorSafePuzzle,SAFE_CODE,MIRROR_HINT} from './mirror-safe.js';
@@ -322,7 +322,8 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  if(typeof config.initialMuted==='boolean')sound.settings.muted=config.initialMuted;
  let qaRenderedFrames=0,qaGraphicsError=null,firstFrameMarked=false;
  let active=true,ready=false,hasFocus=true,focus=null,lookLast={x:0,y:0},paused=false,modal='',intro=true,contextLost=false,stickPointerType=null,lookPointerType=null;
- let lookCapture=null,lookOrigin=null,lookGesture=null,dragClick=null;
+ let lookCapture=null,lookOrigin=null,lookGesture=null;
+ const hudClickGuard=createHudClickGuard();
  let lookTarget={yaw:Math.PI,pitch:0},cinematic=null,poseTransition=null,handAction=0,clickAction=0,switchAction=0,switchTarget=null,throwChargeStart=null,throwChargeSource=null,throwPower=1,chargePointer=null,lastInteraction=-Infinity,lastInteractionTarget=null,audioPreview=false;
  const handDrift={x:0,y:0,vx:0,vy:0};
  const motionMedia=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -3155,6 +3156,8 @@ function runAction(act,node){
   lookPointer=e.pointerId;lookPointerType='touch';lookOrigin=target;
   lookLast={x:e.clientX,y:e.clientY};
   lookGesture={button:tap,x:e.clientX,y:e.clientY,dragged:!tap};
+  // Guard at press time, even if pause/reset/lost capture ends the gesture.
+  if(tap)hudClickGuard.claim(tap,e.pointerId);
   // Keep capture on the original button; a secondary finger may not produce
   // a browser click. Activate explicitly on release and suppress its duplicate.
   lookCapture=tap||look;capture(lookCapture,e.pointerId);
@@ -3184,7 +3187,6 @@ function runAction(act,node){
   }
   const button=lookGesture?.button;
   const tap=button&&!lookGesture.dragged&&e.type==='pointerup'&&canLook()&&root.contains(button)&&!button.disabled&&!button.hidden&&button.getClientRects().length>0;
-  if(button)dragClick={button,id:lookPointer,until:performance.now()+750};
   const pointer=lookPointer,owner=lookCapture;lookPointer=null;lookPointerType=null;lookCapture=lookOrigin=lookGesture=null;releaseCapture(owner,pointer);
   if(tap){if(e.cancelable)e.preventDefault();if(e.isTrusted)unlockSound();button.click();}
  }
@@ -3208,11 +3210,12 @@ function runAction(act,node){
   stick.addEventListener('pointerdown',pointerStick,{signal});stick.addEventListener('pointermove',moveStick,{signal});
   stick.addEventListener('pointerup',endStick,{signal});stick.addEventListener('pointercancel',endStick,{signal});
   look.addEventListener('pointerdown',pointerLook,{signal});look.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')moveLook(e);},{signal});
+  // Clear old suppression BEFORE classifying a new press. The touch owner
+  // may immediately claim it again; other input modes use the usual click.
+  root.addEventListener('pointerdown',e=>{if(e.button===0)hudClickGuard.press(e.target instanceof Element?e.target.closest('button'):null,e.pointerId);},{signal,capture:true});
   root.addEventListener('pointerdown',beginTouchLook,{signal,capture:true});
   root.addEventListener('lostpointercapture',e=>{if(e.target===lookCapture)endLook(e);},{signal,capture:true});
-  // A new genuine press may tap immediately after a drag, including the same button.
-  root.addEventListener('pointerdown',e=>{if(dragClick&&e.target instanceof Element&&dragClick.button.contains(e.target))dragClick=null;},{signal,capture:true});
-  root.addEventListener('click',e=>{if(!dragClick)return;if(performance.now()>dragClick.until){dragClick=null;return;}if((e.detail>0||e.pointerType==='touch')&&e.target instanceof Element&&(dragClick.button.contains(e.target)||e.pointerType==='touch'&&e.pointerId===dragClick.id)){dragClick=null;e.preventDefault();e.stopImmediatePropagation();}},{signal,capture:true});
+  root.addEventListener('click',e=>{if(hudClickGuard.blocks(e.target instanceof Element?e.target.closest('button'):null,e)){e.preventDefault();e.stopImmediatePropagation();}},{signal,capture:true});
   look.addEventListener('pointerup',endLook,{signal});look.addEventListener('pointercancel',endLook,{signal});look.addEventListener('lostpointercapture',endLook,{signal});
   stick.addEventListener('lostpointercapture',endStick,{signal});
   // Capture-phase fallback also receives releases outside the original control.
