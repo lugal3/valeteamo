@@ -109,6 +109,7 @@ export function StoryApp({ClassicApp,initialRoute}:{ClassicApp:ComponentType;ini
     case 'arcade':unlockAudio();setScreen('arcade');break;
     case 'classic':audio.current.destroy();setScreen('classic');break;
     case 'story':unlockAudio();setScreen('story');break;
+    case 'v5-album':break; // rendered locally by LP, no campaign save
     default:setHouseTrial(id);
    }
   }}/>;

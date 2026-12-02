@@ -5,6 +5,7 @@ import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createCampaignLook} from './postprocessing/campaign-look.js';
 import {canSaveOnPause} from './pause-save.js';
+import {chooseTrialContact} from './v5-trial-fixtures.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
 import {trialCheckpoint,trialStartPose,trialEmyStage} from './trial-checkpoint.js';
@@ -579,6 +580,10 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }
   // Restored checkpoints and isolated trial teleports must never smooth the
   // camera up from the old floor through a ceiling.
+  if(scenario?.v5==='altar'&&!restored){
+   const target=world.objects.find(o=>o.id==='louis-altar');
+   if(target){const y=Math.round((target.y-1.42)/HEIGHT)*HEIGHT;for(const d of [1.15,1.4,1.7,2]){const x=target.x,z=target.z+d;if(Math.abs(groundHeight(x,z,y,world.hatch?.amount===1)-y)<.07&&!blocked(world.boxes,x,y,z,.23,1.72)){Object.assign(s,{x,y,z,yaw:Math.PI,pitch:0});break;}}}
+  }
   s.cameraGround=s.y;
   if(emyCompanion){
    if(scenario&&(seed||!restored)){
@@ -612,6 +617,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   lastSafeCheckpoint.chat=phone.snapshotChat(events);
   sound.setThreat(['patrol','hunt'].includes(events.phase));
   campaignLook?.reset();campaignLook?.sync(events.phase,renderer.postprocessing);
+  if(scenario?.v5==='look'){renderer.postprocessing.persistEnabled=false;renderer.postprocessing.applyPreset('A05');}
   if(secretAltar.unlocked&&!s.inventory.notes.some(n=>n.id===ALTAR_REWARD.id))s.inventory.notes.push({...ALTAR_REWARD});
   phone.setInventory(s.inventory);phone.equip(equipment);
   focus=null;lookTarget={yaw:s.yaw,pitch:s.pitch};modalClose();keys.clear();rebuild();
@@ -1185,7 +1191,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   sound.pause();showModal('Pausa',campaignPause?
    '<div class="campaign-pause-copy"><small>VALETEAMO · LA CASA</small><p>Tu aventura está en pausa.</p><p>'+ (saved?'Se conserva el último punto seguro de esta partida.':'El guardado no está disponible en esta sesión.')+'</p></div>':
    '<p>El tiempo de la casa y sus sonidos se han detenido.</p>',
-   [['Continuar','resume'],...(campaignPause?[['Controles y ajustes','pause-settings']]:[]),['Calibrar mando','pad-calibrate'],[exitLabel,campaignPause?'pause-exit':'exit']]);
+   [['Continuar','resume'],...(scenario?.v5==='look'?[['Onírico A05','v5-look-a05'],['Terror A02','v5-look-a02']]:[]),...(scenario?.v5?[['Reiniciar prueba','reset']]:[]),...(campaignPause?[['Controles y ajustes','pause-settings']]:[]),['Calibrar mando','pad-calibrate'],[exitLabel,campaignPause?'pause-exit':'exit']]);
   return true;
  }
  function togglePause(){if(modal==='Pausa'){paused=false;modalClose();resumeHouseAudio();return;}openPause();}
@@ -1526,7 +1532,7 @@ function runAction(act,node){
    resetDrinkGesture(prop);heldNoise=null;cancelThrowCharge();lastInteraction=performance.now();lastInteractionTarget=prop.id;handAction=1;
    play('cloth',prop,.5);say(mounted?(prop.portableFrame?'Cuadro colocado':prop.holidayMount?.kind==='gift'?'Regalo devuelto al árbol':'Adorno colocado'):stored?'Objeto guardado':placed?'Vaso bajo la llave':onFloor?'Vaso colocado con cuidado':onSurface?'Objeto colocado':act==='noise:throw'?'¡Objeto lanzado!':'Objeto soltado',2);return;
   }
-  if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','exit','reset','finish'].includes(act))return;
+  if((events.phase==='safe'||events.phase==='failed')&&!['retry-arrival','retry-ending','exit','reset','finish'].includes(act))return;
   if(act==='retry-arrival'){
    if(scenario?.events==='wake'){ready=false;intro=true;reset();showTrialStart();return;}
    cancelThrowCharge();sound.faucet(0);sound.stopPolishLoops();sound.rcMotor(0);sound.carEngine(null);
@@ -1584,6 +1590,7 @@ function runAction(act,node){
   if(act==='mouse'){phone.close();lockMouse();return;}
   if(act.startsWith('piano:')){playPiano(Number(act.slice(6)));return;}
   if(act==='skip-intro'){if(cinematic)finishWindowIntro();return;}
+  if(scenario?.v5==='look'&&['v5-look-a05','v5-look-a02'].includes(act)){renderer.postprocessing.applyPreset(act.endsWith('a05')?'A05':'A02');paused=false;modalClose();resumeHouseAudio();return;}
   if(act==='pause'){togglePause();return;}
   if(act==='resume'){backgroundPause=false;paused=false;modalClose();resumeHouseAudio();return;}
   if(act==='pause-settings'&&modal==='Pausa'){paused=false;modalClose();$('lab-camera-settings').open=true;resetInput();sound.pause();return;}
@@ -1596,6 +1603,10 @@ function runAction(act,node){
      if(shouldPlayWindowIntro({demo,trial:config.trial,checkpoint,reducedMotion:reduce}))beginWindowIntro();
      else if(demo&&checkpoint==='ground')finishWindowIntro();
     }
+   if(scenario?.v5==='matcha'||scenario?.v5==='defeat'){
+    const contact=chooseTrialContact(s,p=>Math.abs(groundHeight(p.x,p.z,p.y,world.hatch?.amount===1)-p.y)<.07&&!blocked(world.boxes,p.x,p.y,p.z,.36,2.24));
+    if(contact){Object.assign(pursuer,contact,{mode:'chase',facing:contact.yaw,caught:true});events.phase='patrol';lookTarget.yaw=s.yaw=Math.atan2(contact.x-s.x,contact.z-s.z);if(scenario.v5==='matcha'){activateMatchaPower(matchaPower);beginMatchaCounter();}else{s.lives=1;s.emyRescueUsed=true;beginCapture();}}else say('No hay espacio libre para iniciar esta prueba. Reiníciala desde Ajustes.',5);
+   }
    try{screen.orientation?.lock?.('landscape').catch(()=>{});}catch{}return;}
   if(act==='recharge'){recharge();return;}
   if(act.startsWith('safe:')){safeAction(act.slice(5));return;}
@@ -2266,7 +2277,7 @@ function runAction(act,node){
    if(world.car.progress===1){events.phase='explore';say('Auto estacionado');}
    return;
   }
-  if(scenario&&!scenario.milestone&&scenario.events!=='arrival'&&scenario.events!=='wake')return;
+  if(scenario&&!scenario.milestone&&scenario.events!=='arrival'&&scenario.events!=='wake'&&!(scenario.v5==='matcha'&&['matcha-ko','matcha-retreat'].includes(pursuer.mode)))return;
   const finalPhase=['rc-rescue','rc-setup','escape','ending'].includes(events.phase);
   if(config.entry==='rescue'&&!finalPhase)return;
   const power=world.lights.power;
@@ -2353,7 +2364,7 @@ function runAction(act,node){
    if(pursuer.mode!==previousMode&&(pursuer.mode==='patrol-rest'||previousMode==='matcha-retreat'&&pursuer.mode==='cooldown'))saveCheckpoint();
   }
   // Do not let the scripted patrol/rest transition overwrite the KO or retreat.
-  if(['matcha-ko','matcha-retreat'].includes(pursuer.mode))return;
+  if(scenario?.v5==='matcha'||['matcha-ko','matcha-retreat'].includes(pursuer.mode))return;
   const wasHide=events.phase==='hide';
   if(wasHide){pursuerCreakLeft=Math.max(0,pursuerCreakLeft-delta);const oldWalk=pursuer.walk;if(events.remaining>3&&events.remaining-delta<=3){haptics.pulse('arrival');play('alert',null,.32);}poseArrivingPursuer(pursuer,Math.max(0,events.remaining-delta));if(Math.floor(pursuer.walk/.65)>Math.floor(oldWalk/.65)){play(pursuer.y>.1&&pursuer.y<HEIGHT-.1?'stair':'wood',pursuer,.85);if(pursuerCreakLeft<=0){play('house-creak',pursuer,.42);pursuerCreakLeft=5.2;}}}
   for(const cue of events.advance(delta,wasHide?safeBedroomHide(s.hidden,poseTransition):!!s.hidden&&!poseTransition,{caught:pursuer.caught,clear:pursuer.lost>4&&pursuer.awareness<.1&&!pursuer.witnessed,visited:pursuer.visited,
@@ -3308,7 +3319,7 @@ function runAction(act,node){
  canvas.addEventListener('webglcontextrestored',()=>{
   if(!active||!contextLost)return;
   try{
-   renderer=new HouseRenderer(canvas,options.quality);renderer.adaptiveScale=visualBudget.state().scale;
+   renderer=new HouseRenderer(canvas,options.quality);if(scenario?.v5==='look')renderer.postprocessing.persistEnabled=false;renderer.adaptiveScale=visualBudget.state().scale;
    phone.last='';rebuild();contextLost=false;paused=false;modalClose();
    if(captureShot){captureLayer.hidden=false;resumeHouseAudio();}
    if(!ready)startHouse();

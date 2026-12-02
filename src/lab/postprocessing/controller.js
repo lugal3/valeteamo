@@ -15,7 +15,7 @@ import {FullscreenPass} from './passes.js';
 import {COPY} from './shaders.js';
 export class PostprocessingController{
  constructor(gl){this.gl=gl;const saved=readSettings();this.settings=saved.settings;this.storageNotice=saved.notice;this.preference=window.matchMedia('(prefers-reduced-motion: reduce)');this.dynamicVisuals=new DynamicVisuals(this.settings.effects);this.capabilities=detectCapabilities(gl);this.metrics=new PostprocessingMetrics(gl,this.capabilities.timerQuery);this.qualityControl=new PostprocessingQuality();this.width=1;this.height=1;this.comparisonMode='off';this.temporaryOriginal=false;this.comparisonDivider=.5;this.listeners=new Set();this.error=null;this.active=false;this.passes=0;this.onPageHide=()=>this.flushSettings();window.addEventListener('pagehide',this.onPageHide);}
- flushSettings(){clearTimeout(this.saveTimer);const notice=writeSettings(this.settings);if(notice)this.storageNotice=notice;}
+ flushSettings(){clearTimeout(this.saveTimer);if(this.persistEnabled===false)return;const notice=writeSettings(this.settings);if(notice)this.storageNotice=notice;}
  subscribe(fn){this.listeners.add(fn);return ()=>this.listeners.delete(fn);}
  changed(){clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>this.flushSettings(),180);for(const fn of this.listeners)fn(this.settings);}
  setEnabled(value){this.settings.enabled=!!value;this.changed();}

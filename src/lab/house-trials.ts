@@ -17,6 +17,7 @@ export type HouseTrial={
  score?:true;
  circuit?:string;
  battery?:number;
+ v5?:'matcha'|'altar'|'look'|'defeat';
 };
 
 const nextActions=[
@@ -112,6 +113,10 @@ const legacyTrials={
   objective:'Mueve el tapete y abre la trampilla con la llave roja',checkpoint:'ground',
   pose:{x:9.75,floor:0,z:3.34,yaw:-Math.PI/2,pitch:-.89},puzzleEntry:'rescue',circuit:'cocina',events:'evaded'
  },
+ 'v5-matcha':{title:'V5 · Golpe de matcha',description:'Inicia el contraataque real, observa el impulso, caída y recuperación. Reinicia la prueba para repetirlo.',objective:'Observa el golpe y la recuperación',pose:{x:6.15,floor:0,z:8.1,yaw:Math.PI,pitch:0},circuit:'salon',v5:'matcha'},
+ 'v5-altar':{title:'V5 · Secreto del altar',description:'Investiga los dos recortes y reproduce el disco. Emy mantiene su comportamiento real.',objective:'Descubre el recuerdo opcional',v5:'altar'},
+ 'v5-look':{title:'V5 · Atmósfera y Mega Emy',description:'Compara Onírico y Terror psicológico desde Pausa. Incluye Mega Emy y el compositor real.',objective:'Compara los perfiles gráficos',circuit:'salon',v5:'look'},
+ 'v5-defeat':{title:'V5 · Final de derrota',description:'Reproduce la captura definitiva sin escribir en tus partidas reales.',objective:'Comprueba el final alternativo',pose:{x:6.15,floor:0,z:8.1,yaw:Math.PI,pitch:0},circuit:'salon',v5:'defeat'},
  television:{
   title:'Televisor y mando',
   description:'En la sala de estar, mirando el mando sobre la mesa. Enciende la tele y sal de la sala para comprobar que se apaga.',
