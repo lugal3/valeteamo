@@ -133,7 +133,10 @@ async function run(){
   await openMenu();
   const trialCases=[...Array.from({length:12},(_,i)=>['hito-'+(i+1),i<7]),
    ...['mirror','drawer','safe','mirror-note','bedroom','arrival','wardrobe','wake','battery','power','piano','basement','television'].map(id=>[id,true]),['car',false]];
-  for(const [index,[id,visible]] of trialCases.entries()){
+  const section=process.env.CHECKPOINT_QA_SECTION||'all';
+  assert(['all','campaign','trials'].includes(section),'Unknown checkpoint QA section');
+  const selectedTrials=section==='campaign'?[]:trialCases;
+  for(const [index,[id,visible]] of selectedTrials.entries()){
    // Release the entire shared software GPU process between heavy previews.
     // Every card still uses the actual menu, physical click and exit.
     if(index>0){await freshPage();await openMenu();}
@@ -176,7 +179,8 @@ async function run(){
     assert((await page.evaluate(()=>window.__rescueHouse.story().tutorials)).includes('emy'),'LP uses the actual Emy guide');
     assert.equal((await page.evaluate(()=>window.__rescueHouse.emySkills())).menu,true,'Companion actions work in '+id);
     await shot('trial-'+id+'-emy-actions');
-    await page.locator('#house-emy-menu [data-act="emy:close"]').click();
+    await clickTrialButton(page.locator('#house-emy-menu [data-act="emy:close"]'));
+    await page.waitForFunction(()=>!window.__rescueHouse.emySkills().menu,null,{polling:100});
     await page.keyboard.press('Escape');
    }
    const exit=page.locator('#lab-dialog [data-act="exit"]');
@@ -186,7 +190,8 @@ async function run(){
    await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor();
    console.log('PASS LP '+id+' — '+cat.companion);
   }
-  console.log('PASS LP checkpoint companions: same-floor visible Emy before hatch, hidden at basement/escape, live actions and isolated car');
+  if(selectedTrials.length)console.log('PASS LP checkpoint companions: same-floor visible Emy before hatch, hidden at basement/escape, live actions and isolated car');
+  if(section==='trials'){assert.deepEqual(errors,[]);return;}
 
    await freshPage();await openMenu();
   const birthday={version:1,index:0,unlocked:0,character:'louis',muted:true,started:true,answers:{}};
