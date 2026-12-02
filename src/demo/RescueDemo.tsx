@@ -87,12 +87,14 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
   let teardown:(()=>void)|undefined;
   const boot=async()=>{
    try{
-    promoteStagePreload('house');
+    performance.mark('valeteamo:3d:demand');promoteStagePreload('house');
     const {launchHouse,prepareCampaignEmy}=await import('../lab/house.js');
     if(cancelled)return;
+    performance.mark('valeteamo:3d:module');
     // Every player-facing house entry (including direct chapter replays) starts with Mega Emi.
      const defaultEmy=await prepareCampaignEmy();
     if(cancelled)return;
+    performance.mark('valeteamo:3d:model-ready');performance.measure('valeteamo:3d:demand-to-model','valeteamo:3d:demand','valeteamo:3d:model-ready');
     const checkpoint=entry==='mirror'?'mirror':
       entry==='drawer'?'interactions':
       entry==='lock'||entry==='rescue'?'upstairs':'ground';
