@@ -72,6 +72,17 @@ async function play(){
   await pause.getByRole('button',{name:'Continuar',exact:true}).click();
   await page.waitForFunction(()=>!window.__valePrologue.scene().paused);
   await page.waitForFunction(()=>!document.querySelector('.adventure-health-context'),null,{timeout:6000});
+  // Test real damage without changing the rest of the story fixture.
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();scene.inv=0;scene.damage();});
+  const health=page.locator('.adventure-health-context');
+  await health.waitFor();
+  assert.equal(await health.locator('.adventure-hearts').getAttribute('aria-label'),'5 de 6 puntos de vida');
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();for(let i=0;i<3;i++){scene.inv=0;scene.damage();}});
+  await page.waitForFunction(()=>document.querySelector('.adventure-health-context')?.dataset.critical==='true');
+  await page.waitForTimeout(2800);
+  assert(await health.isVisible(),'Critical hearts remain visible after the temporary feedback expires');
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();scene.hp=6;scene.inv=0;scene.story?.health(6);scene.sync();});
+  await page.waitForFunction(()=>!document.querySelector('.adventure-health-context'),null,{timeout:6000});
   assert.equal(await game.getAttribute('data-story-act'),'morning',
    'Act I starts in the original Corazones scene');
   const convo=page.getByRole('dialog',{name:'Conversación'});
