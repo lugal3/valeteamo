@@ -69,7 +69,24 @@ async function main(){
   const keyboard=await browser.newPage();await keyboard.addInitScript(()=>{const Base=window.AudioContext;window.__keyboardContexts=[];window.AudioContext=class extends Base{constructor(...args){super(...args);window.__keyboardContexts.push(this);}};});await keyboard.goto(url);await enterStoryCover(keyboard);await keyboard.getByRole('button',{name:/Abrir mi regalo/}).focus();await keyboard.keyboard.press('Enter');await keyboard.waitForFunction(()=>window.__keyboardContexts[0]?.state==='running');assert(await keyboard.getByRole('progressbar',{name:'Avance de la historia'}).isVisible());await keyboard.close();
   const reduced=await browser.newPage();await reduced.emulateMedia({reducedMotion:'reduce'});await reduced.goto(url);await enterStoryCover(reduced);assert.equal(await reduced.locator('.art-avatar').evaluate(el=>getComputedStyle(el).animationName),'none');assert.equal(await reduced.locator('.story-atmosphere').evaluate(el=>getComputedStyle(el).display),'none');await reduced.close();
   const noAudio=await browser.newPage();await noAudio.addInitScript(()=>{Object.defineProperty(window,'AudioContext',{configurable:true,value:undefined});Object.defineProperty(window,'webkitAudioContext',{configurable:true,value:undefined});});await noAudio.goto(url);await enterStoryCover(noAudio);await noAudio.getByRole('button',{name:/Abrir mi regalo/}).click();await noAudio.getByText(/navegador bloqueó el audio/).waitFor();await noAudio.getByRole('heading',{name:/Una página para nosotros/}).waitFor();await noAudio.close();
-  console.log('PASS: browser story, sound signal, pause/mute, fullscreen/fallback, sprite animation, items, touch, rotation, save recovery and final.');
+  console.log('Browser: original six-room adventure, independent of rescue');
+  const classic=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true}),classicErrors=[];
+  classic.on('pageerror',e=>classicErrors.push(e.message));
+  try{
+   await classic.goto(url);await enterStoryCover(classic);
+   await classic.getByRole('button',{name:/Jugar la aventura clásica/}).click();
+   await classic.getByRole('heading',{name:/El jardín de los deseos/}).waitFor();
+   await classic.getByRole('button',{name:/Comenzar aventura/}).click();
+   await classic.locator('#game canvas').waitFor();
+   await classic.getByRole('button',{name:'Pausa',exact:true}).waitFor();
+   await classic.locator('.loading-screen').waitFor({state:'hidden',timeout:45000});
+   await classic.getByRole('button',{name:'Pausa',exact:true}).click();
+   await classic.getByRole('heading',{name:'Una pequeña pausa'}).waitFor();
+   await classic.getByRole('button',{name:'Continuar',exact:true}).click();
+   await classic.getByRole('heading',{name:'Una pequeña pausa'}).waitFor({state:'hidden'});
+   assert.deepEqual(classicErrors,[]);
+  }finally{await classic.close();}
+  console.log('PASS: browser story, sound signal, pause/mute, fullscreen/fallback, sprite animation, items, touch, rotation, save recovery and final; original six-room mode opens and resumes.');
  }finally{await browser?.close();await server.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
