@@ -78,9 +78,27 @@ const {chromium}=require('playwright');
   // Inject real touchscreen events, as in the sprint test below. Playwright's
   // tap completion can stall behind the busy software WebGL compositor.
   const tvRect=await tvButton.boundingBox();assert(tvRect&&tvRect.width>0&&tvRect.height>0,'Visible contextual TV control');
+  // Capture only the failing real gesture, not the entire session. No
+  // synthetic click, retry or bypass is used to make the assertion pass.
+  await page.evaluate(()=>{
+   window.__tvTouchTrace=[];
+   const describe=node=>node instanceof Element?{tag:node.tagName,id:node.id,act:node.closest('[data-act]')?.dataset.act,text:node.textContent?.trim().slice(0,80)}:null;
+   for(const type of ['pointerdown','pointerup','pointermove','pointercancel','gotpointercapture','lostpointercapture','touchstart','touchend','touchcancel','click']){
+    window.addEventListener(type,e=>{
+     if(window.__tvTouchTrace.length>=100)return;
+     const touch=e.changedTouches?.[0],x=touch?.clientX??e.clientX,y=touch?.clientY??e.clientY,button=document.querySelector('#lab-interact');
+     const row={type,time:performance.now(),trusted:e.isTrusted,pointerId:e.pointerId,pointerType:e.pointerType,detail:e.detail,x,y,target:describe(e.target),hit:Number.isFinite(x)&&Number.isFinite(y)?describe(document.elementFromPoint(x,y)):null,
+      mode:document.querySelector('#lab3d')?.dataset.inputMode,button:button?{disabled:button.disabled,hidden:button.hidden,rect:button.getBoundingClientRect().toJSON(),pointerEvents:getComputedStyle(button).pointerEvents}:null,
+      captured:!!e.target?.hasPointerCapture?.(e.pointerId),tv:window.__rescueHouse?.amenities().television.on};
+     window.__tvTouchTrace.push(row);
+     queueMicrotask(()=>{row.prevented=e.defaultPrevented;row.tvAfter=window.__rescueHouse?.amenities().television.on;});
+    },{capture:true});
+   }
+  });
   const tvTouch=await page.context().newCDPSession(page);
   try{await tvTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tvRect.x+tvRect.width/2,y:tvRect.y+tvRect.height/2}]});await tvTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await tvTouch.detach();}
   await page.waitForFunction(()=>{const tv=window.__rescueHouse.amenities().television;return tv.on&&tv.duration===2&&tv.frame>1;});
+  console.log('TV_TOUCH_TRACE',JSON.stringify(await page.evaluate(()=>window.__tvTouchTrace)));
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'tv-static');
   assert.equal(await page.locator('iframe').count(),0);
   await pose(1.64,7.83,.96,-.18);await shot('televisor-en-el-salon');
@@ -185,7 +203,7 @@ const {chromium}=require('playwright');
   console.log('PASS casa 3D: tele, corriente, reloj, carrera PC/táctil, escondite, trampilla, teléfono y muebles');
  }catch(error){
   const page=browser?.contexts()[0]?.pages()[0];
-  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities()})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
+  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities(),tvTouchTrace:window.__tvTouchTrace})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
   throw error;
  }finally{await browser?.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
