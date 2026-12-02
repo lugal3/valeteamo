@@ -131,3 +131,9 @@ Al reanudar se verificó HEAD 24bb779d6e5db28d90f0dd73f63b2e67cef28004, que ya c
 | H15 | Sin dependencia de Emy en updateHiding; prueba real pendiente |
 
 M3 EN CURSO: faltan AI-001/002, PERF-002, PHY-001/002/003, pruebas de compartir refugio seguro, restauración y mediciones, según prompt. No repetir M2 ni modificar main. Conservar todos los pendientes de validación.
+
+### M1 · corrección de persistencia matcha durante M2/M3 (2 dic)
+
+- 5bed104, eed8706, e87d7ec: se detectó al revisar la nueva carga única que matchaSaveBucket=0 tras el golpe impedía guardar el aterrizaje al dejar el timer en cero. Ahora el aterrizaje estable tiene su propio flag por golpe y solo actualiza actor de la fase narrativa coincidente, después de MATCHA_LAND y con actor disponible. Si la receta termina cuando saveCheckpoint rechaza la pose, checkpointConsumedMatcha vacía únicamente la taza del entorno seguro anterior y persiste carga y débito juntos, sin copiar pose inestable de Kitty ni otros objetos. La carga sigue siendo única y renovable mediante receta nueva. 
+- PASS aislado: se ejecutaron las nuevas aserciones publicadas en tests/matcha-recipe.cjs sobre funciones reales de matcha-power.js en e87d7ecd1bfe0746129b7ab7f9e7ae40ac5ea22f: taza vacía, preservación pose/entorno ajeno, débito 0, rechazo de actor en vuelo/cuarentena/fase diferente, guardado de KO aterrizado con timer 0 y reactivación con receta nueva. Parser JS de house.js PASS sin declaraciones de módulo; no equivale a build. No ejecutado npm ni navegador. CI rápida para 800e26e: run 46940269797 cancelado; push de e87d7ec sin runs devueltos al consultar. 
+- Se preservaron commits concurrentes de M2 y M3; siguiente trabajo en sus pendientes documentados, sin declarar M1/M2 cerrados. 
