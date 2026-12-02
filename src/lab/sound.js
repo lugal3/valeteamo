@@ -98,7 +98,7 @@ export class HouseSound {
    bus.gain.setTargetAtTime(normal,now+1.35,.20);
   }
   // Strong, centred recording, independent of the pursuer's spatial distance.
-  const voice=this.recordings?.play('custom:danger-alert',{gain:1.2,pan:0,output:this.channels.alerts});
+  const voice=this.recordings?.play?.('custom:danger-alert',{gain:1.2,pan:0,output:this.channels.alerts});
   if(!voice){
    // Temporary immediate signal if the sound asset is still downloading.
    for(const [hz,delay] of [[220,0],[165,.12]]){
@@ -366,7 +366,7 @@ export class HouseSound {
    ({'cat':'emy-meow','cat-purr':'emy-purr','matcha-punch':'matcha-punch','matcha-sip':'matcha-sip','drawer-open':'drawer-motion','drawer-close':'drawer-motion','clock-tick':'clock-tick'})[kind];
   const reflection=origin&&!['cat-purr','matcha-sip','clock-tick'].includes(kind)?roomReflection(listener.room):0;
   const cutoff=stepAcoustics({otherFloor,occluded,otherRoom});
-  if(custom&&this.recordings?.play('custom:'+custom,{gain:gain*(.92+Math.random()*.16),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
+  if(custom&&this.recordings?.play?.('custom:'+custom,{gain:gain*(.92+Math.random()*.16),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   const matchaFoley={
@@ -591,7 +591,7 @@ export class HouseSound {
  matchaActivation(){
   const ctx=this.context;if(!ctx||this.paused||ctx.state!=='running'||this.settings.muted||this.sequenceNodes.size>28)return;
   const notes=[72,76,79,84,88],output=this.channels.alerts;
-  if(this.recordings?.play('custom:matcha-bonus',{gain:.75,output}))return;
+  if(this.recordings?.play?.('custom:matcha-bonus',{gain:.75,output}))return;
   for(let i=0;i<notes.length;i++){const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+i*.085;
    osc.type=i===4?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(notes[i]-69)/12);
    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(i===4?.105:.065,at+.018);gain.gain.exponentialRampToValueAtTime(.0001,at+.36);
