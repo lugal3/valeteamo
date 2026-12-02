@@ -35,7 +35,12 @@ const checkpointFor=(entry:Entry):PrologueCheckpoint=>
 export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,epilogueEntry,returnToUniverse=!test}:{onExit:()=>void;onComplete?:()=>void;entry?:Entry;test?:boolean;epilogueEntry?:Exclude<EpilogueStage,'complete'>;returnToUniverse?:boolean}){
  const [album]=useState(()=>test?undefined:openCampaignAlbum());
  const [vipUnlocked,setVipUnlocked]=useState(()=>{try{return !test&&JSON.parse(campaignStorage().getItem(RESCUE_SAVE_KEY)??'null')?.altarSecret?.unlocked===true;}catch{return false;}});
- const recordEnding=(id:EndingId)=>{if(!test&&!album?.ending(id))setSaveWarning(true);};
+ const recordEnding=(id:EndingId):'new'|'known'|'unsaved'|'preview'=>{
+  if(test)return 'preview';
+  const known=album?.read().endings.includes(id);
+  if(!album?.ending(id)){setSaveWarning(true);return 'unsaved';}
+  return known?'known':'new';
+ };
  const recordPhoto=(id:string,title:string,source:HTMLImageElement|HTMLCanvasElement)=>{if(!test&&!album?.photo(id,title,albumThumbnail(source)))setSaveWarning(true);};
  const [entryStore]=useState(()=>({current:test?undefined:openRescueEntrySave()}));
  const [progress]=useState(()=>entryStore.current?.state??initial(entry,test));

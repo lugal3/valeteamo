@@ -2144,13 +2144,13 @@ function runAction(act,node){
   const safeBeforeCapture=lastSafeCheckpoint;
   const loss=captureLoss(s.lives,lastSafeCheckpoint,pursuer.witnessed,s.emyRescueUsed,options.difficulty==='easy');
   const retrySave=campaignPause&&loss.ending&&safeBeforeCapture?{...safeBeforeCapture,lives:1,emyRescueUsed:true,hide:undefined}:null;
-  if(loss.ending)config.onEnding?.('captured');
+  const endingStatus=loss.ending?config.onEnding?.('captured'):undefined;
   s.lives=loss.lives;s.emyRescueUsed=loss.emyRescueUsed;lastSafeCheckpoint=loss.checkpoint??retrySave;
   checkpointStore?.save(lastSafeCheckpoint);
   const from=cameraOf(s);
   const hiding=world.objects.find(object=>object.id===(s.hidden?.objectId||poseTransition?.object.id));
   if(hiding?.wardrobeLeaves){poseFurniture(hiding,1);renderer.updateVisibility();}
-  captureShot={from,loss,actor:pursuer.snapshot(),elapsed:0,timing:captureTiming(captureCount++),
+  captureShot={from,loss,endingStatus,actor:pursuer.snapshot(),elapsed:0,timing:captureTiming(captureCount++),
    constrain:capturePath(world.boxes,from),lamp:flashlightBeam(),
    kitty:{x:s.x,y:s.y,z:s.z,yaw:s.yaw},attacker:{...pursuer.snapshot()}};
   if(loss.emyRescue){captureShot.stage=planEmyRescueShot(world,captureShot.kitty,captureShot.attacker,from,world.emy);captureShot.kittyPose=createPose();if(!captureShot.stage.realStart){world.emy.hidden=true;for(const {box} of world.emy.parts)box.hiddenGeometry=true;renderer.updateVisibility();}}
@@ -2232,7 +2232,7 @@ function runAction(act,node){
     events.phase='failed';s.emyRescueUsed=true;
     if(!campaignPause)checkpointStore?.save(null);
     showModal('Final 2 · La casa se queda en silencio',
-     '<p>Kitty agotó sus oportunidades. Emy ya la había rescatado una vez, pero esta vez el secuestrador la atrapó.</p><p>Louis sigue esperando. Puedes comenzar de nuevo para cambiar el desenlace.</p>',
+     `<div class="ending-discovery"><span aria-hidden="true">✦ ♡ ✦</span><strong>${shot.endingStatus==='known'?'Final alternativo redescubierto':shot.endingStatus==='unsaved'?'Final alternativo descubierto':shot.endingStatus==='new'?'¡Nuevo final desbloqueado!': 'Final alternativo · Una pesadilla'}</strong><small>${shot.endingStatus==='new'||shot.endingStatus==='known'?'Disponible en el álbum de esta partida.':shot.endingStatus==='unsaved'?'No se pudo guardar en el álbum.':'Vista del desenlace alternativo.'}</small></div><p>Kitty agotó sus oportunidades. Esta vez no pudo rescatar a Louis, pero descubriste otra parte de la historia.</p><p>Puedes volver a intentarlo y descubrir un desenlace diferente.</p>`,
      [...(campaignPause&&lastSafeCheckpoint?[['Reintentar desde el punto seguro','retry-ending']]:[]),['Volver a intentarlo desde el principio','reset'],['Salir','exit']]);
    }
    last=performance.now();
