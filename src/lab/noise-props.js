@@ -6,6 +6,7 @@ import {settleInitialProps} from './prop-settlement.js';
 import {propGrip} from './prop-grip.js';
 import {isDrinkVessel,resetDrinkGesture} from './held-interactions.js';
 import {installRoomProps} from './room-props.js';
+import {installShelfBooks} from './shelf-books.js';
 import {propExtent,sweepProp,contactPosition,reflectVelocity,safeReleaseOrigin,fitCarriedPose,propPoseBlocked,sweepActor} from './prop-collision.js';
 const SPECS=[
  ['glass-living','Vaso',2.29,.995,8.81,0,'glass'],
@@ -274,6 +275,7 @@ export function installNoiseProps(world){
   decorateFood(prop,id);world.objects.push(prop);props.push(prop);
  }
  installRoomProps(world,props);
+ installShelfBooks(world,props);
  // Promote the three existing fruit decorations into genuine manipulable props.
  for(const b of world.boxes.filter(b=>/^island-fruit-\d$/.test(b.id))){
   const id='noise-'+b.id,index=Number(b.id.at(-1)),label=['Manzana','Naranja','Pera'][index];

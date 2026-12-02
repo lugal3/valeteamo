@@ -37,7 +37,7 @@ export function captureEnvironment(world,props){
 }
 export function restoreEnvironment(saved,world,props,{poseFurniture,toggleCurtain,partial=false}={}){
  if(saved?.version!==1||!Array.isArray(saved.props))return false;
- const records=new Map(saved.props.slice(0,128).filter(p=>p&&typeof p.id==='string'&&validPosition(p)).map(p=>[p.id,p]));
+ const records=new Map(saved.props.slice(0,256).filter(p=>p&&typeof p.id==='string'&&validPosition(p)).map(p=>[p.id,p]));
  for(const p of props){
   const record=records.get(p.id);if(!record)continue;
   const {x,y,z}=record,home=p.frameHome||p.holidayMount;
