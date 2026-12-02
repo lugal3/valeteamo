@@ -2,7 +2,19 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {createHouse,setDoor,lineBlocked}=await import('../src/lab/world.js');
  const {Pursuer}=await import('../src/lab/pursuer.js');
- const {petEmy,emyLandmarks}=await import('../src/lab/emy-cat.js');
+ const {petEmy,emyLandmarks,sampleEmyPetGesture}=await import('../src/lab/emy-cat.js');
+ const petFixture={hidden:false,reaction:0};
+ const gestures=[];
+ for(let i=0;i<3;i++){
+  assert(petEmy(petFixture));assert.equal(petFixture.petVariant,i);
+  const gesture=sampleEmyPetGesture(i,2.1);
+  assert(gesture&&Math.abs(gesture.pitch)<=.13&&Math.abs(gesture.roll)<=.105);
+  gestures.push(JSON.stringify(gesture));
+  assert.equal(sampleEmyPetGesture(i,0),null);
+  assert.equal(sampleEmyPetGesture(i,2.1,true),null);
+ }
+ assert.equal(new Set(gestures).size,3,'Three distinct restrained pet gestures');
+ assert(petEmy(petFixture));assert.equal(petFixture.petVariant,0,'Cycle variants without stacking a new pose');
  const {EMY_ENTRANCE_SECONDS,FOLLOW_STOP,FOLLOW_RESUME,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,
   updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,commandEmyStay,releaseEmyStay}=await import('../src/lab/emy-companion.js');
  const world=createHouse();
