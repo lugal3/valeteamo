@@ -48,12 +48,17 @@ const assert=require('node:assert/strict');
  assert.equal(hurtPrologue(PROLOGUE_START,3).hp,3);
  assert.equal(hurtPrologue(PROLOGUE_START,50).hp,0);
  assert.equal(healPrologue(hurtPrologue(PROLOGUE_START,5),3).hp,4);
- for(const key of ['couple','victory','luis','warning','abducted','ribbon','petals','wheel','locked','window']){
+ for(const key of ['couple','luis','warning','abducted','ribbon','petals','wheel','locked','window']){
   assert(PROLOGUE_DIALOGUES[key].length>=1&&PROLOGUE_DIALOGUES[key].length<=2,
    key+' must remain a compact 1–2 line story beat');
  }
+ // The seated rescue conversation is intentionally longer than the other beats.
+ assert.deepEqual(PROLOGUE_DIALOGUES.victory.map(line=>line.speaker),['Louis','Kitty','Louis','Kitty'],
+  'seated rescue dialogue has four alternating turns');
+ assert(PROLOGUE_DIALOGUES.victory.some(line=>line.speaker==='Louis'&&/furgoneta/.test(line.text)),
+  'Louis foreshadows the van during the rescue conversation');
  const allLines=Object.values(PROLOGUE_DIALOGUES).flat();
- assert(allLines.length<=14,'short prologue, no additional mandatory dialogue scenes');
+ assert(allLines.length<=16,'short prologue including the extended rescue conversation');
  assert(allLines.reduce((n,line)=>n+line.text.split(/\s+/).length,0)<=225,'brief script word budget');
  assert(!/3D|terror|secuestrador/i.test(PROLOGUE_OBJECTIVES.intro),'opening does not spoil genre shift');
  assert(PROLOGUE_DIALOGUES.couple.some(line=>line.speaker==='Luis'&&line.text.includes('teléfono')));
