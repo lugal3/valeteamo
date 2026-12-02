@@ -88,7 +88,7 @@ import {installCurtains,toggleCurtain,advanceCurtains,curtainPeek} from './house
 import {installMovableFrames,framePlacement,beginFrameMount,advanceMovableFrames} from './movable-frames.js';
 import {installPortableHoliday,holidayPlacement,beginHolidayMount,advancePortableHoliday,canOpenPortableGift} from './portable-holiday.js';
 import {previewEmyDistract,sendEmyDistract,commandEmyStay,rejoinEmyInPerson,requestRibbonKey,EMY_ENTRANCE_SECONDS,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,emyOccupiesHatch,updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,initializeTrialEmy,noticeEnvironmentalEvent} from './emy-companion.js';
-import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer} from './rc-car.js';
+import {createRC,syncRCObject,deployRC,driveRC,beepRC,updateRC,stopRC,crashRC,recoverRC,rcCamera,advanceRCCamera,rcSignalStrength,rcCameraVibration,rcDeploymentView,canTrapPursuer,canAutoTrapPursuer} from './rc-car.js';
 import {createLouisEscape,updateLouisEscape,freeLouis,louisCamera,louisRescueHands,LOUIS_UNTIE_SECONDS} from './louis-escape.js';
 import {createLoisShotDirector,advanceLoisShot,finishLoisShot} from './lois-ps2-cinematics.js';
 import {createHousePuzzle,puzzleEvent,canOpenBedroom,canRescue,PUZZLE_HINTS,housePuzzleHint} from '../demo/house-puzzles.js';
@@ -910,9 +910,9 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    if(rcTrap.closed){say('El pestillo tiembla. Es hora de salir.');return;}
    if(o.amount!==Number(o.open))return;
    if(puzzle.rescued&&louis?.phase==='hidden'&&o.open&&!rcTrap.armed){
-    rcTrap.armed=true;saveCheckpoint();say('Trampa preparada. Usa el auto para atraer al secuestrador al sótano y activa la escotilla.',7);play('latch',o);return;
+    rcTrap.armed=true;saveCheckpoint();say('Trampa preparada. Atrae al secuestrador al fondo del túnel. La escotilla se cerrará cuando alcance el auto.',7);play('latch',o);return;
    }
-   if(rcTrap.armed&&!rcTrap.closed){say('La trampa está preparada. Espera a que el secuestrador baje y activa el cierre desde la tablet.',5);return;}
+   if(rcTrap.armed&&!rcTrap.closed){say('La trampa está preparada. Lleva el auto al fondo del túnel y deja que el secuestrador lo alcance.',5);return;}
    if(s.y<-.04||inHatch(s.x,s.z,.14)){say('Apártate del borde para mover la trampilla');return;}
    if(o.locked){
     if(!s.inventory.redKey){play('latch',o);say('Candado rojo · busca la llave en el compartimento del piano',4);return;}
@@ -1435,6 +1435,25 @@ function syncLoisDialogue(delta=0){
  if($('lois-chat-live').textContent!==q.line.text)$('lois-chat-live').textContent=q.line.text;
  const label=q.shown<q.glyphs.length?'Mostrar texto':q.index===q.lines.length-1?'Terminar ▸':'Continuar ▸';if($('lois-chat-next').textContent!==label)$('lois-chat-next').textContent=label;
 }
+// Shared, idempotent transition for an actual RC capture and the manual fallback.
+function closeRCTrap(signal='manual'){
+ if(events.phase!=='rc-setup'||rcTrap.closed||louis?.phase!=='hidden'||rc?.mode!=='driving'||!canTrapPursuer(pursuer,world.hatch,rcTrap.armed))return false;
+ if(signal!=='manual'&&!canAutoTrapPursuer(pursuer,world.hatch,rcTrap,rc,events.phase,signal))return false;
+ // Do not seal Kitty herself in the tunnel or close the leaf across her.
+ if(s.y<-.04||inHatch(s.x,s.z,.14))return false;
+ rcTrap.closed=true;rcTrap.armed=false;
+ world.hatch.open=false;
+ if(reducedMotion.matches)poseHatch(world.hatch,0);
+ // Otherwise the existing world update animates poseHatch to zero.
+ pursuer.mode='trapped';pursuer.path=[];pursuer.speed=0;
+ stopRC(rc);equipment='rc';phone.equip('rc');
+ const entrance=world.objects.find(o=>o.id==='entrada');entrance.sealed=true;entrance.locked=false;setDoor(entrance,false);
+ for(const box of world.boxes)if(box.id.startsWith('entry-padlock'))box.hiddenGeometry=false;
+ freeLouis(louis);events.phase='escape';sound.setThreat(false);resetInput();rebuild();saveCheckpoint();
+ play('hatch-close',world.hatch);haptics.pulse('rc-trap');
+ say(s.inventory.masterKey?'¡Atrapado! Abre la puerta principal con la llave maestra y sal con Louis.':'¡Atrapado! La llave maestra abre la puerta principal.',8);
+ return true;
+}
 function runAction(act,node){
  if(handoffFinishing)return;
  if(act==='tests-access'){
@@ -1600,15 +1619,7 @@ function runAction(act,node){
    }return;
   }
   if(act==='rc:trap'){
-   if(rc.mode!=='driving'||!canTrapPursuer(pursuer,world.hatch,rcTrap.armed)){say('Espera a que el secuestrador entre por completo al túnel.');return;}
-   rcTrap.closed=true;rcTrap.armed=false;
-   world.hatch.open=false;poseHatch(world.hatch,0);pursuer.mode='trapped';pursuer.path=[];
-   stopRC(rc);equipment='rc';phone.equip('rc');
-   const entrance=world.objects.find(o=>o.id==='entrada');entrance.sealed=true;entrance.locked=false;setDoor(entrance,false);
-   for(const box of world.boxes)if(box.id.startsWith('entry-padlock'))box.hiddenGeometry=false;
-   freeLouis(louis);events.phase='escape';sound.setThreat(false);resetInput();rebuild();saveCheckpoint();
-   play('hatch-close',world.hatch);haptics.pulse('rc-trap');
-   say(s.inventory.masterKey?'¡Atrapado! Abre la puerta principal con la llave maestra y sal con Louis.':'¡Atrapado! La llave maestra abre la puerta principal.',8);
+   if(!closeRCTrap())say('Espera a que el secuestrador entre por completo al túnel y aléjate de la trampilla.');
    return;
   }
   if(act==='mouse'){phone.close();lockMouse();return;}
@@ -2370,6 +2381,7 @@ function runAction(act,node){
      if(signal==='matcha-wake'){play('matcha-wake',pursuer,.36);say('Kitty: Parece que ha decidido irse…',2.5);saveCheckpoint();}
      if(signal==='stood')play('wood',pursuer,.9);
     if(signal==='rc-hit'){
+     if(closeRCTrap(signal))continue;
      rcStaticLeft=.85;play('rc-signal-loss',null,.85);play('rc-damage',null,.70);
      const pos=crashRC(rc,world);s.inventory.rc=rc.mode==='packed';equipment='empty';
      if(!pos&&lastSafeCheckpoint?.stage==='rc-setup'&&!lastSafeCheckpoint.rcOwned){
@@ -2378,7 +2390,7 @@ function runAction(act,node){
      }
      phone.setInventory(s.inventory);phone.equip('empty');resetInput();rebuild();
      play('alert',pursuer,1.1);haptics.pulse('rc-crash');
-     say(pos?'El secuestrador golpeó el auto. Se perdió la señal; lo dejó en otro lugar de la casa ('+Math.round(pos.x)+', '+Math.round(pos.z)+'). Ve a recuperarlo.':'Se perdió la señal. El auto volvió a tu mochila. Equípalo para usarlo de nuevo.',7);
+     say(pos?'El secuestrador golpeó el auto. Se perdió la señal; búscalo en '+roomAt(pos.x,pos.z,pos.y)+' ('+(pos.y>HEIGHT*.5?'planta alta':'planta baja')+').':'Se perdió la señal. El auto volvió a tu mochila. Equípalo para usarlo de nuevo.',7);
     }
     if(signal==='investigate'&&options.threatText===true)say('Notó movimiento. Busca cobertura.',2.5);
     if(signal==='spotted'&&options.threatText===true)say('Te vio. Gira una esquina para perderlo.',3);
