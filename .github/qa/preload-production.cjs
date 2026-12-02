@@ -42,6 +42,31 @@ async function run(){
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const base='http://127.0.0.1:'+server.address().port+'/';
   browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
+  // Probe first mount AFTER the threshold, separately from the benchmark's
+  // existing live-clock crossing. Observe browser APIs, never force fetches.
+  const probe=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  try{
+   const page=await probe.newPage(),requests=[],errors=[];
+   page.on('request',req=>{if(/preload-plan\.json|galaxy-motion-/.test(req.url()))requests.push({url:req.url(),type:req.resourceType()});});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.addInitScript(()=>{
+    const mark=performance.mark.bind(performance);window.__qaMarks=[];
+    performance.mark=(name,...args)=>{window.__qaMarks.push(name);return mark(name,...args);};
+   });
+   await page.clock.setFixedTime(new Date('2026-12-04T18:01:00-03:00'));
+   await page.goto(base+'?preload-diagnostics',{waitUntil:'domcontentloaded'});await page.bringToFront();
+   await page.getByRole('timer',{name:'Tiempo para abrir el regalo'}).waitFor();
+   const frames=await sample(page,10000),observed=await capture(page);
+   const runtime=await page.evaluate(()=>({href:location.href,now:Date.now(),opens:Date.parse('2026-12-05T00:00:00-03:00'),hasDiagnostic:new URLSearchParams(location.search).has('preload-diagnostics'),markCalls:window.__qaMarks,focus:document.hasFocus()}));
+   console.log('PRELOAD_FRESH_THRESHOLD '+JSON.stringify({runtime,observed,frames,requests,errors}));
+   assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0);
+   assert.deepEqual(errors,[]);
+   // Verify the actual build contains both policy and instrumentation.
+   const js=fs.readdirSync(path.join(root,'assets')).filter(f=>f.endsWith('.js'));
+   const matches=js.map(file=>({file,source:fs.readFileSync(path.join(root,'assets',file),'utf8')})).filter(x=>x.source.includes('preload-diagnostics')||x.source.includes('2026-12-05T00:00:00-03:00'));
+   console.log('PRELOAD_BUILD_TRACE '+JSON.stringify(matches.map(x=>({file:x.file,diagnostic:x.source.includes('preload-diagnostics'),clock:x.source.includes('2026-12-05T00:00:00-03:00'),snippets:['preload-diagnostics','2026-12-05T00:00:00-03:00'].flatMap(key=>{const at=x.source.indexOf(key);return at<0?[]:[x.source.slice(Math.max(0,at-230),at+230)];})}))));
+  }finally{await probe.close();}
+  if(process.env.PRELOAD_QA_PROBE_ONLY==='1')return;
   for(let iteration=0;iteration<repetitions;iteration++)for(const enabled of iteration%2?[false,true]:[true,false]){
    // A new browser context for each trial: cold browser cache; only enabled
    // trials may warm it through the real countdown scheduler.
