@@ -3,7 +3,7 @@
 // stays underneath the solid counter when crouched (no face clipping).
 const assert=require('node:assert/strict');
 (async()=>{
- const {createHouse,blocked}=await import('../src/lab/world.js');
+ const {createHouse,blocked,poseFurniture}=await import('../src/lab/world.js');
  const {createLouisEscape,updateLouisEscape,freeLouis,
   LOUIS_HIDING_SPOT,LOUIS_RESCUE_ROUTE,LOUIS_EXIT_ROUTE}=await import('../src/lab/louis-escape.js');
  const {KITCHEN_BAR,KITCHEN_HIDE_SPOT,KITCHEN_HIDE_APPROACH}=await import('../src/lab/kitchen-hide-layout.js');
@@ -37,6 +37,26 @@ const assert=require('node:assert/strict');
    assert(!blocked(world.boxes,x,0,z,.155,1.64),
     'Louis route cannot clip furniture at segment '+k+' t='+t.toFixed(2)+' x='+x.toFixed(2)+' z='+z.toFixed(2));
   }
+ }
+ // Open kitchen fixtures can persist until the rescue. Both directions must stay navigable.
+ for(const amount of [.5,1]){
+  const kitchen=createHouse();
+  for(const id of ['cocina','fridge','kitchen-drawer']){
+   const item=kitchen.objects.find(o=>o.id===id);
+   poseFurniture(item,id==='kitchen-drawer'?amount:1);
+  }
+  const louis=createLouisEscape(kitchen),cues=[];
+  for(let frame=0;frame<1200&&louis.phase!=='hidden';frame++){
+   const cue=updateLouisEscape(louis,1/30);
+   if(cue)cues.push(cue);
+  }
+  assert.deepEqual(cues,['untied','arrived','hidden'],'Open drawer still permits rc-setup');
+  assert(freeLouis(louis));
+  for(let frame=0;frame<430&&louis.exitRouteActive;frame++){
+   updateLouisEscape(louis,1/30,{x:8.5,y:0,z:2.0});
+   assert(!blocked(kitchen.boxes,louis.x,louis.y,louis.z,.155,1.64));
+  }
+  assert.equal(louis.exitRouteActive,false,'Louis can leave with the drawer still open');
  }
  const actor=createLouisEscape(world);
  const dt=1/30;
