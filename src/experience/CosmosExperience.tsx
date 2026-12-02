@@ -8,6 +8,8 @@ import {createPreviewBridge} from './game-bridge';
 import {hasCompletedEpilogue} from '../demo/epilogue-progress.js';
 import {CAMPAIGN_SLOTS,campaignStorage,selectCampaignSlot,lastCampaignSlot,type CampaignSlot} from '../demo/campaign-slots.js';
 import {CampaignAlbumView} from '../demo/CampaignAlbumView';
+import {SlotCard,SlotManagement} from './SlotManagement';
+import type {ReplayChapter} from '../demo/slot-management.js';
 import {rememberGalaxyOpened} from './galaxy-entry.js';
 import {RESCUE_SAVE_KEY,parseRescue} from '../demo/progression.js';
 import {PROLOGUE_SAVE_KEY,parsePrologue} from '../demo/prologue-story.js';
@@ -15,7 +17,7 @@ import {ASSET_GUIDE,DEFAULT_PALETTE,MEMORIES,PALETTES,UNLOCK_AT,countdownParts,s
 import './cosmos.css';
 import './video-reference.css';
 
-type Props={preview?:boolean;startAt?:CosmosScene;onExit:()=>void;onEnterGame?:()=>void};
+type Props={preview?:boolean;startAt?:CosmosScene;onExit:()=>void;onEnterGame?:(replay?:ReplayChapter)=>void};
 function Particles(){return <div className="cosmos-sparks" aria-hidden="true">{Array.from({length:24},(_,i)=><i key={i} style={{left:((i*37+17)%100)+'%',top:((i*53+11)%100)+'%',animationDelay:(-i*.37)+'s',animationDuration:(3+i%5)+'s'}}/>)}</div>;}
 function PhotoPlaceholder({label,portrait=false}:{label:string;portrait?:boolean}){
  return <div className={'cosmos-photo-placeholder'+(portrait?' portrait':'')} role="img" aria-label={'Espacio para '+label}>
@@ -76,6 +78,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const approachTimer=useRef<number|undefined>(undefined);
  const enterTimer=useRef<number|undefined>(undefined);
  const [albumSlot,setAlbumSlot]=useState<CampaignSlot|null>(null);
+ const [manageSlot,setManageSlot]=useState<CampaignSlot|null>(null);
  const [replaySignal,setReplaySignal]=useState(0);
  const [skipSignal,setSkipSignal]=useState(0);
  const [installOpen,setInstallOpen]=useState(false);
@@ -94,11 +97,11 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  useEffect(()=>()=>{window.clearTimeout(timeout.current);window.clearTimeout(approachTimer.current);window.clearTimeout(enterTimer.current);},[]);
  const colors=PALETTES[palette];
  const vars={'--cx-pink':colors.pink,'--cx-purple':colors.purple,'--cx-blue':colors.blue,'--cx-gold':colors.gold,'--cx-dark':colors.dark} as CSSProperties;
- const enterGame=useCallback(()=>{
+ const enterGame=useCallback((replay?:ReplayChapter)=>{
   if(enterTimer.current!==undefined)return;
   setEnteringAdventure(true);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  enterTimer.current=window.setTimeout(()=>{createPreviewBridge(()=>{(onEnterGame??onExit)();}).send({type:'OPEN_GAME',entry:'rescue-prologue',profile:preview?'demo':'birthday'});},reduced?0:600);
+  enterTimer.current=window.setTimeout(()=>{createPreviewBridge(()=>{onEnterGame?onEnterGame(replay):onExit();}).send({type:'OPEN_GAME',entry:'rescue-prologue',profile:preview?'demo':'birthday'});},reduced?0:600);
  },[onEnterGame,onExit,preview]);
  const openHeart=()=>{if(approachTimer.current!==undefined||enterTimer.current!==undefined)return;setGearOpen(false);setHeartApproaching(true);approachTimer.current=window.setTimeout(()=>{approachTimer.current=undefined;setHeartApproaching(false);setHeartMenuOpen(true);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);};
  const returnGalaxy=()=>{window.clearTimeout(approachTimer.current);approachTimer.current=undefined;setHeartApproaching(false);setHeartMenuOpen(false);setArrivalReady(false);setReplaySignal(n=>n+1);setScene('loading');};
@@ -156,7 +159,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   setScene('loading');
  };
  const leave=()=>{setHeartMenuOpen(false);setGearOpen(false);window.clearTimeout(timeout.current);onExit();};
- useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen+':'+albumSlot,preferred:heartMenuOpen&&!preview&&albumSlot===null?'[data-save-slot="'+lastSlot+'"]':scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(albumSlot!==null)setAlbumSlot(null);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory'||scene==='gift'||scene==='intro')returnGalaxy();else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
+ useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen+':'+albumSlot+':'+manageSlot,preferred:heartMenuOpen&&!preview&&albumSlot===null&&manageSlot===null?'[data-save-slot="'+lastSlot+'"]':scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(manageSlot!==null)setManageSlot(null);else if(albumSlot!==null)setAlbumSlot(null);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory'||scene==='gift'||scene==='intro')returnGalaxy();else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
  return <main ref={root} data-visual-version="directional-tunnel-v3" className={'cosmos-experience cosmos-'+scene+' cosmos-palette-'+palette+(heartApproaching?' cosmos-heart-approach':'')+(enteringAdventure?' cosmos-enter-adventure':'')} style={vars}>
   {!isVideoCosmos&&<CosmosCanvas interactive={false} quality={quality}/>}
   <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady&&!heartMenuOpen&&!gearOpen&&!installOpen&&!heartApproaching&&!enteringAdventure} completedJourney={finishedJourney}
@@ -246,13 +249,13 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   {/* La llegada se dibuja sin recuadro de carga: deja el túnel completamente visible. */}
 
   {scene==='galaxy'&&arrivalReady&&<><span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Selecciona la carta de Robin y Starfire o el corazón.</span>{!heartMenuOpen&&!gearOpen&&<nav className="galaxy-pad-targets" aria-label="Recuerdos disponibles"><button data-galaxy-target="heart" disabled={heartApproaching||enteringAdventure} onClick={openHeart}>♡ {finishedJourney?'Nuestra aventura':'Aventura'}</button><button data-galaxy-target="letter" disabled={heartApproaching||enteringAdventure} onClick={()=>selectMemory(MEMORIES.find(m=>m.id==='cartas')!)}>✉ Carta de Robin</button><button className="galaxy-replay-gift" disabled={heartApproaching||enteringAdventure} onClick={replayGift} aria-label="Repetir regalo">↻ Regalo</button></nav>}</>}
-  {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget){setAlbumSlot(null);setHeartMenuOpen(false);}}}>
+  {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget){setManageSlot(null);setAlbumSlot(null);setHeartMenuOpen(false);}}}>
    <section className="cosmos-heart-menu" role="dialog" aria-modal="true" aria-label={albumSlot!==null?'Álbum de recuerdos':undefined} aria-labelledby={albumSlot===null?'cosmos-heart-menu-title':undefined}>
-    {albumSlot!==null?<CampaignAlbumView key={albumSlot} slot={albumSlot} onClose={()=>setAlbumSlot(null)}/>:<>
+    {manageSlot!==null?<SlotManagement key={manageSlot} slot={manageSlot} onClose={()=>setManageSlot(null)} onReplay={chapter=>{setManageSlot(null);setHeartMenuOpen(false);enterGame(chapter);}}/>:albumSlot!==null?<CampaignAlbumView key={albumSlot} slot={albumSlot} onClose={()=>setAlbumSlot(null)}/>:<>
     <span className="cosmos-heart-menu-icon" aria-hidden="true">♡</span>
     <h2 id="cosmos-heart-menu-title">{finishedJourney?'Un recuerdo que sigue vivo':'¿Comenzamos nuestra aventura?'}</h2>
     <p>{finishedJourney?'Todos están a salvo. Puedes volver al picnic cuando quieras.':'Elige tu partida para continuar nuestra historia.'}</p>
-    {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><div key={slot} className="cosmos-slot-row"><button type="button" className="cosmos-heart-start cosmos-save-slot" data-save-slot={slot} onClick={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}}><strong>Partida 0{slot}{slot===lastSlot&&<span className="cosmos-last-slot"> · Última</span>}</strong><small>{slotLabel(slot)}</small></button><button className="cosmos-album-button" onClick={()=>setAlbumSlot(slot)} aria-label={'Álbum de partida 0'+slot}>Álbum ♡</button></div>)}</div>}
+    {preview?<button type="button" className="cosmos-heart-start" onClick={()=>{setHeartMenuOpen(false);enterGame();}}>Comenzar juego 2D <span aria-hidden="true">↗</span></button>:<div className="cosmos-save-slots" role="group" aria-label="Elegir partida">{CAMPAIGN_SLOTS.map(slot=><SlotCard key={slot} slot={slot} last={slot===lastSlot} onPlay={()=>{selectCampaignSlot(slot);setHeartMenuOpen(false);enterGame();}} onAlbum={()=>setAlbumSlot(slot)} onManage={()=>setManageSlot(slot)}/>)}</div>}
     <button type="button" className="cosmos-heart-continue" onClick={()=>setHeartMenuOpen(false)}>Seguir explorando</button></>}
    </section>
   </div>}

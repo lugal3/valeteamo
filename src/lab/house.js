@@ -5,6 +5,7 @@ import {EmyPreview} from './emy-gallery-preview.js';
 import {ORIGINAL_EMY,loadEmyVariant,replaceEmyVisuals} from './emy-model-selector.js';
 import {createCampaignLook} from './postprocessing/campaign-look.js';
 import {canSaveOnPause} from './pause-save.js';
+import {safeSavedPose} from './safe-save-pose.js';
 import {chooseTrialContact} from './v5-trial-fixtures.js';
 import {createInputSession,EMPTY_PAD} from '../adaptive-input.js';
  import {createHouseMenu,createMenuRepeat} from './gamepad-menu.js';
@@ -434,9 +435,10 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   // Update only the optional discovery on the last safe checkpoint.
   if(lastSafeCheckpoint){lastSafeCheckpoint={...lastSafeCheckpoint,altarSecret:altarSecret(secretAltar)};persistCheckpoint(lastSafeCheckpoint);}
  }
- function saveCheckpoint(){
+ function saveCheckpoint(exact=false){
   if(!demo||emyShot||pursuer.caught||events.phase==='failed'||events.phase==='hide'||finalCutscene)return;
   lastSafeCheckpoint=captureHouseCheckpoint({world,s,puzzle,events,mirrorSafe,rc,rcTrap,batterySwap,pursuer,emy:emyCompanion&&snapshotEmyCompanion(emyCompanion)});
+  if(exact&&!s.hidden&&!s.lying&&!s.crouched&&!pursuer.active&&events.phase==='explore')lastSafeCheckpoint.pose=safeSavedPose(s,(x,z,y)=>groundHeight(x,z,y,world.hatch?.amount===1),(x,y,z)=>blocked(world.boxes,x,y,z,.23,1.72));
   lastSafeCheckpoint.altarSecret=altarSecret(secretAltar);
   lastSafeCheckpoint.environment=captureEnvironment(world,noiseProps);
   lastSafeCheckpoint.matchaPower=snapshotMatchaPower(matchaPower);
@@ -574,6 +576,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(puzzle.key){world.studyVent.interactable=false;world.studyVent.unlatched=true;poseVentCover(world.studyVent,1);}
   resumed=!!restored;
   if(restored)({louis,equipment,encounterCheckpoint}=restored);
+  if(restored&&saved.stage==='explore'&&!s.hidden){const pose=safeSavedPose(saved.pose,(x,z,y)=>groundHeight(x,z,y,world.hatch?.amount===1),(x,y,z)=>blocked(world.boxes,x,y,z,.23,1.72));if(pose)Object.assign(s,pose);}
   if(seed){
    const start=trialStartPose(seed);
    if(start&&!blocked(world.boxes,start.x,start.y,start.z,.2,1.69))Object.assign(s,start);
@@ -1179,7 +1182,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function saveForPause(){
   if(!checkpointStore)return false;
   const stable=canSaveOnPause({ready,phase:events.phase,cinematic,emyShot,poseTransition,captureShot,finalCutscene,matchaPrep,matchaPunch,loisShotDirector,remote:remoteInUse(),held:heldNoise||propRelease,threat:pursuer.mode==='chase',caught:pursuer.caught});
-  if(stable)saveCheckpoint();
+  if(stable)saveCheckpoint(true);
   return !!lastSafeCheckpoint;
  }
  let backgroundPause=false;

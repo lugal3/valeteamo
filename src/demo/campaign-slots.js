@@ -15,5 +15,6 @@ export function campaignStorage(slot=activeSlot,storage=globalThis.localStorage)
  // Capture the selected slot in each lease, so a later selection cannot
  // redirect a delayed write from an old scene into another slot.
  const key=k=>slot===1?k:'valeteamo-slot-'+slot+':'+k;
- return {getItem:k=>storage.getItem(key(k)),setItem:(k,v)=>storage.setItem(key(k),v),removeItem:k=>storage.removeItem(key(k))};
+ const meta='valeteamo-slot-meta-v1',tracked=new Set(['valeteamo-story-acts-1-2-v1','valeteamo-rescue-v2','valeteamo-album-v1']);
+ return {getItem:k=>storage.getItem(key(k)),setItem:(k,v)=>{const changed=storage.getItem(key(k))!==v;storage.setItem(key(k),v);if(changed&&tracked.has(k))try{storage.setItem(key(meta),JSON.stringify({updated:Date.now()}));}catch{}},removeItem:k=>storage.removeItem(key(k))};
 }
