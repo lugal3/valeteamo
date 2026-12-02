@@ -6,6 +6,8 @@ export const CAMERA_SETTINGS_KEY='valeteamo-house-camera-v4';
 const PREV_CAMERA_SETTINGS_KEY='valeteamo-house-camera-v3';
 const PREV_DEFAULT_SENSITIVITY=0.82;
 export const DEFAULT_CAMERA_SETTINGS=Object.freeze({sensitivity:1.05,invertX:false});
+// Device-specific look gains: desktop mouse is deliberately unchanged.
+export const deviceLookMultiplier=device=>device==='touch'?1.35:device==='gamepad'?1.34*1.35:1;
 export const SENSITIVITY_MIN=0.35,SENSITIVITY_MAX=2.2,SENSITIVITY_STEP=0.05;
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function applyLookDelta(target,dx,dy,sensitivity=1,invertX=false){

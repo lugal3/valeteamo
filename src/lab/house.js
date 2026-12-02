@@ -45,7 +45,7 @@ import {HouseRenderer,pickupGeometry} from './renderer.js';
 import {inspectionMesh,inspectionHTML,mountInspection} from './object-inspection.js';
 import {HouseSound,MIX_CHANNELS,mixLimit} from './sound.js';
 import {multiplierLabel} from './audio-mastering.js';
-import {applyLookDelta,followLook,readCameraSettings,writeCameraSettings,DEFAULT_CAMERA_SETTINGS,SENSITIVITY_MIN,SENSITIVITY_MAX,SENSITIVITY_STEP} from './camera-controls.js';
+import {applyLookDelta,deviceLookMultiplier,followLook,readCameraSettings,writeCameraSettings,DEFAULT_CAMERA_SETTINGS,SENSITIVITY_MIN,SENSITIVITY_MAX,SENSITIVITY_STEP} from './camera-controls.js';
 import {WINDOW_SHOT_SECONDS,WINDOW_LANDING,windowIntroCamera,windowIntroState,windowIntroLighting,shouldPlayWindowIntro,WINDOW_ESTABLISH_SECONDS,windowEstablishCamera,windowSequenceCamera} from './window-intro.js';
 import {navigate,getStairDirection} from './navigation.js';
 import {KITTY_SPEED,advanceMoveIntent,advanceMoveSpeed,advanceCameraFloor,advanceEye,isOnStairs} from './locomotion-feel.js';
@@ -2029,8 +2029,8 @@ function runAction(act,node){
   if(propRelease&&(propRelease.age+=dt)>(propRelease.placing?.52:.19))propRelease=null;
    petAction=canPetEmy(null,false)?Math.max(0,petAction-dt/1.4):0;
   const turn=(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0);
-  lookTarget.yaw+=(turn+padState.aimX*1.34)*dt*1.65;
-  lookTarget.pitch=clamp(lookTarget.pitch+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0)-padState.aimY*1.34)*dt*1.12,-1.10,1.10);
+  lookTarget.yaw+=(turn+padState.aimX*deviceLookMultiplier('gamepad'))*dt*1.65;
+  lookTarget.pitch=clamp(lookTarget.pitch+((keys.has('ArrowUp')?1:0)-(keys.has('ArrowDown')?1:0)-padState.aimY*deviceLookMultiplier('gamepad'))*dt*1.12,-1.10,1.10);
   if(s.hidden){const limits=hideLookBounds(s.hidden,peekHeld||s.hidePeek>.1);lookTarget.yaw=clamp(lookTarget.yaw,s.hidden.yaw-limits.yaw,s.hidden.yaw+limits.yaw);lookTarget.pitch=clamp(lookTarget.pitch,-limits.pitch,limits.pitch);}
   const follow=followLook(s,lookTarget,dt,20);s.yaw=follow.yaw;s.pitch=follow.pitch;
   const targetDriftX=clamp(-(lookTarget.yaw-s.yaw)*.04,-.03,.03);
@@ -3095,10 +3095,10 @@ function runAction(act,node){
   }
   const dx=e.clientX-lookLast.x,dy=e.clientY-lookLast.y;
   lookLast={x:e.clientX,y:e.clientY};
-  aimLook(dx,dy);if(e.cancelable)e.preventDefault();
+  aimLook(dx,dy,lookPointerType);if(e.cancelable)e.preventDefault();
  }
- function aimLook(dx,dy){
-  lookTarget=applyLookDelta(lookTarget,dx,dy,options.sensitivity,options.invertX);
+ function aimLook(dx,dy,device='mouse'){
+  lookTarget=applyLookDelta(lookTarget,dx*deviceLookMultiplier(device),dy*deviceLookMultiplier(device),options.sensitivity,options.invertX);
   if(s.hidden){const limits=hideLookBounds(s.hidden,peekHeld||s.hidePeek>.1);lookTarget.yaw=clamp(lookTarget.yaw,s.hidden.yaw-limits.yaw,s.hidden.yaw+limits.yaw);lookTarget.pitch=clamp(lookTarget.pitch,-limits.pitch,limits.pitch);}
  }
  function endLook(e){

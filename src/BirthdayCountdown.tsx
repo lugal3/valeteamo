@@ -1,6 +1,7 @@
 import {cloneElement,isValidElement,lazy,Suspense,useEffect,useRef,useState,type FormEvent,type ReactElement,type ReactNode,type CSSProperties} from 'react';
 import './birthday-countdown.css';
 import {useMenuPad} from './use-menu-pad';
+import {canReturnToGalaxy} from './experience/galaxy-entry.js';
 import './birthday-daily.css';
 import {DAILY_THEMES,dailyThemeIndex,previewSeconds} from './birthday-daily.js';
 import {DailyAtmosphere} from './DailyAtmosphere';
@@ -22,7 +23,8 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
  const [entered,setEntered]=useState(false);
  const [launchClassic,setLaunchClassic]=useState(false);
  const [adminMode,setAdminMode]=useState(false);
- const [giftLaunched,setGiftLaunched]=useState(false);
+ const [returning]=useState(()=>{try{return !simulation&&!stylePreview&&canReturnToGalaxy(window.localStorage);}catch{return false;}});
+ const [giftLaunched,setGiftLaunched]=useState(returning);
  const [installOpen,setInstallOpen]=useState(false);
  const [liveSeconds,setSeconds]=useState(getRemaining);
  const seconds=stylePreview?previewSeconds(previewIndex):liveSeconds;
@@ -65,7 +67,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
    ?cloneElement(children as ReactElement<{initialRoute?:'classic'|'rescue'|'tests'}>,{initialRoute})
    :children;
  }
- if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt="gift" onExit={simulation?.onExit??(()=>setEntered(true))} onEnterGame={simulation?.onEnterGame??(()=>{setLaunchClassic(true);setEntered(true);})}/></Suspense>;
+ if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt={returning?'galaxy':'gift'} onExit={simulation?.onExit??(()=>setEntered(true))} onEnterGame={simulation?.onEnterGame??(()=>{setLaunchClassic(true);setEntered(true);})}/></Suspense>;
  const parts=[
   ['Días',Math.floor(seconds/86400)],
   ['Horas',Math.floor(seconds/3600)%24],

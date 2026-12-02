@@ -214,3 +214,9 @@
 .galaxy-pad-targets button{color:#ffe3f1;background:#160813c9;border:1px solid #b96c9b;border-radius:999px;padding:8px 16px;min-height:44px;font-size:clamp(11px,1.9vw,14px);white-space:nowrap;}
 [data-pad-selected=true]{outline:2px solid #ffb9dd!important;outline-offset:3px;}
 .galaxy-pad-targets button:focus-visible{outline:2px solid #fff!important;outline-offset:3px;}
+
+.cosmos-heart-approach .cosmos-video-canvas{transition:transform .42s cubic-bezier(.2,.65,.25,1);transform:scale(1.16);transform-origin:50% 39%;}
+.cosmos-heart-transition{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:#150717;color:#ffd2e9;font-size:clamp(40px,16vmin,110px);animation:cx-heart-enter .6s both;pointer-events:auto;}
+@keyframes cx-heart-enter{0%{opacity:0;transform:scale(.9)}45%{opacity:.8}100%{opacity:1;transform:scale(1)}}
+.cosmos-last-slot{font-size:.68em;font-weight:500;color:#e8bad9}.galaxy-pad-targets .galaxy-replay-gift{font-size:.72rem;opacity:.85;}
+@media(prefers-reduced-motion:reduce){.cosmos-heart-approach .cosmos-video-canvas{transition:none;transform:none}.cosmos-heart-transition{animation:none;}}
