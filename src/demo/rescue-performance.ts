@@ -97,6 +97,18 @@ export function smoothCinematicFocus(
  return Math.hypot(x,y)<.035&&Math.hypot(target.x,target.y)<.001?
   {x:0,y:0}:{x,y};
 }
+// Reveal the threatened friend once, without granting enemies an attack
+// while the player cannot act. Offsets return to zero at the end.
+export const RESCUE_REVEAL_MS=1800;
+export function rescueRevealFocus(elapsed:number,kitty:ScreenPoint,target:ScreenPoint,reduced=false):ScreenPoint{
+ if(reduced||elapsed<0||elapsed>=RESCUE_REVEAL_MS)return {x:0,y:0};
+ const blend=ease(elapsed/460)*(1-ease((elapsed-1100)/700));
+ return {x:clamp((target.x-kitty.x)*.86,-170,170)*blend,y:clamp((target.y-kitty.y)*.80,-85,85)*blend};
+}
+export function shortHandClasp(a:ScreenPoint,b:ScreenPoint):ScreenPoint|null{
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite)||Math.hypot(a.x-b.x,a.y-b.y)>6)return null;
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+}
 export function cinematicCuePosition(
  p:IsoPoint,offset:number
 ):IsoPoint{return {u:p.u,v:p.v+offset};}

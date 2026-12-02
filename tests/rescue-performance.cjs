@@ -31,6 +31,10 @@ assert.equal(P.kidnappingReaction('load','struggle'),'fear');
 assert.equal(P.kidnappingReaction('escape','close'),'uneasy');
 assert.equal(P.kidnappingReaction('escape','escape'),null,'no repeated effects each frame');
 const from={x:40,y:45},to={x:110,y:95};
+assert.equal(P.shortHandClasp({x:0,y:0},{x:9,y:0}),null,'arms never stretch across a large gap');
+assert.deepEqual({...P.shortHandClasp({x:1,y:2},{x:3,y:4})},{x:2,y:3});
+assert.equal(P.shortHandClasp({x:NaN,y:0},to),null);
+assert.equal(P.rescueRevealFocus(0,from,to).x,0);assert(P.rescueRevealFocus(600,from,to).x>40);assert.equal(P.rescueRevealFocus(P.RESCUE_REVEAL_MS,from,to).x,0);assert.equal(P.rescueRevealFocus(600,from,to,true).x,0);
 const timeline=['arrival','doors','disembark','approach','struggle','load','board','close','escape'];
 const offsets=timeline.map((phase,i)=>P.kidnappingFrameFocus('disappearance',phase,1900+i*500,from,to));
 assert(offsets.every(o=>Number.isFinite(o.x)&&Number.isFinite(o.y) &&

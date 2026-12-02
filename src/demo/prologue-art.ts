@@ -210,6 +210,23 @@ export function paintStoryLouis(facing:LuisFacing='down',frame=0):HTMLCanvasElem
  if(back){b(7,h+8,18,11,hair);b(8,h+10,4,7,highlight);b(16,h+12,6,5,'#60412f');}
  return canvas;
 }
+// Seated Louis uses the exact same head, shirt and foot baseline, with
+// bent legs rather than a stretched standing sprite.
+export const louisSeatKey=(step:number,talking=false)=>'story-louis-seat-'+Math.max(0,Math.min(2,step))+(talking?'-talk':'');
+export function paintLouisSeat(step:number,talking=false):HTMLCanvasElement{
+ const source=paintStoryLouis('down',talking?6:0);
+ const canvas=document.createElement('canvas');canvas.width=32;canvas.height=40;
+ const c=canvas.getContext('2d')!;c.imageSmoothingEnabled=false;
+ const drop=step===0?2:step===1?5:8;
+ c.drawImage(source,0,0,32,32,0,drop,32,32);
+ const b=(x:number,y:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+ const hip=31+Math.min(3,drop);
+ b(7,hip,18,4,'#302b34');b(9,hip,14,3,'#a54551');
+ b(5,34,10,5,'#302b34');b(17,34,10,5,'#302b34');
+ b(6,34,8,3,'#a54551');b(18,34,8,3,'#a54551');
+ b(6,38,9,1,'#e6d9cc');b(17,38,9,1,'#e6d9cc');
+ return canvas;
+}
 export function paintProloguePerson(person:ProloguePerson):HTMLCanvasElement{
  return person==='luis'?paintLuisChibi('down','idle',0):paintStoryLouis();
 }
@@ -237,6 +254,10 @@ export function installProloguePeople(scene:Phaser.Scene){
   const key=`chibi-louis-${facing}-${frame}`;
   if(scene.textures.exists(key))scene.textures.remove(key);
   scene.textures.addCanvas(key,paintStoryLouis(facing,frame));
+ }
+ for(let step=0;step<3;step++)for(const speaking of [false,true]){
+  const key=louisSeatKey(step,speaking);if(scene.textures.exists(key))scene.textures.remove(key);
+  scene.textures.addCanvas(key,paintLouisSeat(step,speaking));
  }
  return portraits;
 }

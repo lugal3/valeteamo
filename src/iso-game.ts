@@ -12,12 +12,12 @@ import {RESCUE_FEEL,feelMotion,feelGait,feelCameraOffset,storyCameraLerp,
  type FeelSurface} from './demo/rescue-game-feel';
 import {storyBubble,storyboardBeat,kidnappingReaction,
  storyActorFacing,storyActorIdle,kidnappingFrameFocus,
- smoothCinematicFocus,attentiveFacing,companionReady,storyLightStep,type RescueEmotion} from './demo/rescue-performance';
+ smoothCinematicFocus,attentiveFacing,companionReady,storyLightStep,rescueRevealFocus,shortHandClasp,RESCUE_REVEAL_MS,type RescueEmotion} from './demo/rescue-performance';
 import {ABDUCTION_TIMING,abductionFrame,captorFrame,captorTexture,
  installRescueAbductionTextures,vanTexture,VAN_NIGHT_POSITION,VAN_PLATE,
  type AbductionPhase} from './demo/abduction-van';
 import {NIGHT_INTERACTION_RADIUS,NIGHT_WINDOW_INTERACTION_RADIUS,nightAutoRoute,nightNavigationDistance} from './demo/night-house-layout';
-import {installProloguePeople,luisTextureKey,luisAnimationFrame,LUIS_WORLD_SCALE,VALE_WORLD_SCALE,LUIS_FOOT_ORIGIN,VALE_FOOT_ORIGIN,
+import {installProloguePeople,louisSeatKey,luisTextureKey,luisAnimationFrame,LUIS_WORLD_SCALE,VALE_WORLD_SCALE,LUIS_FOOT_ORIGIN,VALE_FOOT_ORIGIN,
  type LuisFacing,type LuisPose} from './demo/prologue-art';
 import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
  luisMotionIsBlocking,type LuisMotion} from './demo/luis-choreography';
@@ -125,6 +125,8 @@ export class IsoAdventure extends Phaser.Scene {
  storyFollowTrail:IsoPoint[]=[];storyFollowCue=false;
  storyCompanionFacing:'left'|'right'|'up'|'down'='down';
  storyStageAt=0;storyBeatPlayed=false;storyTargetCuePlayed=false;
+ private storyRevealAt:number|null=null;
+ private storyConversationAt:number|null=null;
  storyDramaOffset={x:0,y:0};storyLouisFacing:'up'|'down'|'left'|'right'='down';
  storyBubbles:{sprite:Phaser.GameObjects.Text;at:number;anchor:'kitty'|'louis'|'luis'|'target'|'van'}[]=[];
  constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge){super('iso-adventure');}
@@ -210,6 +212,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.endStoryPhoto();
   this.storyStage=stage;this.storyStageAt=this.clock;
   this.storyBeatPlayed=false;this.storyTargetCuePlayed=false;
+  this.storyRevealAt=null;this.storyConversationAt=null;
   this.storyWalkTriggered=false;this.storyVictoryEmitted=false;this.companionWaitAt=null;
   this.storyActionPressed=false;this.storyNear='';this.storyOptional=undefined;this.storyClueHint=undefined;this.storyPractice=undefined;
   this.storyMomentId='';this.storyPetUntil=0;this.storyRestUntil=0;this.storyMomentCooldown=0;this.story?.moment?.(null);
@@ -311,10 +314,10 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     .setDepth(xy.y-1);
    this.storyObjects.push(this.storyLuisShadow);
    if(stage==='meet-couple'){
-    this.storyVale=this.add.image(xy.x-30,xy.y+2,valeTexture(false,0))
+    this.storyVale=this.add.image(xy.x-21,xy.y+2,valeTexture(false,0))
      .setOrigin(.5,VALE_FOOT_ORIGIN).setScale(VALE_WORLD_SCALE).setDepth(xy.y+2);
     this.storyHands=this.add.graphics().setDepth(xy.y+3);
-    this.storyValeShadow=this.add.ellipse(xy.x-30,xy.y+4,25*VALE_WORLD_SCALE/.87,8*VALE_WORLD_SCALE/.87,0x534859,.20).setDepth(xy.y+1);
+    this.storyValeShadow=this.add.ellipse(xy.x-21,xy.y+4,25*VALE_WORLD_SCALE/.87,8*VALE_WORLD_SCALE/.87,0x534859,.20).setDepth(xy.y+1);
     this.storyObjects.push(this.storyVale,this.storyValeShadow,this.storyHands);
     this.story.guide('Luis y Vale caminan por el sendero de los cerezos. Acércate a saludarlos.');
    }else{
@@ -757,24 +760,27 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const alpha=motion?.kind==='farewell-walk'?Math.min(1,(motion.duration-motion.elapsed)/320):1;
   // The two walkers share the route, but not a single rigid gait. Vale
   // stays beside Luis while her own step cycle and posture follow his pace.
-  const walking=pose==='walk',offset=this.reducedMotion?0:walking?Math.sin(clock/160)*1.8:Math.sin(clock/1050)*.8;
+  const walking=pose==='walk',offset=this.reducedMotion?0:walking?Math.sin(clock/160)*.65:Math.sin(clock/1050)*.35;
   const valeFrame=luisAnimationFrame(clock+(walking?85:710),walking?'walk':'idle',this.reducedMotion);
   const valeSpeaking=!motion&&this.story.speaker?.()==='Vale'&&(this.story.speaking?.()??true);
   const valeFacing=valeSpeaking&&facing==='up'?'down':facing;
   const valeKey=valeSpeaking?valeTalkTexture(this.reducedMotion?0:Math.floor(clock/170)%3,valeFacing):valeTexture(walking,valeFrame,valeFacing);
   if(vale.texture.key!==valeKey&&this.textures.exists(valeKey))vale.setTexture(valeKey);
-  vale.setPosition(npc.x-30+offset,npc.y+2).setDepth(npc.y+2).setAlpha(alpha)
+  vale.setPosition(npc.x-21+offset,npc.y+2).setDepth(npc.y+2).setAlpha(alpha)
    .setFlipX(facing==='right'&&dx<0)
    .setAngle(this.reducedMotion?0:walking?Math.sin(clock/160)*1.6:valeSpeaking?Math.sin(clock/230)*1.2:0);
   this.storyValeShadow?.setPosition(vale.x,vale.y+2).setDepth(vale.y-1).setAlpha(alpha);
   npc.setAlpha(alpha);this.storyLuisShadow?.setAlpha(alpha);
   npc.setAngle(this.reducedMotion?0:pose==='talk'?Math.sin(clock/160)*1.1:pose==='wave'?Math.sin(clock/230)*.7:0);
   hands.clear().setDepth(npc.y+3);
-  // Join the actual inner hands after resizing rather than the old equal-height endpoints.
-  const vx=vale.x+11*VALE_WORLD_SCALE/.87,vy=vale.y-13*VALE_WORLD_SCALE;
-  const lx=npc.x-12,ly=npc.y-19*LUIS_WORLD_SCALE;
-  hands.lineStyle(3,0x634257,alpha).lineBetween(vx,vy,lx,ly);
-  hands.lineStyle(1.5,0xf6bf99,alpha).lineBetween(vx,vy,lx,ly);
+  // Both bodies keep their native bitmap arms. Only a small clasp is
+  // permitted in frontal views; profiles and waving never stretch limbs.
+  if(facing==='right'||pose==='wave'||valeSpeaking)return;
+  const bob=walking?[0,1,0,2][valeFrame%4]:[0,1,-1,1][valeFrame%4];
+  const a={x:vale.x+(31.5-21.5)*VALE_WORLD_SCALE,y:vale.y+(42+bob-54)*VALE_WORLD_SCALE};
+  const b={x:npc.x-12*LUIS_WORLD_SCALE,y:npc.y-13*LUIS_WORLD_SCALE};
+  const clasp=shortHandClasp(a,b);
+  if(clasp)hands.fillStyle(0x634257,alpha).fillCircle(clasp.x,clasp.y,2.6).fillStyle(0xf6bf99,alpha).fillCircle(clasp.x,clasp.y,1.7);
  }
  playStoryFeeding(done:()=>void){
   if(!this.storyCat?.active){done();return;}
@@ -959,8 +965,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.story.guide('¡Auxilio! — Alguien pide ayuda tras los cerezos. ¡Acércate!');
     this.audio.storyHelpCry();
    }
-   if(distance<2.2){
-    this.storyWalkTriggered=true;
+   if(distance<4.2){
+    this.storyWalkTriggered=true;this.storyRevealAt=this.clock;this.clearInput();
     const louisAt=toScreen({u:34.75,v:4.90});
     this.storyLouis=this.add.image(louisAt.x,louisAt.y,'chibi-louis-down-0')
      .setOrigin(.5,.9).setScale(1.3).setDepth(louisAt.y);
@@ -969,7 +975,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     for(const p of [{u:34.1,v:3.1},{u:35.6,v:5.75},{u:36.05,v:4.0}])
      this.spawnEnemy(p,false);
     this.audio.tone(460,.29,.055,'sawtooth');
-    this.story.guide('¡Defiéndelo con corazones!');
+    this.story.guide('¡Es Louis! Acércate para ayudarlo.');
    }
   }
   if(stage==='intro'){
@@ -1109,6 +1115,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(!this.story)return;
   if(this.story.epilogue){if(this.story.locked())this.animateEpilogueTalk();return;}
   const speaker=this.story.speaker?.();
+  if(this.storyStage==='talk-louis'&&speaker&&!this.storyLouisWalk)this.storyConversationAt??=this.clock;
+  else if(!speaker||this.storyStage!=='talk-louis')this.storyConversationAt=null;
   if(speaker&&!this.storyAbduction&&!luisMotionIsBlocking(this.storyLuisMotion)){
    const actor=speaker==='Louis'?this.storyLouis:speaker==='Luis'?this.storyLuis:speaker==='Vale'?this.storyVale:undefined;
    if(actor?.active&&actor.visible){const kitty=toScreen(this.p);this.facing=attentiveFacing(actor.x-kitty.x,actor.y-kitty.y,this.facing);}
@@ -1135,9 +1143,11 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const talking=this.story.speaker?.()==='Louis'&&(this.story.speaking?.()??true)&&!this.reducedMotion;
    const frame=talking?6+Math.floor(this.clock/160)%2:idle.frame;
    const visibleFace=talking&&face==='up'?'down':face;
-   const texture=`chibi-louis-${visibleFace==='left'?'right':visibleFace}-${frame}`;
+   const seated=this.storyConversationAt!==null;
+   const sitAge=seated?this.clock-this.storyConversationAt!:0;
+   const texture=seated?louisSeatKey(this.reducedMotion?2:sitAge<140?0:sitAge<280?1:2,talking):`chibi-louis-${visibleFace==='left'?'right':visibleFace}-${frame}`;
    if(this.textures.exists(texture)&&npc.texture.key!==texture)npc.setTexture(texture);
-   npc.setFlipX(face==='left');
+   npc.setFlipX(!seated&&face==='left');
    npc.setAngle(idle.lean+(talking?Math.sin(this.clock/230)*.9:0));
    npc.setScale(1.3*(1+idle.breath),1.3*(1-idle.breath));
   }
@@ -1176,9 +1186,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const shot=abduction?abductionFrame(abduction.elapsed,abduction.origin):undefined;
   const target=shot?toScreen(['struggle','load'].includes(shot.phase)?
    shot.victim:shot.van):kitty;
-  const focus=kidnappingFrameFocus(this.storyStage,shot?.phase,
+  let focus=kidnappingFrameFocus(this.storyStage,shot?.phase,
    abduction?.elapsed??0,kitty,target,this.reducedMotion);
-  this.storyDramaOffset=smoothCinematicFocus(this.storyDramaOffset,focus,dt,!abduction);
+  const reveal=this.storyRevealAt!==null,conversation=this.storyConversationAt!==null;
+  if(reveal&&this.storyLouis)focus=rescueRevealFocus(this.clock-this.storyRevealAt!,kitty,this.storyLouis,this.reducedMotion);
+  else if(conversation&&this.storyLouis&&!this.reducedMotion)focus={x:Math.max(-45,Math.min(45,(this.storyLouis.x-kitty.x)*.45)),y:Math.max(-24,Math.min(24,(this.storyLouis.y-kitty.y)*.45-12))};
+  this.storyDramaOffset=smoothCinematicFocus(this.storyDramaOffset,focus,dt,!abduction&&!reveal&&!conversation);
   this.cameras.main.setFollowOffset?.(
    -this.storyLookAhead.x-this.storyDramaOffset.x,
    -this.storyLookAhead.y-this.storyDramaOffset.y);
@@ -1208,8 +1221,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const speaking=this.story?.speaker?.()==='Kitty'&&(this.story.speaking?.()??true)&&!this.reducedMotion;
   const frame=touch?0:gait.frame;
   const restAge=1200-(this.storyRestUntil-this.clock);
-  const picnicRest=this.picnicSittingAt!==null;
-  const sitAge=this.clock-(this.picnicSittingAt??this.clock);
+  const picnicRest=this.picnicSittingAt!==null||this.storyConversationAt!==null;
+  const sitAge=this.clock-(this.picnicSittingAt??this.storyConversationAt??this.clock);
   const seatStep=picnicRest?(sitAge<150?0:sitAge<300?1:2):restAge<150?0:restAge<300?1:restAge>1050?0:restAge>900?1:2;
   const seated=!moving&&!firing&&!hurt&&(picnicRest||this.storyRestUntil>this.clock)&&this.textures.exists(kittySeatKey(seatStep));
   const hurtKey=`chibi-${this.character}-hurt`;
@@ -1288,7 +1301,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  floatNote(p:IsoPoint,label:string,color='#a46178'){const xy=toScreen(p),y=xy.y-55,s=this.add.text(xy.x,y,label,{fontFamily:'Georgia',fontSize:'14px',color,stroke:'#fff9ed',strokeThickness:3}).setOrigin(.5).setDepth(1100);this.notes.push({s,y,at:this.clock});if(this.notes.length>8)this.notes.shift()?.s.destroy();}
  damage(){if(this.clock<this.inv||this.ended||this.wonAt||this.dyingAt||this.pendingOffer)return;if(this.shield){this.shield=false;this.inv=this.clock+900;this.burst(this.p,0xffdf8a);this.floatNote(this.p,'¡Protegida!','#a67c3b');this.audio.tone(950,.22,.04);this.sync();return;}this.hp--;this.inv=this.clock+1300;this.burst(this.p,0xe485a3);this.floatNote(this.p,'− ♥');this.audio.tone(160,.15,.045,'triangle');if(!this.reducedMotion)this.cameras.main.shake(80,.002);this.sync();if(this.hp<=0){if(this.story){this.hp=6;this.inv=this.clock+900;this.story.health(this.hp);this.story.retry();this.setStoryStage('defend',true);}else{this.dyingAt=this.clock||1;this.clearInput();}}else this.story?.health(this.hp);}
  hitEnemy(e:Enemy,amount:number){if(!this.enemies.includes(e))return;e.hp-=amount;e.flash=this.clock+150;this.burst(e.p,e.kind==='cinna'?0x91c7d2:0xd68bad);this.audio.hit();if(e.hp<=0){this.floatNote(e.p,'✦');if(this.story&&!this.reducedMotion){this.burst(e.p,0xffd3a6);this.burst(e.p,0xffe8da);}e.s.destroy();e.shadow.destroy();this.enemies=this.enemies.filter(x=>x!==e);this.collected++;this.audio.tone(780,.16,.03);}this.sync();}
- bomb(){if(this.story?.locked()||this.storyPhoto||this.paused||this.pendingOffer||this.ended||this.wonAt||this.dyingAt||!this.bombs||this.level===1)return;this.bombs--;this.burst(this.p,0xffd584);for(const e of [...this.enemies])if(isoDistance(e.p,this.p)<2)this.hitEnemy(e,3);this.audio.tone(130,.25,.06,'triangle');if(!this.reducedMotion)this.cameras.main.shake(100,.003);this.sync();}
+ bomb(){if(this.storyRevealAt!==null||this.story?.locked()||this.storyPhoto||this.paused||this.pendingOffer||this.ended||this.wonAt||this.dyingAt||!this.bombs||this.level===1)return;this.bombs--;this.burst(this.p,0xffd584);for(const e of [...this.enemies])if(isoDistance(e.p,this.p)<2)this.hitEnemy(e,3);this.audio.tone(130,.25,.06,'triangle');if(!this.reducedMotion)this.cameras.main.shake(100,.003);this.sync();}
  chooseItem(accept:boolean){if(!this.pendingOffer||this.paused||!this.charm)return;this.pendingOffer=false;this.clearInput();if(accept){this.shield=true;this.burst(this.charm.p,0xffd584);this.floatNote(this.charm.p,'¡Manto listo!','#a67c3b');this.charm.s.destroy();this.charm=undefined;this.audio.tone(880,.22,.035);}else this.declinedCharm=true;this.sync();}
  update(_time:number,delta:number){
   if(this.storyPhoto||this.paused||this.pendingOffer||this.ended)return;const dt=Math.min(delta,40),seconds=dt/1000;this.clock+=dt;
@@ -1315,8 +1328,13 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    this.updateStoryLouisArrival(dt);
    this.updateStoryAbduction(dt);}
   }
+  if(this.storyRevealAt!==null&&this.clock-this.storyRevealAt>=(this.reducedMotion?200:RESCUE_REVEAL_MS)){
+   this.storyRevealAt=null;
+   this.enemies.forEach((e,i)=>{e.next=rescueFirstAttack(this.clock,i);});
+   this.story?.guide('¡Defiéndelo con corazones!');
+  }
   if(this.story && (this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||
-   !!this.storyAbduction)){
+   !!this.storyAbduction||this.storyRevealAt!==null)){
    this.storyVelocity=feelMotion(this.storyVelocity,{u:0,v:0},0,dt);
    this.updateStoryCameraFeel(dt);
    this.renderStoryKitty(dt);
