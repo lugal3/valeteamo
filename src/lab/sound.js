@@ -57,7 +57,11 @@ export class HouseSound {
    this.presenceBus.connect(this.presenceEQ);this.presenceEQ.connect(this.presenceMid);this.presenceMid.connect(this.presenceComp);this.presenceComp.connect(this.presenceWet);this.presenceWet.connect(this.effectsBus);
    const clarity=this.settings.profile==='clear';this.presenceDry.gain.value=clarity?0:1;this.presenceWet.gain.value=clarity?3.2:0;
    this.channels=Object.fromEntries(MIX_CHANNELS.slice(4).map(([name])=>{const gain=this.context.createGain();gain.gain.value=this.categoryLevel(name);gain.connect(['doors','steps','objects','creaks'].includes(name)?this.presenceBus:this.effectsBus);return [name,gain];}));
-   this.recordings=new RecordedAudio(this.context,this.effectsBus,this.recordedMusicBus,this.recordedAmbientBus);const ctx=this.context;void this.recordings.load().then(()=>{if(this.context===ctx){this.applySettings();if(!this.paused)this.recordings.setMood(this.scoreMood);}});
+   this.recordings=new RecordedAudio(this.context,this.effectsBus,this.recordedMusicBus,this.recordedAmbientBus);const ctx=this.context,recordings=this.recordings;
+   void recordings.load(id=>{if(this.context!==ctx||this.recordings!==recordings||id!==this.scoreMood)return;
+    this.musicBus.gain.setTargetAtTime(this.fallbackMusicLevel(),ctx.currentTime,.06);
+    if(!this.paused&&ctx.state==='running')recordings.setMood(this.scoreMood);
+   });
    this.startAmbience();
   }
   return this.resume();
