@@ -19,6 +19,9 @@ const context={exports:{},require(name){
 }};
 vm.runInNewContext(js,context,{filename:'rescue-overworld.ts'});
 const world=context.exports;
+assert.equal(world.villageBuildingSites().length,5);assert.equal(world.villageBuildingSites().filter(s=>s.cafe).length,1);
+for(const s of world.villageBuildingSites())for(let u=s.u-s.width/2;u<=s.u+s.width/2;u+=.15)assert(s.v+.65<world.routeLimits(u).min,'building and cafe terrace clear the route');
+assert(world.villagePaved(30,world.routeCenter(30)));assert(!world.villagePaved(30,world.routeCenter(30)+6));
 assert.equal(world.GARDEN_FALLS.length,2);for(const f of world.GARDEN_FALLS){assert(f.v<2.45||f.v>6.55,'waterfalls outside walking bridge');assert(f.u-f.width/2>9.5&&f.u+f.width/2<15.5);}
 for(const t of [-1,0,.5,1,10,100])for(let i=0;i<10;i++)assert(world.gardenCurrent(t,i)>=0&&world.gardenCurrent(t,i)<1);
 const ids=['morning_garden','afternoon_meeting','dusk_search','night_neighborhood'];

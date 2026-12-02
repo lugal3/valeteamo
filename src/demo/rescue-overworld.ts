@@ -289,7 +289,7 @@ function hashCell(u:number,v:number,salt=0):number{
 }
 const TERRAIN_PALETTES:Record<RescueMapId,readonly number[]>={
  morning_garden:[0x57894d,0x659b54,0x73a45b,0x4f814c,0x6a9851],
- afternoon_meeting:[0xb9bf91,0xcdc99b,0xddcca5,0xb2bb91,0xd8c49b],
+ afternoon_meeting:[0x9b9777,0xaaa283,0xb2a287,0x958a77,0xc0ab88],
  dusk_search:[0x7f958a,0x8da296,0x738e86,0x8b9d92,0x71877f],
  night_neighborhood:[0x73848b,0x687e87,0x7e878f,0x6c7684,0x7d8288]
 };
@@ -734,6 +734,89 @@ function paintGardenFalls(g:Phaser.GameObjects.Graphics,t:number,reduced:boolean
   for(let i=0;i<8;i++){const phase=reduced?i/8:gardenCurrent(t*.6,i);g.fillStyle(0xe7fbf3,.6*(1-phase)).fillRect(cx+(i-3.5)*6,cy+phase*12,5,2);}
  }
 }
+// One paved plaza, quieter connecting lanes, and architecture outside every
+// playable route. These helpers are only used by the narrative afternoon map.
+export function villagePaved(u:number,v:number){
+ const dist=Math.abs(v-routeCenter(u));
+ return dist<(u>=26&&u<=37?3.6:1.95);
+}
+export function villageBuildingSites(){
+ return [24.8,28.9,33.3,37.7,42.2].map((u,i)=>{
+  let edge=Infinity;
+  for(let t=u-1.8;t<=u+1.8;t+=.1)edge=Math.min(edge,routeLimits(t).min);
+  return {u,v:edge-1.65,width:3.2,depth:1.65,height:[112,142,132,116,140][i],cafe:i===1};
+ });
+}
+function paintVillagePaving(g:Phaser.GameObjects.Graphics,u:number,v:number){
+ const stones=[0xbd9b91,0xd6b4a1,0xc5a5a2,0xb89ba0,0xd2b8a8,0xb99b88];
+ for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+  const a=u-.48+row*.25,b=v-.48+col*.25,du=.225,dv=.225;
+  const corners=[toScreen({u:a,v:b}),toScreen({u:a+du,v:b}),toScreen({u:a+du,v:b+dv}),toScreen({u:a,v:b+dv})];
+  const n=hashCell(u*4+row,v*4+col,621),color=stones[Math.floor(n*stones.length)];
+  poly(g,color,corners.map(p=>[p.x,p.y] as [number,number]));
+  const [p,q]=corners;g.lineStyle(1,0xf5d3b3,.65).lineBetween(p.x,p.y,q.x,q.y);
+  if(n>.45)g.fillStyle(0x866b77,.25).fillRect(Math.round(p.x+4),Math.round(p.y+3),3,1);
+ }
+}
+function villageFacade(scene:Phaser.Scene,site:ReturnType<typeof villageBuildingSites>[number],index:number){
+ const foot=toScreen(site),g=scene.add.graphics().setDepth(foot.y-150),h=site.height;
+ const w=site.width,d=site.depth;
+ // All front-plane ornaments follow the same projected facade coordinates.
+ const pt=(a:number,b:number,c=0)=>{const p=toScreen({u:site.u-w/2+a*w,v:site.v-c*d});return [p.x,p.y-b] as [number,number];};
+ const face=(color:number,a:number,b:number,c:number,e:number,depth=0,alpha=1)=>poly(g,color,[pt(a,b,depth),pt(c,b,depth),pt(c,e,depth),pt(a,e,depth)],alpha);
+ const palette=[[0xe0b69d,0xaf7f7c,0x805e74],[0xe6cbb0,0xb9959b,0x895974],[0xc1a4ba,0x937a9b,0x655774],[0xd4b7a0,0xa28c91,0x77647a],[0xe6b5b1,0xb58b9e,0x785f7c]][index];
+ const [wall,side,roof]=palette;
+ poly(g,side,[pt(1,0),pt(1,0,1),pt(1,h,1),pt(1,h)]);
+ face(wall,0,0,1,h);face(0x7e6475,0,0,1,5);face(0xf1d6bc,0,h*.44,1,h*.44+4);
+ poly(g,roof,[pt(-.05,h+4),pt(1.05,h+4),pt(1.05,h+30,1),pt(-.05,h+30,1)]);
+ for(let row=0;row<5;row++)for(let col=0;col<12;col++){
+  const p=pt(col/12,h+5+row*5,row/5),q=pt((col+.86)/12,h+5+row*5,row/5);
+  g.lineStyle(2,(row+col)%3?0xc6a0aa:0x59465f,.50).lineBetween(...p,...q);
+ }
+ for(let row=0;row<7;row++)for(let col=0;col<9;col++){
+  const a=col/9+.014,b=9+row*14;
+  if(b>h-7)continue;
+  const p=pt(a,b),q=pt(a+.065,b);g.lineStyle(1,0xf7dfc9,.20).lineBetween(...p,...q);
+ }
+ for(const a of [.11,.39,.67]){
+  const b=h*.58,e=h*.86;
+  face(0x765e76,a-.025,b-3,a+.21,e+3);face(0xf5d49a,a,b,a+.185,e);
+  face(0xb59ba3,a+.081,b,a+.104,e);face(0xc19b94,a,b+(e-b)*.45,a+.185,b+(e-b)*.45+3);
+  face(0x99717f,a-.025,b-7,a+.21,b-3);
+  if(index%2===0){face(0x56755c,a-.024,b-9,a+.21,b-5);for(let j=0;j<5;j++)face(j%2?0xe8a0be:0xf5c7c6,a+j*.038,b-6,a+j*.038+.027,b-1);}
+ }
+ if(site.cafe){
+  // Lit shopfront, mullions, striped awning and two tiny table settings.
+  face(0x664e64,.06,7,.94,h*.40);face(0xf3cf9b,.085,12,.915,h*.37);
+  for(const a of [.30,.54,.75])face(0x856673,a,9,a+.025,h*.40);
+  for(let i=0;i<10;i++){
+   const a=.045+i*.092,b=a+.092;
+   const p=pt(a,h*.43),q=pt(b,h*.43);
+   poly(g,i%2?0xf8d4ba:0xb56f86,[p,q,[q[0]-10,q[1]+19],[p[0]-10,p[1]+19]]);
+   const e=[p[0]-10,p[1]+19] as const;
+   g.fillStyle(i%2?0xe9bda8:0x935a75).fillRect(e[0],e[1],9,5);
+  }
+  const sign=pt(.51,h*.51);
+  scene.add.text(sign[0],sign[1],'CAFÉ PETAL',{fontFamily:'monospace',fontSize:'10px',fontStyle:'bold',color:'#ffe8bc',stroke:'#76516b',strokeThickness:3}).setOrigin(.5).setDepth(foot.y-149);
+  for(const offset of [-.8,.8]){
+   const t=toScreen({u:site.u+offset,v:site.v+.65});
+   g.fillStyle(0x59495e,.35).fillEllipse(t.x+6,t.y+3,45,13);
+   g.fillStyle(0x745665).fillRect(t.x-2,t.y-15,4,15);
+   g.fillStyle(0xeac19f).fillEllipse(t.x,t.y-17,30,13);
+   g.fillStyle(0x9f7c86).fillEllipse(t.x,t.y-18,26,10);
+   g.fillStyle(0xffead3).fillRect(t.x-6,t.y-21,5,4).fillRect(t.x+5,t.y-20,5,4);
+   for(const side of [-1,1]){g.fillStyle(0x805868).fillRect(t.x+side*20-4,t.y-11,8,11);g.fillStyle(0xd5a0a6).fillRect(t.x+side*20-5,t.y-15,10,5);}
+  }
+ }else{
+  face(0x76576d,.39,4,.61,h*.35);face(0xb48a85,.42,7,.58,h*.32);
+  face(0xf8d99d,.45,h*.19,.55,h*.29);face(0xf4d4ae,.35,0,.65,5);
+  face(0x795d76,.08,10,.30,h*.36);face(0xeaca9f,.10,13,.28,h*.33);
+  face(0x795d76,.70,10,.92,h*.36);face(0xeaca9f,.72,13,.90,h*.33);
+ }
+ // Warm chimney and downspout details, and offset sunset shadows.
+ const p=pt(.82,h+19,.7);g.fillStyle(0x996d7c).fillRect(p[0]-4,p[1]-13,12,20);g.fillStyle(0x6e566f).fillRect(p[0]-6,p[1]-15,16,4);
+ return foot;
+}
 function drawBridge(scene:Phaser.Scene){
  const deck=scene.add.graphics().setDepth(1);
  for(let u=10;u<16;u++){
@@ -761,7 +844,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  let parkedVan:Phaser.GameObjects.Image|undefined;
  g.clear();
  const back:Record<RescueMapId,number>={
-  morning_garden:0x42674c,afternoon_meeting:0xf2ddc3,
+  morning_garden:0x42674c,afternoon_meeting:0xb18e92,
   dusk_search:0xb8afbd,night_neighborhood:0x6e7189};
  g.fillStyle(dawn?0xf0dec4:back[map]).fillRect(-1600,-1300,7200,4500);
  let tiles=0;
@@ -771,7 +854,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  // wooded shoulders and river extensions remain purely decorative.
  const landscape:Record<RescueMapId,readonly [number,number,number]>={
   morning_garden:[0x385c45,0x57814c,0x285d3e],
-  afternoon_meeting:[0xe2d7b5,0xcbd1a8,0xa0ad83],
+  afternoon_meeting:[0x987d87,0xb4a28b,0x786c74],
   dusk_search:[0xa8b0aa,0x919f96,0x667f79],
   night_neighborhood:[0x79858d,0x687a81,0x566a73]
  };
@@ -856,9 +939,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    if(isPath)c=variation>.65?0xdab684:variation>.28?0xcaa679:0xbd986e;
    else if(edge)c=variation>.5?0x83a45e:0x77934f;
   }else if(map==='afternoon_meeting'){
-   if(isPath)c=variation>.7?0xf1d4b6:variation>.26?0xe5caaa:0xddc2a4;
-   else if(edge)c=variation>.5?0xc6bc99:0xcac2a2;
-   if(u>=27&&u<=37&&distance>2.8&&variation>.34)c=0xb5bc94;
+   if(villagePaved(u,v))c=0x8b717b;
+   else if(edge)c=variation>.5?0xb69c87:0xbda58e;
   }else if(map==='dusk_search'){
    if(isPath)c=variation>.55?0xbcb1b4:0xa69da9;
    else if(edge)c=0x9b9d97;
@@ -874,6 +956,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   }
   diamond(g,u,v,c);
   if(map==='morning_garden')paintGardenPixels(g,u,v,p,isPath,edge);
+  else if(map==='afternoon_meeting'&&villagePaved(u,v))paintVillagePaving(g,u,v);
   else{paintGroundTexture(g,u,v,p,map,isPath);premiumGroundAccent(g,u,v,p,map,isPath||edge);}
   if((u*7+v*13)%17===0){
    g.fillStyle(map==='morning_garden'?0xf4c0ce:0xe2bcbd,.52).fillRect(p.x+6,p.y+1,3,3);
@@ -993,10 +1076,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   picketFence(scene,4.2,9.2,5);picketFence(scene,6.8,9.6,4);
   // River lookout furniture is now attached to the new trail.
  }else if(map==='afternoon_meeting'){
-  // An oval plaza gives room to approach people from different directions.
+  // Decorative buildings and terrace are placed outside the playable bounds.
+  const buildings=villageBuildingSites();
+  buildings.forEach((site,index)=>{const p=villageFacade(scene,site,index);g.fillStyle(0x58465e,.22).fillEllipse(p.x+50,p.y+12,155,42);});
+  for(const u of [25,30.8,36.8,41.8]){const lim=routeLimits(u);lamp(scene,u,lim.min-.65);lamp(scene,u+.45,lim.max+.85);}
   const plaza=scene.add.graphics().setDepth(.8),p=toScreen({u:29.3,v:4.6});
-  plaza.fillStyle(0xf7e0bb,.23).fillEllipse(p.x,p.y,230,115);
-  plaza.lineStyle(4,0xd7b2a7,.34).strokeEllipse(p.x,p.y,215,102);
+  plaza.lineStyle(2,0xe9c5ac,.65).strokeEllipse(p.x,p.y,215,102);
   for(let k=0;k<20;k++){
    const a=k*Math.PI/10,x=p.x+Math.cos(a)*101,y=p.y+Math.sin(a)*46;
    plaza.fillStyle(k%2?0xe6b9a3:0xf7ddbd,.68).fillEllipse(x,y,12,5);
@@ -1162,6 +1247,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const riverReflections=map==='morning_garden'?Array.from({length:14},(_,i)=>toScreen({u:10.35+hashCell(i,17,4)*5.2,v:i%2?7.2+hashCell(i,9,5)*4.8:-1.7+hashCell(i,9,5)*3.4})):[];
  const riverShimmers=map==='morning_garden'?Array.from({length:11},(_,i)=>toScreen({u:10+hashCell(i,7,2)*6,v:i%2?1.2:9.2})):[];
  const afternoonPools=map==='afternoon_meeting'?Array.from({length:5},(_,i)=>{const u=26+i*3.7;return toScreen({u,v:routeCenter(u)+(i%2?1.8:-1.6)});}):[];
+ const villageLampPools=map==='afternoon_meeting'?[25,30.8,36.8,41.8].flatMap(u=>[toScreen({u,v:routeLimits(u).min-.65}),toScreen({u:u+.45,v:routeLimits(u).max+.85})]):[];
  const forestMist=map==='dusk_search'?Array.from({length:8},(_,i)=>{const u=48+i*1.85,lim=routeLimits(u);return toScreen({u,v:i%2?lim.max+.4:lim.min-.4});}):[];
  const streetPools=map==='night_neighborhood'?NIGHT_LAMPS.map((point,i)=>({u:i,p:toScreen(point),street:toScreen(NIGHT_STREET[Math.min(i+1,NIGHT_STREET.length-1)])})):[];
  const doorLight=toScreen(NIGHT_HOUSE.door),gateLight=toScreen(NIGHT_HOUSE.gate);
@@ -1220,8 +1306,9 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    // Warm pools break up the plaza; they cool and fade after the abduction.
    const tension=clamp((night-.22)/.16,0,1);
    for(const p of afternoonPools){
-    lightPool(atmosphere,p.x+10,p.y+2,120,32,tension>.4?0xc0b6d2:0xffe6b2,.17*(1-tension*.65));
+    lightPool(atmosphere,p.x+10,p.y+2,120,32,tension>.4?0xc0b6d2:0xffe6b2,.20*(1-tension*.65));
    }
+   for(const p of villageLampPools)lightPool(atmosphere,p.x,p.y,108,32,0xffd39a,.24+tension*.15);
   }
   if(map==='dusk_search'){
    // Layered ground mist on the shoulders, NEVER covering actors or clues.
