@@ -104,6 +104,26 @@ const assert=require('node:assert/strict');(async()=>{
  assert(power.activateMatchaPower(reusable,true));
  assert(power.advanceMatchaPower(reusable,420,true));
  assert(power.activateMatchaPower(reusable,true),'A new recipe also works after expiry');
+ // Unsafe drink completion: change only the stored cup contents and charge.
+ const filled={id:'cup',x:3,y:1,z:4,waterAmount:.9,matchaScoops:3,matchaMilk:true,matchaMilkFraction:1,matchaSipped:.4,carefulWater:true};
+ const other={id:'glass',waterAmount:.6};
+ const safe={stage:'rc-setup',pose:{x:5,y:0,z:7},pursuit:{phase:'rc-setup',actor:{x:6,y:0,z:7}},environment:{version:1,props:[filled,other],taps:[{id:'tap',on:true}]}};
+ const debit=power.checkpointConsumedMatcha(safe,'cup',reusable);
+ assert.equal(debit.pose,safe.pose);assert.equal(debit.pursuit,safe.pursuit);assert.equal(debit.environment.taps,safe.environment.taps);
+ assert.equal(debit.environment.props[1],other);assert.equal(filled.waterAmount,.9);assert.equal(debit.environment.props[0].waterAmount,0);
+ assert.equal(debit.environment.props[0].matchaScoops,0);assert.equal(debit.environment.props[0].matchaMilk,false);
+ assert.equal(debit.environment.props[0].x,filled.x);assert.equal(debit.matchaPower.remaining,415);
+ power.consumeMatchaPower(reusable);
+ const koState={available:true,mode:'matcha-ko',matchaAge:.4,checkpoint:()=>({x:4,y:0,z:7,knockout:{age:1.56}})};
+ const spent=power.checkpointConsumedMatcha(debit,'cup',reusable);
+ assert.equal(spent.matchaPower.remaining,0);assert.equal(power.checkpointLandedMatcha(spent,koState,'rc-setup',1.56),null);
+ koState.matchaAge=1.56;
+ assert.equal(power.checkpointLandedMatcha(spent,koState,'hunt',1.56),null);
+ assert.equal(power.checkpointLandedMatcha(spent,{...koState,available:false},'rc-setup',1.56),null);
+ const landed=power.checkpointLandedMatcha(spent,koState,'rc-setup',1.56);
+ assert.equal(landed.pursuit.actor.knockout.age,1.56);assert.equal(landed.matchaPower.remaining,0);
+ assert.equal(landed.pose,safe.pose);assert.equal(landed.environment,spent.environment);
+ assert(power.activateMatchaPower(reusable,true),'New complete recipe after restored debit');
  const {propGripContact}=await import('../src/lab/prop-grip.js');
  const [gx,gy,gz]=propGripContact({form:'cup',box:{w:.13,h:.12,d:.13}});
  assert(gx>.065&&gy<0&&gz===0,'Cup paw follows lower outer handle instead of rim');
