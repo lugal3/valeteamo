@@ -1,0 +1,5 @@
+# World 2D integration — phase 8
+Base: approved Emy commit b96582e. Branch: feature/2d-art-renewal.
+Upload the complete src folder from valeteamo_2d_arte_definitivo.zip. The expected path is src/demo/assets/world-2d/world-manifest.json. Run npm run test:world-art; it fails if release missing or any PNG/JSON hash, frame bounds, alias count, animation references or map profile is invalid. The general suite explicitly skips only when the release is absent, not partial.
+Pilot integration: Vite resolves optional atlas URLs; Phaser loads only terrain-iso82x40 and water-iso82x40. Morning garden only: clear meadow overlays, exposed water away from bridge and shore. Shared 8 FPS scene clock, reduced motion static. Existing procedural art remains the fallback. All new images belong to existing map lifecycle. No story/collision/Emy/3D changes. Path ribbons, bank, bridge, all other maps remain unchanged.
+Next after upload: verify actual browser textures and capture screenshots before expanding coverage; adjust seams and colors, then vegetation/wildlife, then birthday and neighborhood. No merge/deploy.

@@ -920,6 +920,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  map:RescueMapId='morning_garden',dawn=false):RescueOverworld{
  const before=new Set(scene.children.list),cfg=RESCUE_SCENES[map],g=ground;
  const reactiveTrees:ReactiveTree[]=[];
+ const atlasWater:Phaser.GameObjects.Image[]=[];
+ const terrainKey='world2d:terrain-iso82x40',waterKey='world2d:water-iso82x40';
+ const hasTerrain=map==='morning_garden'&&!!scene.textures?.exists(terrainKey);
+ const hasWater=map==='morning_garden'&&!!scene.textures?.exists(waterKey)&&Array.from({length:16},(_,i)=>'water-iso-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(waterKey).has(frame));
  let parkedVan:Phaser.GameObjects.Image|undefined;
  g.clear();
  const back:Record<RescueMapId,number>={
@@ -979,6 +983,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     const p=toScreen({u,v}),n=hashCell(u,v,2);
     diamond(g,u,v,n>.62?0x326f99:n>.30?0x285e8c:0x24527c);
     for(let k=0;k<8;k++){const x=p.x+Math.round((hashCell(u,v,130+k)-.5)*42),y=p.y+Math.round((hashCell(u,v,150+k)-.5)*15);g.fillStyle(k%3?0x5aa1bb:0x173d67,.20).fillRect(x,y,3+k%4,1+k%2);}
+    // Only exposed water. Preserve the original bridge, banks and lily-pad
+    // decoration above/beside it, and keep all physics unchanged.
+    if(hasWater&&(v<=1||v>=8)&&u>=11&&u<=14){
+     const tile=scene.add.image(p.x,p.y,waterKey,'water-iso-00').setDepth(.10);
+     atlasWater.push(tile);
+    }
     // Little lily pads and flowers live far from the wooden crossing.
     if((v<2||v>7)&&n>.84){
      g.fillStyle(0x6e9d84,.68).fillEllipse(p.x-8,p.y+3,16,7);
@@ -1034,6 +1044,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    else if(surface==='yard')c=variation>.5?0xd4bfad:0xbda9a2;
   }
   diamond(g,u,v,c);
+  // Pilot pass: grass only in clear meadows. Retain continuous original
+  // paths, side trails, riverbank and pavement until in-game visual QA.
+  if(hasTerrain&&distance>=2.5&&(u<8||u>17)&&!SIDE_TRAILS.some(t=>t.map===map&&u>=t.start-.8&&u<=t.end+.8&&Math.abs(v-sideTrailPoint(t,u).v)<1.25)){
+   const frame='grass-'+String(Math.floor(hashCell(u,v,411)*16)).padStart(2,'0');
+   if(scene.textures.get(terrainKey).has(frame))scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.09).setAlpha(.92);
+  }
   if(map==='morning_garden')paintGardenPixels(g,u,v,p,isPath,edge);
   else if(map==='afternoon_meeting'&&villagePaved(u,v))paintVillagePaving(g,u,v);
   else if(map==='dusk_search'&&!dawn)paintForestFloor(g,u,v,p,isPath,edge);
@@ -1327,7 +1343,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const created=scene.children.list.filter(x=>!before.has(x));
  let lastVisualPaint=-Infinity,lastStaticNight=NaN;
  let lastPlayerX=toScreen(cfg.spawn).x,lastPlayerY=toScreen(cfg.spawn).y;
- let movement=0,windDirection=1;
+ let movement=0,windDirection=1,lastAtlasWater=-1;
  const petalBases=particles.map(p=>toScreen(p));
  const lantern=rescueLandmarks(map).find(o=>o.id==='lantern-clearing');
  const lanternScreen=lantern?toScreen(lantern.point):undefined;
@@ -1349,6 +1365,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const visualDt=Number.isFinite(lastVisualPaint)?clamp(elapsed-lastVisualPaint,0,70):30;
   lastVisualPaint=elapsed;
   const visualT=reducedMotion?0:elapsed/1000;
+  const waterFrame=reducedMotion?0:Math.floor(elapsed*8/1000)%16;
+  if(atlasWater.length&&waterFrame!==lastAtlasWater){lastAtlasWater=waterFrame;const frame='water-iso-'+String(waterFrame).padStart(2,'0');for(const tile of atlasWater)tile.setFrame(frame);}
   const playerScreen=toScreen(player),dx=playerScreen.x-lastPlayerX,dy=playerScreen.y-lastPlayerY;
   const targetMovement=clamp(Math.hypot(dx,dy)/Math.max(1,visualDt)*7,0,1);
   movement+=(targetMovement-movement)*(1-Math.exp(-visualDt/160));
