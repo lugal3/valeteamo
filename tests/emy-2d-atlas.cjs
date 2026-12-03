@@ -32,3 +32,19 @@ const broken={textures:{exists:k=>partial.has(k),get:k=>partial.get(k),remove:k=
 assert(!installEmyAtlas(broken));assert(!hasEmyAtlas(broken));assert.equal(partial.size,1,'Remove partial textures on allocation failure');
 assert.equal(emyTextureAt(broken,'walk',100,2),'rescue-grey-cat-walk-2');
 console.log('PASS Emy 2D atlas layout, time-based cycles, reduced motion, fallback and one-time allocation');
+
+const {emyActorTexture,emyAtlasFlip,EMY_ATLAS_FOOT_ORIGIN}=context.exports;
+const actor={},other={};
+assert.equal(emyActorTexture(scene,actor,'walk',123456),'rescue-emy-v2-walk-0');
+assert.equal(emyActorTexture(scene,actor,'walk',123576),'rescue-emy-v2-walk-1');
+assert.equal(emyActorTexture(scene,other,'walk',123576),'rescue-emy-v2-walk-0');
+assert.equal(emyActorTexture(scene,actor,'love',123600),'rescue-emy-v2-love-0');
+assert.equal(emyActorTexture(scene,actor,'love',123750),'rescue-emy-v2-love-1');
+assert.equal(emyActorTexture(scene,actor,'walk',123800),'rescue-emy-v2-walk-0');
+assert.equal(emyActorTexture(scene,actor,'walk',0),'rescue-emy-v2-walk-0');
+assert.equal(emyActorTexture(scene,actor,'walk',2000,0,true),'rescue-emy-v2-walk-0');
+assert.equal(emyActorTexture(broken,actor,'walk',2000,3),'rescue-grey-cat-walk-3');
+assert.equal(emyAtlasFlip(5,false),true);assert.equal(emyAtlasFlip(-5,true),false);
+assert.equal(emyAtlasFlip(.02,true),true);assert.equal(emyAtlasFlip(-.02,false),false);
+assert.equal(EMY_ATLAS_FOOT_ORIGIN*64,57);
+console.log('PASS Emy 2D per-actor animation clocks, transition reset, facing and foot origin');

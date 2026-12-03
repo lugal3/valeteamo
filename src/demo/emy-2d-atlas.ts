@@ -58,3 +58,23 @@ export function emyTextureAt(scene:Phaser.Scene,pose:Emy2DPose,elapsed:number,le
  return 'rescue-grey-cat-'+fallback[pose]+'-'+(reduced?0:Math.max(0,Math.floor(Number.isFinite(legacyFrame)?legacyFrame:0))%4);
 }
 export function hasEmyAtlas(scene:Phaser.Scene){return installed.has(scene.textures);}
+
+// Keep time relative to the pose transition, rather than the scene's age.
+// Weak keys ensure a destroyed actor cannot retain a timer between maps.
+const actorClocks=new WeakMap<object,{pose:Emy2DPose,since:number,last:number}>();
+export function emyActorTexture(scene:Phaser.Scene,actor:object,pose:Emy2DPose,clock:number,legacyFrame=0,reduced=false){
+ if(!hasEmyAtlas(scene))return emyTextureAt(scene,pose,clock,legacyFrame,reduced);
+ const now=Number.isFinite(clock)?clock:0;
+ let state=actorClocks.get(actor);
+ if(!state||state.pose!==pose||now<state.last){
+  state={pose,since:now,last:now};actorClocks.set(actor,state);
+ }
+ state.last=now;
+ return emyTextureAt(scene,pose,now-state.since,legacyFrame,reduced);
+}
+// The authored atlas faces screen-left. Mirror only for rightward motion.
+// Preserve the previous direction during tiny vertical/zero-x steps.
+export function emyAtlasFlip(dx:number,previous:boolean){
+ return Math.abs(dx)<.08?previous:dx>0;
+}
+export const EMY_ATLAS_FOOT_ORIGIN=57/64;

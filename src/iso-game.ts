@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import {EMY_ATLAS_KEY,emyTextureAt,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
+import {EMY_ATLAS_KEY,EMY_ATLAS_FOOT_ORIGIN,emyTextureAt,emyActorTexture,emyAtlasFlip,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -285,7 +285,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(stage==='feed-cat')marker('♡',GREY_CAT_POSITION);
    this.storyCatPoint=stage==='cat-fed'?previousCat:{...GREY_CAT_POSITION};
    const xy=toScreen(this.storyCatPoint);
-   this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,.9)
+   this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9)
     .setScale(.95).setDepth(xy.y);
    this.storyObjects.push(this.storyCat);
    this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Kitty se despide. Sigue el sendero.');
@@ -374,7 +374,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const add=(kind:'louis'|'emy'|'luis'|'vale',point:IsoPoint,follow:boolean)=>{
    const p=constrainRescue(point,this.storyMap),xy=toScreen(p);
    const key=kind==='louis'?'chibi-louis-down-0':kind==='emy'?emyTextureAt(this,'idle',0):kind==='luis'?luisTextureKey('down','idle',0):valeTexture(false,0);
-   const actor=this.add.image(xy.x,xy.y,key) .setOrigin(.5,kind==='luis'?LUIS_FOOT_ORIGIN:kind==='vale'?VALE_FOOT_ORIGIN:.9).setScale(kind==='louis'?1.3:kind==='emy'?.72:kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE).setDepth(xy.y);
+   const actor=this.add.image(xy.x,xy.y,key) .setOrigin(.5,kind==='luis'?LUIS_FOOT_ORIGIN:kind==='vale'?VALE_FOOT_ORIGIN:kind==='emy'&&hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9).setScale(kind==='louis'?1.3:kind==='emy'?.72:kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE).setDepth(xy.y);
    this.storyObjects.push(actor);
    if(follow)this.epilogueFollowers.push({actor,point:p,trail:[],kind,facing:'down',walk:0});
    if(kind==='louis')this.storyLouis=actor;
@@ -452,7 +452,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
   if(this.storyVale)this.storyVale.setTexture(speaker==='Vale'&&talking?valeTalkTexture(frame%3):valeTexture(false,0));
   if(this.storyLouis)this.storyLouis.setTexture('chibi-louis-down-'+(speaker==='Louis'&&talking&&!this.reducedMotion?6+frame%2:0)).setFlipX(false);
-  if(this.storyCat)this.storyCat.setTexture(emyTextureAt(this,'love',this.clock,frame%4,this.reducedMotion));
+  if(this.storyCat)this.storyCat.setTexture(emyActorTexture(this,this.storyCat,'love',this.clock,frame%4,this.reducedMotion));
  }
  private updateEpilogue(dt:number,chapter:EpilogueChapter){
   // Each companion retains a separate short trail and follows real walkable
@@ -471,8 +471,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    else follower.walk=0;
    const dir=follower.facing==='left'?'right':follower.facing;
    const frame=this.reducedMotion?0:state.walking?1+Math.floor(follower.walk/150)%4:storyActorIdle(this.clock+1570,false).frame;
-   const key=follower.kind==='emy'?emyTextureAt(this,state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',state.walking?follower.walk:this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
-   follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.facing==='left');
+   const key=follower.kind==='emy'?emyActorTexture(this,follower.actor,state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
+   follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.kind==='emy'&&hasEmyAtlas(this)?emyAtlasFlip(dx,follower.actor.flipX):follower.facing==='left');
    if(this.textures.exists(key)&&follower.actor.texture.key!==key)follower.actor.setTexture(key);
    if(follower.kind==='emy')this.storyCatPoint=state.position;
   }
@@ -809,7 +809,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyFeeding){
    const feeding=this.storyFeeding;
    feeding.elapsed+=dt;
-   cat.setTexture(emyTextureAt(this,hasEmyAtlas(this)?'eat':'love',feeding.elapsed,Math.floor(feeding.elapsed/170),this.reducedMotion));
+   cat.setTexture(emyActorTexture(this,cat,hasEmyAtlas(this)?'eat':'love',this.clock,Math.floor(feeding.elapsed/170),this.reducedMotion));
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setScale(.7).setAngle(this.reducedMotion?0:Math.sin(feeding.elapsed/110)*19).setDepth(this.player.y+2);
    if(feeding.elapsed>=2200){
     this.storyFeeding=undefined;
@@ -821,7 +821,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const elapsed=this.clock-this.storyStageAt,frame=this.reducedMotion?0:Math.floor(elapsed/280);
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
   if(this.storyPetUntil>this.clock&&this.storyStage!=='cat-fed'){
-   cat.setTexture(emyTextureAt(this,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
+   cat.setTexture(emyActorTexture(this,cat,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);
    return;
   }
@@ -829,8 +829,9 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const distance=Math.min(1,Math.max(0,(elapsed-450)/2300));
    const start=this.storyCatPoint;
    const xy=toScreen(constrainRescue({u:start.u+4.5*distance,v:start.v-.65*distance},this.storyMap));
+   if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(xy.x-cat.x,cat.flipX));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAlpha(Math.min(1,(1-distance)*5))
-    .setTexture(emyTextureAt(this,distance>0?'love-walk':'love',distance>0?elapsed-450:elapsed,frame,this.reducedMotion));
+    .setTexture(emyActorTexture(this,cat,distance>0?'love-walk':'love',this.clock,frame,this.reducedMotion));
    if(this.storyPetUntil>this.clock&&distance<.8)cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);else cat.setAngle(0);
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setAngle(this.reducedMotion?0:Math.sin(elapsed/110)*19).setDepth(this.player.y+2).setVisible(elapsed<1700);
   }else{
@@ -842,7 +843,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.storyCatPoint={u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist};
    }
    const xy=toScreen(this.storyCatPoint);
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(xy.x<this.player.x).setTexture(emyTextureAt(this,step>.005?'walk':'idle',elapsed,step>.005?frame:idleFrame,this.reducedMotion));
+   const flip=hasEmyAtlas(this)?emyAtlasFlip(step>.005?xy.x-cat.x:this.player.x-xy.x,cat.flipX):xy.x<this.player.x;
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(flip).setTexture(emyActorTexture(this,cat,step>.005?'walk':'idle',this.clock,step>.005?frame:idleFrame,this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:step>.005?Math.sin(elapsed/130)*1.2:Math.sin(elapsed/900)*.4);
    this.storyTarget={...this.storyCatPoint};
    this.storyChuru?.setPosition(this.player.x+(this.facing==='left'?-13:13),this.player.y-14).setDepth(this.player.y+1).setAngle(this.facing==='left'?-15:15);
