@@ -92,3 +92,11 @@
  .emy-heading{gap:5px}.emy-heading h2{overflow-wrap:anywhere}
  .emy-feeding footer{max-width:300px;justify-self:start}
 }
+
+/* A stable mouth anchor matters more than whole-body wobble while eating.
+   The lick bitmap provides the movement; keep the contact point fixed. */
+.emy-pet.is-eating{animation:none;transform:none}
+.emy-pet.is-curious{animation:emy-curious-soft 2.3s ease-in-out infinite}
+@keyframes emy-curious-soft{0%,100%{transform:translate(var(--look-x,0),var(--look-y,0)) rotate(-.35deg)}50%{transform:translate(var(--look-x,0),var(--look-y,0)) rotate(.35deg) scale(1.004)}}
+.emy-pet.is-happy{animation:emy-happy-soft .7s ease-in-out 2}
+@keyframes emy-happy-soft{50%{transform:scale(1.012,.99)}}

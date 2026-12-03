@@ -53,6 +53,12 @@ async function main(){
   // Kitty at the mandatory interactions. No save or React state shortcuts.
   await page.evaluate(()=>window.__valePrologue.teleport(0));
   await page.getByRole('button',{name:/Alimentar a Emy/}).click();
+  const feeding=page.getByRole('dialog',{name:'Un Churu para Emy',exact:true});
+  await feeding.waitFor();
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-closeup.png'});
+  await page.keyboard.press('Escape');await feeding.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.__valePrologue.stage()),'feed-cat','Cancel preserves feeding stage');
+  await page.getByRole('button',{name:/Alimentar a Emy/}).click();
   await require('./helpers/feed-emy.cjs')(page);
   await page.waitForFunction(()=>window.__valePrologue.stage()==='cat-fed');
   // Formerly Emy vanished after 2.75 s, even if Kitty stayed still.

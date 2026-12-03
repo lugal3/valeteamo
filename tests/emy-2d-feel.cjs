@@ -49,3 +49,28 @@ assert(!emyAffectionEffect(-1,false).visible);assert(emyAffectionEffect(500,fals
 assert(emyAffectionEffect(500,false).y>0);assert.equal(emyAffectionEffect(500,true).y,0);
 assert(!emyAffectionEffect(1250,false).visible);
 console.log('PASS Emy social reunion, cooldown, busy suppression and reduced motion');
+
+const closeup=ts.transpileModule(fs.readFileSync('src/demo/emy-feeding-state.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const cctx={exports:{}};vm.runInNewContext(closeup,cctx);
+const {emyFeedingExpression:expr,emyFeedingBlink:blink,EMY_MOUTH:mouth}=cctx.exports;
+assert.equal(expr(0,true,false,false),'lick');assert.equal(expr(3,true,false,false),'idle');
+assert.equal(expr(3,true,false,true),'lick');assert.equal(expr(3,false,true,false),'blink');
+assert.equal(expr(3,false,true,true),'idle');assert.equal(expr(100,false,false,false),'love');
+assert.equal(blink(2850),true);assert.equal(blink(3000),false);assert.equal(blink(5750),true);
+assert.equal(mouth.x,.485);assert.equal(mouth.y,.46);
+// Indexed palette only: preserve compressed pixel indices, alpha and geometry exactly.
+const originalChunks={"idle":{"IHDR":3282445512,"tRNS":74343278,"pHYs":3537731324,"IDAT":1259293786,"IEND":2923585666},"blink":{"IHDR":3282445512,"tRNS":1599805839,"pHYs":3537731324,"IDAT":1410917871,"IEND":2923585666},"lick":{"IHDR":3282445512,"tRNS":2420401617,"pHYs":3537731324,"IDAT":4022986560,"IEND":2923585666},"love":{"IHDR":3282445512,"tRNS":248416913,"pHYs":3537731324,"IDAT":707955257,"IEND":2923585666}};
+for(const [pose,checks] of Object.entries(originalChunks)){
+ const png=fs.readFileSync('public/sprites/emy-'+pose+'.png');
+ assert.equal(png.readUInt32BE(16),512);assert.equal(png.readUInt32BE(20),512);
+ for(let i=8;i<png.length;){
+  const n=png.readUInt32BE(i),tag=png.toString('ascii',i+4,i+8);
+  if(tag==='PLTE'){
+   let green=0,gold=0;
+   for(let j=i+8;j<i+8+n;j+=3){const [r,g,b]=png.subarray(j,j+3);if(g>r+7&&g>b+12)green++;if(r>g&&g>b+12&&r-b>20&&g-b>(r-b)*.65)gold++;}
+   assert.equal(green,0,pose+' has no remaining green iris palette');if(pose==='idle'||pose==='lick')assert(gold>=15);
+  }else assert.equal(png.readUInt32BE(i+8+n),checks[tag],pose+' unchanged '+tag);
+  i+=n+12;
+ }
+}
+console.log('PASS Emy close-up golden eyes, unchanged alpha/pixel layout and feeding animation timing');
