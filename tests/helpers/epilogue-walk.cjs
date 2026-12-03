@@ -98,11 +98,26 @@ async function completeChapter(page,stage,shots){
  await waitScene(page,stage);
  const snapshot=await page.evaluate(()=>window.__valeEpilogue());
  assert.equal(snapshot.enemies,0);assert.deepEqual(snapshot.companions,[true,true]);
+ assert(Array.isArray(snapshot.worldAtlases)&&snapshot.worldAtlases.length>0,'Real world art loaded');
+ assert.equal(snapshot.worldAtlases.includes('world2d:water-life'),stage==='celebration');
+ assert.equal(snapshot.worldAtlases.includes('world2d:birthday-props'),stage==='celebration');
+ assert.equal(snapshot.worldAtlases.includes('world2d:neighborhood-facades'),stage==='outside'||stage==='reunion');
  await walkToMarker(page);
  if(shots)await page.screenshot({path:shots+'/epilogue-'+stage+'.png'});
  await dialogue(page);
  if(stage==='celebration'){
+  const art=await page.evaluate(()=>window.__valeEpilogue().partyArt);
+  assert.equal(art.flames,3,'Three real cake flames');assert.equal(art.lit,3);assert(art.loops>=6,'Real animated celebration props');
   await physicalClick(page,page.getByRole('button',{name:/sopla las velas/}));
+  await page.waitForFunction(()=>window.__valeEpilogue()?.partyArt?.lit===0);
+  await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
+  await page.waitForFunction(()=>/^rescue-emy-v2-(sit|groom)-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:15000});
+  const pet=page.getByRole('button',{name:'Acariciar a Emy',exact:true});
+  await physicalClick(page,pet);
+  await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
+  await page.waitForFunction(()=>document.querySelector('.epilogue-picnic-tools button:nth-child(2)')?.disabled===true,null,{timeout:5000});
+  // Petting cannot be repeatedly restarted while the same reaction is active.
+  if(shots)await page.screenshot({path:shots+'/epilogue-emy-birthday.png'});
   await physicalClick(page,page.getByRole('button',{name:'Leer carta'}));
   await page.locator('.epilogue-letter').waitFor();
   await physicalClick(page,page.getByRole('button',{name:'Cerrar carta'}));

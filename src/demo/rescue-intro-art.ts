@@ -5,7 +5,7 @@ export const greyCatTexture=(pose:'idle'|'eat'|'walk'|'love'|'love-walk',frame:n
 export const valeTexture=(walking:boolean,frame:number,facing:'down'|'right'|'up'='down')=>`rescue-vale-${walking?'walk':'idle'}-${frame%4}${facing==='down'?'':'-'+facing}`;
 export const valeTalkTexture=(frame:number,facing:'down'|'right'|'up'='down')=>`rescue-vale-talk-${frame%3}${facing==='down'?'':'-'+facing}`;
 
-export function installRescueIntroArt(scene:Phaser.Scene){
+export function installRescueIntroArt(scene:Phaser.Scene,legacyEmy=true){
  type Block=(x:number,y:number,w:number,h:number,color:string)=>void;
  const sprite=(key:string,width:number,height:number,paint:(b:Block)=>void)=>{
   if(scene.textures.exists(key))return;
@@ -25,7 +25,7 @@ export function installRescueIntroArt(scene:Phaser.Scene){
  });
 
  // Emy: long silver fur, pale chest ruff, green eyes and a large plume tail.
- for(const pose of ['idle','eat','walk','love','love-walk'] as const)for(let frame=0;frame<4;frame++){
+ if(legacyEmy)for(const pose of ['idle','eat','walk','love','love-walk'] as const)for(let frame=0;frame<4;frame++){
   sprite(greyCatTexture(pose,frame),64,48,b=>{
    const ink='#44464c',fur='#85878a',shade='#62666d',bright='#b8bab7',ruff='#d2d0c5';
    const love=pose.startsWith('love'),walk=pose.includes('walk'),step=walk?[0,2,0,-2][frame]:0;

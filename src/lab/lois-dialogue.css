@@ -1,13 +1,26 @@
-#lab3d .lois-talk{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:clamp(112px,30vh,176px);z-index:9550;pointer-events:auto;border:1px solid #86c9f9;background:#15334ce8;color:#edf8ff;border-radius:12px;padding:10px 15px;font:600 13px system-ui;box-shadow:0 0 15px #60b3ef40}
-#lab3d .lois-chat{position:absolute;z-index:9551;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(470px,52vw);box-sizing:border-box;display:grid;grid-template-columns:60px 1fr;gap:12px;padding:12px 16px;border:1px solid #82bdeb;border-radius:14px;background:linear-gradient(145deg,#17334cf5,#101b2af5);box-shadow:0 0 22px #6cb6eb40;color:#eef6ff;pointer-events:auto;font-family:system-ui}
+/* Same ink, border and portrait hierarchy as garden-prologue.css; no full-screen
+   overlay, so a pursuit can immediately dismiss the optional conversation. */
+#lab3d .lois-talk{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:clamp(112px,30vh,176px);z-index:9550;pointer-events:auto;border:1px solid #ad849e;background:#292239f5;color:#fff1e8;border-radius:12px;padding:10px 15px;min-height:44px;font:700 13px system-ui;box-shadow:0 4px 0 #151322}
+#lab3d .lois-chat{--ink:#fff1e8;--accent:#ffd0d8;position:absolute;z-index:9551;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(660px,74vw);box-sizing:border-box;display:grid;grid-template-columns:82px minmax(0,1fr) auto;align-items:start;gap:12px;padding:12px 15px;border:2px solid #ad849e;border-radius:16px;background:linear-gradient(145deg,#342b43,#211f32);box-shadow:0 0 0 3px #f7d8e21a inset,0 5px 0 #191529,0 14px 25px #0c091d99;color:var(--ink);pointer-events:auto;font-family:system-ui;touch-action:manipulation}
+#lab3d .lois-chat[data-tone="warm"]{--ink:#634759;--accent:#a54f75;background:linear-gradient(160deg,#fff8ef,#f9e7e7);border-color:#bd819b;box-shadow:0 0 0 3px #fff2e850 inset,0 5px 0 #7a5a6c,0 14px 25px #3a274680}
 #lab3d .lois-chat[hidden],#lab3d .lois-talk[hidden]{display:none}
-#lab3d .lois-chat-face{width:60px;height:72px;border-radius:8px;object-fit:cover;object-position:50% 56%;border:1px solid #8abce85c;background:#15263a}
-#lab3d .lois-chat strong{font-size:12px;letter-spacing:.06em;color:#a7d5ff}
-#lab3d .lois-chat p{font-size:clamp(12px,2.5vh,16px);line-height:1.4;min-height:2.8em;margin:5px 0 9px;color:#f0f5fb}
-#lab3d .lois-chat-actions{display:flex;justify-content:flex-end;gap:8px}
-#lab3d .lois-chat button{border:1px solid #73a8d1;background:#233f57;color:#fff;border-radius:8px;padding:7px 10px;font:600 12px system-ui;min-height:32px;cursor:pointer}
-#lab3d .lois-chat button:focus-visible,#lab3d .lois-talk:focus-visible{outline:2px solid white;outline-offset:2px}
+#lab3d .lois-chat-portrait{width:82px;height:88px;box-sizing:border-box;border-radius:12px;border:2px solid #a4849d;background:linear-gradient(155deg,#59465c,#302939);overflow:hidden;display:grid;place-items:center}
+#lab3d .lois-chat[data-tone="warm"] .lois-chat-portrait{border-color:#c791aa;background:linear-gradient(155deg,#f4cbd8,#fff0e0)}
+#lab3d .lois-chat-face{width:100%;height:100%;object-fit:cover;object-position:50% 56%}
+#lab3d .lois-kitty-mark{display:none;font:700 39px Georgia,serif;color:#f6bad2;text-shadow:0 2px 0 #8a5373}
+#lab3d .lois-chat[data-speaker="Kitty"] .lois-chat-face{display:none}
+#lab3d .lois-chat[data-speaker="Kitty"] .lois-kitty-mark{display:block}
+#lab3d .lois-chat-copy{min-width:0;align-self:stretch;display:flex;flex-direction:column}
+#lab3d .lois-chat strong{font:850 14px system-ui;color:var(--accent);letter-spacing:.025em}
+#lab3d .lois-chat p{font:600 clamp(13px,1.7vw,17px)/1.45 system-ui;min-height:4.4em;margin:5px 0 8px;overflow-wrap:anywhere;color:var(--ink)}
+#lab3d .lois-chat-meta{display:flex;gap:6px;justify-content:space-between;font:700 10px system-ui;color:var(--ink);opacity:.82;margin-top:auto}
+#lab3d .lois-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#lab3d .lois-chat-actions{display:grid;gap:5px;align-self:end}
+#lab3d .lois-chat button{border:1px solid #ad849e;background:#493950;color:#fff1e8;border-radius:9px;padding:7px 10px;font:700 12px system-ui;min-height:44px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+#lab3d .lois-chat[data-tone="warm"] button{background:#fff3e9;color:#634759;border-color:#bd819b}
+#lab3d .lois-chat button[data-act="lois:close"]{background:transparent;color:var(--ink)}
+#lab3d .lois-chat button:focus-visible,#lab3d .lois-talk:focus-visible{outline:2px solid #ffd0d8;outline-offset:2px}
 #lab3d .lois-chat[data-speaking="true"] .lois-chat-face{animation:lois-talking .6s ease-in-out infinite alternate}
 @keyframes lois-talking{to{transform:translateY(-1px);filter:brightness(1.06)}}
 @media(prefers-reduced-motion:reduce){#lab3d .lois-chat-face{animation:none!important}}
-@media(max-height:420px){#lab3d .lois-chat{width:min(400px,52vw);grid-template-columns:44px 1fr;padding:8px 10px;gap:8px;bottom:8px}#lab3d .lois-chat-face{width:44px;height:58px}#lab3d .lois-chat p{margin:3px 0 4px}}
+@media(max-height:440px),(max-width:620px){#lab3d .lois-chat{width:min(600px,75vw);grid-template-columns:58px minmax(0,1fr) auto;gap:8px;padding:8px 10px;bottom:max(8px,env(safe-area-inset-bottom))}#lab3d .lois-chat-portrait{width:58px;height:68px}#lab3d .lois-chat p{font-size:13px;line-height:1.35;margin:3px 0 6px;min-height:4.1em}#lab3d .lois-chat-meta{font-size:9px}#lab3d .lois-chat button{font-size:11px;padding:5px 8px}}

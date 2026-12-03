@@ -9,6 +9,24 @@ import {HOUSE_3D_REFERENCE,NIGHT_HOUSE,nightRouteCenter,nightRouteLimits,nightHo
 // Cuatro mapas cargados POR SEPARADO dentro de IsoAdventure. Ningún mapa crea
 // Phaser.Game, cámara, controles ni sprites: todo sigue siendo 2D Corazones.
 export type RescueMapId='morning_garden'|'afternoon_meeting'|'dusk_search'|'night_neighborhood';
+// The prologue transitions inside one Phaser instance: keep its complete
+// art set warm. Each epilogue chapter creates its own scene, so only load
+// what that chapter actually draws. Optional duplicate UV/interior atlases
+// never enter the runtime preload.
+export function worldArtPreload(epilogue?:{map:RescueMapId;next:string}):string[]{
+ const common=['flora-plants','flora-reactive','wildlife-flying','wildlife-ground','flora-trees','neighborhood-props','garden-props'];
+ const all=[...common,'terrain-iso82x40','water-iso82x40','water-life','atmosphere','weather-particles','neighborhood-facades','neighborhood-light'];
+ if(!epilogue)return all;
+ const map=epilogue.map,keys=[...common];
+ if(map!=='night_neighborhood')keys.push('weather-particles');
+ if(map==='morning_garden')keys.push('terrain-iso82x40','water-iso82x40','water-life');
+ else if(map==='afternoon_meeting')keys.push('neighborhood-facades','neighborhood-light');
+ else if(map==='night_neighborhood')keys.push('neighborhood-facades','neighborhood-light','atmosphere');
+ // Dawn forest keeps original creek and trees; mist/fireflies and forest
+ // lamps are used only in the non-epilogue dark forest.
+ if(epilogue.next==='complete')keys.push('birthday-props','birthday-fx','interaction-fx','birthday-animals');
+ return keys;
+}
 export type RouteArea='sendero'|'puente'|'jardin'|'bosque'|'vecindario'|'casa';
 type Portal={u:number;v:number;to:RescueMapId;unlock:string};
 type MapDefinition={id:RescueMapId;label:string;time:string;minU:number;maxU:number;
@@ -155,7 +173,7 @@ export function rescueLandmarkBlocks(p:IsoPoint,map:RescueMapId):boolean{
 }
 // A bounded breadcrumb queue follows the actual player path around obstacles.
 // No path planner runs every frame. Both actors use the same collision rules.
-export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:readonly IsoPoint[],dtMs:number,map:RescueMapId){
+export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:readonly IsoPoint[],dtMs:number,map:RescueMapId,speed=2.7){
  const distance=(a:IsoPoint,b:IsoPoint)=>Math.hypot(a.u-b.u,a.v-b.v);
  let trail=previous.slice();
  const last=trail[trail.length-1];
@@ -165,7 +183,7 @@ export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:rea
  while(trail.length>1&&distance(current,trail[0])<.22)trail.shift();
  const target=trail[0]??player,gap=distance(current,target);
  const stop=trail.length===1?.82:.10;
- const amount=Math.min(Math.max(0,gap-stop),Math.max(0,Math.min(65,dtMs))/1000*2.7);
+ const amount=Math.min(Math.max(0,gap-stop),Math.max(0,Math.min(65,dtMs))/1000*Math.max(0,Math.min(4,Number.isFinite(speed)?speed:2.7)));
  const candidate=gap>1e-6?{u:current.u+(target.u-current.u)*amount/gap,v:current.v+(target.v-current.v)*amount/gap}:current;
  const position=constrainRescue(candidate,map,current);
  // If an early breadcrumb is blocked, try the next nearby sample rather than
@@ -259,6 +277,7 @@ export type RescueOverworld={map:RescueMapId;area:(u:number)=>RouteArea;
  update:(elapsed:number,night:number,player?:IsoPoint)=>AmbientCue|null;
  destroy:()=>void;ecology:LivingWorld;
  water:Phaser.GameObjects.Graphics;tiles:number;
+ artStats:()=>{particlesTotal:number;particlesDrawn:number;waterTiles:number;meadowTiles:number;waterFrameWrites:number;visualUpdates:number};
  parkedVan?:Phaser.GameObjects.Image};
 
 function poly(g:Phaser.GameObjects.Graphics,c:number,pts:Array<[number,number]>,a=1){
@@ -396,7 +415,7 @@ function picketFence(scene:Phaser.Scene,u:number,v:number,planks=6){
  g.fillStyle(0xd1aea4).fillRect(p.x-planks*6,p.y-15,planks*12,4);
  g.fillStyle(0xb8908f).fillRect(p.x-planks*6,p.y-7,planks*12,3);
 }
-type ReactiveTree={point:IsoPoint;screen:{x:number;y:number};crown:Phaser.GameObjects.Graphics;alpha:number;phase:number};
+type ReactiveTree={point:IsoPoint;screen:{x:number;y:number};crown:Phaser.GameObjects.Graphics|Phaser.GameObjects.Image;alpha:number;phase:number;atlasFamily?:string};
 export function canopyOccludes(foot:{x:number;y:number},player:{x:number;y:number}){
  // The head/body overlap the crown only if the tree is actually in front.
  return foot.y>=player.y&&Math.abs(foot.x-player.x)<65&&player.y>=foot.y-114&&player.y<=foot.y-15;
@@ -408,6 +427,15 @@ export function canopyAlpha(current:number,occluded:boolean,dt:number,reduced=fa
 function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false,lush=false):ReactiveTree{
  const p=toScreen({u,v}),trunk=scene.add.graphics().setDepth(p.y);
  const x=p.x,y=p.y;
+ const phase=hashCell(Math.round(u*10),Math.round(v*10),94)*Math.PI*2;
+ const family=green?'oak':hashCell(Math.round(u*10),Math.round(v*10),95)>.72?'white-cherry':'cherry';
+ const treeKey='world2d:flora-trees';
+ if(scene.textures?.exists(treeKey)&&Array.from({length:8},(_,i)=>family+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(treeKey).has(frame))){
+  trunk.fillStyle(0x473d52,.15).fillEllipse(x+9,y+3,82,18);
+  trunk.fillStyle(0x473d52,.16).fillEllipse(x,y,43,10);
+  const crown=scene.add.image(x,y,treeKey,family+'-00').setOrigin(.5,.94).setScale(lush?1.04:.95).setDepth(y+.01).setTint(dusk?0xb7b8c7:0xffffff);
+  return {point:{u,v},screen:p,crown,alpha:1,phase,atlasFamily:family};
+ }
  const g=trunk;
  g.fillStyle(0x473d52,.12).fillEllipse(x+13,y+3,99,21);
  g.fillStyle(0x473d52,.19).fillEllipse(x+5,y,68,15);
@@ -437,9 +465,19 @@ function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false,
  if(lush)for(let k=0;k<125;k++){const cx=Math.round((hashCell(Math.round(u*10),k,511)-.5)*88),cy=Math.round(-76+(hashCell(Math.round(v*10),k,513)-.5)*48);if((cx/46)**2+((cy+76)/24)**2>1)continue;const c=palette[1+Math.floor(hashCell(k,Math.round(u*10),519)*4)];crown.fillStyle(c,.84).fillRect(cx,cy,3+k%4,2+k%3);}
  return {point:{u,v},screen:p,crown,alpha:1,phase:hashCell(Math.round(u*10),Math.round(v*10),94)*Math.PI*2};
 }
+// Static replacement at the original foot coordinate. The art is optional;
+ // no new body, collision volume or interaction target is constructed.
+function worldProp(scene:Phaser.Scene,atlas:string,frame:string,p:{x:number;y:number},scale:number,depth:number,tint=0xffffff){
+ const key='world2d:'+atlas;
+ if(!scene.textures?.exists(key)||!scene.textures.get(key).has(frame))return undefined;
+ return scene.add.image(p.x,p.y,key,frame).setOrigin(.5,.93).setScale(scale).setDepth(depth).setTint(tint);
+}
 function gardenFeature(scene:Phaser.Scene,u:number,v:number,kind:'planter'|'rock'|'lantern'|'picnic'){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  g.fillStyle(0x3d4452,.20).fillEllipse(p.x,p.y,50,12);
+ if(kind==='rock'&&worldProp(scene,'garden-props','rock-medium-00',p,.44,p.y+.01))return;
+ if(kind==='planter'&&worldProp(scene,'neighborhood-props','flower-planter-00',p,.56,p.y+.01))return;
+ if(kind==='lantern'&&worldProp(scene,'garden-props','lamp-wood-00',p,.46,p.y+.01))return;
  if(kind==='rock'){
   g.fillStyle(0x9ba59b).fillEllipse(p.x-9,p.y-5,25,15);
   g.fillStyle(0xc9cfc0).fillEllipse(p.x-11,p.y-9,15,7);
@@ -479,6 +517,13 @@ function lamp(scene:Phaser.Scene,u:number,v:number){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  // Ground shadow falls away from the same upper-left light direction.
  g.fillStyle(0x383647,.25).fillEllipse(p.x+16,p.y+2,52,10);
+ const art=worldProp(scene,'neighborhood-props','street-lamp-00',p,1.15,p.y+.01);
+ if(art){
+  const key='world2d:neighborhood-light';
+  const ready=scene.textures?.exists(key)&&Array.from({length:12},(_,i)=>'lamp-glow-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(key).has(frame));
+  const halo=ready?scene.add.image(p.x,p.y-104,key,'lamp-glow-00').setScale(.55).setAlpha(.20).setDepth(p.y-1):scene.add.ellipse(p.x,p.y-104,64,60,0xffd9a3,.09).setDepth(p.y-1);
+  return {g,halo};
+ }
  g.fillStyle(0x4b4559).fillRect(p.x-4,p.y-89,8,89);
  g.fillStyle(0x99828e).fillRect(p.x-2,p.y-87,2,83);
  g.fillStyle(0x51475c).fillRect(p.x-7,p.y-5,14,5);
@@ -492,6 +537,7 @@ function lamp(scene:Phaser.Scene,u:number,v:number){
 function bench(scene:Phaser.Scene,u:number,v:number){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  g.fillStyle(0x5b5060,.22).fillEllipse(p.x,p.y,38,9);
+ if(worldProp(scene,'neighborhood-props','street-bench-00',p,.46,p.y+.01))return;
  g.fillStyle(0x826667).fillRect(p.x-19,p.y-14,38,6);
  g.fillStyle(0xbe9b8c).fillRect(p.x-19,p.y-23,38,6);
  g.fillStyle(0x775d6d).fillRect(p.x-14,p.y-9,4,9).fillRect(p.x+11,p.y-9,4,9);
@@ -596,6 +642,8 @@ function frontalRescueHouse(scene:Phaser.Scene,dawn=false){
 function house(scene:Phaser.Scene,u:number,v:number,main:boolean,style:'sage'|'rose'|'blue'='rose'){
  if(main){frontalRescueHouse(scene);return;}
  const p=toScreen({u,v}),x=p.x,y=p.y;
+ const frame=style==='sage'?'cottage-brown-00':style==='blue'?'cottage-blue-00':'cottage-pink-00';
+ if(worldProp(scene,'neighborhood-facades',frame,p,.84,y-100,0xb6bccd))return;
  // A building must never paint OVER Kitty or the front-porch hotspot.
  // Decorative house layers are behind play-space; a collision footprint
  // prevents Kitty walking inside the facade as in the actual 3D geometry.
@@ -785,6 +833,10 @@ function paintVillagePaving(g:Phaser.GameObjects.Graphics,u:number,v:number){
 }
 function villageFacade(scene:Phaser.Scene,site:ReturnType<typeof villageBuildingSites>[number],index:number){
  const foot=toScreen(site),g=scene.add.graphics().setDepth(foot.y-150),h=site.height;
+ // Keep the recognizable Café Petal sign/terrace and its original facade.
+ // Other houses use the approved art at their existing decorative sites.
+ const frame=['cottage-pink-00','flower-shop-00','cottage-blue-00','cottage-brown-00','cottage-pink-00'][index];
+ if(!site.cafe&&worldProp(scene,'neighborhood-facades',frame,foot,h/120,foot.y-150,0xf4d9c9))return foot;
  const w=site.width,d=site.depth;
  // All front-plane ornaments follow the same projected facade coordinates.
  const pt=(a:number,b:number,c=0)=>{const p=toScreen({u:site.u-w/2+a*w,v:site.v-c*d});return [p.x,p.y-b] as [number,number];};
@@ -900,10 +952,16 @@ function drawBridge(scene:Phaser.Scene){
  const deck=scene.add.graphics().setDepth(1);
  for(let u=10;u<16;u++){
   for(let v=3;v<=6;v++){
-   diamond(deck,u,v,(u+v)%2?0x96704d:0xad8258);
+   // Warm, continuous plank palette rather than alternating whole tiles.
+   diamond(deck,u,v,[0xb08662,0xb68d68,0xad805c][Math.floor(hashCell(u,v,721)*3)]);
    const p=toScreen({u,v});
    for(let j=0;j<4;j++){const a=toScreen({u:u-.48+j*.25,v:v-.48}),b=toScreen({u:u-.48+j*.25,v:v+.48});deck.lineStyle(2,0x563d36,.65).lineBetween(a.x,a.y,b.x,b.y);deck.lineStyle(1,0xd3a573,.60).lineBetween(a.x+2,a.y+1,b.x+2,b.y+1);}
-   deck.fillStyle(0x473638,.8).fillRect(p.x-19,p.y-2,3,2).fillRect(p.x+19,p.y+2,3,2);
+   for(let j=0;j<5;j++){
+    const q=toScreen({u:u-.40+j*.16,v:v-.34+hashCell(u,v,722+j)*.45});
+    const end=toScreen({u:u-.40+j*.16,v:v-.34+hashCell(u,v,722+j)*.45+.16});
+    deck.lineStyle(1,0x784e42,.34).lineBetween(q.x,q.y,end.x,end.y);
+   }
+   deck.fillStyle(0x473638,.65).fillRect(p.x-19,p.y-2,3,2).fillRect(p.x+19,p.y+2,3,2);
   }
   for(const v of [2.6,6.4]){
    const p=toScreen({u,v}),rail=scene.add.graphics().setDepth(p.y);
@@ -920,6 +978,19 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  map:RescueMapId='morning_garden',dawn=false):RescueOverworld{
  const before=new Set(scene.children.list),cfg=RESCUE_SCENES[map],g=ground;
  const reactiveTrees:ReactiveTree[]=[];
+ const atlasWater:Phaser.GameObjects.Image[]=[];
+ const meadowTiles:Phaser.GameObjects.Image[]=[];
+ const environmentalSprites:{image:Phaser.GameObjects.Image;point:IsoPoint;name:string;count:number;fps:number;phase:number;drift:number}[]=[];
+ const terrainKey='world2d:terrain-iso82x40',waterKey='world2d:water-iso82x40';
+ const hasTerrain=map==='morning_garden'&&!!scene.textures?.exists(terrainKey)&&Array.from({length:16},(_,i)=>'grass-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(terrainKey).has(frame));
+ // Blend into the existing palette; solid patches were visibly too bright in
+ // the Chromium capture. Continuous coverage includes the meadow shoulder.
+ const addMeadow=(u:number,v:number,p:{x:number;y:number},alpha:number)=>{
+  if(!hasTerrain)return;
+  const frame='grass-'+String(Math.floor(hashCell(u,v,411)*16)).padStart(2,'0');
+  meadowTiles.push(scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.09).setAlpha(alpha).setTint(0xa7c79a));
+ };
+ const hasWater=map==='morning_garden'&&!!scene.textures?.exists(waterKey)&&Array.from({length:16},(_,i)=>'water-iso-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(waterKey).has(frame));
  let parkedVan:Phaser.GameObjects.Image|undefined;
  g.clear();
  const back:Record<RescueMapId,number>={
@@ -979,6 +1050,14 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     const p=toScreen({u,v}),n=hashCell(u,v,2);
     diamond(g,u,v,n>.62?0x326f99:n>.30?0x285e8c:0x24527c);
     for(let k=0;k<8;k++){const x=p.x+Math.round((hashCell(u,v,130+k)-.5)*42),y=p.y+Math.round((hashCell(u,v,150+k)-.5)*15);g.fillStyle(k%3?0x5aa1bb:0x173d67,.20).fillRect(x,y,3+k%4,1+k%2);}
+    // Only exposed water. Preserve the original bridge, banks and lily-pad
+    // decoration above/beside it, and keep all physics unchanged.
+    if(hasWater){
+     // The deck at depth 1 masks the crossing; use the entire river width
+     // so no adjacent dark/bright checkerboard remains.
+     const tile=scene.add.image(p.x,p.y,waterKey,'water-iso-00').setDepth(.10).setAlpha(.77).setTint(0xb1d5ef);
+     atlasWater.push(tile);
+    }
     // Little lily pads and flowers live far from the wooden crossing.
     if((v<2||v>7)&&n>.84){
      g.fillStyle(0x6e9d84,.68).fillEllipse(p.x-8,p.y+3,16,7);
@@ -999,6 +1078,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     // into the horizon. No new actors, hitboxes or per-frame work.
     const meadow=blendTerrain(inner,outer,.25);
     diamond(g,u,v,blendTerrain(meadow,n>.5?outer:inner,.22));
+    if((u<9||u>16)&&Math.abs(v-routeCenter(sample))>2.5)addMeadow(u,v,p,.24*clamp((lim.max+4.6-v)/2,0,1)*clamp((v-lim.min+4.6)/2,0,1));
     if(n>.67){
      g.fillStyle(canopy,.13).fillEllipse(p.x-8+n*12,p.y,15+n*13,5);
      paintGroundTexture(g,u,v,p,map,false);
@@ -1034,6 +1114,11 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    else if(surface==='yard')c=variation>.5?0xd4bfad:0xbda9a2;
   }
   diamond(g,u,v,c);
+  // Pilot pass: grass only in clear meadows. Retain continuous original
+  // paths, side trails, riverbank and pavement until in-game visual QA.
+  if(distance>=2.15&&(u<10||u>=16)&&!SIDE_TRAILS.some(t=>t.map===map&&u>=t.start-.8&&u<=t.end+.8&&Math.abs(v-sideTrailPoint(t,u).v)<1.45)){
+   addMeadow(u,v,p,.72*clamp((distance-1.9)/1.2,0,1));
+  }
   if(map==='morning_garden')paintGardenPixels(g,u,v,p,isPath,edge);
   else if(map==='afternoon_meeting'&&villagePaved(u,v))paintVillagePaving(g,u,v);
   else if(map==='dusk_search'&&!dawn)paintForestFloor(g,u,v,p,isPath,edge);
@@ -1056,6 +1141,15 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const center=(u:number)=>mainPathCenter(map,u),width=(u:number)=>map==='afternoon_meeting'?1.36+.22*Math.min(1,Math.max(0,(u-25)/1),Math.max(0,(38-u)/1)):1.36;
   paintPathRibbon(g,pathRibbon(start,end,center,u=>width(u)+.14),connectedPalette[map][0],map==='afternoon_meeting'?.26:.80);
   paintPathRibbon(g,pathRibbon(start,end,center,width),connectedPalette[map][1],map==='afternoon_meeting'?.20:.68);
+  // Only diamonds completely inside the ribbon; the curved edge, side
+  // trails and bridge stay original. A translucent texture retains the
+  // continuous underlying path instead of replacing it with a tile grid.
+  if(hasTerrain)for(let u=Math.ceil(start+.5);u<=end-.5;u++)for(let v=Math.floor(center(u)-1);v<=Math.ceil(center(u)+1);v++){
+   const inside=[u-.5,u,u+.5].every(x=>Math.abs(v-center(x))+.5<=width(x));
+   if(!inside)continue;
+   const frame='dirt-'+String(Math.floor(hashCell(u,v,724)*4)).padStart(2,'0'),p=toScreen({u,v});
+   if(scene.textures.get(terrainKey).has(frame))scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.08).setAlpha(.34).setTint(0xd6c6ad);
+  }
   for(let u=start+.25;u<end-.2;u+=.32){
    const n=hashCell(Math.round(u*100),3,91),v=center(u)+(n-.5)*1.8,p=toScreen({u,v});
    g.fillStyle(connectedPalette[map][0],.24).fillRect(Math.round(p.x),Math.round(p.y),3+Math.floor(n*4),1);
@@ -1298,7 +1392,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const fade=1-i/9;
    const color=map==='morning_garden'?0xf4e4c5:map==='afternoon_meeting'?0xe5caaa:
     map==='dusk_search'?(dawn?0xc6b99a:0x91839a):0x989ba6;
-   seam.fillStyle(color,.85*fade).fillEllipse(point.x,point.y,76,36);
+   // Extend the ribbon itself rather than painting conspicuous overlapping
+   // bright discs over the walking lane. Alpha falls off toward the horizon.
+   const end=u+link.dir*.56;
+   paintPathRibbon(seam,pathRibbon(Math.min(u,end),Math.max(u,end),()=>v,()=>1.20),color,.18*fade);
    for(const side of [-1,1]){
     const edge=toScreen({u,v:v+side*1.25});
     seam.fillStyle(map==='night_neighborhood'?0x9b9a9d:0xc4b6a1,.65*fade)
@@ -1322,12 +1419,33 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const marker=scene.add.graphics().setDepth(p.y-2);marker.lineStyle(2,0xfff0d2,.65).strokeEllipse(p.x,p.y,44,17);
  }
  // Living flowers, small animals and lighting share the existing Phaser scene.
+ // Bounded decorative layers; no collision or new interactive actors.
+ const addEnvironment=(atlas:string,name:string,count:number,fps:number,point:IsoPoint,scale:number,depth:number,alpha:number,originY:number,drift=0)=>{
+  const key='world2d:'+atlas;
+  if(!scene.textures?.exists(key)||!Array.from({length:count},(_,i)=>name+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(key).has(frame)))return;
+  const p=toScreen(point),image=scene.add.image(p.x,p.y,key,name+'-00').setOrigin(.5,originY).setScale(scale).setDepth(depth).setAlpha(alpha);
+  environmentalSprites.push({image,point,name,count,fps,phase:hashCell(Math.round(point.u*10),Math.round(point.v*10),731)*count,drift});
+ };
+ if(map==='morning_garden'){
+  for(const [u,v] of [[11.2,1.5],[13.7,9.8],[12.6,8.3]])addEnvironment('water-life','lotus-float',8,5,{u,v},.55,.63,.95,.85,2);
+  for(const [u,v] of [[12.4,1.1],[13.2,10.8],[11.7,8.7]])addEnvironment('water-life','koi-swim',8,9,{u,v},.44,.58,.69,.75,12);
+ }
+ if(map==='dusk_search'&&!dawn)for(let i=0;i<4;i++){const u=48+i*4;addEnvironment('atmosphere','forest-mist',12,5,{u,v:routeLimits(u).max+.8},.95,.76,.17,.5,12);}
+ if((map==='dusk_search'&&!dawn)||map==='night_neighborhood')for(let i=0;i<5;i++){const u=low+1.5+(high-low-3)*i/4;addEnvironment('atmosphere','firefly',8,6,{u,v:routeCenter(u)+(i%2?2.8:-2.8)},.22,1701,.68,.5,8);}
+ // Replace selected existing motes, rather than adding a second emitter.
+ const weatherKey='world2d:weather-particles',weatherFamily=map==='dusk_search'?'leaf':'petal';
+ const weatherReady=map!=='night_neighborhood'&&!!scene.textures?.exists(weatherKey)&&Array.from({length:8},(_,i)=>weatherFamily+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(weatherKey).has(frame));
+ const petalSprites=particles.map((_,i)=>weatherReady&&i%2===0?scene.add.image(0,0,weatherKey,weatherFamily+'-00').setScale(.55).setDepth(1700).setVisible(false):undefined);
+ const fallsReady=map==='morning_garden'&&!!scene.textures?.exists('world2d:water-life')&&Array.from({length:12},(_,i)=>'waterfall-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get('world2d:water-life').has(frame));
+ if(fallsReady)for(const fall of GARDEN_FALLS)addEnvironment('water-life','waterfall',12,12,fall,fall.height/72,.54,1,.94);
  const ecology=createLivingEcology(scene,map,cfg.minU,cfg.maxU,
   routeCenter,reducedMotion);
  const created=scene.children.list.filter(x=>!before.has(x));
+ const lampGlows=created.filter((obj):obj is Phaser.GameObjects.Image=>obj instanceof Phaser.GameObjects.Image&&obj.texture.key==='world2d:neighborhood-light');
  let lastVisualPaint=-Infinity,lastStaticNight=NaN;
  let lastPlayerX=toScreen(cfg.spawn).x,lastPlayerY=toScreen(cfg.spawn).y;
- let movement=0,windDirection=1;
+ let movement=0,windDirection=1,lastAtlasWater=-1;
+ let lastStaticCell=NaN,particlesDrawn=0,waterFrameWrites=0,visualUpdates=0;
  const petalBases=particles.map(p=>toScreen(p));
  const lantern=rescueLandmarks(map).find(o=>o.id==='lantern-clearing');
  const lanternScreen=lantern?toScreen(lantern.point):undefined;
@@ -1347,9 +1465,30 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   // About 30 FPS for purely decorative redraw; game input and camera stay 60 FPS.
   if(elapsed-lastVisualPaint<30)return null;
   const visualDt=Number.isFinite(lastVisualPaint)?clamp(elapsed-lastVisualPaint,0,70):30;
-  lastVisualPaint=elapsed;
+  lastVisualPaint=elapsed;visualUpdates++;
   const visualT=reducedMotion?0:elapsed/1000;
+  const waterFrame=reducedMotion?0:Math.floor(elapsed*8/1000)%16;
+  // All water frames remain synchronized. When far away, skip the entire
+  // animation update; on approach every tile catches up to the shared clock.
+  if(atlasWater.length&&Math.abs(player.u-12.5)<14&&waterFrame!==lastAtlasWater){
+   lastAtlasWater=waterFrame;const frame='water-iso-'+String(waterFrame).padStart(2,'0');
+   for(const tile of atlasWater){if(tile.frame.name!==frame){tile.setFrame(frame);waterFrameWrites++;}}
+  }
+  for(const item of environmentalSprites){
+   const visible=Math.abs(item.point.u-player.u)<9;item.image.setVisible(visible);if(!visible)continue;
+   const index=reducedMotion?0:Math.floor(elapsed*item.fps/1000+item.phase)%item.count;
+   const frame=item.name+'-'+String(index).padStart(2,'0');if(item.image.frame.name!==frame)item.image.setFrame(frame);
+   const p=toScreen(item.point),wave=reducedMotion?0:Math.sin(visualT*.65+item.phase);
+   item.image.setPosition(p.x+wave*item.drift,p.y+(item.name==='firefly'?-20:0)+wave*item.drift*.18);
+  }
   const playerScreen=toScreen(player),dx=playerScreen.x-lastPlayerX,dy=playerScreen.y-lastPlayerY;
+  for(const [i,halo] of lampGlows.entries()){
+   const visible=Math.abs(halo.x-playerScreen.x)<740&&Math.abs(halo.y-playerScreen.y)<490;
+   halo.setVisible(visible);if(!visible)continue;
+   const frame='lamp-glow-'+String(reducedMotion?0:(Math.floor(visualT*6)+i*3)%12).padStart(2,'0');
+   if(halo.frame.name!==frame)halo.setFrame(frame);
+   halo.setAlpha(map==='afternoon_meeting'?.16:.22+night*.13);
+  }
   const targetMovement=clamp(Math.hypot(dx,dy)/Math.max(1,visualDt)*7,0,1);
   movement+=(targetMovement-movement)*(1-Math.exp(-visualDt/160));
   if(Math.abs(dx)>.2)windDirection=dx>0?1:-1;
@@ -1360,12 +1499,21 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const target=hidden?.28:1,next=canopyAlpha(tree.alpha,hidden,visualDt,reducedMotion);
    const alpha=Math.abs(next-target)<.002?target:next;
    if(tree.alpha!==alpha){tree.alpha=alpha;tree.crown.setAlpha(alpha);}
+   if(tree.atlasFamily&&tree.crown instanceof Phaser.GameObjects.Image){
+    const index=reducedMotion?0:Math.floor(visualT*5+tree.phase)%8;
+    const frame=tree.atlasFamily+'-'+String(index).padStart(2,'0');
+    if(near&&tree.crown.frame.name!==frame)tree.crown.setFrame(frame);
+    continue; // baked crown motion; no rotation of the trunk/roots.
+   }
    // Sub-pixel sway is purely visual; trunk, ground shadow and collider are fixed.
    const angle=!near||reducedMotion?0:Math.sin(visualT*.85+tree.phase)*.75;
    if(Math.abs(tree.crown.angle-angle)>.015||angle===0&&tree.crown.angle!==0)tree.crown.setAngle(angle);
   }
-  if(!reducedMotion||lastStaticNight!==night){
-  lastStaticNight=night;
+  // With reduced motion, redraw static culling only when entering another
+  // coarse cell or when lighting changes, not on every visual tick.
+  const staticCell=Math.floor(player.u);
+  if(!reducedMotion||lastStaticNight!==night||lastStaticCell!==staticCell){
+  lastStaticNight=night;lastStaticCell=staticCell;particlesDrawn=0;
   water.clear();atmosphere.clear();motes.clear();portalGlow.clear();
   if(map==='morning_garden'){
    for(const {u,v,p} of riverLines){
@@ -1376,7 +1524,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
      water.lineStyle(1,0xe5ffff,.16).strokeEllipse(x-3,p.y+5,20+(Math.sin(visualT+u)+1)*8,6);
     }
    }
-   paintGardenFalls(water,visualT,reducedMotion);
+   if(!fallsReady)paintGardenFalls(water,visualT,reducedMotion);
    // Reflected sky strokes follow the existing current, not the bridge.
    // A small set of deterministic clusters is painted on the water buffer.
    for(let i=0;i<riverReflections.length;i++){
@@ -1429,7 +1577,11 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   // Same particle budget on every phone: morning butterflies/petals,
   // afternoon blossom drift, dusk leaves, night fireflies.
   for(let i=0;i<particles.length;i++){
-   const particle=particles[i],base=petalBases[i];
+   const particle=particles[i],base=petalBases[i],sprite=petalSprites[i];
+   const visible=Math.abs(particle.u-(reducedMotion?staticCell+.5:player.u))<8.5;
+   if(sprite&&sprite.visible!==visible)sprite.setVisible(visible);
+   if(!visible)continue;
+   particlesDrawn++;
    const life=(particle.phase+visualT*particle.speed)%1;
    const swing=Math.sin(visualT*1.45+particle.wobble)*13;
    const px=base.x+swing+(life-.5)*12,py=base.y-30+life*49+Math.sin(visualT*.5+particle.wobble)*5;
@@ -1438,6 +1590,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const wake=reducedMotion?0:movement*Math.pow(clamp(1-distance/67,0,1),2);
    const x=px+wake*windDirection*15,y=py-wake*10;
    const alpha=.22+.53*Math.sin(life*Math.PI);
+   if(sprite){
+    const frame=weatherFamily+'-'+String(reducedMotion?0:Math.floor(visualT*7+i)%8).padStart(2,'0');
+    if(sprite.frame.name!==frame)sprite.setFrame(frame);
+    sprite.setPosition(x,y).setAlpha(alpha*.86);
+    continue;
+   }
    if(map==='night_neighborhood'){
     const pulse=Math.pow(Math.sin(visualT*2+i*1.4),2);
     motes.fillStyle(i%3?0xffe0ac:0xf3c1da,(alpha+.15*pulse)*(.55+night*.36));
@@ -1465,5 +1623,6 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  };
  update(0,dawn?.06:darknessAt(cfg.spawn.u,'intro',map),cfg.spawn);
  return {map,area:rescueArea,water,tiles,parkedVan,update,ecology,
+  artStats:()=>({particlesTotal:particles.length,particlesDrawn,waterTiles:atlasWater.length,meadowTiles:meadowTiles.length,waterFrameWrites,visualUpdates}),
   destroy:()=>{for(const obj of created)if(obj.active)obj.destroy();g.clear();}};
 }

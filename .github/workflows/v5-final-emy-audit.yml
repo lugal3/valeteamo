@@ -1,0 +1,152 @@
+name: V5 unified - auditoría Emy 3D sin despliegue
+on:
+  push:
+    branches: [feature/2d-art-renewal]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/v5-final-emy-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: final-emy-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pose-comparison:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 186a194de5905ca2036d43fdb8ddaae62431432b
+          path: .qa-before
+          sparse-checkout: |
+            src/lab
+            package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare actual Mega Emi rig before and after PR 68/69
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          const originalFetch=globalThis.fetch;
+          globalThis.fetch=async (input,options)=>{
+            if(input instanceof URL&&input.protocol==='file:')return new Response(await fs.readFile(input));
+            return originalFetch(input,options);
+          };
+          const load=async root=>{
+            const base=path.resolve(root,'src/lab');
+            const mega=await import(pathToFileURL(path.join(base,'emy-variants/mega/emy-cat.js')));
+            const wrapper=await import(pathToFileURL(path.join(base,'emy-cat.js')));
+            const layout=await import(pathToFileURL(path.join(base,'house-layout.js')));
+            await mega.prepareMegaMesh();
+            return {mega,wrapper,layout};
+          };
+          const before=await load('.qa-before'),after=await load('.');
+          const make=({mega})=>mega.installUpstairsEmy((id,x,y,z,w,h,d,mat,solid,extra)=>({id,x,y,z,w,h,d,mat,solid,...extra}),0,{neural:true});
+          const values=cat=>({
+            frames:cat.parts[0].box.emySkinFrames.flatMap(frame=>Array.from(frame)),
+            poses:cat.parts.map(({id,box})=>({id,pos:box.emyPose.pos,rot:box.emyPose.rot,scale:box.emyPose.scale})),
+            landmarks:cat.landmarks,
+            root:[cat.x,cat.y,cat.z,cat.yaw],
+          });
+          const verify=(cat,label)=>{
+            const {frames,poses,root}=values(cat);
+            assert(frames.length>0,label+' actual bone frames');
+            assert([...frames,...root,...poses.flatMap(p=>[...p.pos,...p.rot,...p.scale])].every(Number.isFinite),label+' finite transforms');
+          };
+          let samples=0;
+          for(const hz of [30,60,120]){
+            for(const mode of ['idle','walk','sit','sleep','groom','stretch','alert','purr']){
+              const a=make(before),b=make(after);
+              for(let i=0;i<=hz;i++){
+                const t=i/hz;
+                for(const [kit,cat] of [[before,a],[after,b]]){
+                  cat.age=t;cat.x=3+(mode==='walk'?t*.55:0);cat.z=7;cat.alarm=mode==='alert'?.75:0;
+                  cat.emyVariant={model:kit.mega};
+                  kit.wrapper.poseEmy(cat,{mode,walking:mode==='walk',phase:t,dt:1/hz,blend:.4});
+                  verify(cat,mode);
+                }
+                assert.deepEqual(values(b),values(a),mode+' unchanged without optional pet gesture at '+hz+'Hz frame '+i);
+                samples++;
+              }
+            }
+            for(const direction of [1,-1]){
+              const a=make(before),b=make(after);
+              for(let i=0;i<=2*hz;i++){
+                for(const [kit,cat] of [[before,a],[after,b]]){
+                  const {STAIR,HEIGHT}=kit.layout;
+                  const u=direction===1?i/(2*hz):1-i/(2*hz);
+                  cat.x=STAIR.centerX;cat.y=HEIGHT*u;cat.z=STAIR.zBottom-(STAIR.zBottom-STAIR.zTop)*u;
+                  cat.yaw=direction===1?Math.PI:0;cat.age=i/hz;cat.emyVariant={model:kit.mega};
+                  kit.wrapper.poseEmy(cat,{mode:'walk',walking:true,phase:cat.age,dt:1/hz,blend:.4});
+                  verify(cat,'stairs');
+                }
+                assert.deepEqual(values(b),values(a),'stairs parity '+direction+' '+hz+'Hz '+i);
+                samples++;
+              }
+            }
+          }
+          const {mega,wrapper}=after;
+          const neutral=make(after);neutral.emyVariant={model:mega};neutral.age=1.3;
+          wrapper.poseEmy(neutral,{mode:'purr',phase:1.3,dt:null,blend:1});
+          const distinct=[];
+          for(let variant=0;variant<3;variant++){
+            const cat=make(after);cat.emyVariant={model:mega};cat.age=1.3;cat.petVariant=variant;cat.reaction=2.1;
+            wrapper.poseEmy(cat,{mode:'purr',phase:1.3,dt:null,blend:1});
+            verify(cat,'pet '+variant);
+            assert.deepEqual(values(cat).root,values(neutral).root,'Petting does not move root');
+            assert.notDeepEqual(values(cat).frames,values(neutral).frames,'Pet gesture must reach real skin frames');
+            distinct.push(JSON.stringify(values(cat).frames));
+          }
+          assert.equal(new Set(distinct).size,3,'Three distinct actual rig poses');
+          console.log('PASS Mega Emi unchanged non-gesture pose samples:',samples,'and 3 real pet gestures');
+          NODE
+  browser:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - engine: chromium
+            script: tests/emy-model-selector-browser.cjs
+            name: Model selector Chromium
+          - engine: webkit
+            script: tests/emy-model-selector-browser.cjs
+            name: Model selector WebKit
+          - engine: chromium
+            script: tests/v5-lab-browser.cjs
+            name: Mega Emi and compositor
+          - engine: webkit
+            script: tests/emy-abilities-browser.cjs
+            name: Emy abilities WebKit
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node ${{ matrix.script }}
+        env:
+          EMY_MODEL_ENGINE: ${{ matrix.engine }}
+          EMY_QA_ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-emy-${{ strategy.job-index }}
+          path: artifacts/
+          if-no-files-found: ignore

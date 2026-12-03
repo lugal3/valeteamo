@@ -33,7 +33,26 @@ async function main(){
    assert.equal(await page.locator('.daily-preview').count(),0,'public has no theme selector');
    messages.add(await root.locator('.daily-message p').innerText());
    assert.equal(await root.locator('.daily-particle').count(),32,'bounded themed particle field');
-   assert.equal(await root.locator('.daily-art').count(),1,'individual decorative composition');
+   if(themes[i]==='music'){
+    // December 3 intentionally replaces the generic SVG with the interactive record player.
+    assert.equal(await root.locator('.daily-art').count(),0,'music uses its own composition');
+    assert.equal(await root.locator('.ed-music-stage:visible').count(),1,'record player composition');
+    assert.equal(await root.locator('.ed-dancers svg').count(),2,'both animated characters are present');
+    assert.equal(await root.locator('.ed-eq i').count(),8,'equalizer bars');
+    assert.match(await root.locator('.ed-track').innerText(),/Vivo por ti/);
+    assert.equal(await root.getByRole('button',{name:'Reproducir disco',exact:true}).count(),1);
+    assert.equal(await root.getByRole('slider',{name:'Posición de reproducción'}).count(),1);
+    assert.equal(await root.getByRole('slider',{name:'Volumen'}).count(),1);
+    const audio=root.locator('audio');
+    assert.equal(await audio.count(),1);
+    const audioURL=await audio.evaluate(el=>el.src);
+    assert.match(audioURL,/\/audio\/vivo-por-ti\.m4a$/);
+    const track=await context.request.get(audioURL,{headers:{Range:'bytes=0-31'}});
+    assert([200,206].includes(track.status()),'the actual music file must be available');
+    const header=await track.body();
+    assert(header.length>=12&&header.subarray(4,8).toString()==='ftyp','track is a real MP4/M4A container');
+    await track.dispose();
+   }else assert.equal(await root.locator('.daily-art').count(),1,'individual decorative composition: '+themes[i]);
    if(i===0){assert.equal(await root.locator('.ed-falling-petal').count(),18);assert.equal(await root.locator('.ed-warm-spark').count(),14);}
    assert(await root.locator('.birthday-time').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'timer fits viewport');
    await page.screenshot({path:'artifacts/daily-'+(i+1)+'-'+themes[i]+'.png'});

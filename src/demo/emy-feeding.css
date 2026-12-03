@@ -92,3 +92,21 @@
  .emy-heading{gap:5px}.emy-heading h2{overflow-wrap:anywhere}
  .emy-feeding footer{max-width:300px;justify-self:start}
 }
+
+/* A stable mouth anchor matters more than whole-body wobble while eating.
+   The lick bitmap provides the movement; keep the contact point fixed. */
+.emy-pet.is-eating{animation:none;transform:none}
+.emy-pet.is-curious{animation:emy-curious-soft 2.3s ease-in-out infinite}
+@keyframes emy-curious-soft{0%,100%{transform:translate(var(--look-x,0),var(--look-y,0)) rotate(-.35deg)}50%{transform:translate(var(--look-x,0),var(--look-y,0)) rotate(.35deg) scale(1.004)}}
+.emy-pet.is-happy{animation:emy-happy-soft .7s ease-in-out 2}
+@keyframes emy-happy-soft{50%{transform:scale(1.012,.99)}}
+
+/* Feeding feedback is tied to the real mouth hitbox; no moving input target. */
+.emy-progress-count{min-width:36px;text-align:right;color:#fff0ed;font:700 12px system-ui;font-variant-numeric:tabular-nums}
+.emy-feed-milestones{display:flex;justify-content:space-evenly;padding:0 34px 0 38px;line-height:1;color:#e9b2c6;font-size:16px;pointer-events:none}
+.emy-feed-milestones .is-filled{color:#ffb7d2;text-shadow:0 0 8px #ff88bd80;animation:emy-milestone .35s ease-out both}
+@keyframes emy-milestone{0%{transform:scale(.8)}45%{transform:scale(1.24)}100%{transform:scale(1)}}
+.emy-feed-instruction{margin:0;text-align:center;color:#fff7ee;font:600 13px/1.25 system-ui;text-shadow:0 1px 3px #251e34}
+.emy-feeding[data-reach="true"][data-eating="false"] .emy-mouth-guide{border-color:#ffe2a8;border-style:solid;opacity:1;animation:none;box-shadow:0 0 9px #ffdb9d90}
+.emy-feeding[data-eating="true"] .emy-meter{border-color:#ffddbf}
+@media(orientation:landscape) and (max-height:500px){.emy-feed-instruction{text-align:left}.emy-feeding footer{gap:4px}.emy-feed-milestones{padding-left:32px;padding-right:37px}}

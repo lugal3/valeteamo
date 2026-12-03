@@ -129,3 +129,30 @@ assert(plant>5.9&&plant<=6,'plant reacts smoothly');
 const release=E.ecoLean(plant,0,30);assert(release<plant&&release>4.5,'plant does not snap upright');
 for(let i=0;i<70;i++)plant=E.ecoLean(plant,0,30);
 assert(Math.abs(plant)<.01,'plant returns to its natural position');
+
+assert.equal(E.atlasFloraFamily('grass',0),'grass');
+assert.equal(E.atlasFloraFamily('reed',0),'reeds');
+assert.equal(E.atlasFloraFamily('wildflower',0),'daisy');
+assert.equal(E.atlasFloraFamily('wildflower',1),'pink-flowers');
+assert.equal(E.atlasFloraFamily('willow',0),undefined);
+assert.equal(E.atlasFloraFrame('grass',0,0,-1,false).frame,'grass-00');
+assert.equal(E.atlasFloraFrame('grass',500,0,-1,false).frame,'grass-03');
+assert.equal(E.atlasFloraFrame('grass',500,0,250,false).frame,'grass-brush-03');
+assert.equal(E.atlasFloraFrame('grass',800,0,800,false).atlas,'world2d:flora-plants');
+assert.equal(E.atlasFloraFrame('tulips',500,0,250,false).atlas,'world2d:flora-plants');
+assert.equal(E.atlasFloraFrame('grass',9000,2,250,true).frame,'grass-00');
+console.log('PASS world2d flora families, clock, finite brush and reduced motion');
+
+const kinds=['sparrow','rabbit','squirrel','butterfly','fox','owl','crow','moth','cat'];
+for(const kind of kinds){
+ const seq=E.wildlifeAtlasSequences(kind);
+ assert(seq.idle&&seq.react);
+ for(let t=0;t<18000;t+=137){
+  for(const alarm of [0,.3]){const pose=E.wildlifeAtlasPose(kind,t,1,alarm,false,false);assert(seq[pose]);}
+ }
+ assert.equal(E.wildlifeAtlasPose(kind,0,0,1,true,false),'react');
+ assert.equal(E.wildlifeAtlasPose(kind,0,0,1,false,true),'idle');
+ assert.equal(E.wildlifeAtlasFrame(kind,'react',9999,false),kind+'-react-'+String(seq.react[0]-1).padStart(2,'0'));
+ assert.equal(E.wildlifeAtlasFrame(kind,'idle',9999,true),kind+'-idle-00');
+}
+console.log('PASS world2d wildlife pose selection, finite reactions and reduced motion');

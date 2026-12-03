@@ -143,3 +143,53 @@ export function ecologyAmbientCue(map:RescueMapId,
 export function ecologyIsFrozen(phase:string):boolean{
  return phase==='paused'||phase==='transition'||phase==='destroyed';
 }
+
+// First visual pilot uses only the actual atlas families verified in the
+// release. Keep original willow/ivy/tree shapes until their separate pass.
+export function atlasFloraFamily(kind:FloraKind,id:number){
+ if(kind==='grass'||kind==='reed')return kind==='reed'?'reeds':'grass';
+ if(kind==='wildflower')return ['daisy','pink-flowers','tulips','hydrangea','yellow-flowers','pansies'][Math.abs(id)%6];
+ if(kind==='blossom')return 'pink-flowers';
+ return undefined;
+}
+export function atlasFloraBrush(family:string){return ['grass','reeds','daisy','pink-flowers'].includes(family);}
+export function atlasFloraFrame(family:string,elapsed:number,phase:number,brushAge:number,reduced:boolean){
+ const brush=!reduced&&atlasFloraBrush(family)&&brushAge>=0&&brushAge<8*1000/12;
+ const n=reduced?0:brush?Math.min(7,Math.floor(brushAge*12/1000)):((Math.floor(elapsed*6/1000+phase*8/TAU)%8)+8)%8;
+ return {atlas:brush?'world2d:flora-reactive':'world2d:flora-plants',frame:family+(brush?'-brush':'')+'-'+String(n).padStart(2,'0')};
+}
+
+const WILDLIFE_ATLAS:Record<WildlifeKind,Readonly<Record<string,readonly [number,number]>>> ={
+ sparrow:{idle:[4,3],hop:[6,8],fly:[4,10],react:[5,9]},
+ rabbit:{idle:[4,4],hop:[6,9],react:[5,7]},
+ squirrel:{idle:[4,4],walk:[6,9],eat:[4,5],react:[5,7]},
+ butterfly:{idle:[4,5],fly:[8,12],react:[6,12]},
+ fox:{idle:[4,4],walk:[6,8],rest:[4,3],react:[5,7]},
+ owl:{idle:[6,3],fly:[4,9],react:[5,8]},
+ crow:{idle:[4,4],walk:[6,8],fly:[4,10],react:[5,8]},
+ moth:{idle:[4,4],fly:[6,10],react:[6,10]},
+ cat:{idle:[6,4],walk:[6,9],react:[5,6]}
+};
+export function wildlifeAtlasKey(kind:WildlifeKind){
+ return 'world2d:'+(['sparrow','butterfly','owl','crow','moth'].includes(kind)?'wildlife-flying':'wildlife-ground');
+}
+export function wildlifeAtlasSequences(kind:WildlifeKind){return WILDLIFE_ATLAS[kind];}
+export function wildlifeAtlasPose(kind:WildlifeKind,elapsed:number,phase:number,alarm:number,friendly:boolean,reduced:boolean){
+ if(friendly)return 'react';
+ if(reduced)return 'idle';
+ if(alarm>.2)return ({sparrow:'fly',rabbit:'hop',squirrel:'walk',butterfly:'fly',fox:'walk',owl:'fly',crow:'fly',moth:'fly',cat:'walk'} as const)[kind];
+ const cycle=((elapsed/1000+phase)%9+9)%9;
+ if(kind==='butterfly'||kind==='moth')return cycle<1.5?'idle':'fly';
+ if(kind==='sparrow')return cycle<4?'idle':cycle<6?'hop':'fly';
+ if(kind==='rabbit')return cycle<6?'idle':'hop';
+ if(kind==='squirrel')return cycle<3?'idle':cycle<6?'eat':'walk';
+ if(kind==='fox')return cycle<3?'rest':cycle<6?'idle':'walk';
+ if(kind==='owl')return cycle<7?'idle':'fly';
+ if(kind==='crow')return cycle<4?'idle':cycle<7?'walk':'fly';
+ return cycle<6?'idle':'walk';
+}
+export function wildlifeAtlasFrame(kind:WildlifeKind,pose:string,age:number,reduced:boolean){
+ const [count,fps]=WILDLIFE_ATLAS[kind][pose]??WILDLIFE_ATLAS[kind].idle;
+ const frame=reduced?0:pose==='react'?Math.min(count-1,Math.floor(Math.max(0,age)*fps/1000)):Math.floor(Math.max(0,age)*fps/1000)%count;
+ return kind+'-'+pose+'-'+String(frame).padStart(2,'0');
+}

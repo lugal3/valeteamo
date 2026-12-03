@@ -1,0 +1,92 @@
+name: World 2D - pilot QA (no deploy)
+on:
+  push:
+    branches: [feature/2d-art-renewal]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quick:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  pilot:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require the actual uploaded release
+        run: |
+          test -s src/demo/assets/world-2d/world-manifest.json
+          test -s src/demo/assets/emy-2d/emy-atlas.png
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:world-art
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node tests/world-2d-pilot-browser.cjs
+        env:
+          WORLD_2D_ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world2d-pilot-${{ matrix.engine }}
+          path: artifacts/
+          if-no-files-found: ignore
+
+  epilogue:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:world-art
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/epilogue-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world2d-epilogue
+          path: artifacts/
+          if-no-files-found: ignore
+
+  narrative:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/house-narrative-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: house-narrative
+          path: artifacts/
+          if-no-files-found: ignore

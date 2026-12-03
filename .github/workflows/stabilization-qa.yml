@@ -1,7 +1,7 @@
 name: V5 estabilización - QA sin despliegue
 on:
   push:
-    branches: [fix/v5-release-stabilization]
+    branches: [fix/v5-release-stabilization, feature/2d-art-renewal]
     paths:
       - 'src/**'
       - 'tests/**'
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   unit-build:
-    if: ${{ github.ref == 'refs/heads/fix/v5-release-stabilization' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[furniture-only]')) }}
+    if: ${{ (github.ref == 'refs/heads/fix/v5-release-stabilization' || github.ref == 'refs/heads/feature/2d-art-renewal') && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[furniture-only]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,7 +34,7 @@ jobs:
       - run: npm run build
       - run: node tests/preload-build.cjs
   m1-browser:
-    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization' || github.ref == 'refs/heads/feature/2d-art-renewal'
     needs: unit-build
     runs-on: ubuntu-latest
     timeout-minutes: 55
@@ -110,7 +110,7 @@ jobs:
           path: artifacts/
           if-no-files-found: ignore
   touch-cross-engine:
-    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization' || github.ref == 'refs/heads/feature/2d-art-renewal'
     needs: unit-build
     runs-on: ubuntu-latest
     timeout-minutes: 30

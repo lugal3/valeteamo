@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import type Phaser from 'phaser';
 import type {CharacterId} from './characters';
@@ -69,7 +70,11 @@ export function StoryGame({level,character,onComplete,onExit,muted,audio,audioNo
    setLoading(true);setProgress(8);setError('');setDead(false);markPaused(false);portraitAutoPaused.current=false;userPaused.current=false;
   const boot=async()=>{try{
    const [{default:Engine},{IsoAdventure:Adventure}]=await Promise.all([import('phaser'),import('./iso-game')]);if(cancelled)return;setProgress(60);
-   const s=new Adventure(level,character,setHud,result=>{if(result==='win')complete.current();else setDead(true);},markPaused,audio,()=>{if(cancelled)return;if(story){performance.mark('valeteamo:2d:ready');performance.measure('valeteamo:2d:boot-to-ready','valeteamo:2d:boot','valeteamo:2d:ready');}if(import.meta.env.DEV)setSceneBootMs(Math.round(performance.now()-startedAt));setLoading(false);if(document.hidden){s.setPaused(true);}if(isPhonePortrait()){portraitAutoPaused.current=true;s.setPaused(true);}},setProgress,story);scene.current=s;onSceneReady?.(s);
+   const emyAssets=story?import.meta.glob<string>('./demo/assets/emy-2d/*.png',{eager:true,query:'?url',import:'default'}):{};
+   const emyAtlasUrl=emyAssets['./demo/assets/emy-2d/emy-atlas.png'];
+   // URL resolution is cheap; Phaser only requests the selected pairs.
+   const worldArtUrls=story?import.meta.glob<string>('./demo/assets/world-2d/*.{png,json}',{eager:true,query:'?url',import:'default'}):{};
+   const s=new Adventure(level,character,setHud,result=>{if(result==='win')complete.current();else setDead(true);},markPaused,audio,()=>{if(cancelled)return;if(story){performance.mark('valeteamo:2d:ready');performance.measure('valeteamo:2d:boot-to-ready','valeteamo:2d:boot','valeteamo:2d:ready');}if(import.meta.env.DEV)setSceneBootMs(Math.round(performance.now()-startedAt));setLoading(false);if(document.hidden){s.setPaused(true);}if(isPhonePortrait()){portraitAutoPaused.current=true;s.setPaused(true);}},setProgress,story,emyAtlasUrl,worldArtUrls);scene.current=s;onSceneReady?.(s);
    game=new Engine.Game({type:Engine.AUTO,parent:el,width:Math.max(1,el.clientWidth),height:Math.max(1,el.clientHeight),backgroundColor:'#f1e5d2',pixelArt:true,render:{antialias:false,roundPixels:true},audio:{noAudio:true},scale:{mode:Engine.Scale.NONE,autoCenter:Engine.Scale.NO_CENTER,expandParent:false},scene:s,input:{activePointers:4}});
    const handlePortrait=()=>{
     if(isPhonePortrait()){

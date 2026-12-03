@@ -21,6 +21,7 @@ export function dialogueDelay(glyphs,index,tone='calm'){
  return p.interval+pause*p.pause;
 }
 export function dialogueVoice(glyphs,index,speaker,tone='calm'){
+ if(speaker==='Emy')return null; // One real meow per line, never human chirps.
  const g=glyphs[index]||'',p=DIALOGUE_TONES[tone]||DIALOGUE_TONES.calm;
  if(!/\p{L}|\p{N}/u.test(g))return null;
  // One soft chirp per vowel group / word onset, not one oscillator per space.

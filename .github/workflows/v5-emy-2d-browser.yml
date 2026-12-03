@@ -1,0 +1,51 @@
+name: V5 unified - Emy 2D browser QA
+on:
+  push:
+    branches: [feature/2d-art-renewal]
+    paths:
+      - 'src/demo/assets/emy-2d/**'
+      - 'src/demo/emy-2d-atlas.ts'
+      - 'src/demo/emy-2d-feel.ts'
+      - 'src/demo/EmyFeeding.tsx'
+      - 'src/demo/emy-feeding*'
+      - 'public/sprites/emy-*.png'
+      - 'src/demo/rescue-overworld.ts'
+      - 'src/audio.ts'
+      - 'tests/helpers/feed-emy.cjs'
+      - 'src/iso-game.ts'
+      - 'src/StoryGame.tsx'
+      - 'src/demo/GardenEpilogue.tsx'
+      - 'tests/helpers/epilogue-walk.cjs'
+      - 'tests/emy-2d-atlas-browser.cjs'
+      - '.github/workflows/v5-emy-2d-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  atlas:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Require the real uploaded atlas
+        run: test -s src/demo/assets/emy-2d/emy-atlas.png
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node tests/emy-2d-atlas-browser.cjs
+        env:
+          EMY_2D_ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emy-2d-browser-${{ matrix.engine }}
+          path: artifacts/
+          if-no-files-found: ignore

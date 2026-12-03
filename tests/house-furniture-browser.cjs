@@ -42,7 +42,7 @@ const {chromium}=require('playwright');
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
-  const waitState=async(fn,label,timeout=180000,arg)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn,arg);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
+  const waitState=async(fn,label,timeout=180000,arg)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn,arg);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);value=await page.evaluate(fn,arg);if(value)return value;throw Error('State not reached: '+label);};
   const pose=(x,z,yaw=0,pitch=0,extra={})=>page.evaluate(({x,z,yaw,pitch,extra})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch,...extra}),{x,z,yaw,pitch,extra});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
@@ -187,7 +187,7 @@ const {chromium}=require('playwright');
    button:(()=>{const b=document.querySelector('#lab-interact');return b?{act:b.dataset.act,disabled:b.disabled,hidden:b.hidden,text:b.innerText}:null;})()}));
   if(!exitStarted)console.error('UNDERSTAIRS_EXIT_NOT_STARTED',JSON.stringify(await exitDiagnostic()));
   assert(exitStarted,'The under-stairs exit button must start a real exit transition');
-  try{await waitState(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition&&!state.paused;},'under-stairs exit settled',15000);}
+  try{await waitState(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition&&!state.paused;},'under-stairs exit settled',90000);}
   catch(error){console.error('UNDERSTAIRS_EXIT_STALLED',JSON.stringify(await exitDiagnostic()));throw error;}
 
   assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');

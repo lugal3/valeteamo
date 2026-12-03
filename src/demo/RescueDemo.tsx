@@ -2,6 +2,10 @@ import {useEffect,useRef,useState} from 'react';
 import {GardenPrologue,type PrologueCheckpoint} from './GardenPrologue';
 import {GardenEpilogue} from './GardenEpilogue';
 import {Sound} from '../audio';
+import catSound from '../lab/audio/user/cat-meow.ogg';
+import purrSound from '../lab/audio/user/cat-purr.ogg';
+import userSpriteUrl from '../lab/audio/user-sprite.ogg';
+import userSpriteMP3Url from '../lab/audio/user-sprite.mp3';
 import {promoteStagePreload} from '../staged-preload.js';
 import {readCampaignMute,writeCampaignMute} from './campaign-audio';
 import {openCampaignAlbum,albumThumbnail,type EndingId} from './campaign-album.js';
@@ -52,7 +56,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
  const [houseReady,setHouseReady]=useState(false);
  const [error,setError]=useState(''),[saveWarning,setSaveWarning]=useState(false),[campaignMuted,setCampaignMuted]=useState(()=>test?false:readCampaignMute());
  const muteRef=useRef(campaignMuted);
- const [epilogueAudio,setEpilogueAudio]=useState(()=>{const sound=new Sound();sound.muted=campaignMuted;return sound;});
+ const [epilogueAudio,setEpilogueAudio]=useState(()=>{const sound=new Sound({cat:catSound,'cat-purr':purrSound},userSpriteUrl,userSpriteMP3Url);sound.muted=campaignMuted;return sound;});
  const updateMuted=(value:boolean)=>{
   muteRef.current=value;setCampaignMuted(value);epilogueAudio.muted=value;
   if(!test)writeCampaignMute(value);
@@ -135,7 +139,7 @@ export function RescueDemo({onExit,onComplete=onExit,entry='garden',test=false,e
  },[mode]);
 
  const reset=()=>{
-  const nextAudio=new Sound();nextAudio.muted=muteRef.current;setEpilogueAudio(nextAudio);
+  const nextAudio=new Sound({cat:catSound,'cat-purr':purrSound},userSpriteUrl,userSpriteMP3Url);nextAudio.muted=muteRef.current;setEpilogueAudio(nextAudio);
   if(!test){resetRescue();resetPrologue();entryStore.current=openRescueEntrySave();}
   setVipUnlocked(false);setMemory(journeyMemory());phaseRef.current={...START};epilogueStore.current=undefined;epilogueRef.current={...EPILOGUE_START};setEpilogue(epilogueRef.current);
   entering.current=false;finishing.current=false;setSaveWarning(false);setError('');setHouseReady(false);setMode('garden');

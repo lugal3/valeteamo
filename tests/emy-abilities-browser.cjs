@@ -112,6 +112,18 @@ const {chromium,webkit}=require('playwright');
   assert(Math.abs(cards[0].y-cards[1].y)<2&&Math.abs(cards[2].y-cards[3].y)<2&&cards[2].y>cards[0].y+40,'Four Emy cards must form a compact 2x2 grid: '+JSON.stringify(cards));
   assert(Math.abs(cards[0].w-cards[3].w)<2,'All four cards have equal width');
   await shot(page,'01-emy-acciones');
+  // Verify the actual audio source started after closing the pet menu,
+  // rather than relying on the caption or forcing the animation.
+  await page.waitForFunction(()=>window.__rescueHouse.narrative().purrReady,null,{timeout:45000});
+  const initialPurr=await page.evaluate(()=>window.__rescueHouse.narrative().purr?.count||0);
+  await page.locator('#house-emy-menu [data-act="emy:pet"]').click();
+  await page.waitForFunction(n=>{const d=window.__rescueHouse.narrative();return d.purr?.count>n&&d.audioState==='running';},initialPurr,{timeout:12000});
+  const purr=await page.evaluate(()=>window.__rescueHouse.narrative().purr);
+  assert(['custom:emy-purr','user-sprite'].includes(purr.source)&&purr.gain>0,'Recorded 3D purr must start');
+  console.log('PASS 3D pet menu resumes real recorded purr:',JSON.stringify(purr));
+  await shot(page,'01b-emy-ronroneo');
+  await page.waitForFunction(()=>{const h=window.__rescueHouse;return h.environment().petAction===0&&h.emy().reaction<=0;},null,{timeout:20000});
+  await interactEmy();assert.equal((await skills()).menu,true);
   // Position the threat while gameplay is paused by the menu, but keep the
   // camera looking at Emy until the wave has actually rendered.
   await page.evaluate(()=>window.__rescueHouse.placeThreat({x:8.1,y:0,z:6.2,yaw:Math.PI}));
@@ -260,10 +272,14 @@ const {chromium,webkit}=require('playwright');
    // which can fall behind another depth-sorted face.
    const target=await page.evaluate(()=>{
     const el=document.querySelector('#house-emy-miniature polygon[data-act="emy:room:study"]'),r=el.getBoundingClientRect();
-    for(let y=r.top+2;y<r.bottom-1;y+=3)for(let x=r.left+2;x<r.right-1;x+=3){
-     if(document.elementFromPoint(x,y)===el)return {x,y};
+    // WebKit may round a synthesized touch to an adjacent CSS pixel.
+    // Choose a genuinely interior integer pixel, not the first edge hit.
+    const candidates=[];
+    for(let y=Math.ceil(r.top)+3;y<=Math.floor(r.bottom)-3;y+=2)for(let x=Math.ceil(r.left)+3;x<=Math.floor(r.right)-3;x+=2){
+     if([-2,0,2].every(dx=>[-2,0,2].every(dy=>document.elementFromPoint(x+dx,y+dy)===el)))candidates.push({x,y});
     }
-    return null;
+    candidates.sort((a,b)=>Math.hypot(a.x-r.x-r.width/2,a.y-r.y-r.height/2)-Math.hypot(b.x-r.x-r.width/2,b.y-r.y-r.height/2));
+    return candidates[0]??null;
    });
    assert(target,'Study has a real touchable polygon');
    await page.evaluate(()=>{window.__mapTapTrace=[];for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel','click'])document.addEventListener(type,e=>{if(window.__mapTapTrace.length<40)window.__mapTapTrace.push({type,target:e.target?.tagName,act:e.target?.closest?.('[data-act]')?.dataset.act,pointerType:e.pointerType});},{capture:true});});

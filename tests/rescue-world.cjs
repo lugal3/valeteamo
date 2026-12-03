@@ -231,3 +231,22 @@ for(const [stage,chapter] of Object.entries(routeContext.exports.EPILOGUE_CHAPTE
  }
  assert(reached,stage+' has a walkable route to the return marker');
 }
+
+const full=world.worldArtPreload();
+assert.equal(full.length,14);assert.equal(new Set(full).size,14);
+const releasePath='src/demo/assets/world-2d/world-manifest.json';
+if(fs.existsSync(releasePath)){
+const release=JSON.parse(fs.readFileSync(releasePath,'utf8'));
+const rgba=keys=>keys.reduce((sum,k)=>sum+release.atlases[k].rgbaBytes,0);
+for(const [map,next] of [['night_neighborhood','return-path'],['dusk_search','reunion'],['afternoon_meeting','celebration'],['morning_garden','complete']]){
+ const keys=world.worldArtPreload({map,next});
+ assert.equal(new Set(keys).size,keys.length);
+ assert(keys.every(k=>release.atlases[k]&&!release.atlases[k].optional));
+ assert.equal(keys.includes('birthday-props'),next==='complete');
+ assert.equal(keys.includes('water-life'),map==='morning_garden');
+ assert.equal(keys.includes('neighborhood-facades'),map==='night_neighborhood'||map==='afternoon_meeting');
+ assert(rgba(keys)<rgba(full)+(next==='complete'?rgba(['birthday-props','birthday-fx','birthday-animals','interaction-fx']):0));
+ console.log('World art preload '+map+': '+keys.length+' atlases, '+rgba(keys)+' RGBA bytes');
+}
+
+}

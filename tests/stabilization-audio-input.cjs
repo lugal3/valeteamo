@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
  assert(!nearbyScoreThreat(kitty,{...foe,y:3.15},true));
  assert(!nearbyScoreThreat(kitty,{...foe,available:false},true));
  assert(!nearbyScoreThreat(kitty,{...foe,mode:'matcha-ko'},true));
- assert.equal(scoreFallbackGain('ambient',false,.4),.2);
+ assert.equal(scoreFallbackGain('ambient',false,.4),.24);
  assert.equal(scoreFallbackGain('tension',false,.4),.4);
  assert.equal(scoreFallbackGain('silent',false,.4),0);
  assert.equal(scoreFallbackGain('tension',true,.4),0);

@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import {EMY_ATLAS_KEY,EMY_ATLAS_FOOT_ORIGIN,emyTextureAt,emyActorTexture,emyAtlasFlip,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
+import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode,emySafePresence,emySafeLeadU,emyCanPet,emyMoveSpeed,emyShadowStyle,makeEmySocial,stepEmySocial,emyAffectionEffect} from './demo/emy-2d-feel';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -21,13 +23,13 @@ import {installProloguePeople,louisSeatKey,luisTextureKey,luisAnimationFrame,LUI
  type LuisFacing,type LuisPose} from './demo/prologue-art';
 import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
  luisMotionIsBlocking,type LuisMotion} from './demo/luis-choreography';
-import {CHURU_TEXTURE,greyCatTexture,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
+import {CHURU_TEXTURE,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
 import {installKittyMoments,kittySeatKey,KITTY_POSTCARD} from './demo/kitty-moments';
 import type {PrologueStage,PrologueCharacter} from './demo/prologue-story.js';
 import type {WildlifeEncounter} from './demo/rescue-ecology-render';
 import type {EpilogueChapter} from './demo/epilogue-route';
 import {buildRescueOverworld,constrainRescue,darknessAt,STORY_POSITIONS,storyArrivalPoint,nearbyRescueLandmark,
- mapForStage,exitReady,RESCUE_SCENES,stepRescueFollower,
+ mapForStage,exitReady,RESCUE_SCENES,stepRescueFollower,worldArtPreload,
  type RescueMapId,type RescueOverworld,type RouteArea} from './demo/rescue-overworld';
 
 export type AdventureOffer={name:string,description:string};
@@ -53,6 +55,7 @@ export type IsoStoryBridge={
  discoveries?:()=>readonly string[];
  discover?:(id:string)=>void;
  moment?:(moment:StoryMoment|null)=>void;
+ emyPetAvailable?:(available:boolean)=>void;
  speaker?:()=>PrologueCharacter|undefined;
  speaking?:()=>boolean;
  ready:()=>void;
@@ -91,7 +94,7 @@ export class IsoAdventure extends Phaser.Scene {
  storyLouis?:StoryActor;storyLuis?:StoryActor;storyVillain?:StoryActor;
  storyVale?:StoryActor;storyValeShadow?:Phaser.GameObjects.Ellipse;storyHands?:Phaser.GameObjects.Graphics;
  storyChuru?:StoryActor;storyCatPoint:IsoPoint={...GREY_CAT_POSITION};
- storyCat?:StoryActor;storyFeeding?:{elapsed:number;done:()=>void};
+ storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;private emyPetAvailable=false;private emySpeed=0;private emyShadow?:Phaser.GameObjects.Ellipse;private emyHeart?:Phaser.GameObjects.Text;private emyAffectionAt=-1;private emySocial=makeEmySocial();storyFeeding?:{elapsed:number;done:()=>void};
  storyLouisWalk?:{from:{x:number;y:number};to:{x:number;y:number};elapsed:number;duration:number};
  storyAbduction?:{elapsed:number;origin:IsoPoint;phase:AbductionPhase;done:()=>void;
   van:Phaser.GameObjects.Image;fox:Phaser.GameObjects.Image;
@@ -110,6 +113,11 @@ export class IsoAdventure extends Phaser.Scene {
  storyMomentId='';storyPetUntil=0;storyRestUntil=0;storyMomentCooldown=0;
  private photoActors:PhotoRestore[]=[];private storyPhoto=false;
  private epilogueFlames?:Phaser.GameObjects.Graphics;
+ private partyLoops:{image:Phaser.GameObjects.Image;name:string;count:number;fps:number;phase:number}[]=[];
+ private partyFlames:Phaser.GameObjects.Image[]=[];
+ private partySmoke:Phaser.GameObjects.Image[]=[];
+ private partyConfetti:{image:Phaser.GameObjects.Image;name:string;dx:number;dy:number}[]=[];
+ private partyBlownAt:number|null=null;
  private picnicSince:number|null=null;
  private picnicSittingAt:number|null=null;
  private picnicMarker:Phaser.GameObjects.GameObject[]=[];
@@ -130,8 +138,16 @@ export class IsoAdventure extends Phaser.Scene {
  private storyConversationAt:number|null=null;
  storyDramaOffset={x:0,y:0};storyLouisFacing:'up'|'down'|'left'|'right'='down';
  storyBubbles:{sprite:Phaser.GameObjects.Text;at:number;anchor:'kitty'|'louis'|'luis'|'target'|'van'}[]=[];
- constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge){super('iso-adventure');}
+ constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge,private emyAtlasUrl?:string,private worldArtUrls:Record<string,string>={}){super('iso-adventure');}
  preload(){const path=CHARACTERS[this.character].chibiSpriteSheet;if(path)this.load.spritesheet(`chibi-${this.character}-sheet`,path,{frameWidth:32,frameHeight:40});else{this.load.image(`${this.character}-reference-source`,new URL(`./sprites/${this.character}-reference-sheet.png`,document.baseURI).href);this.load.image(`${this.character}-walk-source`,new URL(`./sprites/${this.character}-walk-sheet.png`,document.baseURI).href);}if(this.story){
+ if(this.emyAtlasUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,this.emyAtlasUrl);
+ // Initial world-art pass. The procedural scene remains the complete fallback.
+ const worldAtlases=worldArtPreload(this.story.epilogue);
+ for(const name of worldAtlases){
+  const path='./demo/assets/world-2d/'+name,key='world2d:'+name;
+  const png=this.worldArtUrls[path+'.png'],json=this.worldArtUrls[path+'.json'];
+  if(png&&json&&!this.textures.exists(key))this.load.atlas(key,png,json);
+ }
  this.load.image('louis-reference-source',new URL('./sprites/louis-reference-sheet.png',document.baseURI).href);
  this.load.image('louis-walk-source',new URL('./sprites/louis-walk-sheet.png',document.baseURI).href);
 }
@@ -155,7 +171,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(!CHARACTERS.louis.chibiSpriteSheet)installReferenceCharacter(this,'louis');
    installProloguePeople(this);
    this.storyVisited=new Set(this.story.discoveries?.()??[]);
-   installRescueIntroArt(this);
+   installRescueIntroArt(this,!installEmyAtlas(this));
    if(this.character==='kitty')installKittyMoments(this);
    this.setStoryStage(this.story.stage(),true);
   }
@@ -207,7 +223,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  // La historia conserva los sprites del Corazones original; no recreamos el motor.
  setStoryStage(stage:IsoStoryStage,force=false){
   if(!this.story||(!force&&this.storyStage===stage))return;
-  const previousCat={...this.storyCatPoint};
+  const previousCat={...this.storyCatPoint},hadCat=!!this.storyCat?.active;
+  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.emySocial=makeEmySocial(this.clock);this.emyAffectionAt=-1;this.emyAlarmAt=-1;this.emyPetAvailable=false;this.story.emyPetAvailable?.(false);
   const previousLouis=this.storyLouis?.active?
    {x:this.storyLouis.x,y:this.storyLouis.y}:undefined;
   this.endStoryPhoto();
@@ -225,12 +242,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   for(const light of this.collectibles)light.s.destroy();this.collectibles=[];
   this.dangers=[];this.bursts=[];this.charm=undefined;this.pendingOffer=false;
   this.storyLouis=undefined;this.storyLuis=undefined;this.storyVillain=undefined;
-  this.storyVale=undefined;this.storyValeShadow=undefined;this.storyHands=undefined;this.storyCat=undefined;this.storyChuru=undefined;this.storyFeeding=undefined;
+  this.storyVale=undefined;this.storyValeShadow=undefined;this.storyHands=undefined;this.storyCat=undefined;this.emyShadow=undefined;this.emyHeart=undefined;this.storyChuru=undefined;this.storyFeeding=undefined;
   this.storyLouisWalk=undefined;this.storyAbduction=undefined;
   this.storyLuisShadow=undefined;this.storyLuisMotion=undefined;
   this.storyLuisReady=false;this.storyLuisArriving=false;this.storyLuisFarewell=false;
   this.story.near('');
-  this.epilogueFollowers=[];this.epilogueFlames=undefined;this.picnicSince=null;this.picnicSittingAt=null;this.picnicMarker=[];
+  this.epilogueFollowers=[];this.epilogueFlames=undefined;this.partyLoops=[];this.partyFlames=[];this.partySmoke=[];this.partyConfetti=[];this.partyBlownAt=null;this.picnicSince=null;this.picnicSittingAt=null;this.picnicMarker=[];
   if(this.story.epilogue){this.setupEpilogue(this.story.epilogue);return;}
   if(force)this.p=mapForStage(stage)===this.storyMap?storyArrivalPoint(stage):{...RESCUE_SCENES[this.storyMap].spawn};
   this.p=constrainRescue(this.p,this.storyMap);this.positionPlayer();
@@ -279,16 +296,23 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.storyObjects.push(flower);this.storyPractice={point,marker:flower};
    }
   }
-  if(stage==='feed-cat'||(stage==='cat-fed'&&this.storyMap==='morning_garden')){
+  if(emySafePresence(stage,this.storyMap,false,false)){
    if(stage==='feed-cat')marker('♡',GREY_CAT_POSITION);
-   this.storyCatPoint=stage==='cat-fed'?previousCat:{...GREY_CAT_POSITION};
+   // Preserve Emy within a map; on a portal or resumed checkpoint she
+   // enters beside Kitty under the existing black fade, never on the old map.
+   const bounds=RESCUE_SCENES[this.storyMap];
+   const sameMap=hadCat&&previousCat.u>=bounds.minU&&previousCat.u<=bounds.maxU;
+   this.storyCatPoint=stage==='feed-cat'?{...GREY_CAT_POSITION}:sameMap?previousCat:
+    constrainRescue({u:emySafeLeadU(this.p.u-.65,this.storyMap,false),v:this.p.v+.28},this.storyMap);
    const xy=toScreen(this.storyCatPoint);
-   this.storyCat=this.add.image(xy.x,xy.y,greyCatTexture('idle',0)).setOrigin(.5,.9)
+   this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9)
     .setScale(.95).setDepth(xy.y);
-   this.storyObjects.push(this.storyCat);
-   this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Kitty se despide. Sigue el sendero.');
-   this.storyChuru=this.add.image(this.player.x+13,this.player.y-14,stage==='feed-cat'?CHURU_TEXTURE:'emy-kitty-wave').setScale(.48).setDepth(this.player.y+1);
-   this.storyObjects.push(this.storyChuru);
+   this.storyObjects.push(this.storyCat);this.installEmyShadow();
+   if(stage==='feed-cat'||(stage==='cat-fed'&&this.storyMap==='morning_garden')){
+    this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Te acompañará por el sendero.');
+    this.storyChuru=this.add.image(this.player.x+13,this.player.y-14,stage==='feed-cat'?CHURU_TEXTURE:'emy-kitty-wave').setScale(.48).setDepth(this.player.y+1);
+    this.storyObjects.push(this.storyChuru);
+   }
   }
   if(stage==='defend'){
    // Kitty does NOT know Louis yet. She follows an audible cry through the
@@ -371,18 +395,18 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.positionPlayer();const at=toScreen(this.p);this.cameras.main.centerOn(at.x,at.y);
   const add=(kind:'louis'|'emy'|'luis'|'vale',point:IsoPoint,follow:boolean)=>{
    const p=constrainRescue(point,this.storyMap),xy=toScreen(p);
-   const key=kind==='louis'?'chibi-louis-down-0':kind==='emy'?greyCatTexture('idle',0):kind==='luis'?luisTextureKey('down','idle',0):valeTexture(false,0);
-   const actor=this.add.image(xy.x,xy.y,key) .setOrigin(.5,kind==='luis'?LUIS_FOOT_ORIGIN:kind==='vale'?VALE_FOOT_ORIGIN:.9).setScale(kind==='louis'?1.3:kind==='emy'?.72:kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE).setDepth(xy.y);
+   const key=kind==='louis'?'chibi-louis-down-0':kind==='emy'?emyTextureAt(this,'idle',0):kind==='luis'?luisTextureKey('down','idle',0):valeTexture(false,0);
+   const actor=this.add.image(xy.x,xy.y,key) .setOrigin(.5,kind==='luis'?LUIS_FOOT_ORIGIN:kind==='vale'?VALE_FOOT_ORIGIN:kind==='emy'&&hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9).setScale(kind==='louis'?1.3:kind==='emy'?.72:kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE).setDepth(xy.y);
    this.storyObjects.push(actor);
    if(follow)this.epilogueFollowers.push({actor,point:p,trail:[],kind,facing:'down',walk:0});
    if(kind==='louis')this.storyLouis=actor;
-   if(kind==='emy'){this.storyCat=actor;this.storyCatPoint=p;}
+   if(kind==='emy'){this.storyCat=actor;this.storyCatPoint=p;this.installEmyShadow();}
    if(kind==='luis')this.storyLuis=actor;
    if(kind==='vale')this.storyVale=actor;
    return actor;
   };
   add('louis',{u:this.p.u+.65,v:this.p.v+.38},true);
-  add('emy',{u:this.p.u-.55,v:this.p.v-.38},true);
+  if(emySafePresence(this.storyStage,this.storyMap,true,false))add('emy',{u:this.p.u-.55,v:this.p.v-.38},true);
   if(chapter.couple){
    add('luis',{u:this.storyTarget.u-.55,v:this.storyTarget.v+.65},false);
    add('vale',{u:this.storyTarget.u-.98,v:this.storyTarget.v+.65},false);
@@ -407,31 +431,70 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    g.fillStyle((x+y)%2?0xe8b2c5:0xffe6d7,.94);
    g.fillRect(at.x-45+x*10,at.y-25+y*6,10,6);
   }
+  // Use the approved cake only when both the base and the entire candle
+  // cycle are available. The original drawing remains a complete fallback.
+  const ready=(atlas:string,name:string,count:number)=>this.textures.exists('world2d:'+atlas)&&Array.from({length:count},(_,i)=>name+'-'+String(i).padStart(2,'0')).every(f=>this.textures.get('world2d:'+atlas).has(f));
+  const props='birthday-props',fx='birthday-fx';
+  const make=(atlas:string,name:string,x:number,y:number,scale:number,originY:number,depth:number)=>{
+   const image=this.add.image(x,y,'world2d:'+atlas,name+'-00').setOrigin(.5,originY).setScale(scale).setDepth(depth);
+   this.storyObjects.push(image);return image;
+  };
+  const loop=(atlas:string,name:string,count:number,fps:number,x:number,y:number,scale:number,originY:number,depth:number,phase=0)=>{
+   if(!ready(atlas,name,count))return false;
+   this.partyLoops.push({image:make(atlas,name,x,y,scale,originY,depth),name,count,fps,phase});return true;
+  };
+  const artCake=ready(props,'cake-base',1)&&ready(fx,'candle-flame',8);
+  if(artCake){
+   const scale=.48,baseY=at.y-12;
+   make(props,'cake-base',at.x,baseY,scale,.94,at.y+1);
+   // Measured on the 128×96 source frame: three wick tops at y=22.
+   for(const wick of [49,65,82]){
+    const x=at.x+(wick-64)*scale,y=baseY+(22-96*.94)*scale;
+    const flame=make(fx,'candle-flame',x,y,.39,19/24,at.y+2);
+    this.partyFlames.push(flame);
+    if(ready(fx,'candle-smoke',12))this.partySmoke.push(make(fx,'candle-smoke',x,y,.48,45/56,at.y+3).setVisible(false));
+   }
+  }
   const cake=this.add.graphics().setDepth(at.y+1);
-  cake.fillStyle(0x765366,.25).fillEllipse(at.x,at.y-13,39,11);
+  if(!artCake){cake.fillStyle(0x765366,.25).fillEllipse(at.x,at.y-13,39,11);
   cake.fillStyle(0xfff0dc).fillEllipse(at.x,at.y-17,34,11);
   cake.fillStyle(0xcd829e).fillRoundedRect(at.x-13,at.y-36,26,18,4);
   cake.fillStyle(0xffe4d7).fillEllipse(at.x,at.y-36,26,8);
-  cake.fillStyle(0xc65e85).fillRect(at.x-12,at.y-27,24,3);
+  cake.fillStyle(0xc65e85).fillRect(at.x-12,at.y-27,24,3);}
   const flames=this.add.graphics().setDepth(at.y+2);this.epilogueFlames=flames;
-  for(let x=-8;x<=8;x+=8){cake.fillStyle(0xfff0c1).fillRect(at.x+x-1,at.y-45,3,9);
+  if(!artCake)for(let x=-8;x<=8;x+=8){cake.fillStyle(0xfff0c1).fillRect(at.x+x-1,at.y-45,3,9);
    flames.fillStyle(0xffb45d).fillEllipse(at.x+x,at.y-47,4,7);
    flames.fillStyle(0xffeed1).fillEllipse(at.x+x,at.y-47,2,3);}
   const bunting=this.add.graphics().setDepth(at.y-6);
-  bunting.lineStyle(3,0x92736b).lineBetween(at.x-58,at.y-9,at.x-58,at.y-77).lineBetween(at.x+58,at.y-9,at.x+58,at.y-77);
+  const artBunting=loop(props,'bunting',8,5,at.x,at.y-55,.85,.93,at.y-7);
+  if(!artBunting){bunting.lineStyle(3,0x92736b).lineBetween(at.x-58,at.y-9,at.x-58,at.y-77).lineBetween(at.x+58,at.y-9,at.x+58,at.y-77);
   bunting.lineStyle(1,0x9b7381).lineBetween(at.x-58,at.y-77,at.x,at.y-67).lineBetween(at.x,at.y-67,at.x+58,at.y-77);
   for(let i=0;i<8;i++){const x=at.x-52+i*14,y=at.y-76+10*(1-Math.abs(x-at.x)/58);
-   bunting.fillStyle([0xeaa4ba,0xf4cf93,0xc2d4a7][i%3]).fillTriangle(x,y,x+10,y+1,x+5,y+12);}
+   bunting.fillStyle([0xeaa4ba,0xf4cf93,0xc2d4a7][i%3]).fillTriangle(x,y,x+10,y+1,x+5,y+12);}}
   const treats=this.add.graphics().setDepth(at.y);
   treats.fillStyle(0x9e7352).fillRoundedRect(at.x-43,at.y-20,19,13,3);
   treats.lineStyle(2,0xb78862).strokeEllipse(at.x-33,at.y-21,15,16);
   for(const dx of [-23,23,34]){treats.fillStyle(0xfff0dc).fillEllipse(at.x+dx,at.y-4,12,5);treats.fillStyle(0xc8849a).fillCircle(at.x+dx,at.y-5,3);}
   treats.fillStyle(0xc4ac83).fillRoundedRect(at.x+27,at.y-25,16,11,2);treats.fillStyle(0xffdf9b).fillRect(at.x+34,at.y-25,2,11).fillRect(at.x+27,at.y-20,16,2);
+  loop(props,'balloons',12,6,at.x-66,at.y-7,.52,.94,at.y-3,0);
+  loop(props,'balloons',12,6,at.x+68,at.y-6,.52,.94,at.y-3,5);
+  if(ready(props,'gift-base',1))make(props,'gift-base',at.x+46,at.y-7,.36,.93,at.y+1);
+  // Existing story characters remain the center of the party. Small
+  // decorative dancers live at the margins and never get hitboxes.
+  loop('birthday-animals','party-rabbit-dance',6,7,at.x-73,at.y+8,.46,57/64,at.y+8,2);
+  loop('birthday-animals','party-puppy-dance',6,7,at.x+77,at.y+10,.46,57/64,at.y+10,4);
+  loop('birthday-animals','party-bird-dance',6,7,at.x-45,at.y-49,.38,57/64,at.y-8,1);
+  const colors=['pink','gold','lilac','blue','cream'];
+  if(colors.every(c=>ready('interaction-fx','confetti-'+c,8)))for(let i=0;i<20;i++){
+   const name='confetti-'+colors[i%colors.length],dx=(i%10-4.5)*17,dy=52+(i*19)%52;
+   this.partyConfetti.push({image:make('interaction-fx',name,at.x,at.y-24,.37,.5,1800).setVisible(false),name,dx,dy});
+  }
   this.storyObjects.push(g,cake,bunting,flames,treats);
  }
  blowEpilogueCandles(){
   if(!this.story?.epilogue||!this.epilogueFlames?.active||!this.epilogueFlames.visible)return;
   this.epilogueFlames.setVisible(false);
+  this.partyBlownAt=this.clock;for(const flame of this.partyFlames)flame.setVisible(false);
   if(!this.reducedMotion)this.tweens.add({targets:this.player,angle:-3,duration:180,yoyo:true});
   this.audio.tone(660,.25,.03);this.audio.tone(990,.45,.02);
  }
@@ -439,20 +502,101 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.story?.epilogue?.next!=='complete'||this.picnicSince!==null)return;
   this.picnicSince=this.clock;
   for(const marker of this.picnicMarker){this.tweens.killTweensOf(marker);if(marker instanceof Phaser.GameObjects.Ellipse||marker instanceof Phaser.GameObjects.Text)marker.setVisible(false);}
-  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);}
-  else this.epilogueFlames?.setVisible(false);
+  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);this.storyPetUntil=this.clock+2200;if(this.storyCat){this.emyAffectionAt=this.clock;this.burst(this.storyCatPoint,0xe9a9bf);}}
+  else{this.epilogueFlames?.setVisible(false);for(const flame of this.partyFlames)flame.setVisible(false);}
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
- picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear||!this.storyCat)return;this.storyPetUntil=this.clock+2000;this.burst(this.storyCatPoint,0xe9a9bf);this.audio.tone(780,.14,.018);}
+ private installEmyShadow(){
+  const cat=this.storyCat;if(!cat)return;
+  this.emyShadow=this.add.ellipse(cat.x,cat.y,25,7,0x504651,1).setDepth(cat.depth-1);
+  // One reusable effect, not a new display object per reaction or frame.
+  this.emyHeart=this.add.text(cat.x,cat.y,'♡',{fontFamily:'Georgia',fontSize:'16px',color:'#ffe1ec',stroke:'#855c78',strokeThickness:2}).setOrigin(.5,1).setVisible(false);
+  this.storyObjects.push(this.emyShadow,this.emyHeart);this.syncEmyShadow();
+ }
+ private syncEmyShadow(){
+  const cat=this.storyCat,shadow=this.emyShadow;
+  if(!cat?.active||!shadow?.active)return;
+  const key=cat.texture.key,pose=key.includes('-run-')?'run':key.includes('-sit-')?'sit':key.includes('-groom-')?'groom':'idle';
+  const style=emyShadowStyle(pose,cat.flipX,cat.scaleX,cat.alpha);
+  // Phaser coordinates are the actual foot anchor, not the frame's top.
+  shadow.setPosition(cat.x+style.offset,cat.y+.5).setDepth(cat.depth-1)
+   .setScale(style.width/25,style.height/7).setAlpha(style.alpha).setVisible(cat.visible);
+  const heart=this.emyHeart;
+  if(heart?.active){
+   const effect=emyAffectionEffect(this.emyAffectionAt<0?-1:this.clock-this.emyAffectionAt,this.reducedMotion);
+   heart.setVisible(effect.visible&&cat.visible&&!this.storyPhoto&&cat.alpha>.65);
+   if(heart.visible)heart.setPosition(cat.x+(cat.flipX?3:-3),cat.y-cat.displayHeight*.77-effect.y)
+    .setDepth(cat.depth+4).setAlpha(effect.alpha*cat.alpha).setScale(effect.scale);
+  }
+ }
+ private updateEmySocial(dt:number,moving:boolean,allow:boolean){
+  const cat=this.storyCat;if(!cat?.active)return false;
+  const blocked=!allow||!this.emyIsSafe()||!cat.visible||cat.alpha<.85||!!this.story?.locked()||this.storyExitPending||
+   this.storyPhoto||!!this.storyFeeding||!!this.storyLuisMotion||this.storyLuisFarewell||this.storyPetUntil>this.clock;
+  if(stepEmySocial(this.emySocial,this.clock,dt,isoDistance(this.p,this.storyCatPoint),moving,blocked)){
+   this.emyAffectionAt=this.clock;
+   // Quiet real meow only if the sample has loaded; no UI beep for ambient greetings.
+   this.audio.playSample?.('cat',.12);
+  }
+  return !blocked&&this.emySocial.until>this.clock;
+ }
+ private emyIsSafe(){
+  return emySafePresence(this.storyStage,this.storyMap,!!this.story?.epilogue,
+   !!this.storyAbduction||this.enemies.length>0||this.shots.some(shot=>shot.enemy)||this.dyingAt>0);
+ }
+ private removeUnsafeEmy(){
+  const cat=this.storyCat;if(!cat)return;
+  this.storyObjects=this.storyObjects.filter(o=>o!==cat&&o!==this.emyShadow&&o!==this.emyHeart);
+  this.emyShadow?.destroy();this.emyShadow=undefined;this.emyHeart?.destroy();this.emyHeart=undefined;this.emySpeed=0;
+  this.emyAffectionAt=-1;this.emySocial=makeEmySocial(this.clock);
+  this.epilogueFollowers=this.epilogueFollowers.filter(f=>f.actor!==cat);
+  cat.destroy();this.storyCat=undefined;this.storyPetUntil=0;this.storyEmyTrail=[];
+  if(this.emyPetAvailable){this.emyPetAvailable=false;this.story?.emyPetAvailable?.(false);}
+ }
+ private canPetEmy(){
+  const cat=this.storyCat;
+  return this.emyIsSafe()&&emyCanPet(isoDistance(this.p,this.storyCatPoint),
+   !!cat?.active&&cat.visible&&cat.alpha>.65,
+   this.paused||this.storyPhoto||!!this.story?.locked()||this.storyExitPending||this.storyLuisFarewell||!!this.storyFeeding||
+   luisMotionIsBlocking(this.storyLuisMotion)||this.clock<this.storyPetUntil);
+ }
+ private beginEmyPet(){
+  const cat=this.storyCat;
+  if(!cat||!this.canPetEmy())return false;
+  this.storyPetUntil=this.clock+EMY_FEEL.petMs;this.emyAffectionAt=this.clock;this.emySocial.until=0;this.emySocial.nextAt=Math.max(this.emySocial.nextAt,this.clock+18000);this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.storyEmyTrail=[];
+  this.storyVelocity={u:0,v:0};this.storyStepTravel=0;this.clearInput();
+  this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;
+  const kitty=toScreen(this.p);this.facing=feelFacingToTarget(cat.x-kitty.x,cat.y-kitty.y,this.facing);
+  if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(kitty.x-cat.x,cat.flipX));
+  this.burst(this.storyCatPoint,0xe9a9bf);
+  this.audio.playEmyPurr();
+  return true;
+ }
+ picnicPet(){if(this.picnicSince===null)return false;return this.beginEmyPet();}
  private animateEpilogueTalk(){
   const speaker=this.story?.speaker?.(),talking=this.story?.speaking?.()??false,frame=this.reducedMotion?0:Math.floor(this.clock/160);
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
   if(this.storyVale)this.storyVale.setTexture(speaker==='Vale'&&talking?valeTalkTexture(frame%3):valeTexture(false,0));
   if(this.storyLouis)this.storyLouis.setTexture('chibi-louis-down-'+(speaker==='Louis'&&talking&&!this.reducedMotion?6+frame%2:0)).setFlipX(false);
-  if(this.storyCat)this.storyCat.setTexture(greyCatTexture('love',frame%4));
+  if(this.storyCat){this.storyCat.setTexture(emyActorTexture(this,this.storyCat,'love',this.clock,frame%4,this.reducedMotion));this.syncEmyShadow();}
  }
+ private updatePartyArt(){
+  const frame=(name:string,index:number)=>name+'-'+String(index).padStart(2,'0');
+  for(const item of this.partyLoops){const i=this.reducedMotion?0:Math.floor(this.clock*item.fps/1000+item.phase)%item.count,k=frame(item.name,i);if(item.image.frame.name!==k)item.image.setFrame(k);}
+  for(const [i,flame] of this.partyFlames.entries())if(flame.visible){const k=frame('candle-flame',this.reducedMotion?0:(Math.floor(this.clock/100)+i*2)%8);if(flame.frame.name!==k)flame.setFrame(k);}
+  const age=this.partyBlownAt===null?-1:this.clock-this.partyBlownAt;
+  for(const smoke of this.partySmoke){const show=!this.reducedMotion&&age>=0&&age<1000;smoke.setVisible(show);if(show)smoke.setFrame(frame('candle-smoke',Math.min(11,Math.floor(age*12/1000))));}
+  const at=toScreen(this.storyTarget);
+  for(const [i,c] of this.partyConfetti.entries()){
+   const show=!this.reducedMotion&&age>=0&&age<1500;c.image.setVisible(show);
+   if(show){const t=age/1500;c.image.setPosition(at.x+c.dx*t,at.y-38-c.dy*4*t*(1-t)+24*t).setAlpha(Math.min(1,(1-t)*3));c.image.setFrame(frame(c.name,(Math.floor(age*12/1000)+i)%8));}
+  }
+ }
+ // Development probe used by the real epilogue browser test only.
+ partyArtDiagnostics(){return {flames:this.partyFlames.length,lit:this.partyFlames.filter(f=>f.visible).length,smoke:this.partySmoke.filter(f=>f.visible).length,confetti:this.partyConfetti.filter(f=>f.image.visible).length,loops:this.partyLoops.length};}
  private updateEpilogue(dt:number,chapter:EpilogueChapter){
+  if(!this.emyIsSafe())this.removeUnsafeEmy();
   // Each companion retains a separate short trail and follows real walkable
   // samples. Distinct final spacing keeps their silhouettes readable.
   for(const follower of this.epilogueFollowers){
@@ -462,17 +606,25 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const visit=picnic&&!this.reducedMotion&&Math.floor(age/7000)%2===1;
    const goal=constrainRescue({u:this.storyTarget.u+offset.u+(visit?.35:0),v:this.storyTarget.v+offset.v},this.storyMap);
    const lead=picnic?goal:follower.kind==='emy'?this.epilogueFollowers[0]?.point??this.p:this.p;
-   const state=stepRescueFollower(follower.point,lead,follower.trail,dt,this.storyMap);
+   const petting=picnic&&follower.kind==='emy'&&this.storyPetUntil>this.clock;
+   const emy=follower.kind==='emy',gap=isoDistance(follower.point,lead);
+   if(emy){this.emyRunning=emyChaseMode(gap,this.emyRunning);this.emySpeed=petting?0:emyMoveSpeed(this.emySpeed,gap,this.emyRunning,dt);}
+   const state=petting?{position:follower.point,trail:[],walking:false}:stepRescueFollower(follower.point,lead,follower.trail,dt,this.storyMap,emy?this.emySpeed:2.7);
+   if(emy&&!state.walking&&gap<=.84&&state.trail.length<=1)this.emySpeed=0;
    follower.trail=state.trail;follower.point=state.position;
    const xy=toScreen(state.position),dx=xy.x-follower.actor.x,dy=xy.y-follower.actor.y;
    if(state.walking){follower.walk+=dt;follower.facing=feelFacingToTarget(dx,dy,follower.facing);}
    else follower.walk=0;
    const dir=follower.facing==='left'?'right':follower.facing;
    const frame=this.reducedMotion?0:state.walking?1+Math.floor(follower.walk/150)%4:storyActorIdle(this.clock+1570,false).frame;
-   const key=follower.kind==='emy'?greyCatTexture(state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',this.reducedMotion?0:Math.floor((state.walking?follower.walk:this.clock)/180)%4):`chibi-louis-${dir}-${frame}`;
-   follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.facing==='left');
+   if(emy)this.storyCatPoint=state.position;
+   const greeting=emy&&this.updateEmySocial(dt,state.walking,picnic);
+   if(emy)this.emyStillMs=state.walking||petting?0:this.emyStillMs+dt;
+   const emyPose=petting?'love':state.walking?(this.emyRunning?'run':greeting?'love-walk':'walk'):greeting?'love':picnic?emyRestPose(Math.max(EMY_FEEL.restMs,this.emyStillMs),this.reducedMotion):this.storyPetUntil>this.clock?'love':'idle';
+   const key=follower.kind==='emy'?emyActorTexture(this,follower.actor,emyPose,this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
+   follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.kind==='emy'&&hasEmyAtlas(this)?emyAtlasFlip(dx,follower.actor.flipX):follower.facing==='left');
    if(this.textures.exists(key)&&follower.actor.texture.key!==key)follower.actor.setTexture(key);
-   if(follower.kind==='emy')this.storyCatPoint=state.position;
+   if(follower.kind==='emy'){this.storyCatPoint=state.position;this.syncEmyShadow();}
   }
   const idle=luisAnimationFrame(this.clock,'idle',this.reducedMotion);
   this.storyLuis?.setTexture(luisTextureKey('down','idle',idle));
@@ -487,6 +639,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const together=chapter.next!=='complete'||this.picnicSince!==null||this.epilogueFollowers.every(f=>isoDistance(f.point,this.p)<2.5);
   const label=isoDistance(this.p,this.storyTarget)<1.25&&together?chapter.action:'';
   if(label!==this.storyNear){this.storyNear=label;this.story?.near(label);}
+  const canPet=this.picnicSince!==null&&this.canPetEmy();
+  if(canPet!==this.emyPetAvailable){this.emyPetAvailable=canPet;this.story?.emyPetAvailable?.(canPet);}
  }
  drawPhysicalClue(stage:IsoStoryStage){
   const xy=toScreen(this.storyTarget),clue=this.add.graphics().setDepth(xy.y+1);
@@ -525,9 +679,11 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const at=toScreen(this.p);
   const nearActor=(actor:StoryActor|undefined)=>!!actor?.active&&actor.visible&&actor.alpha>.65&&
    Math.hypot((actor.x-at.x)/41,(actor.y-at.y)/20)<1.85;
-  if(this.storyCat&&nearActor(this.storyCat))return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
+  // Emy now follows Kitty closely; never let her optional action hide
+  // the existing couple's photograph when Kitty is beside Luis and Vale.
   if(this.storyLuisReady&&nearActor(this.storyLuis)&&nearActor(this.storyVale))
    return {id:'couple',label:'Compartir un momento',title:'Con Luis y Vale',point:{...this.p}};
+  if(this.storyCat&&nearActor(this.storyCat)&&this.emyIsSafe())return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
   if(nearActor(this.storyLouis))return {id:'louis',label:'Compartir un momento',title:'Un paseo con Louis',point:{...this.p}};
   const landmark=nearbyRescueLandmark(this.storyMap,this.p);
   if(!landmark)return null;
@@ -553,7 +709,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    pose(this.storyVale,valeTalkTexture(0,'down'));
   }
   if(moment.id==='louis'||group)pose(this.storyLouis,'chibi-louis-down-6');
-  if(moment.id==='emy'||group)pose(this.storyCat,greyCatTexture('love',0));
+  if(moment.id==='emy'||group||(moment.id==='couple'&&this.storyCat&&isoDistance(this.storyCatPoint,this.p)<2.5))pose(this.storyCat,emyTextureAt(this,'love',0));
+  this.syncEmyShadow();
   if(moment.id==='river'||moment.id==='rest'){
    // Replace the waving pose, while retaining the original restore record.
    if(this.textures.exists(kittySeatKey(2)))this.player.setTexture(kittySeatKey(2));
@@ -563,19 +720,19 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  endStoryPhoto(){
   for(const item of this.photoActors)if(item.actor.active)
    item.actor.setTexture(item.key).setFlipX(item.flip).setAngle(item.angle).setScale(item.scaleX,item.scaleY);
-  this.photoActors=[];this.storyPhoto=false;this.clearInput();
+  this.photoActors=[];this.storyPhoto=false;this.clearInput();this.syncEmyShadow();
  }
  enjoyStoryMoment(){
   const moment=this.availableStoryMoment();
-  if(!moment||this.clock<this.storyMomentCooldown)return false;
+  if(!moment||this.clock<this.storyMomentCooldown||(moment.id==='emy'&&!this.canPetEmy()))return false;
   this.storyMomentCooldown=this.clock+900;
   const a=toScreen(this.p),b=toScreen(moment.point);
   if(Math.hypot(b.x-a.x,b.y-a.y)>2)this.facing=feelFacingToTarget(b.x-a.x,b.y-a.y,this.facing);
   this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;
   this.storyVelocity={u:0,v:0};this.storyStepTravel=0;this.clearInput();
   if(moment.id==='emy'){
-   this.storyPetUntil=this.clock+1100;
-   if(!this.audio.playSample?.('cat',.1))this.audio.tone(720,.12,.018,'triangle');
+   if(!this.beginEmyPet())return false;
+   this.showStoryBubble('kitty','affection');return true;
   }else if(moment.id==='rest'||moment.id==='river')this.storyRestUntil=this.clock+1200;
   else if(moment.id==='louis')this.showStoryBubble('louis','affection');
   else if(moment.id==='couple')this.showStoryBubble('luis','affection');
@@ -584,8 +741,16 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   return true;
  }
  storyInteract(){
-  if(!this.story||this.paused||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
-  if(this.story.epilogue){this.clearInput();this.story.interact(this.storyStage);return;}
+  if(!this.story||this.paused||this.story.locked()||this.storyPhoto||luisMotionIsBlocking(this.storyLuisMotion))return;
+  if(this.story.epilogue){
+   if(this.picnicSince!==null){this.picnicPet();return;}
+   if(!this.storyNear)return;
+   this.clearInput();this.story.interact(this.storyStage);return;
+  }
+  if(!this.storyNear){
+   if(this.availableStoryMoment()?.id==='emy')this.enjoyStoryMoment();
+   return;
+  }
   if(this.storyAnimal){
    const animal=this.storyWorld?.ecology.interact(this.storyAnimal.id,this.p,this.clock);
    this.storyAnimal=undefined;this.storyNear='';this.story.near('');
@@ -691,12 +856,19 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  playStoryLuisFarewell(done:()=>void){
   if(!this.storyLuis?.active){done();return;}
   if(this.storyLuisFarewell)return;
-  this.storyLuisFarewell=true;this.story?.near('');this.storyNear='';
+  this.emyAffectionAt=-1;this.emySocial.until=0;
+  this.storyLuisFarewell=true;this.storyEmyTrail=[];this.story?.near('');this.storyNear='';
   this.clearInput();
   const meeting=meetingPoint(this.storyTarget,this.storyStage);
   this.storyLuisMotion=makeLuisMotion('farewell-wave',meeting,done);
+  if(this.storyVale&&this.storyCat?.active){
+   this.storyLuisMotion.duration=EMY_FEEL.waveMs;this.emyAlarmAt=this.clock;
+   this.storyPetUntil=0;this.emyStillMs=0;
+   // Audible confirmation of Vale's warning; the later orchard cry remains.
+   this.audio.storyHelpCry?.(.45);
+  }
   this.showStoryBubble('luis','farewell');
-  this.story?.guide(this.storyVale?'Luis y Vale se despiden y vuelven por el sendero.':
+  this.story?.guide(this.storyVale?'Emy se va con Vale y Luis por el sendero.':
    'Luis se despide con la mano y vuelve caminando al sendero.');
   this.luisHeart(meeting);
  }
@@ -730,6 +902,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     'Acércate a Luis y pulsa E para hablar.');
   }else if(completed==='farewell-wave'){
    this.storyLuisMotion=makeLuisMotion('farewell-walk',meeting,done);
+   if(this.storyVale&&this.storyCat?.active)this.storyLuisMotion.duration=EMY_FEEL.leaveMs;
   }else{
    // Stage will change only after Luis has visibly walked away.
    this.storyLuisMotion=undefined;
@@ -799,37 +972,61 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyChuru?.setTexture('emy-kitty-wave');
   this.storyNear='';this.story?.near('');
   this.clearInput();
-  if(!this.audio.playSample?.('churu',.12))this.audio.tone(554,.14,.025,'triangle');
+  // The wrapper was heard on the actual Churu interaction; do not replay it here.
  }
  updateStoryCat(dt:number){
   const cat=this.storyCat;
   if(!cat?.active)return;
+  if(!this.emyIsSafe()){this.removeUnsafeEmy();return;}
   if(this.storyFeeding){
    const feeding=this.storyFeeding;
    feeding.elapsed+=dt;
-   cat.setTexture(greyCatTexture('love',this.reducedMotion?0:Math.floor(feeding.elapsed/170)));
+   cat.setTexture(emyActorTexture(this,cat,hasEmyAtlas(this)?'eat':'love',this.clock,Math.floor(feeding.elapsed/170),this.reducedMotion));
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setScale(.7).setAngle(this.reducedMotion?0:Math.sin(feeding.elapsed/110)*19).setDepth(this.player.y+2);
    if(feeding.elapsed>=2200){
     this.storyFeeding=undefined;
     feeding.done();
-    if(!this.audio.playSample?.('cat',.14))this.audio.tone(784,.19,.03,'triangle');
+    this.audio.playSample?.('cat',.23);
    }
    return;
   }
   const elapsed=this.clock-this.storyStageAt,frame=this.reducedMotion?0:Math.floor(elapsed/280);
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
-  if(this.storyPetUntil>this.clock&&this.storyStage!=='cat-fed'){
-   cat.setTexture(greyCatTexture('love',this.reducedMotion?0:Math.floor(this.clock/170)));
-   cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);
+  if(this.storyPetUntil>this.clock&&!this.storyLuisFarewell){
+   this.updateEmySocial(dt,false,false);
+   cat.setTexture(emyActorTexture(this,cat,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
+   cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/260)*1.2);
    return;
   }
-  if(this.storyStage==='cat-fed'){
-   const distance=Math.min(1,Math.max(0,(elapsed-450)/2300));
-   const start=this.storyCatPoint;
-   const xy=toScreen(constrainRescue({u:start.u+4.5*distance,v:start.v-.65*distance},this.storyMap));
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAlpha(Math.min(1,(1-distance)*5))
-    .setTexture(greyCatTexture(distance>0?'love-walk':'love',frame));
-   if(this.storyPetUntil>this.clock&&distance<.8)cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);else cat.setAngle(0);
+  if(this.storyStage==='cat-fed'||this.storyStage==='meet-couple'){
+   // Optional companion: no gate on the exit, no collision body, no save change.
+   // During the existing farewell follow Vale's actual curved world path.
+   const vale=this.storyLuisFarewell?this.storyVale:undefined;
+   let lead=this.p;
+   if(vale){
+    const x=(vale.x-ISO.originX)/(ISO.tileW/2),y=(vale.y-ISO.originY)/(ISO.tileH/2);
+    lead=constrainRescue({u:(x+y)/2,v:(y-x)/2},this.storyMap);
+   }
+   lead=constrainRescue({u:emySafeLeadU(lead.u,this.storyMap,false),v:lead.v},this.storyMap);
+   const alarm=this.emyAlarmAt<0?null:emyDeparturePose(this.clock-this.emyAlarmAt);
+   const gap=isoDistance(this.storyCatPoint,lead);
+   this.emyRunning=emyChaseMode(gap,this.emyRunning);
+   this.emySpeed=alarm==='alert'?0:emyMoveSpeed(this.emySpeed,gap,this.emyRunning,dt,!!vale);
+   const state=alarm==='alert'?{position:this.storyCatPoint,trail:[],walking:false}:
+    stepRescueFollower(this.storyCatPoint,lead,this.storyEmyTrail,dt,this.storyMap,this.emySpeed);
+   this.storyEmyTrail=state.trail;this.storyCatPoint=state.position;
+   if(!state.walking&&alarm!=='alert'&&gap<=.84&&state.trail.length<=1)this.emySpeed=0;
+   const xy=toScreen(state.position),look=toScreen(lead);
+   const dx=state.walking?xy.x-cat.x:look.x-xy.x;
+   const greeting=this.updateEmySocial(dt,state.walking,!vale&&!alarm);
+   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting||this.story?.speaker?.()==='Emy';
+   this.emyStillMs=state.walking||vale?0:this.emyStillMs+dt;
+   const pose=alarm??(state.walking?(happy?'love-walk':this.emyRunning?'run':'walk'):happy?'love':emyRestPose(this.emyStillMs,this.reducedMotion));
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)
+    .setFlipX(hasEmyAtlas(this)?emyAtlasFlip(dx,cat.flipX):dx>0)
+    .setTexture(emyActorTexture(this,cat,pose,this.clock,frame,this.reducedMotion));
+   // Fade together with the actual exiting couple, never on a timer after feeding.
+   cat.setAlpha(vale?vale.alpha:1);
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setAngle(this.reducedMotion?0:Math.sin(elapsed/110)*19).setDepth(this.player.y+2).setVisible(elapsed<1700);
   }else{
    // Only approach on the same bank: Emy never crosses the water/bridge.
@@ -837,10 +1034,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const target=constrainRescue({u:this.p.u+.65,v:this.p.v+.25},this.storyMap);
    const dist=isoDistance(target,this.storyCatPoint),step=close?Math.min(dist,dt*.0015):0;
    if(dist>1e-5&&step>0){
-    this.storyCatPoint={u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist};
+    this.storyCatPoint=constrainRescue({u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist},this.storyMap,this.storyCatPoint);
    }
    const xy=toScreen(this.storyCatPoint);
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(xy.x<this.player.x).setTexture(greyCatTexture(step>.005?'walk':'idle',step>.005?frame:idleFrame));
+   const flip=hasEmyAtlas(this)?emyAtlasFlip(step>.005?xy.x-cat.x:this.player.x-xy.x,cat.flipX):xy.x<this.player.x;
+   this.emyStillMs=step>.005?0:this.emyStillMs+dt;
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(flip).setTexture(emyActorTexture(this,cat,step>.005?'walk':emyRestPose(this.emyStillMs,this.reducedMotion),this.clock,step>.005?frame:idleFrame,this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:step>.005?Math.sin(elapsed/130)*1.2:Math.sin(elapsed/900)*.4);
    this.storyTarget={...this.storyCatPoint};
    this.storyChuru?.setPosition(this.player.x+(this.facing==='left'?-13:13),this.player.y-14).setDepth(this.player.y+1).setAngle(this.facing==='left'?-15:15);
@@ -1131,7 +1330,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyStage==='talk-louis'&&speaker&&!this.storyLouisWalk)this.storyConversationAt??=this.clock;
   else if(!speaker||this.storyStage!=='talk-louis')this.storyConversationAt=null;
   if(speaker&&!this.storyAbduction&&!luisMotionIsBlocking(this.storyLuisMotion)){
-   const actor=speaker==='Louis'?this.storyLouis:speaker==='Luis'?this.storyLuis:speaker==='Vale'?this.storyVale:undefined;
+   const actor=speaker==='Louis'?this.storyLouis:speaker==='Luis'?this.storyLuis:speaker==='Vale'?this.storyVale:speaker==='Emy'?this.storyCat:undefined;
    if(actor?.active&&actor.visible){const kitty=toScreen(this.p);this.facing=attentiveFacing(actor.x-kitty.x,actor.y-kitty.y,this.facing);}
   }
   const beat=storyboardBeat(this.storyStage,this.clock-this.storyStageAt);
@@ -1320,6 +1519,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyPhoto||this.paused||this.pendingOffer||this.ended)return;const dt=Math.min(delta,40),seconds=dt/1000;this.clock+=dt;
   if(this.story){
    this.updateStoryPerformance(dt);
+   if(this.story.epilogue?.next==='complete')this.updatePartyArt();
    // Continue light transitions during dialogue and scripted motion.
    if(!this.story.epilogue){
     const targetLight=darknessAt(this.p.u,this.storyStage,this.storyMap);
@@ -1337,7 +1537,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    // Physical NPC and kidnapping motion keeps running during narrative locks.
    if(!this.story.epilogue){this.updateLuisCinematic(dt);
    this.animateStoryLuis();
-   this.updateStoryCat(dt);
+   this.updateStoryCat(dt);this.syncEmyShadow();
    this.updateStoryLouisArrival(dt);
    this.updateStoryAbduction(dt);}
   }

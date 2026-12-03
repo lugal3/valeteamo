@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ const {createHouseThoughts,houseThoughtCandidate}=await import('../src/lab/house-thoughts.js');
+ const base={phase:'explore',room:'Estudio'},run=(t,s,n)=>{let out=[];for(let i=0;i<n;i++){const x=t.step(.1,s);if(x)out.push(x);}return out;};
+ for(const phase of ['arrival','hide','hunt','patrol','lockdown','ending','safe','failed'])assert.equal(houseThoughtCandidate({phase,room:'Estudio'}),null);
+ const t=createHouseThoughts();assert.equal(run(t,base,10).length,0);
+ assert.equal(run(t,{...base,blocked:true},40).length,0);
+ assert.equal(run(t,base,10).length,0,'Needs fresh dwell after interruption');
+ const first=run(t,base,4);assert.equal(first.length,1);assert(first[0].text.includes('Emy'));
+ assert.equal(run(t,base,300).length,0,'Never repeats within the house visit');
+ const next={phase:'explore',room:'Sala de música'};
+ assert.equal(run(t,{...next,busy:true},200).length,0,'Puzzle hints take precedence');
+ assert.equal(run(t,{...next,danger:true},40).length,0);
+ assert.equal(run(t,next,10).length,0);
+ assert.equal(run(t,next,4).length,1);
+ t.interrupt();assert.equal(run(t,next,300).length,0,'Checkpoint interruption preserves seen thoughts');
+ assert.equal(t.seen().length,2);
+ const companion=createHouseThoughts(),withEmy={phase:'explore',room:'Sala de música',emyFollowing:true};
+ assert.equal(run(companion,withEmy,20)[0].id,'emy');
+ assert.equal(run(companion,withEmy,150)[0].id,'room:Sala de música','Emy thought must not mask later room thoughts');
+ const ending=createHouseThoughts();
+ assert.equal(run(ending,{phase:'rc-setup',room:'Cocina y comedor',louisPhase:'hidden'},20).length,1);
+ assert.equal(run(ending,{phase:'escape',louisPhase:'follow',danger:true},200).length,0);
+ console.log('PASS optional house thoughts: safe context, dwell, cooldown, one-shot, hint priority and danger suppression');
+})().catch(e=>{console.error(e);process.exitCode=1;});

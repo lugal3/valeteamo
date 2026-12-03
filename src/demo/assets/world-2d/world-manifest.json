@@ -1,0 +1,4536 @@
+{
+  "version": 1,
+  "status": "offline-validated-not-integrated",
+  "texturePrefix": "world2d:",
+  "tileSize": [
+    82,
+    40
+  ],
+  "atlases": {
+    "terrain-iso82x40": {
+      "png": "terrain-iso82x40.png",
+      "json": "terrain-iso82x40.json",
+      "phase": 1,
+      "frames": 74,
+      "storedCells": 73,
+      "size": [
+        420,
+        630
+      ],
+      "bytes": 222104,
+      "rgbaBytes": 1058400,
+      "optional": false,
+      "sha256": "723c0d9c4fca190cbab675277f05f15c6fcf7a3de3f33e1d35fcf3ff43ca38da",
+      "metadataSha256": "61a413bdead2673284033c4663db7f7cff4207a8c2abe7240ae0d583df68a94a"
+    },
+    "terrain-uv64": {
+      "png": "terrain-uv64.png",
+      "json": "terrain-uv64.json",
+      "phase": 1,
+      "frames": 74,
+      "storedCells": 73,
+      "size": [
+        330,
+        990
+      ],
+      "bytes": 459100,
+      "rgbaBytes": 1306800,
+      "optional": true,
+      "sha256": "2a4a8505d3af5c2bf28c9913ab3cf9db3118f2838c563414924764248be88b1a",
+      "metadataSha256": "7dbaab8b25bdc8b40f251aa7d009ff27a6a539e6364fe2f8fe826bb6a706ff10"
+    },
+    "water-iso82x40": {
+      "png": "water-iso82x40.png",
+      "json": "water-iso82x40.json",
+      "phase": 2,
+      "frames": 32,
+      "storedCells": 32,
+      "size": [
+        336,
+        336
+      ],
+      "bytes": 71704,
+      "rgbaBytes": 451584,
+      "optional": false,
+      "sha256": "bb39b21a0aeabd676d3b163356f4b82f2b1f217c76da61b0289f634e88a8573a",
+      "metadataSha256": "ced84f95a90732cc5a296ab1def09c995e3541a62ad0ed14366012c107f6ed4b"
+    },
+    "water-life": {
+      "png": "water-life.png",
+      "json": "water-life.json",
+      "phase": 2,
+      "frames": 56,
+      "storedCells": 50,
+      "size": [
+        528,
+        512
+      ],
+      "bytes": 159360,
+      "rgbaBytes": 1081344,
+      "optional": false,
+      "sha256": "36690a0a042524c9fb18d1a5b3f86ddb52ccca18eb2c7df5ff73c9bc2042bc99",
+      "metadataSha256": "792e280abb05552f9420833eca132202cabbab6707324302379665a644f6cbb4"
+    },
+    "water-uv64": {
+      "png": "water-uv64.png",
+      "json": "water-uv64.json",
+      "phase": 2,
+      "frames": 32,
+      "storedCells": 32,
+      "size": [
+        264,
+        528
+      ],
+      "bytes": 124119,
+      "rgbaBytes": 557568,
+      "optional": true,
+      "sha256": "560862f40dbe708370a7dbe1aad0c8cc917334f9ad6d2c2c623083dbb69d0edc",
+      "metadataSha256": "389a4f6ae678641faa56b8d7c9374772b2679a447d9678cbfd2120f1fb012ce1"
+    },
+    "atmosphere": {
+      "png": "atmosphere.png",
+      "json": "atmosphere.json",
+      "phase": 3,
+      "frames": 36,
+      "storedCells": 27,
+      "size": [
+        520,
+        428
+      ],
+      "bytes": 26878,
+      "rgbaBytes": 890240,
+      "optional": false,
+      "sha256": "1b9657cb907b4c2fd854f7a2438e39c59c2c20d702bfdb33fc078d3440ff0a79",
+      "metadataSha256": "b99178253a3a6adca2200d7c487571d7e7b841f930d3546476a6e37c66943975"
+    },
+    "flora-plants": {
+      "png": "flora-plants.png",
+      "json": "flora-plants.json",
+      "phase": 3,
+      "frames": 96,
+      "storedCells": 60,
+      "size": [
+        396,
+        660
+      ],
+      "bytes": 341701,
+      "rgbaBytes": 1045440,
+      "optional": false,
+      "sha256": "ebd951227d6d585fe40e3a286c8ce8d76c2ce420d768343b40a7d91c4532df4c",
+      "metadataSha256": "c8d639b689d5db1b9ed60251af10a94d81374fcfb385ccd9e63d439e5c26cc8f"
+    },
+    "flora-reactive": {
+      "png": "flora-reactive.png",
+      "json": "flora-reactive.json",
+      "phase": 3,
+      "frames": 32,
+      "storedCells": 16,
+      "size": [
+        264,
+        264
+      ],
+      "bytes": 91095,
+      "rgbaBytes": 278784,
+      "optional": false,
+      "sha256": "a97ee310fda4af075f9d9ad216aad800025641762ec3593be74a46ff9a5ca89b",
+      "metadataSha256": "17d045ef713ea915bdf137b46c1952eb94fd3cf55a655e917bc46ad248f2bbe1"
+    },
+    "flora-trees": {
+      "png": "flora-trees.png",
+      "json": "flora-trees.json",
+      "phase": 3,
+      "frames": 48,
+      "storedCells": 30,
+      "size": [
+        650,
+        780
+      ],
+      "bytes": 637778,
+      "rgbaBytes": 2028000,
+      "optional": false,
+      "sha256": "38e08cc9179deb6fdddf9de30f0013b7ccdabb34556e3028c08bb3066144c376",
+      "metadataSha256": "dba0cc1f175c9e771cca8b8fb027a607e68cdd24c88e956766dbbd3a864643fa"
+    },
+    "weather-particles": {
+      "png": "weather-particles.png",
+      "json": "weather-particles.json",
+      "phase": 3,
+      "frames": 24,
+      "storedCells": 24,
+      "size": [
+        528,
+        92
+      ],
+      "bytes": 2828,
+      "rgbaBytes": 194304,
+      "optional": false,
+      "sha256": "8fe2958e4b268b0b0370464dcf372d64d2c2c9a9ec18f7e341e5905bfd8eb86f",
+      "metadataSha256": "83450faf3128910019946e6ae1fe66694579962fffe096689aba9a582cc697df"
+    },
+    "wildlife-flying": {
+      "png": "wildlife-flying.png",
+      "json": "wildlife-flying.json",
+      "phase": 4,
+      "frames": 87,
+      "storedCells": 36,
+      "size": [
+        396,
+        396
+      ],
+      "bytes": 171569,
+      "rgbaBytes": 627264,
+      "optional": false,
+      "sha256": "ddb3220721c3809dacb030cc4554fac9f7d4ae9b60e789bccb45dcbd5d93d52d",
+      "metadataSha256": "cac96d6ae1edee2e6aa8835b16f2a821dfdd3c5b3207518494cf40a021c18120"
+    },
+    "wildlife-ground": {
+      "png": "wildlife-ground.png",
+      "json": "wildlife-ground.json",
+      "phase": 4,
+      "frames": 85,
+      "storedCells": 52,
+      "size": [
+        264,
+        858
+      ],
+      "bytes": 252707,
+      "rgbaBytes": 906048,
+      "optional": false,
+      "sha256": "0f2cdb7730396f2184495e9a711f68a4d4d0eb14b4a636dd34afe07f9185c21d",
+      "metadataSha256": "7ce4df41787c59a328ab2008860b195e8fafd72527b4ca5519d25fd35d7f9bd7"
+    },
+    "birthday-animals": {
+      "png": "birthday-animals.png",
+      "json": "birthday-animals.json",
+      "phase": 5,
+      "frames": 18,
+      "storedCells": 12,
+      "size": [
+        198,
+        264
+      ],
+      "bytes": 62571,
+      "rgbaBytes": 209088,
+      "optional": false,
+      "sha256": "3a26b8f0d42e57ca555fdea11d78f992793b99d90e24de33217accd4a9877f45",
+      "metadataSha256": "877d56439025b141232dde2c0aeaf91817676f2c26174cbbe60ae2da90e646b0"
+    },
+    "birthday-fx": {
+      "png": "birthday-fx.png",
+      "json": "birthday-fx.json",
+      "phase": 5,
+      "frames": 28,
+      "storedCells": 24,
+      "size": [
+        168,
+        234
+      ],
+      "bytes": 1901,
+      "rgbaBytes": 157248,
+      "optional": false,
+      "sha256": "7f39a804f6425cf0bfe974bcce7064fb2cdaf5f0fecca43340a9ded73f8cec5e",
+      "metadataSha256": "3f78cf22cf2bdef18491264d1c0724974e2f69b4f7015ce437fcd5cf3cd8c93e"
+    },
+    "birthday-props": {
+      "png": "birthday-props.png",
+      "json": "birthday-props.json",
+      "phase": 5,
+      "frames": 31,
+      "storedCells": 20,
+      "size": [
+        488,
+        572
+      ],
+      "bytes": 252572,
+      "rgbaBytes": 1116544,
+      "optional": false,
+      "sha256": "9d2855bdf2e290c301e3f5d5ffcb5c93c5b3762cacc20235a12f7c7f224de493",
+      "metadataSha256": "bebe41f39d340c33c2722d2e24f3455e878cc756daaaf3467d171876debf5b03"
+    },
+    "interaction-fx": {
+      "png": "interaction-fx.png",
+      "json": "interaction-fx.json",
+      "phase": 5,
+      "frames": 104,
+      "storedCells": 101,
+      "size": [
+        500,
+        246
+      ],
+      "bytes": 7707,
+      "rgbaBytes": 492000,
+      "optional": false,
+      "sha256": "2aaf724e7f9d6b60ca2df2e3cfebdd5a7795389329ac5dad29c46ea5b9eea319",
+      "metadataSha256": "59c5e944558411c9e344e2ff13491926f44e80fc4481593b41c443ebeeec601c"
+    },
+    "garden-props": {
+      "png": "garden-props.png",
+      "json": "garden-props.json",
+      "phase": 6,
+      "frames": 16,
+      "storedCells": 16,
+      "size": [
+        358,
+        572
+      ],
+      "bytes": 241920,
+      "rgbaBytes": 819104,
+      "optional": false,
+      "sha256": "4b56a591a83f356286eb09f35704021fc7a595a00357d7f1aa4c0657be7d91fe",
+      "metadataSha256": "96c58e2c34c311c7ea1c3f88b6be0071414ca39900b8856fb879d472bf41dfac"
+    },
+    "interior-optional": {
+      "png": "interior-optional.png",
+      "json": "interior-optional.json",
+      "phase": 6,
+      "frames": 18,
+      "storedCells": 18,
+      "size": [
+        394,
+        586
+      ],
+      "bytes": 300716,
+      "rgbaBytes": 923536,
+      "optional": true,
+      "sha256": "794857e0c2c74151d24ed2c3672ebab5345b49e64ed08e0080828edf85d36c25",
+      "metadataSha256": "097e5bf84d583c69535bfef908b3a1b16f7772303f0c839971a842012df0788f"
+    },
+    "neighborhood-facades": {
+      "png": "neighborhood-facades.png",
+      "json": "neighborhood-facades.json",
+      "phase": 6,
+      "frames": 4,
+      "storedCells": 4,
+      "size": [
+        324,
+        292
+      ],
+      "bytes": 147970,
+      "rgbaBytes": 378432,
+      "optional": false,
+      "sha256": "f1c26bd9efe82a62e52dca4ea4014be19ce11b8df7f390c6b89582758c065072",
+      "metadataSha256": "c0f09f94bf013f2d5f9893acc734b53618a56bfdafa97c72eeade581df474cfb"
+    },
+    "neighborhood-light": {
+      "png": "neighborhood-light.png",
+      "json": "neighborhood-light.json",
+      "phase": 6,
+      "frames": 24,
+      "storedCells": 16,
+      "size": [
+        492,
+        278
+      ],
+      "bytes": 16897,
+      "rgbaBytes": 547104,
+      "optional": false,
+      "sha256": "7d621cdb5dc9d3e64d5285f8e8268760642d8b3e50125b3a00229977c00bafd2",
+      "metadataSha256": "698f0c4993f8c255003c5b1bee2ee63641513b50184dac5351d64bfea50abbfd"
+    },
+    "neighborhood-motion": {
+      "png": "neighborhood-motion.png",
+      "json": "neighborhood-motion.json",
+      "phase": 6,
+      "frames": 16,
+      "storedCells": 10,
+      "size": [
+        456,
+        148
+      ],
+      "bytes": 61811,
+      "rgbaBytes": 269952,
+      "optional": false,
+      "sha256": "7b545b888649b0c74920d69f9120f6acc198d1b2bb474ecae14d25fb16a50a81",
+      "metadataSha256": "2d64d77ecfdf0a2ed95fdcaeae64bf985d31f11c11a7c41025fd8e25fad0b42a"
+    },
+    "neighborhood-props": {
+      "png": "neighborhood-props.png",
+      "json": "neighborhood-props.json",
+      "phase": 6,
+      "frames": 16,
+      "storedCells": 16,
+      "size": [
+        450,
+        376
+      ],
+      "bytes": 190993,
+      "rgbaBytes": 676800,
+      "optional": false,
+      "sha256": "a71c47218c79ca2391c15cd8b8611f27beb9c8042e2a7d6a411cfea806e6633e",
+      "metadataSha256": "36a5234721d5988327fc0a4c6c953987d9ff794b6d1a17a67246cc798e2e4866"
+    }
+  },
+  "animations": {
+    "water-uv": {
+      "frames": [
+        "water-uv-00",
+        "water-uv-01",
+        "water-uv-02",
+        "water-uv-03",
+        "water-uv-04",
+        "water-uv-05",
+        "water-uv-06",
+        "water-uv-07",
+        "water-uv-08",
+        "water-uv-09",
+        "water-uv-10",
+        "water-uv-11",
+        "water-uv-12",
+        "water-uv-13",
+        "water-uv-14",
+        "water-uv-15"
+      ],
+      "fps": 8,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "source": "L01 water-64 tile #3; periodic advection of one texture",
+      "usage": "Water surface, shared animation phase across adjacent tiles",
+      "atlas": "water-uv64",
+      "phase": 2
+    },
+    "water-iso": {
+      "frames": [
+        "water-iso-00",
+        "water-iso-01",
+        "water-iso-02",
+        "water-iso-03",
+        "water-iso-04",
+        "water-iso-05",
+        "water-iso-06",
+        "water-iso-07",
+        "water-iso-08",
+        "water-iso-09",
+        "water-iso-10",
+        "water-iso-11",
+        "water-iso-12",
+        "water-iso-13",
+        "water-iso-14",
+        "water-iso-15"
+      ],
+      "fps": 8,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        82,
+        40
+      ],
+      "source": "Water UV, projected to 82×40",
+      "usage": "Alternative to UV; use only one at runtime",
+      "atlas": "water-iso82x40",
+      "phase": 2
+    },
+    "foam-uv": {
+      "frames": [
+        "foam-uv-00",
+        "foam-uv-01",
+        "foam-uv-02",
+        "foam-uv-03",
+        "foam-uv-04",
+        "foam-uv-05",
+        "foam-uv-06",
+        "foam-uv-07",
+        "foam-uv-08",
+        "foam-uv-09",
+        "foam-uv-10",
+        "foam-uv-11",
+        "foam-uv-12",
+        "foam-uv-13",
+        "foam-uv-14",
+        "foam-uv-15"
+      ],
+      "fps": 8,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "source": "Procedural overlay matched to generated aquatic palette",
+      "usage": "Rotate/reflect for actual shoreline; no collision",
+      "atlas": "water-uv64",
+      "phase": 2
+    },
+    "foam-iso": {
+      "frames": [
+        "foam-iso-00",
+        "foam-iso-01",
+        "foam-iso-02",
+        "foam-iso-03",
+        "foam-iso-04",
+        "foam-iso-05",
+        "foam-iso-06",
+        "foam-iso-07",
+        "foam-iso-08",
+        "foam-iso-09",
+        "foam-iso-10",
+        "foam-iso-11",
+        "foam-iso-12",
+        "foam-iso-13",
+        "foam-iso-14",
+        "foam-iso-15"
+      ],
+      "fps": 8,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        82,
+        40
+      ],
+      "source": "Projected foam",
+      "usage": "Alternative overlay, same phase as water",
+      "atlas": "water-iso82x40",
+      "phase": 2
+    },
+    "waterfall": {
+      "frames": [
+        "waterfall-00",
+        "waterfall-01",
+        "waterfall-02",
+        "waterfall-03",
+        "waterfall-04",
+        "waterfall-05",
+        "waterfall-06",
+        "waterfall-07",
+        "waterfall-08",
+        "waterfall-09",
+        "waterfall-10",
+        "waterfall-11"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        96
+      ],
+      "source": "L04 waterfall #1; mask-limited flow highlights",
+      "usage": "Fixed rock silhouette; reuse existing waterfall position and collision exclusion",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "koi-swim": {
+      "frames": [
+        "koi-swim-00",
+        "koi-swim-01",
+        "koi-swim-02",
+        "koi-swim-03",
+        "koi-swim-04",
+        "koi-swim-05",
+        "koi-swim-06",
+        "koi-swim-07"
+      ],
+      "fps": 9,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.75
+      ],
+      "size": [
+        64,
+        48
+      ],
+      "source": "L04 koi #2, single-body tail deformation",
+      "usage": "Move along actual water path, tint/alpha for sub-surface; no collision",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "lotus-float": {
+      "frames": [
+        "lotus-float-00",
+        "lotus-float-01",
+        "lotus-float-02",
+        "lotus-float-03",
+        "lotus-float-04",
+        "lotus-float-05",
+        "lotus-float-06",
+        "lotus-float-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.85
+      ],
+      "size": [
+        64,
+        48
+      ],
+      "source": "L04 lotus #1; anchored bob",
+      "usage": "Static pond location, optional low-amplitude bob; no solid body",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "ripple": {
+      "frames": [
+        "ripple-00",
+        "ripple-01",
+        "ripple-02",
+        "ripple-03",
+        "ripple-04",
+        "ripple-05",
+        "ripple-06",
+        "ripple-07",
+        "ripple-08",
+        "ripple-09"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.69
+      ],
+      "size": [
+        64,
+        40
+      ],
+      "source": "Generated-source palette, procedural expansion/fade",
+      "usage": "One-shot world-space effect; return to pool",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "splash": {
+      "frames": [
+        "splash-00",
+        "splash-01",
+        "splash-02",
+        "splash-03",
+        "splash-04",
+        "splash-05",
+        "splash-06",
+        "splash-07",
+        "splash-08",
+        "splash-09"
+      ],
+      "fps": 14,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.69
+      ],
+      "size": [
+        64,
+        40
+      ],
+      "source": "Generated-source palette, procedural droplets and ring",
+      "usage": "One-shot for fish/frog, not player collision",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "water-glint": {
+      "frames": [
+        "water-glint-00",
+        "water-glint-01",
+        "water-glint-02",
+        "water-glint-03",
+        "water-glint-04",
+        "water-glint-05",
+        "water-glint-06",
+        "water-glint-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        64,
+        32
+      ],
+      "source": "Procedural shimmer with L04 colour palette",
+      "usage": "Sparse overlay; do not duplicate across all water tiles",
+      "atlas": "water-life",
+      "phase": 2
+    },
+    "oak": {
+      "frames": [
+        "oak-00",
+        "oak-01",
+        "oak-02",
+        "oak-03",
+        "oak-04",
+        "oak-05",
+        "oak-06",
+        "oak-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "flower-tree": {
+      "frames": [
+        "flower-tree-00",
+        "flower-tree-01",
+        "flower-tree-02",
+        "flower-tree-03",
+        "flower-tree-04",
+        "flower-tree-05",
+        "flower-tree-06",
+        "flower-tree-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "cherry": {
+      "frames": [
+        "cherry-00",
+        "cherry-01",
+        "cherry-02",
+        "cherry-03",
+        "cherry-04",
+        "cherry-05",
+        "cherry-06",
+        "cherry-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "white-cherry": {
+      "frames": [
+        "white-cherry-00",
+        "white-cherry-01",
+        "white-cherry-02",
+        "white-cherry-03",
+        "white-cherry-04",
+        "white-cherry-05",
+        "white-cherry-06",
+        "white-cherry-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "wisteria": {
+      "frames": [
+        "wisteria-00",
+        "wisteria-01",
+        "wisteria-02",
+        "wisteria-03",
+        "wisteria-04",
+        "wisteria-05",
+        "wisteria-06",
+        "wisteria-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "orange-tree": {
+      "frames": [
+        "orange-tree-00",
+        "orange-tree-01",
+        "orange-tree-02",
+        "orange-tree-03",
+        "orange-tree-04",
+        "orange-tree-05",
+        "orange-tree-06",
+        "orange-tree-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "flora-trees",
+      "source": "L01 tree silhouette, anchored deformation",
+      "usage": "Sway only upper canopy; fixed roots; retain existing occlusion/collider",
+      "phase": 3
+    },
+    "daisy": {
+      "frames": [
+        "daisy-00",
+        "daisy-01",
+        "daisy-02",
+        "daisy-03",
+        "daisy-04",
+        "daisy-05",
+        "daisy-06",
+        "daisy-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "daisy-brush": {
+      "frames": [
+        "daisy-brush-00",
+        "daisy-brush-01",
+        "daisy-brush-02",
+        "daisy-brush-03",
+        "daisy-brush-04",
+        "daisy-brush-05",
+        "daisy-brush-06",
+        "daisy-brush-07"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-reactive",
+      "source": "Same source; bend and return",
+      "usage": "Flip direction with player approach; trigger once, not per frame",
+      "phase": 3
+    },
+    "pink-flowers": {
+      "frames": [
+        "pink-flowers-00",
+        "pink-flowers-01",
+        "pink-flowers-02",
+        "pink-flowers-03",
+        "pink-flowers-04",
+        "pink-flowers-05",
+        "pink-flowers-06",
+        "pink-flowers-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "pink-flowers-brush": {
+      "frames": [
+        "pink-flowers-brush-00",
+        "pink-flowers-brush-01",
+        "pink-flowers-brush-02",
+        "pink-flowers-brush-03",
+        "pink-flowers-brush-04",
+        "pink-flowers-brush-05",
+        "pink-flowers-brush-06",
+        "pink-flowers-brush-07"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-reactive",
+      "source": "Same source; bend and return",
+      "usage": "Flip direction with player approach; trigger once, not per frame",
+      "phase": 3
+    },
+    "tulips": {
+      "frames": [
+        "tulips-00",
+        "tulips-01",
+        "tulips-02",
+        "tulips-03",
+        "tulips-04",
+        "tulips-05",
+        "tulips-06",
+        "tulips-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "hydrangea": {
+      "frames": [
+        "hydrangea-00",
+        "hydrangea-01",
+        "hydrangea-02",
+        "hydrangea-03",
+        "hydrangea-04",
+        "hydrangea-05",
+        "hydrangea-06",
+        "hydrangea-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "yellow-flowers": {
+      "frames": [
+        "yellow-flowers-00",
+        "yellow-flowers-01",
+        "yellow-flowers-02",
+        "yellow-flowers-03",
+        "yellow-flowers-04",
+        "yellow-flowers-05",
+        "yellow-flowers-06",
+        "yellow-flowers-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "pansies": {
+      "frames": [
+        "pansies-00",
+        "pansies-01",
+        "pansies-02",
+        "pansies-03",
+        "pansies-04",
+        "pansies-05",
+        "pansies-06",
+        "pansies-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "rose-bush": {
+      "frames": [
+        "rose-bush-00",
+        "rose-bush-01",
+        "rose-bush-02",
+        "rose-bush-03",
+        "rose-bush-04",
+        "rose-bush-05",
+        "rose-bush-06",
+        "rose-bush-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "leaf-bush": {
+      "frames": [
+        "leaf-bush-00",
+        "leaf-bush-01",
+        "leaf-bush-02",
+        "leaf-bush-03",
+        "leaf-bush-04",
+        "leaf-bush-05",
+        "leaf-bush-06",
+        "leaf-bush-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "berries": {
+      "frames": [
+        "berries-00",
+        "berries-01",
+        "berries-02",
+        "berries-03",
+        "berries-04",
+        "berries-05",
+        "berries-06",
+        "berries-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "grass": {
+      "frames": [
+        "grass-00",
+        "grass-01",
+        "grass-02",
+        "grass-03",
+        "grass-04",
+        "grass-05",
+        "grass-06",
+        "grass-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "grass-brush": {
+      "frames": [
+        "grass-brush-00",
+        "grass-brush-01",
+        "grass-brush-02",
+        "grass-brush-03",
+        "grass-brush-04",
+        "grass-brush-05",
+        "grass-brush-06",
+        "grass-brush-07"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-reactive",
+      "source": "Same source; bend and return",
+      "usage": "Flip direction with player approach; trigger once, not per frame",
+      "phase": 3
+    },
+    "reeds": {
+      "frames": [
+        "reeds-00",
+        "reeds-01",
+        "reeds-02",
+        "reeds-03",
+        "reeds-04",
+        "reeds-05",
+        "reeds-06",
+        "reeds-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "reeds-brush": {
+      "frames": [
+        "reeds-brush-00",
+        "reeds-brush-01",
+        "reeds-brush-02",
+        "reeds-brush-03",
+        "reeds-brush-04",
+        "reeds-brush-05",
+        "reeds-brush-06",
+        "reeds-brush-07"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-reactive",
+      "source": "Same source; bend and return",
+      "usage": "Flip direction with player approach; trigger once, not per frame",
+      "phase": 3
+    },
+    "clover": {
+      "frames": [
+        "clover-00",
+        "clover-01",
+        "clover-02",
+        "clover-03",
+        "clover-04",
+        "clover-05",
+        "clover-06",
+        "clover-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.91
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "flora-plants",
+      "source": "L01 plant silhouette, anchored deformation",
+      "usage": "Phase offset per plant, nearby only",
+      "phase": 3
+    },
+    "firefly": {
+      "frames": [
+        "firefly-00",
+        "firefly-01",
+        "firefly-02",
+        "firefly-03",
+        "firefly-04",
+        "firefly-05",
+        "firefly-06",
+        "firefly-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "atmosphere",
+      "source": "Procedural soft light, approved palette",
+      "usage": "Sparse particles, additive or normal; move emitter, not sprite",
+      "phase": 3
+    },
+    "lantern-glow": {
+      "frames": [
+        "lantern-glow-00",
+        "lantern-glow-01",
+        "lantern-glow-02",
+        "lantern-glow-03",
+        "lantern-glow-04",
+        "lantern-glow-05",
+        "lantern-glow-06",
+        "lantern-glow-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "atmosphere",
+      "source": "Procedural radial light",
+      "usage": "Behind lantern, no interaction body",
+      "phase": 3
+    },
+    "cloud-shadow": {
+      "frames": [
+        "cloud-shadow-00",
+        "cloud-shadow-01",
+        "cloud-shadow-02",
+        "cloud-shadow-03",
+        "cloud-shadow-04",
+        "cloud-shadow-05",
+        "cloud-shadow-06",
+        "cloud-shadow-07"
+      ],
+      "fps": 4,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        128,
+        64
+      ],
+      "atlas": "atmosphere",
+      "source": "Procedural soft shadow",
+      "usage": "Ground layer; drift slowly with cloud position",
+      "phase": 3
+    },
+    "forest-mist": {
+      "frames": [
+        "forest-mist-00",
+        "forest-mist-01",
+        "forest-mist-02",
+        "forest-mist-03",
+        "forest-mist-04",
+        "forest-mist-05",
+        "forest-mist-06",
+        "forest-mist-07",
+        "forest-mist-08",
+        "forest-mist-09",
+        "forest-mist-10",
+        "forest-mist-11"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        128,
+        64
+      ],
+      "atlas": "atmosphere",
+      "source": "Procedural translucent violet mist",
+      "usage": "Dusk only; slow drift; no full-screen opaque fog",
+      "phase": 3
+    },
+    "petal": {
+      "frames": [
+        "petal-00",
+        "petal-01",
+        "petal-02",
+        "petal-03",
+        "petal-04",
+        "petal-05",
+        "petal-06",
+        "petal-07"
+      ],
+      "fps": 7,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "weather-particles",
+      "source": "Procedural pixel silhouette, L01 palette",
+      "usage": "Wind emitter with pooled particles, separate from trees",
+      "phase": 3
+    },
+    "leaf": {
+      "frames": [
+        "leaf-00",
+        "leaf-01",
+        "leaf-02",
+        "leaf-03",
+        "leaf-04",
+        "leaf-05",
+        "leaf-06",
+        "leaf-07"
+      ],
+      "fps": 7,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "weather-particles",
+      "source": "Procedural pixel silhouette, L01 palette",
+      "usage": "Wind emitter with pooled particles, separate from trees",
+      "phase": 3
+    },
+    "rain": {
+      "frames": [
+        "rain-00",
+        "rain-01",
+        "rain-02",
+        "rain-03",
+        "rain-04",
+        "rain-05",
+        "rain-06",
+        "rain-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "weather-particles",
+      "source": "Procedural rain streaks",
+      "usage": "Optional weather; off by default in narrative",
+      "phase": 3
+    },
+    "sparrow-idle": {
+      "frames": [
+        "sparrow-idle-00",
+        "sparrow-idle-01",
+        "sparrow-idle-02",
+        "sparrow-idle-03"
+      ],
+      "fps": 3,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "sparrow",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "sparrow-hop": {
+      "frames": [
+        "sparrow-hop-00",
+        "sparrow-hop-01",
+        "sparrow-hop-02",
+        "sparrow-hop-03",
+        "sparrow-hop-04",
+        "sparrow-hop-05"
+      ],
+      "fps": 8,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "sparrow",
+      "pose": "hop",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "sparrow-fly": {
+      "frames": [
+        "sparrow-fly-00",
+        "sparrow-fly-01",
+        "sparrow-fly-02",
+        "sparrow-fly-03"
+      ],
+      "fps": 10,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "sparrow",
+      "pose": "fly",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "sparrow-react": {
+      "frames": [
+        "sparrow-react-00",
+        "sparrow-react-01",
+        "sparrow-react-02",
+        "sparrow-react-03",
+        "sparrow-react-04"
+      ],
+      "fps": 9,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "sparrow",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "rabbit-idle": {
+      "frames": [
+        "rabbit-idle-00",
+        "rabbit-idle-01",
+        "rabbit-idle-02",
+        "rabbit-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "rabbit",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "rabbit-hop": {
+      "frames": [
+        "rabbit-hop-00",
+        "rabbit-hop-01",
+        "rabbit-hop-02",
+        "rabbit-hop-03",
+        "rabbit-hop-04",
+        "rabbit-hop-05"
+      ],
+      "fps": 9,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "rabbit",
+      "pose": "hop",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "rabbit-react": {
+      "frames": [
+        "rabbit-react-00",
+        "rabbit-react-01",
+        "rabbit-react-02",
+        "rabbit-react-03",
+        "rabbit-react-04"
+      ],
+      "fps": 7,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "rabbit",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "squirrel-idle": {
+      "frames": [
+        "squirrel-idle-00",
+        "squirrel-idle-01",
+        "squirrel-idle-02",
+        "squirrel-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "squirrel",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "squirrel-walk": {
+      "frames": [
+        "squirrel-walk-00",
+        "squirrel-walk-01",
+        "squirrel-walk-02",
+        "squirrel-walk-03",
+        "squirrel-walk-04",
+        "squirrel-walk-05"
+      ],
+      "fps": 9,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "squirrel",
+      "pose": "walk",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "squirrel-eat": {
+      "frames": [
+        "squirrel-eat-00",
+        "squirrel-eat-01",
+        "squirrel-eat-02",
+        "squirrel-eat-03"
+      ],
+      "fps": 5,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "squirrel",
+      "pose": "eat",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "squirrel-react": {
+      "frames": [
+        "squirrel-react-00",
+        "squirrel-react-01",
+        "squirrel-react-02",
+        "squirrel-react-03",
+        "squirrel-react-04"
+      ],
+      "fps": 7,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "squirrel",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "butterfly-idle": {
+      "frames": [
+        "butterfly-idle-00",
+        "butterfly-idle-01",
+        "butterfly-idle-02",
+        "butterfly-idle-03"
+      ],
+      "fps": 5,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "butterfly",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "butterfly-fly": {
+      "frames": [
+        "butterfly-fly-00",
+        "butterfly-fly-01",
+        "butterfly-fly-02",
+        "butterfly-fly-03",
+        "butterfly-fly-04",
+        "butterfly-fly-05",
+        "butterfly-fly-06",
+        "butterfly-fly-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "butterfly",
+      "pose": "fly",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "butterfly-react": {
+      "frames": [
+        "butterfly-react-00",
+        "butterfly-react-01",
+        "butterfly-react-02",
+        "butterfly-react-03",
+        "butterfly-react-04",
+        "butterfly-react-05"
+      ],
+      "fps": 12,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "butterfly",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "fox-idle": {
+      "frames": [
+        "fox-idle-00",
+        "fox-idle-01",
+        "fox-idle-02",
+        "fox-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "fox",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "fox-walk": {
+      "frames": [
+        "fox-walk-00",
+        "fox-walk-01",
+        "fox-walk-02",
+        "fox-walk-03",
+        "fox-walk-04",
+        "fox-walk-05"
+      ],
+      "fps": 8,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "fox",
+      "pose": "walk",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "fox-rest": {
+      "frames": [
+        "fox-rest-00",
+        "fox-rest-01",
+        "fox-rest-02",
+        "fox-rest-03"
+      ],
+      "fps": 3,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "fox",
+      "pose": "rest",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "fox-react": {
+      "frames": [
+        "fox-react-00",
+        "fox-react-01",
+        "fox-react-02",
+        "fox-react-03",
+        "fox-react-04"
+      ],
+      "fps": 7,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "fox",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "owl-idle": {
+      "frames": [
+        "owl-idle-00",
+        "owl-idle-01",
+        "owl-idle-02",
+        "owl-idle-03",
+        "owl-idle-04",
+        "owl-idle-05"
+      ],
+      "fps": 3,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "owl",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "owl-fly": {
+      "frames": [
+        "owl-fly-00",
+        "owl-fly-01",
+        "owl-fly-02",
+        "owl-fly-03"
+      ],
+      "fps": 9,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "owl",
+      "pose": "fly",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "owl-react": {
+      "frames": [
+        "owl-react-00",
+        "owl-react-01",
+        "owl-react-02",
+        "owl-react-03",
+        "owl-react-04"
+      ],
+      "fps": 8,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "owl",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "crow-idle": {
+      "frames": [
+        "crow-idle-00",
+        "crow-idle-01",
+        "crow-idle-02",
+        "crow-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "crow",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "crow-walk": {
+      "frames": [
+        "crow-walk-00",
+        "crow-walk-01",
+        "crow-walk-02",
+        "crow-walk-03",
+        "crow-walk-04",
+        "crow-walk-05"
+      ],
+      "fps": 8,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "crow",
+      "pose": "walk",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "crow-fly": {
+      "frames": [
+        "crow-fly-00",
+        "crow-fly-01",
+        "crow-fly-02",
+        "crow-fly-03"
+      ],
+      "fps": 10,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "crow",
+      "pose": "fly",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "crow-react": {
+      "frames": [
+        "crow-react-00",
+        "crow-react-01",
+        "crow-react-02",
+        "crow-react-03",
+        "crow-react-04"
+      ],
+      "fps": 8,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "crow",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "frog-idle": {
+      "frames": [
+        "frog-idle-00",
+        "frog-idle-01",
+        "frog-idle-02",
+        "frog-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "frog",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "frog-hop": {
+      "frames": [
+        "frog-hop-00",
+        "frog-hop-01",
+        "frog-hop-02",
+        "frog-hop-03",
+        "frog-hop-04",
+        "frog-hop-05"
+      ],
+      "fps": 9,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "frog",
+      "pose": "hop",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "frog-react": {
+      "frames": [
+        "frog-react-00",
+        "frog-react-01",
+        "frog-react-02",
+        "frog-react-03",
+        "frog-react-04"
+      ],
+      "fps": 7,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "frog",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "moth-idle": {
+      "frames": [
+        "moth-idle-00",
+        "moth-idle-01",
+        "moth-idle-02",
+        "moth-idle-03"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "moth",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "moth-fly": {
+      "frames": [
+        "moth-fly-00",
+        "moth-fly-01",
+        "moth-fly-02",
+        "moth-fly-03",
+        "moth-fly-04",
+        "moth-fly-05"
+      ],
+      "fps": 10,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "moth",
+      "pose": "fly",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "moth-react": {
+      "frames": [
+        "moth-react-00",
+        "moth-react-01",
+        "moth-react-02",
+        "moth-react-03",
+        "moth-react-04",
+        "moth-react-05"
+      ],
+      "fps": 10,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-flying",
+      "species": "moth",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "right",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "cat-idle": {
+      "frames": [
+        "cat-idle-00",
+        "cat-idle-01",
+        "cat-idle-02",
+        "cat-idle-03",
+        "cat-idle-04",
+        "cat-idle-05"
+      ],
+      "fps": 4,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "cat",
+      "pose": "idle",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "cat-walk": {
+      "frames": [
+        "cat-walk-00",
+        "cat-walk-01",
+        "cat-walk-02",
+        "cat-walk-03",
+        "cat-walk-04",
+        "cat-walk-05"
+      ],
+      "fps": 9,
+      "loop": true,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "cat",
+      "pose": "walk",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "cat-react": {
+      "frames": [
+        "cat-react-00",
+        "cat-react-01",
+        "cat-react-02",
+        "cat-react-03",
+        "cat-react-04"
+      ],
+      "fps": 6,
+      "loop": false,
+      "size": [
+        64,
+        64
+      ],
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "atlas": "wildlife-ground",
+      "species": "cat",
+      "pose": "react",
+      "source": "approved source poses; manually ordered; some reused for return/loop",
+      "facing": "left",
+      "motion": "world-space displacement separate from frames; flight height independent",
+      "phase": 4
+    },
+    "cake-base": {
+      "frames": [
+        "cake-base-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        128,
+        96
+      ],
+      "atlas": "birthday-props",
+      "source": "approved party source; flames separated",
+      "usage": "Fixed cake; interaction point is unchanged",
+      "phase": 5
+    },
+    "candle-flame": {
+      "frames": [
+        "candle-flame-00",
+        "candle-flame-01",
+        "candle-flame-02",
+        "candle-flame-03",
+        "candle-flame-04",
+        "candle-flame-05",
+        "candle-flame-06",
+        "candle-flame-07"
+      ],
+      "fps": 10,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.7916666666666666
+      ],
+      "size": [
+        20,
+        24
+      ],
+      "atlas": "birthday-fx",
+      "source": "procedural pixel flame",
+      "usage": "Draw at wick anchor; stop when blowing candles",
+      "phase": 5
+    },
+    "candle-smoke": {
+      "frames": [
+        "candle-smoke-00",
+        "candle-smoke-01",
+        "candle-smoke-02",
+        "candle-smoke-03",
+        "candle-smoke-04",
+        "candle-smoke-05",
+        "candle-smoke-06",
+        "candle-smoke-07",
+        "candle-smoke-08",
+        "candle-smoke-09",
+        "candle-smoke-10",
+        "candle-smoke-11"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.8035714285714286
+      ],
+      "size": [
+        40,
+        56
+      ],
+      "atlas": "birthday-fx",
+      "source": "procedural alpha fade",
+      "usage": "One shot after blowing; terminal transparent frame",
+      "phase": 5
+    },
+    "balloons": {
+      "frames": [
+        "balloons-00",
+        "balloons-01",
+        "balloons-02",
+        "balloons-03",
+        "balloons-04",
+        "balloons-05",
+        "balloons-06",
+        "balloons-07",
+        "balloons-08",
+        "balloons-09",
+        "balloons-10",
+        "balloons-11"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        112,
+        128
+      ],
+      "atlas": "birthday-props",
+      "source": "approved pink/lilac/gold balloons",
+      "usage": "Tied end fixed; stagger phases",
+      "phase": 5
+    },
+    "party-arch": {
+      "frames": [
+        "party-arch-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.94
+      ],
+      "size": [
+        144,
+        128
+      ],
+      "atlas": "birthday-props",
+      "source": "approved flower arch",
+      "usage": "Stable post bases; separate lantern glow",
+      "phase": 5
+    },
+    "gift-base": {
+      "frames": [
+        "gift-base-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "birthday-props",
+      "source": "approved gift source",
+      "usage": "Sparkles are separate; never bounce hitbox",
+      "phase": 5
+    },
+    "bunting": {
+      "frames": [
+        "bunting-00",
+        "bunting-01",
+        "bunting-02",
+        "bunting-03",
+        "bunting-04",
+        "bunting-05",
+        "bunting-06",
+        "bunting-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        72
+      ],
+      "atlas": "birthday-props",
+      "source": "approved party bunting, anchored cloth deformation",
+      "usage": "Keep stakes fixed; subtle fabric motion",
+      "phase": 5
+    },
+    "ribbon": {
+      "frames": [
+        "ribbon-00",
+        "ribbon-01",
+        "ribbon-02",
+        "ribbon-03",
+        "ribbon-04",
+        "ribbon-05",
+        "ribbon-06",
+        "ribbon-07"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.85
+      ],
+      "size": [
+        128,
+        64
+      ],
+      "atlas": "birthday-props",
+      "source": "approved ribbon",
+      "usage": "Decorative only",
+      "phase": 5
+    },
+    "confetti-pink": {
+      "frames": [
+        "confetti-pink-00",
+        "confetti-pink-01",
+        "confetti-pink-02",
+        "confetti-pink-03",
+        "confetti-pink-04",
+        "confetti-pink-05",
+        "confetti-pink-06",
+        "confetti-pink-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural palette-matched particle",
+      "usage": "Pooled ballistic travel, gravity and fade handled by game",
+      "phase": 5
+    },
+    "confetti-gold": {
+      "frames": [
+        "confetti-gold-00",
+        "confetti-gold-01",
+        "confetti-gold-02",
+        "confetti-gold-03",
+        "confetti-gold-04",
+        "confetti-gold-05",
+        "confetti-gold-06",
+        "confetti-gold-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural palette-matched particle",
+      "usage": "Pooled ballistic travel, gravity and fade handled by game",
+      "phase": 5
+    },
+    "confetti-lilac": {
+      "frames": [
+        "confetti-lilac-00",
+        "confetti-lilac-01",
+        "confetti-lilac-02",
+        "confetti-lilac-03",
+        "confetti-lilac-04",
+        "confetti-lilac-05",
+        "confetti-lilac-06",
+        "confetti-lilac-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural palette-matched particle",
+      "usage": "Pooled ballistic travel, gravity and fade handled by game",
+      "phase": 5
+    },
+    "confetti-blue": {
+      "frames": [
+        "confetti-blue-00",
+        "confetti-blue-01",
+        "confetti-blue-02",
+        "confetti-blue-03",
+        "confetti-blue-04",
+        "confetti-blue-05",
+        "confetti-blue-06",
+        "confetti-blue-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural palette-matched particle",
+      "usage": "Pooled ballistic travel, gravity and fade handled by game",
+      "phase": 5
+    },
+    "confetti-cream": {
+      "frames": [
+        "confetti-cream-00",
+        "confetti-cream-01",
+        "confetti-cream-02",
+        "confetti-cream-03",
+        "confetti-cream-04",
+        "confetti-cream-05",
+        "confetti-cream-06",
+        "confetti-cream-07"
+      ],
+      "fps": 12,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural palette-matched particle",
+      "usage": "Pooled ballistic travel, gravity and fade handled by game",
+      "phase": 5
+    },
+    "affection-heart": {
+      "frames": [
+        "affection-heart-00",
+        "affection-heart-01",
+        "affection-heart-02",
+        "affection-heart-03",
+        "affection-heart-04",
+        "affection-heart-05",
+        "affection-heart-06",
+        "affection-heart-07",
+        "affection-heart-08",
+        "affection-heart-09"
+      ],
+      "fps": 10,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural pixel heart",
+      "usage": "Pet/reaction one shot, float via emitter",
+      "phase": 5
+    },
+    "gift-sparkle": {
+      "frames": [
+        "gift-sparkle-00",
+        "gift-sparkle-01",
+        "gift-sparkle-02",
+        "gift-sparkle-03",
+        "gift-sparkle-04",
+        "gift-sparkle-05",
+        "gift-sparkle-06",
+        "gift-sparkle-07"
+      ],
+      "fps": 9,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "atlas": "birthday-fx",
+      "source": "procedural sparkle",
+      "usage": "Trigger near gift or celebration, not continuous strobe",
+      "phase": 5
+    },
+    "footstep-dust": {
+      "frames": [
+        "footstep-dust-00",
+        "footstep-dust-01",
+        "footstep-dust-02",
+        "footstep-dust-03",
+        "footstep-dust-04",
+        "footstep-dust-05",
+        "footstep-dust-06",
+        "footstep-dust-07",
+        "footstep-dust-08",
+        "footstep-dust-09"
+      ],
+      "fps": 13,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.75
+      ],
+      "size": [
+        40,
+        32
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural dust",
+      "usage": "Only on dirt during movement, one-shot and pooled",
+      "phase": 5
+    },
+    "paw-print": {
+      "frames": [
+        "paw-print-00",
+        "paw-print-01",
+        "paw-print-02",
+        "paw-print-03",
+        "paw-print-04",
+        "paw-print-05",
+        "paw-print-06",
+        "paw-print-07"
+      ],
+      "fps": 4,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural footprints",
+      "usage": "Fade on compatible ground only",
+      "phase": 5
+    },
+    "wet-paw": {
+      "frames": [
+        "wet-paw-00",
+        "wet-paw-01",
+        "wet-paw-02",
+        "wet-paw-03",
+        "wet-paw-04",
+        "wet-paw-05",
+        "wet-paw-06",
+        "wet-paw-07"
+      ],
+      "fps": 4,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        24,
+        24
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural footprints",
+      "usage": "Fade on compatible ground only",
+      "phase": 5
+    },
+    "interact-burst": {
+      "frames": [
+        "interact-burst-00",
+        "interact-burst-01",
+        "interact-burst-02",
+        "interact-burst-03",
+        "interact-burst-04",
+        "interact-burst-05",
+        "interact-burst-06",
+        "interact-burst-07",
+        "interact-burst-08",
+        "interact-burst-09"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        48,
+        48
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural radial burst",
+      "usage": "Optional event feedback; reduced motion uses one still frame",
+      "phase": 5
+    },
+    "happy-burst": {
+      "frames": [
+        "happy-burst-00",
+        "happy-burst-01",
+        "happy-burst-02",
+        "happy-burst-03",
+        "happy-burst-04",
+        "happy-burst-05",
+        "happy-burst-06",
+        "happy-burst-07",
+        "happy-burst-08",
+        "happy-burst-09"
+      ],
+      "fps": 12,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        48,
+        48
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural radial burst",
+      "usage": "Optional event feedback; reduced motion uses one still frame",
+      "phase": 5
+    },
+    "music-note": {
+      "frames": [
+        "music-note-00",
+        "music-note-01",
+        "music-note-02",
+        "music-note-03",
+        "music-note-04",
+        "music-note-05",
+        "music-note-06",
+        "music-note-07"
+      ],
+      "fps": 8,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "atlas": "interaction-fx",
+      "source": "procedural musical note",
+      "usage": "Visual accent on verified celebration music beats, no autoplay audio",
+      "phase": 5
+    },
+    "party-rabbit-dance": {
+      "frames": [
+        "party-rabbit-dance-00",
+        "party-rabbit-dance-01",
+        "party-rabbit-dance-02",
+        "party-rabbit-dance-03",
+        "party-rabbit-dance-04",
+        "party-rabbit-dance-05"
+      ],
+      "fps": 7,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "birthday-animals",
+      "source": "approved celebration poses, manually sequenced",
+      "usage": "Optional ambient party actor; not Emy or a story character",
+      "phase": 5
+    },
+    "party-puppy-dance": {
+      "frames": [
+        "party-puppy-dance-00",
+        "party-puppy-dance-01",
+        "party-puppy-dance-02",
+        "party-puppy-dance-03",
+        "party-puppy-dance-04",
+        "party-puppy-dance-05"
+      ],
+      "fps": 7,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "birthday-animals",
+      "source": "approved celebration poses, manually sequenced",
+      "usage": "Optional ambient party actor; not Emy or a story character",
+      "phase": 5
+    },
+    "party-bird-dance": {
+      "frames": [
+        "party-bird-dance-00",
+        "party-bird-dance-01",
+        "party-bird-dance-02",
+        "party-bird-dance-03",
+        "party-bird-dance-04",
+        "party-bird-dance-05"
+      ],
+      "fps": 7,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.890625
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "birthday-animals",
+      "source": "approved celebration poses, manually sequenced",
+      "usage": "Optional ambient party actor; not Emy or a story character",
+      "phase": 5
+    },
+    "cottage-pink": {
+      "frames": [
+        "cottage-pink-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        144
+      ],
+      "atlas": "neighborhood-facades",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "cottage-blue": {
+      "frames": [
+        "cottage-blue-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        144
+      ],
+      "atlas": "neighborhood-facades",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "cottage-brown": {
+      "frames": [
+        "cottage-brown-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        144
+      ],
+      "atlas": "neighborhood-facades",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "flower-shop": {
+      "frames": [
+        "flower-shop-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        144
+      ],
+      "atlas": "neighborhood-facades",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "window-arched": {
+      "frames": [
+        "window-arched-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "window-curtains-base": {
+      "frames": [
+        "window-curtains-base-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "window-curtain-breeze": {
+      "frames": [
+        "window-curtain-breeze-00",
+        "window-curtain-breeze-01",
+        "window-curtain-breeze-02",
+        "window-curtain-breeze-03",
+        "window-curtain-breeze-04",
+        "window-curtain-breeze-05",
+        "window-curtain-breeze-06",
+        "window-curtain-breeze-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "neighborhood-motion",
+      "source": "approved window with localized deformation",
+      "usage": "Subtle interior-only fabric motion; static outer window",
+      "phase": 6
+    },
+    "door-closed": {
+      "frames": [
+        "door-closed-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        104
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Optional decorative doorway state; original scene controls interaction and collider",
+      "phase": 6
+    },
+    "door-ajar": {
+      "frames": [
+        "door-ajar-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        104
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Optional decorative doorway state; original scene controls interaction and collider",
+      "phase": 6
+    },
+    "door-open": {
+      "frames": [
+        "door-open-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        104
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Optional decorative doorway state; original scene controls interaction and collider",
+      "phase": 6
+    },
+    "door-open-alt": {
+      "frames": [
+        "door-open-alt-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        104
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Optional decorative doorway state; original scene controls interaction and collider",
+      "phase": 6
+    },
+    "gate-closed-a": {
+      "frames": [
+        "gate-closed-a-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        88
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "gate-closed-b": {
+      "frames": [
+        "gate-closed-b-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        88
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "gate-left-leaf": {
+      "frames": [
+        "gate-left-leaf-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        88
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "gate-right-leaf": {
+      "frames": [
+        "gate-right-leaf-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        88
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "rock-small": {
+      "frames": [
+        "rock-small-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        48
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "rock-medium": {
+      "frames": [
+        "rock-medium-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        72
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "rock-large": {
+      "frames": [
+        "rock-large-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        144,
+        112
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "stepping-stones": {
+      "frames": [
+        "stepping-stones-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        72
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "fence-wood": {
+      "frames": [
+        "fence-wood-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        72
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "fence-cross": {
+      "frames": [
+        "fence-cross-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        72
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "fence-picket": {
+      "frames": [
+        "fence-picket-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        72
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "wood-gate": {
+      "frames": [
+        "wood-gate-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        96
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "signpost": {
+      "frames": [
+        "signpost-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        80,
+        112
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "mailbox-paw": {
+      "frames": [
+        "mailbox-paw-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        80,
+        112
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "lamp-wood": {
+      "frames": [
+        "lamp-wood-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        144
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "lamp-curved": {
+      "frames": [
+        "lamp-curved-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        144
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "lamp-arch": {
+      "frames": [
+        "lamp-arch-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        144
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "garden-bench": {
+      "frames": [
+        "garden-bench-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        160,
+        96
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "flower-sign": {
+      "frames": [
+        "flower-sign-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        88
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "paw-sign": {
+      "frames": [
+        "paw-sign-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        88
+      ],
+      "atlas": "garden-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "armchair": {
+      "frames": [
+        "armchair-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "side-table": {
+      "frames": [
+        "side-table-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        112
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "floor-lamp": {
+      "frames": [
+        "floor-lamp-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        80,
+        144
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "bookshelf": {
+      "frames": [
+        "bookshelf-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        160
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "potted-plant": {
+      "frames": [
+        "potted-plant-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        128
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "picture-frame": {
+      "frames": [
+        "picture-frame-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "dresser": {
+      "frames": [
+        "dresser-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "paw-rug": {
+      "frames": [
+        "paw-rug-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        144,
+        96
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "tv-cabinet": {
+      "frames": [
+        "tv-cabinet-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        144,
+        128
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "music-box": {
+      "frames": [
+        "music-box-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        112
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "books": {
+      "frames": [
+        "books-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "teacup": {
+      "frames": [
+        "teacup-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        64
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "teapot": {
+      "frames": [
+        "teapot-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        80,
+        64
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "table-lantern": {
+      "frames": [
+        "table-lantern-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "cushions": {
+      "frames": [
+        "cushions-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        80
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "yarn-basket": {
+      "frames": [
+        "yarn-basket-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "gift-boxes": {
+      "frames": [
+        "gift-boxes-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "flower-vase": {
+      "frames": [
+        "flower-vase-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        80,
+        96
+      ],
+      "atlas": "interior-optional",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "mailbox-red": {
+      "frames": [
+        "mailbox-red-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "mailbox-raised": {
+      "frames": [
+        "mailbox-raised-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        64,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "street-lamp": {
+      "frames": [
+        "street-lamp-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        56,
+        112
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "flower-planter": {
+      "frames": [
+        "flower-planter-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        96,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "street-bench": {
+      "frames": [
+        "street-bench-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.93
+      ],
+      "size": [
+        112,
+        80
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "lamp-glow": {
+      "frames": [
+        "lamp-glow-00",
+        "lamp-glow-01",
+        "lamp-glow-02",
+        "lamp-glow-03",
+        "lamp-glow-04",
+        "lamp-glow-05",
+        "lamp-glow-06",
+        "lamp-glow-07",
+        "lamp-glow-08",
+        "lamp-glow-09",
+        "lamp-glow-10",
+        "lamp-glow-11"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "atlas": "neighborhood-light",
+      "source": "procedural bounded glow",
+      "usage": "Optional additive/normal glow at existing lamp/window anchor; reduced motion static",
+      "phase": 6
+    },
+    "window-glow": {
+      "frames": [
+        "window-glow-00",
+        "window-glow-01",
+        "window-glow-02",
+        "window-glow-03",
+        "window-glow-04",
+        "window-glow-05",
+        "window-glow-06",
+        "window-glow-07",
+        "window-glow-08",
+        "window-glow-09",
+        "window-glow-10",
+        "window-glow-11"
+      ],
+      "fps": 6,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.5
+      ],
+      "size": [
+        80,
+        80
+      ],
+      "atlas": "neighborhood-light",
+      "source": "procedural bounded glow",
+      "usage": "Optional additive/normal glow at existing lamp/window anchor; reduced motion static",
+      "phase": 6
+    },
+    "awning-base": {
+      "frames": [
+        "awning-base-00"
+      ],
+      "fps": 0,
+      "loop": false,
+      "origin": [
+        0.5,
+        0.88
+      ],
+      "size": [
+        112,
+        64
+      ],
+      "atlas": "neighborhood-props",
+      "source": "approved art crop",
+      "usage": "Decorative only; retain existing geometry, collider and interaction point",
+      "phase": 6
+    },
+    "awning-breeze": {
+      "frames": [
+        "awning-breeze-00",
+        "awning-breeze-01",
+        "awning-breeze-02",
+        "awning-breeze-03",
+        "awning-breeze-04",
+        "awning-breeze-05",
+        "awning-breeze-06",
+        "awning-breeze-07"
+      ],
+      "fps": 5,
+      "loop": true,
+      "origin": [
+        0.5,
+        0.88
+      ],
+      "size": [
+        112,
+        64
+      ],
+      "atlas": "neighborhood-motion",
+      "source": "approved awning with localized deformation",
+      "usage": "Top edge fixed; decorative cloth only",
+      "phase": 6
+    }
+  },
+  "terrain": {
+    "tileCount": 74,
+    "groups": {
+      "grass": 16,
+      "dirt": 4,
+      "path-connector": 46,
+      "interior": 8
+    },
+    "origin": [
+      0.5,
+      0.5
+    ],
+    "connectorBits": {
+      "v-": 1,
+      "u+": 2,
+      "v+": 4,
+      "u-": 8
+    },
+    "frames": {
+      "grass-00": {
+        "group": "grass",
+        "source": "grass-64.png#0"
+      },
+      "grass-01": {
+        "group": "grass",
+        "source": "grass-64.png#1"
+      },
+      "grass-02": {
+        "group": "grass",
+        "source": "grass-64.png#2"
+      },
+      "grass-03": {
+        "group": "grass",
+        "source": "grass-64.png#3"
+      },
+      "grass-04": {
+        "group": "grass",
+        "source": "grass-64.png#4"
+      },
+      "grass-05": {
+        "group": "grass",
+        "source": "grass-64.png#5"
+      },
+      "grass-06": {
+        "group": "grass",
+        "source": "grass-64.png#6"
+      },
+      "grass-07": {
+        "group": "grass",
+        "source": "grass-64.png#7"
+      },
+      "grass-08": {
+        "group": "grass",
+        "source": "grass-64.png#8"
+      },
+      "grass-09": {
+        "group": "grass",
+        "source": "grass-64.png#9"
+      },
+      "grass-10": {
+        "group": "grass",
+        "source": "grass-64.png#10"
+      },
+      "grass-11": {
+        "group": "grass",
+        "source": "grass-64.png#11"
+      },
+      "grass-12": {
+        "group": "grass",
+        "source": "grass-64.png#12"
+      },
+      "grass-13": {
+        "group": "grass",
+        "source": "grass-64.png#13"
+      },
+      "grass-14": {
+        "group": "grass",
+        "source": "grass-64.png#14"
+      },
+      "grass-15": {
+        "group": "grass",
+        "source": "grass-64.png#15"
+      },
+      "dirt-00": {
+        "group": "dirt",
+        "source": "paths-64.png#0"
+      },
+      "dirt-01": {
+        "group": "dirt",
+        "source": "paths-64.png#1"
+      },
+      "dirt-02": {
+        "group": "dirt",
+        "source": "paths-64.png#2"
+      },
+      "dirt-03": {
+        "group": "dirt",
+        "source": "paths-64.png#3"
+      },
+      "path-00": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-01": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-01-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-01-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-02": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-02-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-02-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-03": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-03-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-03-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-04": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-04-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-04-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-05": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-05-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-05-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-06": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-06-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-06-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-07": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-07-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-07-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-08": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-08-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-08-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-09": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-09-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-09-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0a": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0a-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0a-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0b": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0b-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0b-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0c": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0c-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0c-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0d": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0d-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0d-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0e": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0e-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0e-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0f": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt-00; UV bitmask"
+      },
+      "path-0f-v1": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "path-0f-v2": {
+        "group": "path-connector",
+        "source": "grass-00 + dirt variant; UV bitmask"
+      },
+      "interior-00": {
+        "group": "interior",
+        "source": "interior-64.png#0"
+      },
+      "interior-01": {
+        "group": "interior",
+        "source": "interior-64.png#1"
+      },
+      "interior-02": {
+        "group": "interior",
+        "source": "interior-64.png#2"
+      },
+      "interior-03": {
+        "group": "interior",
+        "source": "interior-64.png#3"
+      },
+      "interior-04": {
+        "group": "interior",
+        "source": "interior-64.png#4"
+      },
+      "interior-05": {
+        "group": "interior",
+        "source": "interior-64.png#5"
+      },
+      "interior-06": {
+        "group": "interior",
+        "source": "interior-64.png#6"
+      },
+      "interior-07": {
+        "group": "interior",
+        "source": "interior-64.png#7"
+      }
+    }
+  },
+  "cakeWicksPixels": [
+    [
+      50,
+      22
+    ],
+    [
+      66,
+      22
+    ],
+    [
+      82,
+      22
+    ]
+  ],
+  "mapProfiles": {
+    "morning_garden": {
+      "atlases": [
+        "terrain-iso82x40",
+        "flora-plants",
+        "flora-trees",
+        "flora-reactive",
+        "atmosphere",
+        "weather-particles",
+        "wildlife-flying",
+        "wildlife-ground",
+        "garden-props",
+        "interaction-fx",
+        "water-iso82x40",
+        "water-life"
+      ],
+      "maxVisibleParticles": 24,
+      "maxVisibleWildlife": 10,
+      "maxReactivePlants": 12,
+      "maxActiveLights": 6,
+      "visualUpdateHz": 30,
+      "rgbaBytesEstimate": 9872512,
+      "budgets": "proposed integration caps, not measured FPS"
+    },
+    "afternoon_meeting": {
+      "atlases": [
+        "terrain-iso82x40",
+        "flora-plants",
+        "flora-trees",
+        "flora-reactive",
+        "atmosphere",
+        "weather-particles",
+        "wildlife-flying",
+        "wildlife-ground",
+        "garden-props",
+        "interaction-fx",
+        "neighborhood-facades",
+        "neighborhood-props",
+        "neighborhood-motion",
+        "neighborhood-light"
+      ],
+      "maxVisibleParticles": 28,
+      "maxVisibleWildlife": 10,
+      "maxReactivePlants": 10,
+      "maxActiveLights": 6,
+      "visualUpdateHz": 30,
+      "rgbaBytesEstimate": 10211872,
+      "budgets": "proposed integration caps, not measured FPS"
+    },
+    "dusk_search": {
+      "atlases": [
+        "terrain-iso82x40",
+        "flora-plants",
+        "flora-trees",
+        "flora-reactive",
+        "atmosphere",
+        "weather-particles",
+        "wildlife-flying",
+        "wildlife-ground",
+        "garden-props",
+        "interaction-fx"
+      ],
+      "maxVisibleParticles": 18,
+      "maxVisibleWildlife": 8,
+      "maxReactivePlants": 8,
+      "maxActiveLights": 5,
+      "visualUpdateHz": 30,
+      "rgbaBytesEstimate": 8339584,
+      "budgets": "proposed integration caps, not measured FPS"
+    },
+    "night_neighborhood": {
+      "atlases": [
+        "terrain-iso82x40",
+        "flora-plants",
+        "flora-trees",
+        "flora-reactive",
+        "atmosphere",
+        "weather-particles",
+        "wildlife-flying",
+        "wildlife-ground",
+        "garden-props",
+        "interaction-fx",
+        "neighborhood-facades",
+        "neighborhood-props",
+        "neighborhood-motion",
+        "neighborhood-light"
+      ],
+      "maxVisibleParticles": 14,
+      "maxVisibleWildlife": 8,
+      "maxReactivePlants": 8,
+      "maxActiveLights": 5,
+      "visualUpdateHz": 30,
+      "rgbaBytesEstimate": 10211872,
+      "budgets": "proposed integration caps, not measured FPS"
+    },
+    "birthday": {
+      "atlases": [
+        "terrain-iso82x40",
+        "flora-plants",
+        "flora-trees",
+        "flora-reactive",
+        "atmosphere",
+        "weather-particles",
+        "wildlife-flying",
+        "wildlife-ground",
+        "garden-props",
+        "interaction-fx",
+        "birthday-props",
+        "birthday-fx",
+        "birthday-animals"
+      ],
+      "maxVisibleParticles": 32,
+      "maxVisibleWildlife": 12,
+      "maxReactivePlants": 10,
+      "maxActiveLights": 6,
+      "visualUpdateHz": 30,
+      "rgbaBytesEstimate": 9822464,
+      "budgets": "proposed integration caps, not measured FPS"
+    }
+  },
+  "rules": {
+    "filter": "nearest",
+    "clock": "scene elapsed milliseconds",
+    "waterPhase": "shared across adjacent tiles",
+    "oneShots": "hide after final frame, including intentional transparent endpoints",
+    "reducedMotion": "static representative frame for loops; no ambient particles, preserve interactions",
+    "fallback": "existing procedural art if asset missing or invalid",
+    "protected": [
+      "Emy",
+      "story house facade",
+      "colliders",
+      "story checkpoints",
+      "3D",
+      "classic 2D"
+    ]
+  },
+  "counts": {
+    "atlases": 22,
+    "logicalResources": 877,
+    "atlasEntries": 951,
+    "storedCells": 742,
+    "animatedSequences": 98,
+    "staticSequences": 57,
+    "transparentEndpoints": 19
+  }
+}
