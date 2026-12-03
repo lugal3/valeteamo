@@ -49,6 +49,11 @@ const {chromium,webkit}=require('playwright');
    assert(row.counts['world2d:flora-plants']>0,row.map+' has real plants');
    if(row.map!=='morning_garden')assert(!row.counts['world2d:water-iso82x40'],'River must not leak into '+row.map);
    if(row.map==='dusk_search'||row.map==='night_neighborhood')assert(row.counts['world2d:atmosphere']>0);
+   if(row.map==='afternoon_meeting'||row.map==='night_neighborhood'){
+    assert.equal(row.counts['world2d:neighborhood-facades'],row.map==='afternoon_meeting'?4:3,'Decorative facades only');
+    assert(row.counts['world2d:neighborhood-props']>0);
+    assert(row.counts['world2d:neighborhood-light']>0);
+   }
   }
   assert.equal(lifecycle.at(-1).counts['world2d:water-iso82x40'],102);
   console.log('PASS real atlas lifecycle across all four maps:',JSON.stringify(lifecycle));

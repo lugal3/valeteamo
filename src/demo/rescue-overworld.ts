@@ -446,9 +446,19 @@ function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false,
  if(lush)for(let k=0;k<125;k++){const cx=Math.round((hashCell(Math.round(u*10),k,511)-.5)*88),cy=Math.round(-76+(hashCell(Math.round(v*10),k,513)-.5)*48);if((cx/46)**2+((cy+76)/24)**2>1)continue;const c=palette[1+Math.floor(hashCell(k,Math.round(u*10),519)*4)];crown.fillStyle(c,.84).fillRect(cx,cy,3+k%4,2+k%3);}
  return {point:{u,v},screen:p,crown,alpha:1,phase:hashCell(Math.round(u*10),Math.round(v*10),94)*Math.PI*2};
 }
+// Static replacement at the original foot coordinate. The art is optional;
+ // no new body, collision volume or interaction target is constructed.
+function worldProp(scene:Phaser.Scene,atlas:string,frame:string,p:{x:number;y:number},scale:number,depth:number,tint=0xffffff){
+ const key='world2d:'+atlas;
+ if(!scene.textures?.exists(key)||!scene.textures.get(key).has(frame))return undefined;
+ return scene.add.image(p.x,p.y,key,frame).setOrigin(.5,.93).setScale(scale).setDepth(depth).setTint(tint);
+}
 function gardenFeature(scene:Phaser.Scene,u:number,v:number,kind:'planter'|'rock'|'lantern'|'picnic'){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  g.fillStyle(0x3d4452,.20).fillEllipse(p.x,p.y,50,12);
+ if(kind==='rock'&&worldProp(scene,'garden-props','rock-medium-00',p,.44,p.y+.01))return;
+ if(kind==='planter'&&worldProp(scene,'neighborhood-props','flower-planter-00',p,.56,p.y+.01))return;
+ if(kind==='lantern'&&worldProp(scene,'garden-props','lamp-wood-00',p,.46,p.y+.01))return;
  if(kind==='rock'){
   g.fillStyle(0x9ba59b).fillEllipse(p.x-9,p.y-5,25,15);
   g.fillStyle(0xc9cfc0).fillEllipse(p.x-11,p.y-9,15,7);
@@ -488,6 +498,13 @@ function lamp(scene:Phaser.Scene,u:number,v:number){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  // Ground shadow falls away from the same upper-left light direction.
  g.fillStyle(0x383647,.25).fillEllipse(p.x+16,p.y+2,52,10);
+ const art=worldProp(scene,'neighborhood-props','street-lamp-00',p,1.15,p.y+.01);
+ if(art){
+  const key='world2d:neighborhood-light';
+  const ready=scene.textures?.exists(key)&&Array.from({length:12},(_,i)=>'lamp-glow-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(key).has(frame));
+  const halo=ready?scene.add.image(p.x,p.y-104,key,'lamp-glow-00').setScale(.55).setAlpha(.20).setDepth(p.y-1):scene.add.ellipse(p.x,p.y-104,64,60,0xffd9a3,.09).setDepth(p.y-1);
+  return {g,halo};
+ }
  g.fillStyle(0x4b4559).fillRect(p.x-4,p.y-89,8,89);
  g.fillStyle(0x99828e).fillRect(p.x-2,p.y-87,2,83);
  g.fillStyle(0x51475c).fillRect(p.x-7,p.y-5,14,5);
@@ -501,6 +518,7 @@ function lamp(scene:Phaser.Scene,u:number,v:number){
 function bench(scene:Phaser.Scene,u:number,v:number){
  const p=toScreen({u,v}),g=scene.add.graphics().setDepth(p.y);
  g.fillStyle(0x5b5060,.22).fillEllipse(p.x,p.y,38,9);
+ if(worldProp(scene,'neighborhood-props','street-bench-00',p,.46,p.y+.01))return;
  g.fillStyle(0x826667).fillRect(p.x-19,p.y-14,38,6);
  g.fillStyle(0xbe9b8c).fillRect(p.x-19,p.y-23,38,6);
  g.fillStyle(0x775d6d).fillRect(p.x-14,p.y-9,4,9).fillRect(p.x+11,p.y-9,4,9);
@@ -605,6 +623,8 @@ function frontalRescueHouse(scene:Phaser.Scene,dawn=false){
 function house(scene:Phaser.Scene,u:number,v:number,main:boolean,style:'sage'|'rose'|'blue'='rose'){
  if(main){frontalRescueHouse(scene);return;}
  const p=toScreen({u,v}),x=p.x,y=p.y;
+ const frame=style==='sage'?'cottage-brown-00':style==='blue'?'cottage-blue-00':'cottage-pink-00';
+ if(worldProp(scene,'neighborhood-facades',frame,p,.84,y-100,0xb6bccd))return;
  // A building must never paint OVER Kitty or the front-porch hotspot.
  // Decorative house layers are behind play-space; a collision footprint
  // prevents Kitty walking inside the facade as in the actual 3D geometry.
@@ -794,6 +814,10 @@ function paintVillagePaving(g:Phaser.GameObjects.Graphics,u:number,v:number){
 }
 function villageFacade(scene:Phaser.Scene,site:ReturnType<typeof villageBuildingSites>[number],index:number){
  const foot=toScreen(site),g=scene.add.graphics().setDepth(foot.y-150),h=site.height;
+ // Keep the recognizable Café Petal sign/terrace and its original facade.
+ // Other houses use the approved art at their existing decorative sites.
+ const frame=['cottage-pink-00','flower-shop-00','cottage-blue-00','cottage-brown-00','cottage-pink-00'][index];
+ if(!site.cafe&&worldProp(scene,'neighborhood-facades',frame,foot,h/120,foot.y-150,0xf4d9c9))return foot;
  const w=site.width,d=site.depth;
  // All front-plane ornaments follow the same projected facade coordinates.
  const pt=(a:number,b:number,c=0)=>{const p=toScreen({u:site.u-w/2+a*w,v:site.v-c*d});return [p.x,p.y-b] as [number,number];};
@@ -1349,7 +1373,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const fade=1-i/9;
    const color=map==='morning_garden'?0xf4e4c5:map==='afternoon_meeting'?0xe5caaa:
     map==='dusk_search'?(dawn?0xc6b99a:0x91839a):0x989ba6;
-   seam.fillStyle(color,.85*fade).fillEllipse(point.x,point.y,76,36);
+   // Extend the ribbon itself rather than painting conspicuous overlapping
+   // bright discs over the walking lane. Alpha falls off toward the horizon.
+   const end=u+link.dir*.56;
+   paintPathRibbon(seam,pathRibbon(Math.min(u,end),Math.max(u,end),()=>v,()=>1.20),color,.18*fade);
    for(const side of [-1,1]){
     const edge=toScreen({u,v:v+side*1.25});
     seam.fillStyle(map==='night_neighborhood'?0x9b9a9d:0xc4b6a1,.65*fade)
@@ -1395,6 +1422,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const ecology=createLivingEcology(scene,map,cfg.minU,cfg.maxU,
   routeCenter,reducedMotion);
  const created=scene.children.list.filter(x=>!before.has(x));
+ const lampGlows=created.filter((obj):obj is Phaser.GameObjects.Image=>obj instanceof Phaser.GameObjects.Image&&obj.texture.key==='world2d:neighborhood-light');
  let lastVisualPaint=-Infinity,lastStaticNight=NaN;
  let lastPlayerX=toScreen(cfg.spawn).x,lastPlayerY=toScreen(cfg.spawn).y;
  let movement=0,windDirection=1,lastAtlasWater=-1;
@@ -1429,6 +1457,13 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    item.image.setPosition(p.x+wave*item.drift,p.y+(item.name==='firefly'?-20:0)+wave*item.drift*.18);
   }
   const playerScreen=toScreen(player),dx=playerScreen.x-lastPlayerX,dy=playerScreen.y-lastPlayerY;
+  for(const [i,halo] of lampGlows.entries()){
+   const visible=Math.abs(halo.x-playerScreen.x)<740&&Math.abs(halo.y-playerScreen.y)<490;
+   halo.setVisible(visible);if(!visible)continue;
+   const frame='lamp-glow-'+String(reducedMotion?0:(Math.floor(visualT*6)+i*3)%12).padStart(2,'0');
+   if(halo.frame.name!==frame)halo.setFrame(frame);
+   halo.setAlpha(map==='afternoon_meeting'?.16:.22+night*.13);
+  }
   const targetMovement=clamp(Math.hypot(dx,dy)/Math.max(1,visualDt)*7,0,1);
   movement+=(targetMovement-movement)*(1-Math.exp(-visualDt/160));
   if(Math.abs(dx)>.2)windDirection=dx>0?1:-1;
