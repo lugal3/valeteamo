@@ -921,6 +921,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const before=new Set(scene.children.list),cfg=RESCUE_SCENES[map],g=ground;
  const reactiveTrees:ReactiveTree[]=[];
  const atlasWater:Phaser.GameObjects.Image[]=[];
+ const environmentalSprites:{image:Phaser.GameObjects.Image;point:IsoPoint;name:string;count:number;fps:number;phase:number;drift:number}[]=[];
  const terrainKey='world2d:terrain-iso82x40',waterKey='world2d:water-iso82x40';
  const hasTerrain=map==='morning_garden'&&!!scene.textures?.exists(terrainKey);
  const hasWater=map==='morning_garden'&&!!scene.textures?.exists(waterKey)&&Array.from({length:16},(_,i)=>'water-iso-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(waterKey).has(frame));
@@ -1338,6 +1339,19 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const marker=scene.add.graphics().setDepth(p.y-2);marker.lineStyle(2,0xfff0d2,.65).strokeEllipse(p.x,p.y,44,17);
  }
  // Living flowers, small animals and lighting share the existing Phaser scene.
+ // Bounded decorative layers; no collision or new interactive actors.
+ const addEnvironment=(atlas:string,name:string,count:number,fps:number,point:IsoPoint,scale:number,depth:number,alpha:number,originY:number,drift=0)=>{
+  const key='world2d:'+atlas;
+  if(!scene.textures?.exists(key)||!Array.from({length:count},(_,i)=>name+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(key).has(frame)))return;
+  const p=toScreen(point),image=scene.add.image(p.x,p.y,key,name+'-00').setOrigin(.5,originY).setScale(scale).setDepth(depth).setAlpha(alpha);
+  environmentalSprites.push({image,point,name,count,fps,phase:hashCell(Math.round(point.u*10),Math.round(point.v*10),731)*count,drift});
+ };
+ if(map==='morning_garden'){
+  for(const [u,v] of [[11.2,1.5],[13.7,9.8],[12.6,8.3]])addEnvironment('water-life','lotus-float',8,5,{u,v},.55,.63,.95,.85,2);
+  for(const [u,v] of [[12.4,1.1],[13.2,10.8],[11.7,8.7]])addEnvironment('water-life','koi-swim',8,9,{u,v},.44,.58,.69,.75,12);
+ }
+ if(map==='dusk_search'&&!dawn)for(let i=0;i<4;i++){const u=48+i*4;addEnvironment('atmosphere','forest-mist',12,5,{u,v:routeLimits(u).max+.8},.95,.76,.17,.5,12);}
+ if((map==='dusk_search'&&!dawn)||map==='night_neighborhood')for(let i=0;i<5;i++){const u=low+1.5+(high-low-3)*i/4;addEnvironment('atmosphere','firefly',8,6,{u,v:routeCenter(u)+(i%2?2.8:-2.8)},.22,1701,.68,.5,8);}
  const ecology=createLivingEcology(scene,map,cfg.minU,cfg.maxU,
   routeCenter,reducedMotion);
  const created=scene.children.list.filter(x=>!before.has(x));
@@ -1367,6 +1381,13 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const visualT=reducedMotion?0:elapsed/1000;
   const waterFrame=reducedMotion?0:Math.floor(elapsed*8/1000)%16;
   if(atlasWater.length&&waterFrame!==lastAtlasWater){lastAtlasWater=waterFrame;const frame='water-iso-'+String(waterFrame).padStart(2,'0');for(const tile of atlasWater)tile.setFrame(frame);}
+  for(const item of environmentalSprites){
+   const visible=Math.abs(item.point.u-player.u)<9;item.image.setVisible(visible);if(!visible)continue;
+   const index=reducedMotion?0:Math.floor(elapsed*item.fps/1000+item.phase)%item.count;
+   const frame=item.name+'-'+String(index).padStart(2,'0');if(item.image.frame.name!==frame)item.image.setFrame(frame);
+   const p=toScreen(item.point),wave=reducedMotion?0:Math.sin(visualT*.65+item.phase);
+   item.image.setPosition(p.x+wave*item.drift,p.y+(item.name==='firefly'?-20:0)+wave*item.drift*.18);
+  }
   const playerScreen=toScreen(player),dx=playerScreen.x-lastPlayerX,dy=playerScreen.y-lastPlayerY;
   const targetMovement=clamp(Math.hypot(dx,dy)/Math.max(1,visualDt)*7,0,1);
   movement+=(targetMovement-movement)*(1-Math.exp(-visualDt/160));

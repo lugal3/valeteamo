@@ -3,7 +3,7 @@ import {toScreen,type IsoPoint} from '../isometric';
 import {NIGHT_HOUSE,HOUSE_3D_REFERENCE,NIGHT_LAMPS,NIGHT_STREET} from './night-house-layout';
 import type {RescueMapId} from './rescue-overworld';
 import {ECOLOGY_CAPS,ecologySeeds,ecologyFloraFrame,ecologyWildlifeStep,
- ecologyAmbientCue,ecologyMicroEvent,ecoLean,atlasFloraFamily,atlasFloraFrame,type AmbientCue,type WildlifeKind,
+ ecologyAmbientCue,ecologyMicroEvent,ecoLean,atlasFloraFamily,atlasFloraFrame,wildlifeAtlasKey,wildlifeAtlasSequences,wildlifeAtlasPose,wildlifeAtlasFrame,type AmbientCue,type WildlifeKind,
  type WildlifeState,type WildlifeFrame,type FloraSeed,type FloraFrame,
  type MicroEvent} from './rescue-ecology';
 
@@ -153,7 +153,7 @@ export function createLivingEcology(
   const pos=toScreen(seed.p);
   // New floral sprites share the existing seed, lean and culling policy.
   // Keep one reusable image per eligible plant, and a procedural fallback.
-  const family=map==='morning_garden'?atlasFloraFamily(seed.kind,seed.id):undefined;
+  const family=atlasFloraFamily(seed.kind,seed.id);
   const first=family?atlasFloraFrame(family,0,seed.phase,-1,true):undefined;
   const image=first&&scene.textures.exists(first.atlas)&&
    Array.from({length:8},(_,i)=>family+'-'+String(i).padStart(2,'0')).every(k=>scene.textures.get(first.atlas).has(k))?
@@ -164,9 +164,16 @@ export function createLivingEcology(
  });
  const wildlife=seeds.wildlife.map(seed=>{
   const pos=toScreen(seed.p);
+  const key=wildlifeAtlasKey(seed.kind);
+  const valid=scene.textures.exists(key)&&Object.entries(wildlifeAtlasSequences(seed.kind)).every(([pose,[count]])=>
+   Array.from({length:count},(_,i)=>seed.kind+'-'+pose+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(key).has(frame)));
+  // Match the footprint of the prior procedural animals, not the full 64px canvas.
+  const scale=seed.size*(['butterfly','moth'].includes(seed.kind)?.43:.65);
+  const image=valid?scene.add.image(pos.x,pos.y,key,wildlifeAtlasFrame(seed.kind,'idle',0,true)).setOrigin(.5,57/64).setScale(scale).setDepth(pos.y+1):undefined;
   return {seed,base:pos,state:{alarm:0,heading:1} as WildlifeState,reactionUntil:0,cooldownUntil:0,paintKey:'',
+   image,pose:'idle',poseAt:0,
    graphics:scene.add.graphics().setPosition(pos.x,pos.y)
-    .setDepth(pos.y+1).setScale(seed.size)};
+    .setDepth(pos.y+2).setScale(seed.size)};
  });
  // Two reusable, world-space buffers, never over player input/hotspots.
  const light=scene.add.graphics().setDepth(.78),micro=scene.add.graphics().setDepth(1702);
@@ -216,6 +223,7 @@ export function createLivingEcology(
    const range=Math.abs(item.seed.p.u-player.u);
    const visible=range<8.0;
    if(item.graphics.visible!==visible)item.graphics.setVisible(visible);
+   if(item.image&&item.image.visible!==visible)item.image.setVisible(visible);
    if(!visible)continue;
    visibleWildlife++;
    const friendly=elapsed<item.reactionUntil;
@@ -226,7 +234,25 @@ export function createLivingEcology(
    // Keep alert dynamics even with reduced motion: some poses have a visible alert cue.
    const x=base.x+next.frame.x,y=base.y+next.frame.y;
    if(item.graphics.x!==x||item.graphics.y!==y)item.graphics.setPosition(x,y);
-   if(item.graphics.depth!==y+1)item.graphics.setDepth(y+1);
+   if(item.graphics.depth!==y+2)item.graphics.setDepth(y+2);
+   if(item.image){
+    const pose=wildlifeAtlasPose(item.seed.kind,elapsed,item.seed.phase,next.state.alarm,friendly,reducedMotion);
+    if(pose!==item.pose){item.pose=pose;item.poseAt=elapsed;}
+    const frame=wildlifeAtlasFrame(item.seed.kind,pose,elapsed-item.poseAt,reducedMotion);
+    item.image.setPosition(x,y).setDepth(y+1);
+    // The fox/cat art faces left; birds and rabbits face right. Frontal
+    // poses don't need directional mirroring.
+    const leftFacing=item.seed.kind==='fox'||item.seed.kind==='cat';
+    if(pose==='walk'||pose==='hop'||pose==='fly')item.image.setFlipX(leftFacing?!next.frame.flip:next.frame.flip);
+    else item.image.setFlipX(false);
+    if(item.image.frame.name!==frame)item.image.setFrame(frame);
+    const effectKey=friendly?'heart':'none';
+    if(item.paintKey!==effectKey){
+     item.paintKey=effectKey;item.graphics.clear();
+     if(friendly)item.graphics.fillStyle(0xf6c2d4,.94).fillRect(-4,-40,3,3).fillRect(1,-40,3,3).fillRect(-4,-37,8,2).fillRect(-2,-35,4,2);
+    }
+    continue;
+   }
    const frame={...next.frame,lift:Math.round(next.frame.lift),wing:next.frame.wing>0?1:-1};
    const key=[frame.lift,frame.wing,frame.alert>.18,frame.alert>.4,friendly,friendly&&!reducedMotion?Math.floor(elapsed/180)%2:0].join(':');
    if(key!==item.paintKey){item.paintKey=key;animal(item.graphics,item.seed.kind,frame,item.seed.id);

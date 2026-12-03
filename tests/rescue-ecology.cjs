@@ -142,3 +142,17 @@ assert.equal(E.atlasFloraFrame('grass',800,0,800,false).atlas,'world2d:flora-pla
 assert.equal(E.atlasFloraFrame('tulips',500,0,250,false).atlas,'world2d:flora-plants');
 assert.equal(E.atlasFloraFrame('grass',9000,2,250,true).frame,'grass-00');
 console.log('PASS world2d flora families, clock, finite brush and reduced motion');
+
+const kinds=['sparrow','rabbit','squirrel','butterfly','fox','owl','crow','moth','cat'];
+for(const kind of kinds){
+ const seq=E.wildlifeAtlasSequences(kind);
+ assert(seq.idle&&seq.react);
+ for(let t=0;t<18000;t+=137){
+  for(const alarm of [0,.3]){const pose=E.wildlifeAtlasPose(kind,t,1,alarm,false,false);assert(seq[pose]);}
+ }
+ assert.equal(E.wildlifeAtlasPose(kind,0,0,1,true,false),'react');
+ assert.equal(E.wildlifeAtlasPose(kind,0,0,1,false,true),'idle');
+ assert.equal(E.wildlifeAtlasFrame(kind,'react',9999,false),kind+'-react-'+String(seq.react[0]-1).padStart(2,'0'));
+ assert.equal(E.wildlifeAtlasFrame(kind,'idle',9999,true),kind+'-idle-00');
+}
+console.log('PASS world2d wildlife pose selection, finite reactions and reduced motion');
