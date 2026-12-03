@@ -131,7 +131,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  useEffect(()=>{
   if(!dialog)return;
   const line=dialog.lines[dialog.index],glyphs=dialogueGlyphs(line.text),tone=line.tone??'calm';
-  if(line.speaker==='Emy'&&emySpoken.current!==dialog){emySpoken.current=dialog;audio.playSample('cat',.27);}
+  if(line.speaker==='Emy'&&emySpoken.current!==dialog&&audio.playSample('cat',.27))emySpoken.current=dialog;
   if(letters>=glyphs.length)return;
   const timer=window.setTimeout(()=>{
    // A skip, restart or unmount may have happened before the timer fired.

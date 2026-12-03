@@ -48,7 +48,7 @@ const assert=require('node:assert/strict');
  assert.equal(hurtPrologue(PROLOGUE_START,3).hp,3);
  assert.equal(hurtPrologue(PROLOGUE_START,50).hp,0);
  assert.equal(healPrologue(hurtPrologue(PROLOGUE_START,5),3).hp,4);
- for(const key of ['couple','luis','warning','abducted','ribbon','petals','wheel','locked','window']){
+ for(const key of ['luis','warning','abducted','ribbon','petals','wheel','locked','window']){
   assert(PROLOGUE_DIALOGUES[key].length>=1&&PROLOGUE_DIALOGUES[key].length<=2,
    key+' must remain a compact 1–2 line story beat');
  }
@@ -58,14 +58,18 @@ const assert=require('node:assert/strict');
  assert(PROLOGUE_DIALOGUES.victory.some(line=>line.speaker==='Louis'&&/furgoneta/.test(line.text)),
   'Louis foreshadows the van during the rescue conversation');
  const allLines=Object.values(PROLOGUE_DIALOGUES).flat();
- assert(allLines.length<=16,'short prologue including the extended rescue conversation');
+ assert(allLines.filter(line=>line.speaker!=='Emy').length<=16,'original human dialogue budget remains unchanged');
+ assert(allLines.filter(line=>line.speaker==='Emy').length===2,'Exactly two Emy interruptions in the entire prologue');
+ assert(allLines.length<=18,'short prologue including the two brief meows');
  assert(allLines.reduce((n,line)=>n+line.text.split(/\s+/).length,0)<=225,'brief script word budget');
  assert(!/3D|terror|secuestrador/i.test(PROLOGUE_OBJECTIVES.intro),'opening does not spoil genre shift');
  assert(PROLOGUE_DIALOGUES.couple.some(line=>line.speaker==='Luis'&&line.text.includes('teléfono')));
  assert(PROLOGUE_DIALOGUES.wheel.some(line=>line.text.includes('Luis')),'later phone support has an earlier narrative cause');
  const voices=allLines.map(v=>v.speaker);
  assert(voices.includes('Luis')&&voices.includes('Vale')&&voices.includes('Louis')&&voices.includes('Kitty'));
- assert.deepEqual(PROLOGUE_DIALOGUES.couple.map(line=>line.speaker),['Vale','Luis']);
+ assert.deepEqual(PROLOGUE_DIALOGUES.couple.map(line=>line.speaker),['Vale','Emy','Luis','Emy']);
+ assert.deepEqual(PROLOGUE_DIALOGUES.couple.filter(line=>line.speaker==='Emy').map(line=>line.text),['Miau.','Miaumiaumiaumiaumiau.']);
+ assert(allLines.filter(line=>line.speaker==='Emy').every(line=>/^(?:miau)+\.$/i.test(line.text)),'Emy only meows, never speaks human dialogue');
  assert(PROLOGUE_DIALOGUES.warning.some(line=>line.speaker==='Louis'),
   'Louis must directly warn Kitty before being kidnapped');
  const records=new Map();
