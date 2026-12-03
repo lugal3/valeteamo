@@ -28,3 +28,6 @@ At 4a47955 the quick and browser QA workflows passed. Actual original close-up i
 
 ## Final QA, first correction
 2844aa5 passed the unit suite including palette and feeding timing assertions, but TypeScript caught the old numeric comparison on the new boolean reaction value. Corrected the expression. Browser workflow now also triggers on close-up assets, feeding, motion policy and audio edits. No gameplay changes in this correction.
+
+## Real Emy audio and feeding feedback
+Direct individual user meow/purr recordings are fallback while combined Ogg/MP3 sprite loads. Real cat samples have bounded level correction, stronger explicit pet/feed levels, and no synthesized beep standing in for cat vocalizations. Retained original Churu sound and timing. Browser QA measures decoded clip duration, RMS/peak and real playSample success in a running context for both vocalizations; physical device listening remains pending. Close-up adds live percentage, four milestones and context-specific mouth guidance; fixed mouth coordinate/feeding duration and 512px art retained. Removed artificial lick tones. No new asset downloads beyond ~17 KB of individual recordings, existing in the repository.

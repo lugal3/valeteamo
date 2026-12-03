@@ -59,8 +59,26 @@ async function main(){
   await page.keyboard.press('Escape');await feeding.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>window.__valePrologue.stage()),'feed-cat','Cancel preserves feeding stage');
   await page.getByRole('button',{name:/Alimentar a Emy/}).click();
+  // Observe the original Web Audio playback, without substituting the real samples.
+  await page.waitForFunction(()=>{const a=window.__valePrologue.scene().audio;return a.ctx?.state==='running'&&a.samples.has('cat')&&a.samples.has('cat-purr');},null,{timeout:20000});
+  const clips=await page.evaluate(()=>{
+   const audio=window.__valePrologue.scene().audio,stats={};
+   for(const k of ['cat','cat-purr']){
+    const b=audio.samples.get(k),data=b.getChannelData(0);let peak=0,sum=0;
+    for(let i=0;i<data.length;i++){peak=Math.max(peak,Math.abs(data[i]));sum+=data[i]*data[i];}
+    stats[k]={duration:b.duration,peak,rms:Math.sqrt(sum/data.length)};
+   }
+   window.__emyAudioCalls=[];const play=audio.playSample.bind(audio);
+   audio.playSample=(kind,volume,max)=>{const ok=play(kind,volume,max);if(kind==='cat'||kind==='cat-purr')window.__emyAudioCalls.push({kind,ok,context:audio.ctx?.state});return ok;};
+   return stats;
+  });
+  assert(clips.cat.duration>.3&&clips.cat.duration<.8&&clips.cat.peak>.01,'Actual non-silent meow decoded');
+  assert(clips['cat-purr'].duration>4.8&&clips['cat-purr'].rms>.0005,'Actual non-silent purr decoded');
+  console.log('Decoded Emy clips:',JSON.stringify(clips));
   await require('./helpers/feed-emy.cjs')(page);
   await page.waitForFunction(()=>window.__valePrologue.stage()==='cat-fed');
+  await page.waitForFunction(()=>['cat-purr','cat'].every(k=>window.__emyAudioCalls.some(c=>c.kind===k&&c.ok&&c.context==='running')),null,{timeout:7000});
+  console.log('PASS actual Emy meow and purr scheduled in running AudioContext');
   // Formerly Emy vanished after 2.75 s, even if Kitty stayed still.
   await page.waitForTimeout(3200);
   const catAt=()=>page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat;return {p:{...s.storyCatPoint},player:{...s.p},target:{...s.storyTarget},key:c?.texture?.key,alpha:c?.alpha,visible:!!c?.active&&c.visible,vale:s.storyVale?{x:s.storyVale.x,y:s.storyVale.y}:null,x:c?.x,y:c?.y};});

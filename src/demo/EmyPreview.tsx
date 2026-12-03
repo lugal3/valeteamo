@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {EmyFeeding} from './EmyFeeding';
 import {GardenPrologue} from './GardenPrologue';
 import {Sound} from '../audio';
-import catSound from '../lab/audio/preview-cat.wav';
+import catSound from '../lab/audio/user/cat-meow.ogg';
+import purrSound from '../lab/audio/user/cat-purr.ogg';
 import churuSound from '../lab/audio/preview-churu.wav';
 import userSpriteUrl from '../lab/audio/user-sprite.ogg';
 import userSpriteMP3Url from '../lab/audio/user-sprite.mp3';
@@ -22,7 +23,7 @@ function Model(){
 }
 function Preview(){
  const [mode,setMode]=useState<'menu'|'feed'|'model'|'garden'|'done'>('menu');
- const [audio]=useState(()=>new Sound({cat:catSound,churu:churuSound},userSpriteUrl,userSpriteMP3Url));useEffect(()=>()=>audio.destroy(),[audio]);
+ const [audio]=useState(()=>new Sound({cat:catSound,'cat-purr':purrSound,churu:churuSound},userSpriteUrl,userSpriteMP3Url));useEffect(()=>()=>audio.destroy(),[audio]);
  return <main className="emy-preview">
   {mode==='menu'&&<section className="emy-preview-menu"><img src="./sprites/emy-idle.png" alt="Emy"/><div><span>EMY</span><h1>Un ratito contigo</h1><p>Churu, cariño y una gatita curiosa.</p><button onClick={()=>{void audio.start();setMode('feed');}}>Alimentar a Emy</button><button onClick={()=>setMode('model')}>Ver modelo 3D</button><button onClick={()=>setMode('garden')}>Probar encuentro en el jardín 2D</button><small>Vista previa · no cambia tu partida</small></div></section>}
   {mode==='feed'&&<EmyFeeding audio={audio} onComplete={()=>setMode('done')} onCancel={()=>setMode('menu')}/>}

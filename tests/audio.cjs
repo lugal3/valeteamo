@@ -10,6 +10,11 @@ class AudioContextMock{
 const code=ts.transpileModule(fs.readFileSync('src/audio.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const ctx={exports:{},window:{AudioContext:AudioContextMock,setInterval(fn){ticks.push(fn);return ticks.length;}},clearInterval:id=>cleared.push(id),Promise};vm.runInNewContext(code,ctx);
 const profile=ctx.exports.rescueMixFor;
+const gain=ctx.exports.emyRecordingGain;
+const synthetic=values=>({numberOfChannels:1,getChannelData:()=>Float32Array.from(values)});
+assert.equal(gain(synthetic([0,0,0,0]),.28),0);
+assert(gain(synthetic([.035,.035,.035,.035]),.28)>.28,'Quiet purr is lifted');
+assert(gain(synthetic([1,1,1,1]),.28)<=.65,'Loud recording stays bounded');
 const daylight=profile('intro','morning_garden',0,false);
 assert.equal(daylight.mood,'garden');assert(daylight.birds);
 assert(profile('meet-couple','afternoon_meeting',.1,true).music<daylight.music*.5);

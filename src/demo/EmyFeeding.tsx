@@ -30,7 +30,7 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
   const gamepad=(e:Event)=>{const p=(e as CustomEvent<PadSample>).detail,s=live.current;if(s.done||document.hidden||drag.current!==null)return;const now=performance.now(),dt=Math.min(.05,(now-(lastPad||now))/1000);lastPad=now;
    if(p.pressed[1]){cancel.current();return;}
    if(Math.hypot(p.moveX,p.moveY)>.02){aim(s.tip.x+p.moveX*dt*.65,s.tip.y+p.moveY*dt*.65);}
-   const held=!!p.buttons[0]||!!p.buttons[2];if(!held)padNeedsRelease=false;if(padNeedsRelease)return;if(held!==padHolding){padHolding=held;hold(held);}
+   const held=!!p.buttons[0]||!!p.buttons[2];if(!held)padNeedsRelease=false;if(padNeedsRelease)return;if(held!==padHolding){padHolding=held;hold(held);if(held&&!audio.muted)void audio.start();}
   };panel?.addEventListener('vt-pad-feed',gamepad);
   const stop=()=>{if(padHolding)padNeedsRelease=true;padHolding=false;lastPad=0;live.current.holding=false;setHolding(false);drag.current=null;};
   const frame=(now:number)=>{
@@ -50,15 +50,12 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
      if(!s.opened){
       s.opened=true;s.lastSound=now;
       if(!audio.playSample('churu',.12,.85))audio.tone(410,.07,.012,'triangle');
-     }else if(now-s.lastSound>760&&next<99){
-      // A quiet, short lick cue, only while actually consuming.
-      audio.tone(220+Math.round(next)%4*18,.045,.009,'sine');s.lastSound=now;
      }
     }
     if(next>=100){
      s.done=true;stop();
      if(!reduced.current)try{navigator.vibrate?.([35,45,70]);}catch{}
-     if(!audio.playSample('cat-purr',.16,.8)&&!audio.playSample('cat',.1))audio.tone(660,.18,.015,'triangle');
+     if(!audio.playSample('cat-purr',.28,reduced.current?.8:1.4))audio.playSample('cat',.22);
      finishTimer=window.setTimeout(()=>{
       completion.current();
      },reduced.current?900:1550);
@@ -82,10 +79,12 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
  },[audio]);
  const full=progress>=100,eating=holding&&churuInReach(tip.x,tip.y)&&!full;
  const reaction=churuInReach(tip.x,tip.y)||holding;
+ const reach=churuInReach(tip.x,tip.y);
+ const instruction=full?'Gracias por cuidarla ♡':eating?'¡Así! Mantén el Churu aquí':reach?'Mantén pulsado para alimentar':holding?'Acerca la punta a su boquita':'Arrastra el Churu hacia Emy';
  const expression=emyFeedingExpression(progress,eating,blink,reduced.current);
  const lookX=reduced.current?0:Math.max(-1,Math.min(1,(tip.x-EMY_MOUTH.x)*3));
  const lookY=reduced.current?0:Math.max(-1,Math.min(1,(tip.y-EMY_MOUTH.y)*3));
- return <section className={'emy-feeding'+(full?' is-full':'')} role="dialog" aria-modal="true" aria-labelledby="emy-title" data-progress={Math.floor(progress)} data-eating={eating}>
+ return <section className={'emy-feeding'+(full?' is-full':'')} role="dialog" aria-modal="true" aria-labelledby="emy-title" data-progress={Math.floor(progress)} data-eating={eating} data-reach={reach}>
   <div className="emy-scene">
   <header><div className="emy-heading"><span aria-hidden="true">♡</span><h2 id="emy-title">{full?'¡Emy te quiere!':'Un Churu para Emy'}</h2></div>
    <button type="button" className="emy-close" onClick={onCancel} disabled={full} aria-label="Volver al jardín">×</button></header>
@@ -114,8 +113,10 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
     <i className="emy-paste"/><span className="emy-wrapper"><b>Churu</b><small>♡</small></span><span className="emy-kitty-paw"/>
    </button>
   </div>
-  <footer><div className="emy-progress-row"><img src="./sprites/emy-idle.png" alt="" aria-hidden="true"/><div className="emy-meter" role="progressbar" aria-label="Emy alimentada" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(progress)}><span style={{width:progress+'%'}}/></div><span className="emy-progress-heart" aria-hidden="true">♥</span></div>
-   <p id="emy-keys" className="emy-keys">{full?'Gracias por cuidarla ♡':holding?'Mantén el Churu cerca de su boca':'Arrastra el Churu · Flechas + espacio · Mando: stick + X/cuadrado'}</p></footer>
+  <footer><div className="emy-progress-row"><img src="./sprites/emy-idle.png" alt="" aria-hidden="true"/><div className="emy-meter" role="progressbar" aria-label="Emy alimentada" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(progress)}><span style={{width:progress+'%'}}/></div><span className="emy-progress-count" aria-hidden="true">{Math.floor(progress)}%</span></div>
+   <div className="emy-feed-milestones" aria-hidden="true">{[25,50,75,100].map(mark=><span key={mark} className={progress>=mark?'is-filled':''}>{progress>=mark?'♥':'♡'}</span>)}</div>
+   <p className="emy-feed-instruction" aria-live="polite">{instruction}</p>
+   <p id="emy-keys" className="emy-keys">Flechas + espacio · Mando: stick + X/cuadrado</p></footer>
   </div>
  </section>;
 }

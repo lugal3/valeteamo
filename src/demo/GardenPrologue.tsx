@@ -3,7 +3,8 @@ import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from '
 import {StoryGame} from '../StoryGame';
 import {startStagePreload,promoteStagePreload} from '../staged-preload.js';
 import {Sound,rescueMixFor} from '../audio';
-import catSound from '../lab/audio/preview-cat.wav';
+import catSound from '../lab/audio/user/cat-meow.ogg';
+import purrSound from '../lab/audio/user/cat-purr.ogg';
 import churuSound from '../lab/audio/preview-churu.wav';
 import vanDoorSound from '../lab/audio/preview-van-door.wav';
 import vanAwaySound from '../lab/audio/preview-van-away.wav';
@@ -27,7 +28,7 @@ import {EmyFeeding} from './EmyFeeding';
 
 type Dialog={lines:PrologueLine[];index:number};
 type Feeding='offer'|'eating';
-const RESCUE_SAMPLES={cat:catSound,churu:churuSound,'van-door':vanDoorSound,'van-away':vanAwaySound};
+const RESCUE_SAMPLES={cat:catSound,'cat-purr':purrSound,churu:churuSound,'van-door':vanDoorSound,'van-away':vanAwaySound};
 const scoreAssets=import.meta.glob<string>('../lab/audio/music/*.{ogg,m4a}',{eager:true,query:'?url',import:'default'});
 const scoreURLs=(name:string)=>['ogg','m4a'].map(ext=>scoreAssets['../lab/audio/music/'+name+'.'+ext]).filter(Boolean);
 const PROLOGUE_SCORE={before:scoreURLs('2d-antes-secuestro'),after:scoreURLs('2d-despues-secuestro')};

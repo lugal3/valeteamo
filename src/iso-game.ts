@@ -486,7 +486,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(stepEmySocial(this.emySocial,this.clock,dt,isoDistance(this.p,this.storyCatPoint),moving,blocked)){
    this.emyAffectionAt=this.clock;
    // Quiet real meow only if the sample has loaded; no UI beep for ambient greetings.
-   this.audio.playSample?.('cat',.055);
+   this.audio.playSample?.('cat',.12);
   }
   return !blocked&&this.emySocial.until>this.clock;
  }
@@ -519,7 +519,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const kitty=toScreen(this.p);this.facing=feelFacingToTarget(cat.x-kitty.x,cat.y-kitty.y,this.facing);
   if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(kitty.x-cat.x,cat.flipX));
   this.burst(this.storyCatPoint,0xe9a9bf);
-  if(!this.audio.playSample?.('cat-purr',.19,2.25)&&!this.audio.playSample?.('cat',.09))this.audio.tone(360,.16,.013);
+  if(!this.audio.playSample?.('cat-purr',.28,2.25))this.audio.playSample?.('cat',.20);
   return true;
  }
  picnicPet(){if(this.picnicSince===null)return false;return this.beginEmyPet();}
@@ -921,7 +921,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(feeding.elapsed>=2200){
     this.storyFeeding=undefined;
     feeding.done();
-    if(!this.audio.playSample?.('cat',.14))this.audio.tone(784,.19,.03,'triangle');
+    this.audio.playSample?.('cat',.23);
    }
    return;
   }

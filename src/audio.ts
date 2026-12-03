@@ -1,6 +1,6 @@
 // Original music and rescue effects. start() belongs in a user gesture.
 import type {AmbientKind} from './demo/rescue-ecology';
-// 2D's legacy CommonJS smoke harness loads only .ts modules. Mirror the four
+// 2D's legacy CommonJS smoke harness loads only .ts modules. Mirror the five
 // 2D cue offsets here (the full nine-cue map belongs to 3D's user-sprite-index.js).
 const RESCUE_AUDIO_SPRITE:Readonly<Record<string,Readonly<{start:number;duration:number}>>>={
  cat:{start:0,duration:.455125},
@@ -40,6 +40,21 @@ const RESCUE_SCORE:Record<'unease'|'forest'|'street',readonly number[]>={
  forest:[130.81,0,0,0,146.83,0,0,0,138.59,0,0,0,0,0,0,0],
  street:[110,0,0,0,116.54,0,0,0,0,0,130.81,0,0,0,0,0]
 };
+// Only Emy's recordings are level-matched. Preserve the original music,
+// Churu wrapper and other game effects. Bound both peak and quiet-sample boost.
+export function emyRecordingGain(buffer:Pick<AudioBuffer,'numberOfChannels'|'getChannelData'>,volume:number){
+ let peak=0,sum=0,count=0;
+ for(let c=0;c<buffer.numberOfChannels;c++){
+  const data=buffer.getChannelData(c);
+  for(let i=0;i<data.length;i+=4){
+   const a=Math.abs(data[i]);if(!Number.isFinite(a))continue;
+   peak=Math.max(peak,a);sum+=a*a;count++;
+  }
+ }
+ const rms=Math.sqrt(sum/Math.max(1,count));
+ if(rms<.0005||peak<.001)return 0;
+ return Math.min(4*volume,.26*volume/rms,.65/peak);
+}
 export class Sound {
  ctx?:AudioContext;timer?:number;step=0;lastHit=0;lastAmbient=-100;theme:MusicTheme='story';
  private silent=false;
@@ -51,6 +66,7 @@ export class Sound {
  private readonly scoreBuffers=new Map<'before'|'after',AudioBuffer>();
  private readonly scoreLoops=new Map<'before'|'after',{source:AudioBufferSourceNode;gain:GainNode}>();
  private readonly samples=new Map<string,AudioBuffer>();
+ private readonly emyLevels=new WeakMap<AudioBuffer,number>();
  private userSpriteReady=false;
  private readonly voices=new Set<AudioBufferSourceNode>();
  private loading?:AbortController;
@@ -61,7 +77,7 @@ export class Sound {
  set muted(value:boolean){this.silent=value;if(value)this.stopSamples();this.applyRescueGains(true);}
  private loadSamples(context:AudioContext){
   const entries=Object.entries(this.sampleUrls);
-  if(!entries.length&&!Object.keys(this.scoreUrls).length)return;
+  if(!entries.length&&!Object.keys(this.scoreUrls).length&&!this.spriteUrl)return;
   const loading=new AbortController();
   this.loading=loading;
   for(const kind of ['before','after'] as const){
@@ -102,6 +118,7 @@ export class Sound {
      for(const [kind,clip] of Object.entries(RESCUE_AUDIO_SPRITE)){
       if(!clip)continue;
       const offset=Math.round(clip.start*sprite.sampleRate),frames=Math.floor(clip.duration*sprite.sampleRate);
+      if(offset<0||offset+frames>sprite.length)continue;
       const sample=context.createBuffer(sprite.numberOfChannels,frames,sprite.sampleRate);
       for(let channel=0;channel<sprite.numberOfChannels;channel++)
        sample.getChannelData(channel).set(sprite.getChannelData(channel).subarray(offset,offset+frames));
@@ -113,6 +130,12 @@ export class Sound {
  playSample(kind:string,volume:number,maxSeconds?:number):boolean{
   const context=this.ctx,buffer=this.samples.get(kind);
   if(!context||!buffer||this.muted||context.state!=='running'||this.voices.size>=6)return false;
+  if(kind==='cat'||kind==='cat-purr'){
+   let level=this.emyLevels.get(buffer);
+   if(level===undefined){level=emyRecordingGain(buffer,1);this.emyLevels.set(buffer,level);}
+   volume=Math.min(.9,Math.max(0,volume)*level);
+   if(volume<=0)return false;
+  }
   const source=context.createBufferSource(),gain=context.createGain();
   source.buffer=buffer;gain.gain.value=volume;
   source.connect(gain);gain.connect(context.destination);
@@ -128,7 +151,7 @@ export class Sound {
   return true;
  }
  private stopSamples(){
-  for(const source of this.voices)source.stop();
+  for(const source of this.voices)try{source.stop();}catch{}
   this.voices.clear();
  }
  setTheme(theme:MusicTheme){if(this.theme!==theme){this.theme=theme;this.step=0;}}
