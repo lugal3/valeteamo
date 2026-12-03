@@ -30,7 +30,8 @@ export function createStagedPreloader(env){
  }
  async function run(item,stage){
   const previous=states.get(item.url),controller=new AbortController();
-  const browserManaged=!item.manifest&&item.url.endsWith('.js')&&typeof env.preloadScript==='function';
+  // Keep the countdown download abortable until the gift is opened.
+  const browserManaged=stage!=='countdown'&&!item.manifest&&item.url.endsWith('.js')&&typeof env.preloadScript==='function';
   const job={item,stage,controller,promoted:false,browserManaged};active=job;
   const state={status:'loading',attempts:(previous?.attempts||0)+1};states.set(item.url,state);
   metrics.started++;metrics.peak=Math.max(metrics.peak,1);env.mark?.('preload:'+stage+':start');
