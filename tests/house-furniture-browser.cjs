@@ -42,7 +42,7 @@ const {chromium}=require('playwright');
   const use=(id,activate=true)=>page.evaluate(([id,activate])=>window.__rescueHouse.interactWith(id,activate),[id,activate]);
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
-  const waitState=async(fn,label,timeout=180000)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
+  const waitState=async(fn,label,timeout=180000,arg)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn,arg);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
   const pose=(x,z,yaw=0,pitch=0,extra={})=>page.evaluate(({x,z,yaw,pitch,extra})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch,...extra}),{x,z,yaw,pitch,extra});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
@@ -174,22 +174,34 @@ const {chromium}=require('playwright');
   // inside the refuge's low ceiling. Software-WebGL CI can deliver keyboard-up late.
   await pose(10.98,6.83,Math.PI/2,-.23,{crouched:true,eye:1.03});
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
-   await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
-  await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='understairs');await shot('escondite-escalera');
+  await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
+  // Software WebGL can delay a browser rAF poll past a settled transition.
+  // Observe the runtime from the runner, including movement after release.
+  await waitState(()=>window.__rescueHouse.snapshot().hideType==='understairs','understairs entry settled',90000);await shot('escondite-escalera');
   const understairsExit=page.getByRole('button',{name:'Salir del escondite',exact:true});
   await understairsExit.click();
-  const exitStarted=await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden||state.poseTransition?.entering===false;},null,{timeout:4000}).then(()=>true).catch(()=>false);
+  const exitStarted=await waitState(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden||state.poseTransition?.entering===false;},'under-stairs exit started',4000).then(()=>true).catch(()=>false);
   const exitDiagnostic=()=>page.evaluate(()=>({snapshot:window.__rescueHouse.snapshot(),story:window.__rescueHouse.story(),
    focus:{hasFocus:document.hasFocus(),hidden:document.hidden,visibility:document.visibilityState,
     active:document.activeElement?.outerHTML?.slice(0,240)},root:document.querySelector('#lab3d')?.className,
    button:(()=>{const b=document.querySelector('#lab-interact');return b?{act:b.dataset.act,disabled:b.disabled,hidden:b.hidden,text:b.innerText}:null;})()}));
   if(!exitStarted)console.error('UNDERSTAIRS_EXIT_NOT_STARTED',JSON.stringify(await exitDiagnostic()));
   assert(exitStarted,'The under-stairs exit button must start a real exit transition');
-  try{await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition;},null,{timeout:15000});}
+  try{await waitState(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition&&!state.paused;},'under-stairs exit settled',15000);}
   catch(error){console.error('UNDERSTAIRS_EXIT_STALLED',JSON.stringify(await exitDiagnostic()));throw error;}
 
+  assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');
+  const exitPosition=(await snapshot()).position;
+  await page.keyboard.down('s');
+  try{
+   await waitState(start=>{
+    const {x,z}=window.__rescueHouse.snapshot().position;
+    return Math.hypot(x-start.x,z-start.z)>.15;
+   },'movement after under-stairs exit',15000,exitPosition);
+  }finally{await page.keyboard.up('s');}
+
   await use('bano');await use('switch-bano');
-  await use('hide-shower');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='shower');
+  await use('hide-shower');await waitState(()=>window.__rescueHouse.snapshot().hideType==='shower','shower entry settled',90000);
   const showerExitState=await page.evaluate(()=>({phoneOpen:window.__rescueHouse.story().phoneOpen,
    focused:document.activeElement?.tagName,focusId:document.activeElement?.id}));
   assert.equal(showerExitState.phoneOpen,false,'The phone must be closed before gameplay keyboard input');
@@ -197,7 +209,8 @@ const {chromium}=require('playwright');
   // focused. Return keyboard ownership to the real game canvas before E.
   await page.evaluate(()=>document.activeElement?.blur());
   await page.locator('#lab-canvas').focus();
-  await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
+  await page.keyboard.press('e');
+  await waitState(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition&&!state.paused;},'shower keyboard exit settled',90000);
   await assert.rejects(use('bath-battery',false),/No line-of-sight/);
   await use('basin-cabinet',false);
   await page.getByRole('button',{name:'Abrir cajón',exact:true}).waitFor();
