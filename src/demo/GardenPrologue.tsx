@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {StoryGame} from '../StoryGame';
-import {Sound} from '../audio';
+import {startStagePreload,promoteStagePreload} from '../staged-preload.js';
+import {Sound,rescueMixFor} from '../audio';
 import catSound from '../lab/audio/preview-cat.wav';
 import churuSound from '../lab/audio/preview-churu.wav';
 import vanDoorSound from '../lab/audio/preview-van-door.wav';
@@ -73,8 +74,19 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  const feedingRef=useRef<Feeding|null>(null);
  const lockedRef=useRef(false),enteringRef=useRef(false),nextDialogRef=useRef<()=>void>(()=>{});
  const travelingRef=useRef(false),travelTimers=useRef<number[]>([]);
- const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url,PROLOGUE_SCORE);sound.muted=muted;return sound;});
- useEffect(()=>{audio.muted=muted;},[audio,muted]);
+ const [audio]=useState(()=>{const sound=new Sound(RESCUE_SAMPLES,userSpriteUrl,userSpriteMP3Url,PROLOGUE_SCORE);sound.muted=muted;sound.setRescueMix(rescueMixFor(run.stage,map,0,false));return sound;});
+ const [audioBlocked,setAudioBlocked]=useState(false);
+ const audioAlive=useRef(true),audioAttempt=useRef(0);
+ const unlockAudio=useCallback(()=>{
+  if(audio.muted||document.hidden)return;
+  if(audio.ctx?.state==='running'){setAudioBlocked(false);return;}
+  const attempt=++audioAttempt.current;
+  void audio.start().then(ok=>{if(audioAlive.current&&attempt===audioAttempt.current&&!audio.muted)setAudioBlocked(!ok);});
+ },[audio]);
+ useEffect(()=>{audio.muted=muted;if(muted){audioAttempt.current++;setAudioBlocked(false);}},[audio,muted]);
+ // The entry button may still have transient activation when React mounts.
+ // Never manufacture a gesture; otherwise the first real input retries.
+ useEffect(()=>{audioAlive.current=true;if(!audio.muted&&navigator.userActivation?.isActive&&!document.hidden)unlockAudio();return()=>{audioAlive.current=false;audioAttempt.current++;};},[audio,unlockAudio]);
  const showFeeding=useCallback((phase:Feeding|null)=>{
   feedingRef.current=phase;lockedRef.current=phase!==null;setFeeding(phase);
  },[]);
@@ -251,7 +263,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
      enteringRef.current=true;changed('enter');setHouseHandoff(true);
      onRememberJourney?.(phaseRef.current);
      // Begin loading only once the player has committed to the window entry.
-     onPrepareHouse?.();
+     promoteStagePreload('house');onPrepareHouse?.();
       // Finish the 2D window transition before mounting the 3D scene.
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(reduced)onEnterHouse();
@@ -335,7 +347,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  };
  const toggleAudio=()=>{
   const next=!muted;audio.muted=next;onMute?.(next);
-  if(!next)void audio.start();
+  if(!next&&!sceneRef.current?.paused)unlockAudio();
  };
  const restart=()=>{
   closePostcard();setMoment(null);
@@ -385,6 +397,14 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
   return()=>window.clearInterval(interval);
  },[restartKey,map,run.stage]);
 
+ const quietHousePreload=!test&&['cat-fed','walk-together','ribbon','petals','wheel','door','window'].includes(run.stage)&&!dialog&&!feeding&&!transition&&!houseHandoff&&!postcard;
+ useEffect(()=>{
+  if(!quietHousePreload)return;
+  return startStagePreload('house',()=>{
+   const scene=sceneRef.current;
+   return !!scene&&!scene.paused&&!scene.ended&&!scene.story?.locked()&&!scene.storyAbduction&&!scene.storyFeeding&&!scene.enemies.length&&!scene.houseRoute.length&&Math.hypot(scene.storyVelocity.u,scene.storyVelocity.v)<.025;
+  });
+ },[quietHousePreload,run.stage,restartKey]);
  const currentLine=dialog?.lines[dialog.index];
  
  const glyphs=useMemo(()=>dialogueGlyphs(currentLine?.text??''),[currentLine]);
@@ -404,14 +424,14 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
    data-story-act={chapter.id} data-house-handoff={houseHandoff}
   data-fed-grey-cat={run.fedGreyCat} data-feeding={feeding??'none'} data-conversation={!!dialog} data-postcard={!!postcard}
   onClickCapture={event=>{
-   if(!muted&&event.target instanceof Element&&!event.target.closest('.adventure-wrap')){
-    void audio.start();
+   if(event.nativeEvent.isTrusted&&!muted&&event.target instanceof Element&&!event.target.closest('.adventure-wrap')){
+    unlockAudio();
    }
   }}>
   <StoryGame key={restartKey} level={2} character="kitty" teachControls={!test&&run.stage==='intro'}
-   story={story} audio={audio} muted={muted} audioNotice=""
-   onUnlockAudio={()=>{void audio.start();}}
-   onToggleAudio={toggleAudio} onExit={onExit} onComplete={()=>{}}
+   story={story} audio={audio} muted={muted} audioNotice={!muted&&audioBlocked?"Toca el jardín para activar el sonido.":""}
+   onUnlockAudio={unlockAudio}
+   onToggleAudio={toggleAudio} onExit={onExit} onRestartStory={restart} onComplete={()=>{}}
    onSceneReady={scene=>{
     sceneRef.current=scene;
     if(import.meta.env.DEV&&scene){
@@ -473,7 +493,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
     vecindario:'Villa de los faroles',casa:'La casa de dos pisos'
    }[area]}
   </span>
-  {!dialog&&houseNav&&<aside className="prologue-house-nav" aria-label="Guía para llegar a la casa">
+  {!dialog&&houseNav&&(!houseNav.near||houseNav.guided||houseNav.vanInspected)&&<aside className="prologue-house-nav" aria-label="Guía para llegar a la casa">
    <div className="prologue-house-heading">
     <span className="prologue-house-arrow" aria-hidden="true"
      style={{transform:`rotate(${houseNav.heading}deg)`}}>➜</span>
@@ -533,6 +553,5 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
     </button>
    </div>
   </div>}
-  {test&&<button type="button" className="prologue-restart" onClick={restart}>↻ Reiniciar prólogo</button>}
  </main>;
 }

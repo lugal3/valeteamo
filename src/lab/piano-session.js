@@ -1,6 +1,6 @@
 import {guidePiano,posePianoCompartment,posePianoReward} from './house-additions.js';
 import {ease} from './animations/pose-tools.js';
-import {qteButton,qteTiming,QTE_GLYPHS,QTE_LEAD} from './piano-qte.js';
+import {qteButton,qteTiming,qteAnchorFor,QTE_GLYPHS,QTE_CONTROLLER_RATE} from './piano-qte.js';
 import {PIANO_PERFORMANCE} from './piano-performance.js';
 import {PIANO_INTRO,PIANO_INTRO_END,PIANO_SHOW_END,PIANO_REVEAL_SECONDS,PIANO_PRACTICE,
  PIANO_NOTES,PIANO_PAGE_SIZE,pianoWindow,pianoStaff,pianoPerformanceView,pianoStandingView} from './piano-recital.js';
@@ -21,10 +21,12 @@ export class PianoSession{
   if(!!this.controllerMode===enabled)return;
   this.controllerMode=enabled;this.deadline=0;this.qteAnchor=null;this.qteSignature='';
   this.dialog.classList.toggle('piano-qte-active',this.isQte());
+  // An input-mode change starts a new phrase attempt; it cannot preserve partially scored notes.
+  if(['intro','practice'].includes(this.mode)&&this.index>(this.mode==='intro'?this.page*PIANO_PAGE_SIZE:0))this.reset('Cambiaste de control · repite la frase');
   if(this.isQte()){this.keys.forEach(key=>key.removeAttribute('data-pad-selected'));this.armQte();this.updateQte();}
  }
- armQte(){this.qteAnchor=this.now+QTE_LEAD-this.score[this.index][0];this.qteSignature='';}
- qteState(){return qteTiming(this.score,this.index,this.qteAnchor,this.now);}
+ armQte(){this.qteAnchor=qteAnchorFor(this.score,this.index,this.now,QTE_CONTROLLER_RATE);this.qteSignature='';}
+ qteState(){return qteTiming(this.score,this.index,this.qteAnchor,this.now,QTE_CONTROLLER_RATE);}
  updateQte(){
   if(!this.isQte())return;
   if(this.qteAnchor==null)this.armQte();

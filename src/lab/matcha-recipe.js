@@ -11,7 +11,7 @@ export function matchaWaterLimit(p){return scoopsOf(p)>0?MATCHA_WATER+.23*milkFr
 // Once milk is mixed, do not dilute the drink by accidentally gazing at a tap.
 export function canFillVessel(p){return !!p&&!p.broken&&!p.matchaMilk&&milkFraction(p)===0&&(Number(p.waterAmount)||0)<matchaWaterLimit(p)-.005;}
 export function hasRecipe(s){return !!s?.inventory?.notes?.some(n=>n.id===MATCHA_NOTE_ID);}
-export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaMilkFraction=0;p.matchaSipped=0;}}
+export function clearMatcha(p){if(p){p.matchaScoops=0;p.matchaMilk=false;p.matchaMilkFraction=0;p.matchaSipped=0;p.liquidKey=null;p.appliedLiquidFill=null;}}
 export function matchaReady(p){return !!p&&!p.broken&&scoopsOf(p)===3&&p.matchaMilk===true&&p.waterAmount>=.30;}
 export function canMilk(p){return !!p&&!p.broken&&!p.held&&!p.flight&&!p.placementMotion&&!p.concealed&&!p.matchaMilk&&scoopsOf(p)>0&&p.waterAmount>=.20;}
 export function addScoop(p){if(!p?.held||p.broken||!['cup','glass'].includes(p.form)||milkFraction(p)>0||scoopsOf(p)>=MAX_SCOOPS)return false;p.matchaScoops=scoopsOf(p)+1;p.appliedLiquidFill=null;return true;}

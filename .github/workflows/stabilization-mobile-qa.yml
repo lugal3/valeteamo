@@ -1,0 +1,25 @@
+name: V5 producción móvil - regresión LP
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/mobile-production.cjs'
+      - '.github/workflows/stabilization-mobile-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install chromium webkit --with-deps
+      - run: node .github/qa/mobile-production.cjs

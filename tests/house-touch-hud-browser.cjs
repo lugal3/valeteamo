@@ -1,7 +1,10 @@
 const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright');
 (async()=>{
- const {advanceHudDrag}=await import('../src/lab/movement-input.js');
+ const {advanceHudDrag,createHudClickGuard}=await import('../src/lab/movement-input.js');
  assert(!advanceHudDrag({x:0,y:0,dragged:false},3,4));assert(advanceHudDrag({x:0,y:0,dragged:false},8,0));assert(advanceHudDrag({x:0,y:0,dragged:true},0,0));
+ const guard=createHudClickGuard(),a={},b={};guard.press(a,41);guard.claim(a,41);guard.claim(b,42);
+ for(let n=0;n<4;n++){assert(guard.blocks(a,{detail:1}));assert(guard.blocks(b,{detail:1}));assert(guard.blocks(null,{detail:1,pointerType:'touch',pointerId:41}));}
+ assert(!guard.blocks(a,{detail:0}),'Explicit and keyboard activation bypass compatibility suppression');guard.press(a,43);assert(!guard.blocks(a,{detail:1}));assert(guard.blocks(b,{detail:1}));guard.press(b,42);assert(!guard.blocks(b,{detail:1}));assert(!guard.blocks(null,{detail:1,pointerType:'touch',pointerId:42}));
  const server=await(await import('vite')).createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0},plugins:[{name:'touch-hud',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!='/__touchhud')return next();res.setHeader('Content-Type','text/html');res.end('<html><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/src/lab/lab.css"><body><button id="launch">Entrar</button><script type="module">import {launchHouse} from "/src/lab/house.js";document.querySelector("#launch").onclick=()=>{window.stopHouse=launchHouse(()=>{},"ground",{demo:true,trial:true});};</script></body></html>');});}}]});
  await server.listen();
  try{for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
@@ -52,12 +55,24 @@ const assert=require('node:assert/strict'),{chromium,webkit}=require('playwright
     const cdp=await context.newCDPSession(page);
     const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     const before=await snap(),pressed=await button.getAttribute('aria-pressed');
-    await touch('touchStart',[{...stick,id:1},{...b,id:2}]);
-    await touch('touchMove',[{x:stick.x-22,y:stick.y+22,id:1},{x:b.x-55,y:b.y-30,id:2}]);
-    const current=await snap();assert(current.controls.stick!==null&&current.controls.look!==null);
-    assert(Math.abs(current.camera.targetYaw-before.camera.targetYaw)>.08);
-    await touch('touchEnd',[{...b,id:2}]);await touch('touchEnd',[]);await cdp.detach();
-    assert.equal(await button.getAttribute('aria-pressed'),pressed,'native drag does not activate button');
+    // CDP touchEnd takes an empty list; a nonempty list of contacts at
+    // new coordinates can synthesize a new press rather than release.
+    // Start the two fingers distinctly, move both, then release all.
+    await page.evaluate(()=>{window.__touchTrace=[];for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','touchstart','touchend','click'])document.addEventListener(name,e=>{const r={type:e.type,id:e.pointerId??null,kind:e.pointerType??null,target:e.target.closest?.('button,[id]')?.id??null,x:e.clientX??null,y:e.clientY??null,detail:e.detail??null,trusted:e.isTrusted};if(window.__touchTrace.length<100)window.__touchTrace.push(r);},{capture:true});});
+    try{
+     await touch('touchStart',[{...stick,id:1}]);
+     await touch('touchStart',[{...stick,id:1},{...b,id:2}]);
+     await touch('touchMove',[{x:stick.x-22,y:stick.y+22,id:1},{x:b.x-55,y:b.y-30,id:2}]);
+     const current=await snap();assert(current.controls.stick!==null&&current.controls.look!==null);
+     assert(Math.abs(current.camera.targetYaw-before.camera.targetYaw)>.08);
+     await touch('touchMove',[{x:stick.x-22,y:stick.y+22,id:1},{...b,id:2}]);
+     await touch('touchEnd',[]);
+     await page.waitForFunction(()=>{const c=window.__rescueHouse.snapshot().controls;return c.stick===null&&c.look===null;});
+     await page.waitForTimeout(250);
+     assert.equal(await button.getAttribute('aria-pressed'),pressed,'native drag does not activate button');
+     // A fresh intentional tap must still work after the native drag.
+     await button.tap();await page.waitForFunction(pressed=>document.querySelector('#lab-crouch').getAttribute('aria-pressed')!==pressed,pressed);
+    }catch(e){console.error('NATIVE_TOUCH_TRACE',JSON.stringify(await page.evaluate(()=>window.__touchTrace)),JSON.stringify(await snap()));throw e;}finally{await cdp.detach();}
    }
    assert.deepEqual(errors,[]);await page.evaluate(()=>window.stopHouse());console.log('PASS touch HUD '+name);
   }finally{await browser.close();}

@@ -1,0 +1,25 @@
+name: V5 precarga - caché de módulos
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/qa/preload-cache-probe.cjs'
+      - '.github/workflows/stabilization-preload-cache.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache-probe:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install chromium webkit --with-deps
+      - run: node .github/qa/preload-cache-probe.cjs

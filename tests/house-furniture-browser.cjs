@@ -5,6 +5,20 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 
 (async()=>{
+ // Regress the shared hide-transition clock at ordinary and very low frame
+ // rates. A genuine pause consumes no time for either entry or exit.
+ const {hideExitDelta,HIDE_SECONDS}=await import('../src/lab/hiding.js');
+ for(const intervals of [[16,16,16],[500,500,500],[2000]]){
+  const clock={lastExitTick:0};let elapsed=0,now=0;
+  for(const ms of intervals){now+=ms;elapsed+=hideExitDelta(clock,now);}
+  assert.equal(Math.min(HIDE_SECONDS,elapsed),Math.min(HIDE_SECONDS,now/1000));
+ }
+ const clock={lastExitTick:0};assert.equal(hideExitDelta(clock,500),.5);
+ assert.equal(hideExitDelta(clock,20500,true),0);
+ assert.equal(hideExitDelta(clock,20750),.25);
+ const entryClock={lastExitTick:1000};assert.equal(hideExitDelta(entryClock,1750),.75);
+ assert.equal(hideExitDelta(entryClock,21750,true),0);
+ assert.equal(hideExitDelta(entryClock,22000),.25);
  const {createServer}=await import('vite');
  const server=await createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0}});
  await server.listen();let browser;
@@ -29,7 +43,7 @@ const {chromium}=require('playwright');
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
   const waitState=async(fn,label,timeout=180000)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
-  const pose=(x,z,yaw=0,pitch=0)=>page.evaluate(({x,z,yaw,pitch})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch}),{x,z,yaw,pitch});
+  const pose=(x,z,yaw=0,pitch=0,extra={})=>page.evaluate(({x,z,yaw,pitch,extra})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch,...extra}),{x,z,yaw,pitch,extra});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
    if(!process.env.HOUSE_QA_DIR)return;
@@ -78,9 +92,27 @@ const {chromium}=require('playwright');
   // Inject real touchscreen events, as in the sprint test below. Playwright's
   // tap completion can stall behind the busy software WebGL compositor.
   const tvRect=await tvButton.boundingBox();assert(tvRect&&tvRect.width>0&&tvRect.height>0,'Visible contextual TV control');
+  // Capture only the failing real gesture, not the entire session. No
+  // synthetic click, retry or bypass is used to make the assertion pass.
+  await page.evaluate(()=>{
+   window.__tvTouchTrace=[];
+   const describe=node=>node instanceof Element?{tag:node.tagName,id:node.id,act:node.closest('[data-act]')?.dataset.act,text:node.textContent?.trim().slice(0,80)}:null;
+   for(const type of ['pointerdown','pointerup','pointermove','pointercancel','gotpointercapture','lostpointercapture','touchstart','touchend','touchcancel','click']){
+    window.addEventListener(type,e=>{
+     if(window.__tvTouchTrace.length>=100)return;
+     const touch=e.changedTouches?.[0],x=touch?.clientX??e.clientX,y=touch?.clientY??e.clientY,button=document.querySelector('#lab-interact');
+     const row={type,time:performance.now(),trusted:e.isTrusted,pointerId:e.pointerId,pointerType:e.pointerType,detail:e.detail,x,y,target:describe(e.target),hit:Number.isFinite(x)&&Number.isFinite(y)?describe(document.elementFromPoint(x,y)):null,
+      mode:document.querySelector('#lab3d')?.dataset.inputMode,button:button?{disabled:button.disabled,hidden:button.hidden,rect:button.getBoundingClientRect().toJSON(),pointerEvents:getComputedStyle(button).pointerEvents}:null,
+      captured:!!e.target?.hasPointerCapture?.(e.pointerId),tv:window.__rescueHouse?.amenities().television.on};
+     window.__tvTouchTrace.push(row);
+     queueMicrotask(()=>{row.prevented=e.defaultPrevented;row.tvAfter=window.__rescueHouse?.amenities().television.on;});
+    },{capture:true});
+   }
+  });
   const tvTouch=await page.context().newCDPSession(page);
   try{await tvTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tvRect.x+tvRect.width/2,y:tvRect.y+tvRect.height/2}]});await tvTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await tvTouch.detach();}
   await page.waitForFunction(()=>{const tv=window.__rescueHouse.amenities().television;return tv.on&&tv.duration===2&&tv.frame>1;});
+  console.log('TV_TOUCH_TRACE',JSON.stringify(await page.evaluate(()=>window.__tvTouchTrace)));
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().audio.lastEffect),'tv-static');
   assert.equal(await page.locator('iframe').count(),0);
   await pose(1.64,7.83,.96,-.18);await shot('televisor-en-el-salon');
@@ -138,12 +170,33 @@ const {chromium}=require('playwright');
   await pose(10.39,6.83,Math.PI/2,-.23);await page.keyboard.press('c');
   await page.keyboard.down('w');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>10.98);await page.keyboard.up('w');
   await page.keyboard.press('c');assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Esconderse',exact:true}).click();
+  // Keep the real movement assertion, then settle at a known crouched pose
+  // inside the refuge's low ceiling. Software-WebGL CI can deliver keyboard-up late.
+  await pose(10.98,6.83,Math.PI/2,-.23,{crouched:true,eye:1.03});
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
+   await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='understairs');await shot('escondite-escalera');
-  await page.getByRole('button',{name:'Salir',exact:true}).click();await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
+  const understairsExit=page.getByRole('button',{name:'Salir del escondite',exact:true});
+  await understairsExit.click();
+  const exitStarted=await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden||state.poseTransition?.entering===false;},null,{timeout:4000}).then(()=>true).catch(()=>false);
+  const exitDiagnostic=()=>page.evaluate(()=>({snapshot:window.__rescueHouse.snapshot(),story:window.__rescueHouse.story(),
+   focus:{hasFocus:document.hasFocus(),hidden:document.hidden,visibility:document.visibilityState,
+    active:document.activeElement?.outerHTML?.slice(0,240)},root:document.querySelector('#lab3d')?.className,
+   button:(()=>{const b=document.querySelector('#lab-interact');return b?{act:b.dataset.act,disabled:b.disabled,hidden:b.hidden,text:b.innerText}:null;})()}));
+  if(!exitStarted)console.error('UNDERSTAIRS_EXIT_NOT_STARTED',JSON.stringify(await exitDiagnostic()));
+  assert(exitStarted,'The under-stairs exit button must start a real exit transition');
+  try{await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot();return !state.hidden&&!state.poseTransition;},null,{timeout:15000});}
+  catch(error){console.error('UNDERSTAIRS_EXIT_STALLED',JSON.stringify(await exitDiagnostic()));throw error;}
 
   await use('bano');await use('switch-bano');
   await use('hide-shower');await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='shower');
+  const showerExitState=await page.evaluate(()=>({phoneOpen:window.__rescueHouse.story().phoneOpen,
+   focused:document.activeElement?.tagName,focusId:document.activeElement?.id}));
+  assert.equal(showerExitState.phoneOpen,false,'The phone must be closed before gameplay keyboard input');
+  // The previous phone/chat and touch-control steps may leave a UI control
+  // focused. Return keyboard ownership to the real game canvas before E.
+  await page.evaluate(()=>document.activeElement?.blur());
+  await page.locator('#lab-canvas').focus();
   await page.keyboard.press('e');await page.waitForFunction(()=>!window.__rescueHouse.snapshot().hidden);
   await assert.rejects(use('bath-battery',false),/No line-of-sight/);
   await use('basin-cabinet',false);
@@ -185,7 +238,7 @@ const {chromium}=require('playwright');
   console.log('PASS casa 3D: tele, corriente, reloj, carrera PC/táctil, escondite, trampilla, teléfono y muebles');
  }catch(error){
   const page=browser?.contexts()[0]?.pages()[0];
-  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities()})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
+  if(page){console.error('FURNITURE_QA_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({body:document.body.innerText.slice(0,1200),snapshot:window.__rescueHouse?.snapshot(),amenities:window.__rescueHouse?.amenities(),tvTouchTrace:window.__tvTouchTrace})).catch(()=>null)));const dir=process.env.HOUSE_QA_DIR||'artifacts/final/furniture';fs.mkdirSync(dir,{recursive:true});await page.screenshot({path:path.join(dir,'failure.png'),timeout:7000}).catch(()=>{});}
   throw error;
  }finally{await browser?.close();await server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

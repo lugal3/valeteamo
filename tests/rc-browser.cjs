@@ -57,6 +57,10 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   }finally{await intro.context().close();}
   page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
   page.setDefaultTimeout(60000);
+  // The long interaction route tests gameplay on the supported low-quality
+  // profile in software WebGL CI; the preceding intro keeps normal quality.
+  // Preserve the default profile when running locally for visual captures.
+  if(process.env.CI&&!process.env.RC_QA_DEFAULT_QUALITY)await page.addInitScript(()=>localStorage.setItem('valeteamo-house-camera-v4',JSON.stringify({qualityMode:'low'})));
   const errors=[];page.on('pageerror',error=>{errors.push(error.stack||error.message);console.error('PAGE ERROR:',error.message);});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('http://127.0.0.1:'+port+'/__rc');
@@ -129,11 +133,11 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   await shot('04-louis-basement');
   await page.waitForFunction(()=>window.__rescueHouse.louis()?.phase==='climb'&&
    window.__rescueHouse.louis().x>11.6&&window.__rescueHouse.louis().z<1.72,
-   null,{timeout:90000});
+   null,{timeout:90000,polling:250});
   await shot('04b-louis-walks-around-north-end');
-  await page.waitForFunction(()=>window.__rescueHouse.louis()?.phase==='hide',null,{timeout:60000});
+  await page.waitForFunction(()=>window.__rescueHouse.louis()?.phase==='hide',null,{timeout:60000,polling:250});
   await shot('04c-louis-squatting-behind-counter');
-  await page.waitForFunction(()=>window.__rescueHouse.louis()?.phase==='hidden',null,{timeout:60000});
+  await page.waitForFunction(()=>window.__rescueHouse.louis()?.phase==='hidden',null,{timeout:60000,polling:250});
   const hidden=await louis();
   assert.equal(hidden.phase,'hidden');
   assert(hidden.x>11.9&&Math.abs(hidden.z-2.97)<.08,
@@ -197,10 +201,11 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
   // of wall-clock waits (software WebGL may render below 7 FPS).
   // A bounded game-time budget still fails a genuinely stuck pursuer.
   const began=(await story()).pursuer.age,deadline=Date.now()+480000;
-  let descended=false,lastLog=-Infinity;
+  let descended=false,autoClosed=false,lastLog=-Infinity;
   while(Date.now()<deadline){
    const state=await rc(),enemy=(await story()).pursuer;
-   if(state.pursuer.y<-.55&&state.pursuer.z>4.35){descended=true;break;}
+   if(state.pursuer.y<-.55&&state.pursuer.z>4.35)descended=true;
+   if(state.trap.closed){autoClosed=true;break;}
    assert.equal(state.mode,'driving','RC must remain controllable while luring: '+JSON.stringify(state));
    assert(enemy.age-began<55,'Pursuer exceeded simulation-time budget: '+JSON.stringify(enemy));
    if(enemy.age-lastLog>=5){console.log('RC lure progress',JSON.stringify({age:enemy.age-began,x:enemy.x,y:enemy.y,z:enemy.z,mode:enemy.mode}));lastLog=enemy.age;}
@@ -208,7 +213,8 @@ const net=require('node:net'),fs=require('node:fs'),path=require('node:path');
    await new Promise(resolve=>setTimeout(resolve,500));
   }
   assert(descended,'Pursuer must physically enter the basement');
-  await page.locator('[data-act="rc:trap"]').click();
+  assert(autoClosed,'The hit must close the hatch automatically, without a manual click');
+  await page.waitForFunction(()=>window.__rescueHouse.amenities().hatch===0);
   assert.equal((await story()).phase,'escape');
   assert.equal((await rc()).trap.closed,true);
   assert.equal((await louis()).phase,'follow');

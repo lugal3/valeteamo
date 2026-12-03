@@ -1,0 +1,38 @@
+name: V5 precarga - A/B con reloj nativo
+on:
+  push:
+    branches: [fix/v5-release-stabilization]
+    paths:
+      - '.github/workflows/stabilization-preload-native-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-benchmark:
+    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node tests/preload-build.cjs
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node .github/qa/preload-production.cjs
+        env:
+          PRELOAD_QA_ENGINE: ${{ matrix.engine }}
+          PRELOAD_QA_REPEATS: '3'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preload-native-${{ matrix.engine }}
+          path: artifacts/preload-production/
+          if-no-files-found: ignore

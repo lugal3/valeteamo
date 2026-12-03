@@ -195,3 +195,17 @@ export function nightAutoRoute(from:IsoPoint,to:IsoPoint):IsoPoint[]{
  }
  return smooth;
 }
+
+// Exact waypoint arrival is required at tight A* corners. Cutting a corner by
+// the old .17/.18 tile tolerance can cross a solid facade even when both
+// planned segments are collision-free. Clamp to the waypoint, never teleport.
+export const NIGHT_GUIDE_ARRIVAL_EPSILON=1e-5;
+export function nightGuideReached(a:IsoPoint,b:IsoPoint){
+ return nightNavigationDistance(a,b)<=NIGHT_GUIDE_ARRIVAL_EPSILON;
+}
+export function nightGuideStep(from:IsoPoint,to:IsoPoint,seconds:number):IsoPoint{
+ const distance=nightNavigationDistance(from,to),travel=Math.max(0,2.1*seconds);
+ if(distance<=travel||distance<=NIGHT_GUIDE_ARRIVAL_EPSILON)return {...to};
+ const fraction=travel/distance;
+ return {u:from.u+(to.u-from.u)*fraction,v:from.v+(to.v-from.v)*fraction};
+}

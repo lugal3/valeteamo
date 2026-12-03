@@ -52,13 +52,37 @@ async function play(){
    'rescue must use the original diamond floor and Kitty sprite system');
   assert.equal(await game.getAttribute('data-prologue-stage'),'intro');
   assert(!await page.locator('.prologue-guide').isVisible(),'No redundant first walking instruction');
-  await page.getByRole('button',{name:'Controles y mando'}).click();
+  assert.equal(await page.locator('.adventure-hud button').count(),1,'Only pause remains permanently on the campaign HUD');
+  await page.getByRole('button',{name:'Pausar aventura'}).click();
+  const pause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+  await pause.waitFor();
+  assert.equal(await pause.locator('.adventure-heart').count(),3);
+  await pause.getByRole('button',{name:'Reiniciar prólogo'}).click();
+  await pause.getByRole('button',{name:'Confirmar reinicio'}).waitFor();
+  await pause.getByRole('button',{name:'Cancelar'}).click();
+  await pause.getByRole('button',{name:'Guardar y salir'}).click();
+  await pause.getByRole('button',{name:'Confirmar salida'}).waitFor();
+  await pause.getByRole('button',{name:'Cancelar'}).click();
+  await pause.getByRole('button',{name:'Controles y mando'}).click();
   const manual=page.getByRole('dialog',{name:'Manual de controles del jardín'});
   await manual.waitFor();await page.waitForFunction(()=>window.__valePrologue.scene().paused);
   assert.equal(await manual.locator('.adventure-manual-grid p').count(),4,'one four-control field card');
   await page.screenshot({path:'artifacts/story-mobile-field-manual.png'});
   await manual.getByRole('button',{name:'Entendido'}).click();
+  await pause.getByRole('button',{name:'Continuar',exact:true}).click();
   await page.waitForFunction(()=>!window.__valePrologue.scene().paused);
+  await page.waitForFunction(()=>!document.querySelector('.adventure-health-context'),null,{timeout:6000});
+  // Test real damage without changing the rest of the story fixture.
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();scene.inv=0;scene.damage();});
+  const health=page.locator('.adventure-health-context');
+  await health.waitFor();
+  assert.equal(await health.locator('.adventure-hearts').getAttribute('aria-label'),'5 de 6 puntos de vida');
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();for(let i=0;i<3;i++){scene.inv=0;scene.damage();}});
+  await page.waitForFunction(()=>document.querySelector('.adventure-health-context')?.dataset.critical==='true');
+  await page.waitForTimeout(2800);
+  assert(await health.isVisible(),'Critical hearts remain visible after the temporary feedback expires');
+  await page.evaluate(()=>{const scene=window.__valePrologue.scene();scene.hp=6;scene.inv=0;scene.story?.health(6);scene.sync();});
+  await page.waitForFunction(()=>!document.querySelector('.adventure-health-context'),null,{timeout:6000});
   assert.equal(await game.getAttribute('data-story-act'),'morning',
    'Act I starts in the original Corazones scene');
   const convo=page.getByRole('dialog',{name:'Conversación'});

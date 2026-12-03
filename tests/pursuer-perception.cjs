@@ -88,6 +88,22 @@ const assert=require('node:assert/strict');
  assert(restored);assert(rescued.snapshot().active);usable(rescued);assert.equal(rescued.matchaAge,1.56);
  rescued=new Pursuer(safeWorld,{radius:.12,height:.45});Object.assign(rescued,{mode:'matcha-retreat',x:NaN});assert.equal(rescued.recoveryTick(1,safeKitty),null);
  rescued=safeActor();rescued.mode='trapped';rescued.x=NaN;assert.equal(rescued.recoveryTick(1,safeKitty),null);
+ // Narrative tasks must recover while retaining their destination and mode.
+ const {BED_EXIT:bedGoal}=await import('../src/lab/pursuer-model.js');
+ for(const [mode,goal,origin] of [['to-bed',bedGoal,{x:6,y:3.15,z:2}],['to-entry',{x:5.8,y:0,z:11},{x:6,y:0,z:6}]]){
+  const taskActor=new Pursuer(safeWorld);Object.assign(taskActor,{...origin,mode,task:{...goal},recoverySafe:{...origin}});
+  taskActor.x=NaN;
+  assert.equal(taskActor.recoveryTick(.05,safeKitty),'recovered');
+  assert.equal(taskActor.mode,mode);assert.deepEqual(taskActor.task,goal);usable(taskActor);
+  const stuckTask=new Pursuer(safeWorld);Object.assign(stuckTask,{...origin,mode,task:{...goal}});
+  let cue=null;
+  for(let i=0;i<16&&!cue;i++)cue=stuckTask.recoveryTick(.35,safeKitty);
+  assert.equal(cue,'recovered');assert.equal(stuckTask.recoveryReason,'task-stalled');
+  assert.equal(stuckTask.mode,mode);assert.deepEqual(stuckTask.task,goal);usable(stuckTask);
+ }
+ const waitingEntry=new Pursuer(safeWorld);Object.assign(waitingEntry,{x:5.8,y:0,z:11,mode:'to-entry',task:{x:5.8,y:0,z:11}});
+ for(let i=0;i<40;i++)assert.equal(waitingEntry.recoveryTick(.35,safeKitty),null,'Waiting at entrance is intentional');
+ assert.equal(waitingEntry.recoveryCount,0);
  // Checkpoint during flight/sleep: restore a grounded pose, no second
  // impact or capture, preserve remaining sleep rather than resetting it.
  const savedActor=new Pursuer(safeWorld);Object.assign(savedActor,{mode:'chase',x:6,y:0,z:6});

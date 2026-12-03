@@ -1,6 +1,16 @@
 import {blocked,groundHeight,lineBlocked,overlaps,roomAt} from './world.js';
 
 export const HIDE_SECONDS=1.45;
+// Hide entry and exit are camera interpolations to collision-checked poses,
+// not physics steps. Use a monotonic clock so low FPS cannot stretch them
+// indefinitely. A suspended frame refreshes the clock without consuming time.
+export function hideExitDelta(transition,now,blocked=false){
+ if(!Number.isFinite(now))return 0;
+ const previous=transition.lastExitTick;
+ transition.lastExitTick=now;
+ if(blocked||!Number.isFinite(previous))return 0;
+ return Math.min(HIDE_SECONDS,Math.max(0,(now-previous)/1000));
+}
 const EXIT_OFFSETS=[[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35],[.55,.45],[.55,-.45],[-.55,.45],[-.55,-.45],[.8,0],[-.8,0],[0,.8],[0,-.8]];
 
 export function hidingExit(world,object,floor,fallback=null){

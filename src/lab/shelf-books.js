@@ -75,6 +75,13 @@ export function poseShelf(shelf,angle,passable=false){
   Object.assign(part.proxy,{x:p.x,y:p.y,z:p.z,yaw:p.yaw,h:p.extentH,d:p.extentD,walkSurface:passable});
  }
 }
+// Only passability transitions invalidate the shared navigation topology.
+// Animation frames with the same passability never rebuild actor graphs.
+function poseNavigationShelf(world,shelf,angle,passable=false){
+ const changed=shelf.wood.some(part=>!!part.proxy.walkSurface!==passable);
+ poseShelf(shelf,angle,passable);
+ if(changed)world.navigationRevision=(world.navigationRevision||0)+1;
+}
 export function bumpBookShelves(world,player,dx,dz,sprint,speed,dt){
  const cues=[];
  for(const shelf of world.bookShelves||[]){
@@ -99,9 +106,9 @@ export function advanceBookShelves(world,dt,reduced=false){
    const next=reduced?shelf.target:Math.min(shelf.target,shelf.angle+shelf.angular*d);
    if(next>shelf.angle&&!shelfClearAngle(world,shelf,next)){
     // A door or moving piece entered the sweep after the original check.
-    shelf.state='upright';shelf.angular=0;poseShelf(shelf,0);continue;
+    shelf.state='upright';shelf.angular=0;poseNavigationShelf(world,shelf,0);continue;
    }
-   poseShelf(shelf,next,true);
+   poseNavigationShelf(world,shelf,next,true);
    if(next>=shelf.target-1e-6){shelf.state='down';cues.push({x:shelf.pivot.x,y:shelf.floor+.25,z:shelf.pivot.z,material:'wood',surface:'wood'});}
   }else if(shelf.state==='upright'&&shelf.wobble>0){
    shelf.wobble=Math.max(0,shelf.wobble-dt);const angle=reduced?0:Math.max(0,Math.sin(shelf.wobble*31))*.045*Math.min(1,shelf.wobble*4);
@@ -118,7 +125,7 @@ export function restoreShelfStates(world,ids){
  if(!Array.isArray(ids))return;
  for(const shelf of world.bookShelves||[]){
   if(!ids.includes(shelf.id)||!shelfCanFall(world,shelf))continue;
-  shelf.state='down';poseShelf(shelf,Math.PI/2,true);
+  shelf.state='down';poseNavigationShelf(world,shelf,Math.PI/2,true);
   // If a save occurred while books were airborne, old home poses must not
   // remain hovering after the shelves have fallen.
   releaseShelfBooks(shelf);

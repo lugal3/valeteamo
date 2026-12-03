@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ const {audioLoadLimit,audioLoadPriority,runAudioJobs}=await import('../src/lab/audio-load-queue.js');
+ const {measurePCM,measurePCMCooperative}=await import('../src/lab/audio-mastering.js');
+ assert.equal(audioLoadLimit(8,true),2);assert.equal(audioLoadLimit(4,false),2);assert.equal(audioLoadLimit(8,false),3);
+ assert(audioLoadPriority('ambient')<audioLoadPriority('custom:faucet-water'));
+ const starts=[],pending=[],metrics={};
+ const ids=['custom:optional','tension','ambient','wood-2','user-sprite','alert','door-open'];
+ const jobs=ids.map(id=>({id,run:()=>{starts.push(id);return new Promise((resolve,reject)=>pending.push({resolve,reject}));}}));
+ const settled=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+ const loading=runAudioJobs(jobs,{limit:2,metrics,yieldControl:async()=>{}});
+ assert.deepEqual(starts,['ambient','user-sprite']);assert.equal(metrics.peak,2);
+ pending[0].resolve();await settled();assert.equal(starts[2],'alert');
+ pending[1].reject(Error('codec'));await settled();assert.equal(starts[3],'tension');
+ for(let i=2;i<jobs.length;i++){assert(pending[i]);pending[i].resolve();await settled();}
+ await loading;assert.equal(metrics.completed,6);assert.equal(metrics.failed,1);assert.equal(metrics.peak,2);assert.equal(metrics.active,0);
+ const abort=new AbortController(),blocked=[],abortMetrics={};
+ const cancel=runAudioJobs(jobs.map(job=>({id:job.id,run:()=>new Promise(resolve=>blocked.push(resolve))})),{limit:3,metrics:abortMetrics,signal:abort.signal,yieldControl:async()=>{}});
+ assert.equal(blocked.length,3);abort.abort();blocked.forEach(resolve=>resolve());await cancel;
+ assert.equal(abortMetrics.started,3);assert.equal(abortMetrics.active,0);assert.equal(abortMetrics.completed,0);
+ const sampleRate=24000,length=sampleRate*3,data=new Float32Array(length);
+ for(let i=0;i<length;i++)data[i]=Math.sin(i/37)*.03*(i<2000?.1:1);
+ const buffer={sampleRate,length,numberOfChannels:1,duration:length/sampleRate,getChannelData:()=>data};
+ let yields=0;
+ const sync=measurePCM(buffer,.1,2.5),cooperative=await measurePCMCooperative(buffer,.1,2.5,undefined,async()=>{yields++;});
+ assert.deepEqual(sync,cooperative,'Cooperative math is identical');assert(yields>=3);
+ const interrupted=new AbortController();
+ assert.equal(await measurePCMCooperative(buffer,0,3,interrupted.signal,async()=>interrupted.abort()),null);
+ console.log('PASS prioritized audio queue, bounded jobs, failure, abort and exact cooperative calibration');
+})().catch(e=>{console.error(e);process.exitCode=1;});

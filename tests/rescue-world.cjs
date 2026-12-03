@@ -19,6 +19,29 @@ const context={exports:{},require(name){
 }};
 vm.runInNewContext(js,context,{filename:'rescue-overworld.ts'});
 const world=context.exports;
+// Continuous visual main and side ribbons are sampled independently of tile centres.
+for(const map of ['morning_garden','afternoon_meeting','dusk_search']){
+ const bands=world.mainPathBands(map);
+ assert.equal(bands.length,map==='morning_garden'?2:1);
+ for(const [start,end] of bands){
+  const rows=world.pathRibbon(start,end,u=>world.mainPathCenter(map,u),()=>1.36);
+  assert.equal(rows[0].u,start);assert(Math.abs(rows.at(-1).u-end)<1e-9);
+  for(let i=1;i<rows.length;i++){
+   const a=rows[i-1],b=rows[i];
+   assert(b.u>a.u&&b.u-a.u<=.160001);
+   assert(Math.abs(b.v-a.v)<.30,'No sudden turn or gap in visual path');
+   assert(Math.abs(b.max-b.min-2.72)<1e-8);
+  }
+ }
+}
+assert.equal(world.mainPathBands('night_neighborhood').length,0);
+assert.equal(world.mainPathCenter('morning_garden',9.5),4.45);
+assert.equal(world.mainPathCenter('morning_garden',15.5),4.45);
+for(const trail of world.SIDE_TRAILS){
+ const rows=world.pathRibbon(trail.start,trail.end,u=>world.sideTrailPoint(trail,u).v,()=>.69);
+ assert(Math.abs(rows[0].v-world.mainPathCenter(trail.map,trail.start))<1);
+ assert(Math.abs(rows.at(-1).v-world.mainPathCenter(trail.map,trail.end))<1);
+}
 const forestSites=world.forestDecorationSites();assert.equal(forestSites.filter(s=>s.kind==='lamp').length,4);assert(forestSites.filter(s=>s.kind==='tree').length>=24);for(const s of forestSites){const lim=world.routeLimits(s.u);assert(s.side<0?s.v<lim.min:s.v>lim.max,'forest decoration outside playable route');}
 assert.equal(world.villageBuildingSites().length,5);assert.equal(world.villageBuildingSites().filter(s=>s.cafe).length,1);
 for(const s of world.villageBuildingSites())for(let u=s.u-s.width/2;u<=s.u+s.width/2;u+=.15)assert(s.v+.65<world.routeLimits(u).min,'building and cafe terrace clear the route');

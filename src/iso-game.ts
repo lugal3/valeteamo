@@ -16,7 +16,7 @@ import {storyBubble,storyboardBeat,kidnappingReaction,
 import {ABDUCTION_TIMING,abductionFrame,captorFrame,captorTexture,
  installRescueAbductionTextures,vanTexture,VAN_NIGHT_POSITION,VAN_PLATE,
  type AbductionPhase} from './demo/abduction-van';
-import {NIGHT_INTERACTION_RADIUS,NIGHT_WINDOW_INTERACTION_RADIUS,nightAutoRoute,nightNavigationDistance} from './demo/night-house-layout';
+import {NIGHT_INTERACTION_RADIUS,NIGHT_WINDOW_INTERACTION_RADIUS,nightAutoRoute,nightNavigationDistance,nightGuideReached,nightGuideStep} from './demo/night-house-layout';
 import {installProloguePeople,louisSeatKey,luisTextureKey,luisAnimationFrame,LUIS_WORLD_SCALE,VALE_WORLD_SCALE,LUIS_FOOT_ORIGIN,VALE_FOOT_ORIGIN,
  type LuisFacing,type LuisPose} from './demo/prologue-art';
 import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
@@ -24,6 +24,7 @@ import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
 import {CHURU_TEXTURE,greyCatTexture,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
 import {installKittyMoments,kittySeatKey,KITTY_POSTCARD} from './demo/kitty-moments';
 import type {PrologueStage,PrologueCharacter} from './demo/prologue-story.js';
+import type {WildlifeEncounter} from './demo/rescue-ecology-render';
 import type {EpilogueChapter} from './demo/epilogue-route';
 import {buildRescueOverworld,constrainRescue,darknessAt,STORY_POSITIONS,storyArrivalPoint,nearbyRescueLandmark,
  mapForStage,exitReady,RESCUE_SCENES,stepRescueFollower,
@@ -104,7 +105,7 @@ export class IsoAdventure extends Phaser.Scene {
  controllerInput:PadSample=EMPTY_PAD;
  storyArea:RouteArea='sendero';storyMap:RescueMapId='morning_garden';storyExitPending=false;
  storyActionPressed=false;storyNear='';storyWalkTriggered=false;storyVictoryEmitted=false;
- storyOptional?:ReturnType<typeof nearbyRescueLandmark>;storyVisited=new Set<string>();
+ storyAnimal?:WildlifeEncounter;storyOptional?:ReturnType<typeof nearbyRescueLandmark>;storyVisited=new Set<string>();
  storyClueHint?:Phaser.GameObjects.Text;
  storyMomentId='';storyPetUntil=0;storyRestUntil=0;storyMomentCooldown=0;
  private photoActors:PhotoRestore[]=[];private storyPhoto=false;
@@ -214,7 +215,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyBeatPlayed=false;this.storyTargetCuePlayed=false;
   this.storyRevealAt=null;this.storyConversationAt=null;
   this.storyWalkTriggered=false;this.storyVictoryEmitted=false;this.companionWaitAt=null;
-  this.storyActionPressed=false;this.storyNear='';this.storyOptional=undefined;this.storyClueHint=undefined;this.storyPractice=undefined;
+  this.storyActionPressed=false;this.storyNear='';this.storyOptional=undefined;this.storyAnimal=undefined;this.storyClueHint=undefined;this.storyPractice=undefined;
   this.storyMomentId='';this.storyPetUntil=0;this.storyRestUntil=0;this.storyMomentCooldown=0;this.story?.moment?.(null);
   this.houseRoute=[];this.houseLastHint='';
   this.resetStoryFeel();this.clearStoryBubbles();
@@ -583,8 +584,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   return true;
  }
  storyInteract(){
-  if(!this.story||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
+  if(!this.story||this.paused||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
   if(this.story.epilogue){this.clearInput();this.story.interact(this.storyStage);return;}
+  if(this.storyAnimal){
+   const animal=this.storyWorld?.ecology.interact(this.storyAnimal.id,this.p,this.clock);
+   this.storyAnimal=undefined;this.storyNear='';this.story.near('');
+   if(animal){const foot=toScreen(this.p),target=toScreen(animal.point);
+    this.facing=feelFacingToTarget(target.x-foot.x,target.y-foot.y,this.facing);
+    this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;this.audio.tone(690,.11,.012,'sine');
+   }
+   return;
+  }
   const optional=this.storyOptional;
   const interactionAt=optional?optional.point:this.storyVanNear?VAN_NIGHT_POSITION:
    this.storyStage==='intro'?CHURU_POSITION:this.storyStage==='feed-cat'?this.storyCatPoint:
@@ -1062,10 +1072,13 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel'].includes(stage)?
    nearbyRescueLandmark(this.storyMap,this.p):undefined;
   this.storyOptional=optional&&!this.storyVisited.has(optional.id)?optional:undefined;
-  const target=mainTarget||(this.storyVanNear?'Inspeccionar furgoneta':this.storyOptional?.action??'');
+  this.storyAnimal=!mainTarget&&!this.storyVanNear&&!this.storyOptional&&!this.houseRoute.length&&
+   ['intro','feed-cat','cat-fed','meet-couple','walk-together','ribbon','petals','wheel','door','window'].includes(stage)?
+   this.storyWorld?.ecology.nearby(this.p,this.clock):undefined;
+  const target=mainTarget||(this.storyVanNear?'Inspeccionar furgoneta':this.storyOptional?.action??this.storyAnimal?.label??'');
   if(target!==this.storyNear){
    this.storyNear=target;this.story.near(target);
-   if(target&&this.storyMap==='night_neighborhood'){
+   if(target&&!this.storyAnimal&&this.storyMap==='night_neighborhood'){
     // Keep assisted walking until Kitty reaches the actual doorstep.
     // Proximity merely ENABLES interaction, not a premature route stop.
     this.burst(this.storyTarget,0xffdfb5);
@@ -1362,7 +1375,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(manual){this.storyRestUntil=0;this.picnicSittingAt=null;}
    if(manual&&this.houseRoute.length)this.houseRoute=[];
    let guidePoint=this.houseRoute[0];
-   if(guidePoint&&isoDistance(this.p,guidePoint)<.17){
+   // Never skip a collision-sensitive corner before actually reaching it.
+   while(guidePoint&&nightGuideReached(this.p,guidePoint)){
     this.houseRoute.shift();guidePoint=this.houseRoute[0];
    }
    if(guidePoint){
@@ -1374,20 +1388,16 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const previous={...this.p};
    const velocity=guidePoint?{...this.storyVelocity}:
     feelMotion(this.storyVelocity,intent,strength,dt);
-   const step=guidePoint?
-    Math.min(1,2.1*seconds/Math.max(.001,isoDistance(previous,guidePoint))):0;
-   const destination=guidePoint?{
-    u:previous.u+(guidePoint.u-previous.u)*step,
-    v:previous.v+(guidePoint.v-previous.v)*step
-   }:{u:previous.u+velocity.u*seconds,v:previous.v+velocity.v*seconds};
+   const destination=guidePoint?nightGuideStep(previous,guidePoint,seconds):
+    {u:previous.u+velocity.u*seconds,v:previous.v+velocity.v*seconds};
    const next=constrainRescue(destination,this.storyMap,previous);
    const traveled=isoDistance(previous,next);
    this.p=next;
    this.storyVelocity=seconds>0?{
     u:(next.u-previous.u)/seconds,v:(next.v-previous.v)/seconds
    }:{u:0,v:0};
-   if(guidePoint&&isoDistance(this.p,guidePoint)<.18)this.houseRoute.shift();
-   if(guidePoint&&traveled<.0001){
+   if(guidePoint&&nightGuideReached(this.p,guidePoint))this.houseRoute.shift();
+   else if(guidePoint&&seconds>0&&traveled<.0001){
     this.houseRoute=[];
     this.story?.guide('Hay un muro cerca. Sigue las baldosas para rodear la casa.');
    }

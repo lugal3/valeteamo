@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {createHouse,groundHeight,setDoor}=await import('../src/lab/world.js');
  const {poseHatch}=await import('../src/lab/basement.js');
- const {Pursuer}=await import('../src/lab/pursuer.js');
+ const {Pursuer,createRCRecoveryProbe}=await import('../src/lab/pursuer.js');
  const rcModule=await import('../src/lab/rc-car.js');
  const {createLouisEscape,updateLouisEscape,freeLouis,louisModel,LOUIS_UNTIE_SECONDS}=await import('../src/lab/louis-escape.js');
  const {interactionTarget}=await import('../src/lab/interactions.js');
@@ -35,10 +35,79 @@ const assert=require('node:assert/strict');
  assert(deployRC(rc,spawn,world));updateRC(rc,1.01);
  const relocated=crashRC(rc,world);assert.equal(rc.mode,'disabled');assert.equal(kit.interactable,true);
  assert.equal(kit.x,relocated.x);assert(recoverRC(rc));assert.equal(rc.mode,'packed');assert(kit.taken);
+ const obstacles=rcModule.RC_RECOVERY_SPOTS.map((p,i)=>({id:'recovery-block-'+i,...p,y:p.y+.5,w:.6,h:1,d:.6,solid:true}));
+ const obstructed={...world,boxes:[...world.boxes,...obstacles]};
+ assert(deployRC(rc,spawn,world));updateRC(rc,1.01);assert(beepRC(rc));
+ assert.equal(crashRC(rc,obstructed),null,'No blocked spot can become a pickup');
+ assert.equal(rc.mode,'packed');assert(kit.taken);assert.equal(kit.interactable,false);
+ assert.equal(rc.noise,0);assert.equal(rc.crashes,2);assert.equal(recoverRC(rc),false);
+ assert.equal(kit.mode,'packed');assert.equal(world.objects.filter(o=>o.id===kit.id).length,1);
+ const {captureHouseCheckpoint,restoreHouseCheckpoint}=await import('../src/lab/house-checkpoint.js');
+ const saved=captureHouseCheckpoint({world,rc,s:{inventory:{rc:rc.mode==='packed',batteries:1},battery:90,lives:2},
+  puzzle:{},events:{phase:'rc-setup'},mirrorSafe:{},rcTrap:{armed:true},batterySwap:null});
+ const reloaded=createHouse(),restoredRC=createRC(reloaded.objects.find(o=>o.id===kit.id));
+ const state={inventory:{notes:[]}},trap={};
+ restoreHouseCheckpoint(saved,{world:reloaded,s:state,puzzle:{},events:{},mirrorSafe:{},rc:restoredRC,rcTrap:trap,pursuer:new Pursuer(reloaded)});
+ assert.equal(state.inventory.rc,true);assert(trap.armed);assert.equal(state.lives,2);
+ assert(restoredRC.object.taken);assert.equal(restoredRC.object.interactable,false);
+ assert.equal(reloaded.objects.filter(o=>o.id===kit.id).length,1);
+ assert(deployRC(rc,spawn,world),'The same kit can be deployed again after signal loss');
  const tunnel=world.hatch;tunnel.open=true;poseHatch(tunnel,1);
  assert(canTrapPursuer({active:true,x:8.55,y:-2.5,z:7},tunnel,true));
  assert(!canTrapPursuer({active:true,x:8.55,y:0,z:3},tunnel,true));
  assert(!canTrapPursuer({active:true,x:8.55,y:-2.5,z:7},tunnel,false));
+ // Three subsequent recoveries in the actual house, including the second spot
+ // that was missed during play. Never introduce a second RC object.
+ updateRC(rc,1.01);
+ const kitty={x:3.3,y:0,z:3.6};
+ let recoveredPhysically=0;
+ for(let attempt=0;attempt<3;attempt++){
+  const probe=createRCRecoveryProbe(world,kitty);let checkedRoutes=0;
+  const pos=crashRC(rc,world,target=>{checkedRoutes++;return probe(target);});
+  assert(checkedRoutes>0,'Locally accessible recovery candidates must be checked globally');
+  assert.equal(world.objects.filter(o=>o.id===kit.id).length,1);
+  if(pos){
+   recoveredPhysically++;
+   assert.equal(rc.mode,'disabled');assert.equal(kit.taken,false);assert.equal(kit.interactable,true);
+   assert.equal(kit.x,pos.x);assert.equal(kit.z,pos.z);assert.equal(kit.y,pos.y+.14);
+   assert(recoverRC(rc));
+  }else{
+   assert.equal(rc.mode,'packed');assert.equal(kit.taken,true);assert.equal(kit.interactable,false);
+  }
+  assert(deployRC(rc,spawn,world));updateRC(rc,1.01);
+ }
+ assert(recoveredPhysically>0,'At least one real-house recovery should be reachable from the study');
+ let attempted=0;
+ assert.equal(crashRC(rc,world,()=>{attempted++;return false;}),null,'No global route: return the kit to inventory');
+ assert(attempted>0);assert.equal(rc.mode,'packed');assert.equal(kit.mode,'packed');assert(kit.taken&&!kit.interactable);
+ // Controlled partition spanning the graph's entire extent: a local free
+ // patch can exist beyond the wall while the player has no route to it.
+ const partition={id:'rc-test-divider',x:7,y:2,z:7.5,w:.2,h:10,d:18,solid:true};
+ const partitionWorld={objects:[],boxes:[partition],hatch:{amount:0}};
+ const partitionProbe=createRCRecoveryProbe(partitionWorld,kitty);
+ assert(partitionProbe({x:5,y:0,z:5}));
+ assert(!partitionProbe({x:9,y:0,z:5}),'A continuous partition must reject an otherwise free pickup area');
+ const fixtureKit={id:'rc-fixture',x:3,y:.14,z:3},fixtureRC=createRC(fixtureKit);
+ partitionWorld.objects.push(fixtureKit);
+ for(let i=0;i<3;i++){
+  fixtureRC.mode='driving';fixtureKit.taken=false;
+  const pos=crashRC(fixtureRC,partitionWorld,createRCRecoveryProbe(partitionWorld,kitty));
+  assert(pos&&pos.x<7,'Choose a physical recovery in the connected half of the map');
+  assert(recoverRC(fixtureRC));assert.equal(fixtureKit.mode,'packed');
+ }
+ const captured={active:true,available:true,x:8.55,y:-3.55,z:12.4};
+ const toy={mode:'driving',x:8.55,y:-3.55,z:12.8};
+ const trapState={armed:true,closed:false},auto=rcModule.canAutoTrapPursuer;
+ assert(auto(captured,tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,toy,'rc-setup','step'),'Entering alone cannot close the hatch');
+ assert(!auto({...captured,available:false},tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!canTrapPursuer({...captured,available:false},tunnel,true));
+ assert(!auto({...captured,y:0,z:3},tunnel,trapState,toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,{...toy,x:6,z:10,y:0},'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,{armed:false,closed:false},toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,{armed:true,closed:true},toy,'rc-setup','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,toy,'escape','rc-hit'));
+ assert(!auto(captured,tunnel,trapState,{...toy,mode:'parked'},'rc-setup','rc-hit'));
  const hunter=new Pursuer(world);hunter.start();hunter.nodes=null;
  const planned=hunter.plan({x:8.55,y:-3.55,z:12.4});
  if(!planned){

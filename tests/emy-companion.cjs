@@ -2,7 +2,19 @@ const assert=require('node:assert/strict');
 (async()=>{
  const {createHouse,setDoor,lineBlocked}=await import('../src/lab/world.js');
  const {Pursuer}=await import('../src/lab/pursuer.js');
- const {petEmy,emyLandmarks}=await import('../src/lab/emy-cat.js');
+ const {petEmy,emyLandmarks,sampleEmyPetGesture}=await import('../src/lab/emy-cat.js');
+ const petFixture={hidden:false,reaction:0};
+ const gestures=[];
+ for(let i=0;i<3;i++){
+  assert(petEmy(petFixture));assert.equal(petFixture.petVariant,i);
+  const gesture=sampleEmyPetGesture(i,2.1);
+  assert(gesture&&Math.abs(gesture.pitch)<=.13&&Math.abs(gesture.roll)<=.105);
+  gestures.push(JSON.stringify(gesture));
+  assert.equal(sampleEmyPetGesture(i,0),null);
+  assert.equal(sampleEmyPetGesture(i,2.1,true),null);
+ }
+ assert.equal(new Set(gestures).size,3,'Three distinct restrained pet gestures');
+ assert(petEmy(petFixture));assert.equal(petFixture.petVariant,0,'Cycle variants without stacking a new pose');
  const {EMY_ENTRANCE_SECONDS,FOLLOW_STOP,FOLLOW_RESUME,createEmyCompanion,beginEmyEntrance,emyEntranceCamera,sendEmyToTrunk,
   updateEmyCompanion,snapshotEmyCompanion,restoreEmyCompanion,commandEmyStay,releaseEmyStay}=await import('../src/lab/emy-companion.js');
  const world=createHouse();
@@ -87,15 +99,15 @@ const assert=require('node:assert/strict');
  assert.equal(world.emy.y,3.15,'Emy climbs the stairs behind Kitty');
  assert(Math.hypot(world.emy.x-player.x,world.emy.z-player.z)<=FOLLOW_RESUME+.06,'After climbing, stop at the new natural distance');
  const enteringHide={objectId:'wardrobe',returnX:player.x,returnZ:player.z};
- let sawEntry=false;
- for(let i=0;i<180&&companion.stage!=='hiding';i++){
-  updateEmyCompanion(companion,1/60,{world,player,enteringHide});
-  if(companion.stage==='closet-entry'){sawEntry=true;assert(!world.emy.hidden);}
- }
- assert(sawEntry,'Emy visibly crosses the wardrobe threshold before Kitty moves');
- assert.equal(player.hidden,null,'Emy takes cover during Kitty’s entry animation');
+ const closet=world.objects.find(o=>o.id==='wardrobe'),doorBefore=closet.amount;
+ for(let i=0;i<240;i++)updateEmyCompanion(companion,1/60,{world,player,enteringHide});
+ assert.equal(player.hidden,null,'Emy never drives the player state');
+ assert.equal(closet.amount,doorBefore,'Emy cannot force a closed wardrobe to reopen');
+ assert.equal(companion.stage,'hold','Closed wardrobe requires independent cover');
+ assert(!world.emy.hidden,'Fallback is physical, not teleportation into furniture');
  player.hidden=enteringHide;
- assert.equal(companion.stage,'hiding');assert(world.emy.parts.every(part=>part.box.hiddenGeometry));
+ updateEmyCompanion(companion,1/60,{world,player});
+ assert.equal(companion.stage,'hold');
  player.hidden=null;updateEmyCompanion(companion,1/60,{world,player});
  assert.equal(companion.stage,'following');assert(world.emy.parts.every(part=>!part.box.hiddenGeometry));
  setDoor(world.objects.find(o=>o.id==='estudio'),false);

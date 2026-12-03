@@ -113,5 +113,17 @@ const near=(a,b,msg,tol=1e-9)=>assert(Math.abs(a-b)<tol,`${msg}: ${a} vs ${b}`);
  writeCameraSettings(clampStore,{sensitivity:0,invertX:false});
  assert.equal(readCameraSettings(clampStore).sensitivity,SENSITIVITY_MIN,'Write clamps to min 0.35');
 
+ const {normalizeBrightness,BRIGHTNESS_DEFAULT,BRIGHTNESS_MIN,BRIGHTNESS_MAX}=await import('../src/lab/camera-controls.js');
+ assert.equal(BRIGHTNESS_DEFAULT,135);
+ assert.equal(normalizeBrightness(undefined),135,'Existing saves inherit the brighter default');
+ assert.equal(normalizeBrightness(NaN),135);
+ assert.equal(normalizeBrightness(null),135);
+ assert.equal(normalizeBrightness(10),BRIGHTNESS_MIN);
+ assert.equal(normalizeBrightness(300),BRIGHTNESS_MAX);
+ const brightnessMap=new Map(),brightnessStore={getItem:k=>brightnessMap.get(k)??null,setItem:(k,v)=>brightnessMap.set(k,v)};
+ writeCameraSettings(brightnessStore,{sensitivity:1.05,invertX:false,brightness:145});
+ assert.equal(readCameraSettings(brightnessStore).brightness,145);
+ writeCameraSettings(brightnessStore,{sensitivity:1.05,invertX:false,brightness:500});
+ assert.equal(readCameraSettings(brightnessStore).brightness,BRIGHTNESS_MAX);
  console.log('PASS camera v4: default 1.05, migration v3→v4, clamp ±160 px, +28% rotation, frame-rate independent, custom values preserved, invertX');
 })().catch(e=>{console.error(e);process.exitCode=1});

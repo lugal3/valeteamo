@@ -1,4 +1,5 @@
 import {PostprocessingController} from './postprocessing/controller.js';
+import {normalizeBrightness,BRIGHTNESS_DEFAULT} from './camera-controls.js';
 import {MEGA_LAB_DEFAULT,MEGA_MODES} from './mega-lab.js';
 import {interactionOutlineMatcher} from './interaction-outline.js';
 import {emySurface,emyTailSurface,writeEmySurface} from './emy-surface.js';
@@ -422,6 +423,7 @@ function uploadShadowIndices(gl,buffer,mesh,flags){
 export class HouseRenderer {
  setMegaLab(settings){this.megaLab={...settings};}
  constructor(canvas,quality='medium'){
+  this.brightness=BRIGHTNESS_DEFAULT;
   this.canvas=canvas;this.quality=quality;this.adaptiveScale=1;
   const gl=canvas.getContext('webgl',{alpha:false,stencil:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)throw Error('El navegador no permite WebGL. Activa aceleración gráfica o prueba otro navegador.');
@@ -454,7 +456,7 @@ export class HouseRenderer {
   this.locations={};
   for(const [quality,p] of Object.entries(this.programs)){
    const atrib={},uniform={};for(const key of ['aPos','aCol','aNormal','aUV','aArt','aStyle','aTangent'])atrib[key]=gl.getAttribLocation(p,key);
-   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uTime','uHolidayMotion','uHolidayPower','uFridgeLight','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
+   for(const key of ['uEye','uLightEye','uRight','uUp','uForward','uProjection','uNear','uFar','uAtlas','uFlash','uWorldBrightness','uTime','uHolidayMotion','uHolidayPower','uFridgeLight','uLightDepth','uOcclude','uMaterials','uAtlasSize','uTileSize','uGutter','uInner','uMirrorPass','uHasShadows','uHeld','uTV','uTVSignal','uRain','uDawn','uAltarPulse','uShot','uLoisFace','uFascia','uFasciaReady','uPursuerSkin','uPursuerSkinReady','uPursuerKey','uScanOutline','uFocusShell','uFocusAlpha'])uniform[key]=gl.getUniformLocation(p,key);
    uniform.uEmyCoat=gl.getUniformLocation(p,'uEmyCoat');uniform.uMegaDiag=gl.getUniformLocation(p,'uMegaDiag');uniform.uMegaTune=gl.getUniformLocation(p,'uMegaTune');
    uniform.uLamps=gl.getUniformLocation(p,'uLamps[0]');
    this.locations[quality]={atrib,uniform};
@@ -1211,7 +1213,7 @@ export class HouseRenderer {
   this.lastProjection=projection;
   gl.uniform2f(this.uniform.uProjection,projection*this.canvas.height/this.canvas.width,projection);
   gl.uniform1f(this.uniform.uNear,motion.grasp ? .032 : .07);gl.uniform1f(this.uniform.uFar,45);
-  gl.uniform1f(this.uniform.uFlash,beamPower);gl.uniform1f(this.uniform.uTime,time);gl.uniform1f(this.uniform.uHolidayMotion,motion.reduced?0:1);gl.uniform1f(this.uniform.uFridgeLight,this.fridgeLamp?.power?.on?1:0);gl.uniform1f(this.uniform.uHolidayPower,this.holidayPower&&!this.holidayPower.on||this.holidayPower&&!this.holidayPower.supply?.on?0:1);
+  gl.uniform1f(this.uniform.uWorldBrightness,normalizeBrightness(this.brightness)/100);gl.uniform1f(this.uniform.uFlash,beamPower);gl.uniform1f(this.uniform.uTime,time);gl.uniform1f(this.uniform.uHolidayMotion,motion.reduced?0:1);gl.uniform1f(this.uniform.uFridgeLight,this.fridgeLamp?.power?.on?1:0);gl.uniform1f(this.uniform.uHolidayPower,this.holidayPower&&!this.holidayPower.on||this.holidayPower&&!this.holidayPower.supply?.on?0:1);
   gl.uniform1f(this.uniform.uShot,motion.shotLight??0);
   gl.uniform1f(this.uniform.uRain,motion.weather?.rain??0);gl.uniform1f(this.uniform.uDawn,motion.weather?.dawn??0);gl.uniform1f(this.uniform.uAltarPulse,motion.altarPulse??0);
   gl.uniform3fv(this.uniform.uPursuerKey,motion.pursuerKey||[0,0,0]);

@@ -92,21 +92,32 @@ async function run(){
    assert.equal(await page.locator('#lab3d').count(),1);
    assert.equal(await page.locator('canvas').count(),1,'Only the WebGL house canvas remains');
   };
+  const treePose={x:5.65,y:3.15,z:2.8,yaw:Math.atan2(1.10,-1.925),pitch:-.12};
   let reloadCount=0;
   const reloadHouse=async()=>{
-   // Keep the first real same-page reload to test ordinary navigation and
-   // teardown. Subsequent checkpoint restores simulate closing/reopening
-   // the browser with its actual persisted origin storage, releasing the
-   // exhausted SwiftShader GPU process between long story scenarios.
-   const storage=await page.context().storageState();
    const expected=await read(RESCUE_KEY);
-   if(++reloadCount>1){
-    await freshPage(storage);
-   }
+   const firstExit=++reloadCount===1;
+   if(!firstExit)await freshPage(await page.context().storageState());
    try{
     await openMenu();
-    assert.deepEqual(await read(RESCUE_KEY),expected,'Browser restart/reload preserves the exact saved rescue');
+    const durable=await read(RESCUE_KEY);
+    if(firstExit){
+     // Leaving a stable house saves the live pose and Emy. Campaign progress must survive.
+     const storyFields=record=>{
+      const {pose,emy,...progress}=record.houseCheckpoint;
+      return {...record,houseCheckpoint:progress};
+     };
+     assert.deepEqual(storyFields(durable),storyFields(expected),'Exit autosave preserves story and inventory');
+     assert.deepEqual(durable.houseCheckpoint.pose,treePose,'Exit autosave writes the safe live pose');
+     const storage=await page.context().storageState();
+     await freshPage(storage);await openMenu();
+     assert.deepEqual(await read(RESCUE_KEY),durable,'A fresh context reads the exact post-exit snapshot');
+    }else assert.deepEqual(durable,expected,'Fresh browser preserves the exact durable rescue');
     await continueRescue();await waitForHouse();
+    if(firstExit){
+     const {x,y,z}=treePose;
+     assert.deepEqual((await snapshot()).position,{x,y,z},'The house restores the exit pose');
+    }
     console.log('Checkpoint restore '+reloadCount+' — '+(reloadCount===1?'same browser':'fresh browser, persisted origin storage'));
    }catch(error){
     console.error('CHECKPOINT_RELOAD_DIAGNOSTIC',JSON.stringify({reload:reloadCount,expectedStage:expected?.houseCheckpoint?.stage,errors}));
@@ -122,7 +133,10 @@ async function run(){
   await openMenu();
   const trialCases=[...Array.from({length:12},(_,i)=>['hito-'+(i+1),i<7]),
    ...['mirror','drawer','safe','mirror-note','bedroom','arrival','wardrobe','wake','battery','power','piano','basement','television'].map(id=>[id,true]),['car',false]];
-  for(const [index,[id,visible]] of trialCases.entries()){
+  const section=process.env.CHECKPOINT_QA_SECTION||'all';
+  assert(['all','campaign','trials'].includes(section),'Unknown checkpoint QA section');
+  const selectedTrials=section==='campaign'?[]:trialCases;
+  for(const [index,[id,visible]] of selectedTrials.entries()){
    // Release the entire shared software GPU process between heavy previews.
     // Every card still uses the actual menu, physical click and exit.
     if(index>0){await freshPage();await openMenu();}
@@ -165,7 +179,8 @@ async function run(){
     assert((await page.evaluate(()=>window.__rescueHouse.story().tutorials)).includes('emy'),'LP uses the actual Emy guide');
     assert.equal((await page.evaluate(()=>window.__rescueHouse.emySkills())).menu,true,'Companion actions work in '+id);
     await shot('trial-'+id+'-emy-actions');
-    await page.locator('#house-emy-menu [data-act="emy:close"]').click();
+    await clickTrialButton(page.locator('#house-emy-menu [data-act="emy:close"]'));
+    await page.waitForFunction(()=>!window.__rescueHouse.emySkills().menu,null,{polling:100});
     await page.keyboard.press('Escape');
    }
    const exit=page.locator('#lab-dialog [data-act="exit"]');
@@ -175,7 +190,8 @@ async function run(){
    await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor();
    console.log('PASS LP '+id+' — '+cat.companion);
   }
-  console.log('PASS LP checkpoint companions: same-floor visible Emy before hatch, hidden at basement/escape, live actions and isolated car');
+  if(selectedTrials.length)console.log('PASS LP checkpoint companions: same-floor visible Emy before hatch, hidden at basement/escape, live actions and isolated car');
+  if(section==='trials'){assert.deepEqual(errors,[]);return;}
 
    await freshPage();await openMenu();
   const birthday={version:1,index:0,unlocked:0,character:'louis',muted:true,started:true,answers:{}};
@@ -220,13 +236,11 @@ async function run(){
   await use('media-flashlight');
   assert.deepEqual(new Set((await checkpoint()).picked),new Set(['key','media-flashlight','screwdriver']),
    'The vent screwdriver collected earlier must survive checkpoint saves too');
-  if(SHOTS){
-   // Capture the relocated Christmas tree from the open upstairs corridor.
-   await page.evaluate(()=>window.__rescueHouse.setPose({x:5.65,y:3.15,z:2.8,yaw:Math.atan2(1.10,-1.925),pitch:-.12}));
-   await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x===5.65);
-   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   await shot('00b-arbol-navideno-pasillo-esquina-a');
-  }
+  // Use the same safe pose with or without optional screenshots.
+  await page.evaluate(pose=>window.__rescueHouse.setPose(pose),treePose);
+  await page.waitForFunction(x=>window.__rescueHouse.snapshot().position.x===x,treePose.x);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await shot('00b-arbol-navideno-pasillo-esquina-a');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await reloadHouse();
   assert.equal((await snapshot()).cinematic,false);
@@ -249,6 +263,10 @@ async function run(){
   await reloadHouse();
   assert.equal((await snapshot()).position.y,3.15);
   await page.waitForFunction(()=>window.__rescueHouse.story().phase==='arrival');
+  // H01: a real campaign arrival triggers Emy's independent cover before
+  // Kitty receives the hiding instruction or touches the wardrobe.
+  await page.waitForFunction(()=>window.__rescueHouse.story().phase==='arrival'&&window.__rescueHouse.emy().companion==='hold',null,{timeout:60000,polling:100});
+  assert.equal((await snapshot()).hidden,false,'Emy covers before Kitty hides');
   assert(await page.locator('[data-equip=key]').isHidden(),'The bedroom already consumed the study key');
 
   const interior=await read(RESCUE_KEY);
@@ -301,6 +319,10 @@ async function run(){
   await write(RESCUE_KEY,{...interior,houseCheckpoint:{...interior.houseCheckpoint,tutorials:seen}});
   await reloadHouse();
   await awaitArrivalHide(false);
+  const safeBeforeHide=await read(RESCUE_KEY);
+  await openMenu();
+  assert.deepEqual(await read(RESCUE_KEY),safeBeforeHide,'Leaving during danger preserves the last durable point');
+  await continueRescue();await waitForHouse();await awaitArrivalHide(false);
   assert.equal(await field().count(),0,'Hide tutorial does not repeat on retry');
   await awaitHideOutcome('failed');
   assert.equal(await page.evaluate(()=>window.__rescueHouse.story().pursuer.y),3.15);
@@ -382,8 +404,20 @@ async function run(){
   assert(await page.locator('[data-equip="red-key"]').isHidden());
   await assert.rejects(()=>use('red-key'),/Not available: red-key/);
 
-  const beforeTrial=await read(RESCUE_KEY);
+  const beforeExit=await read(RESCUE_KEY);
   await openMenu();
+  // A stable exit flushes live Emy and patrol transforms. Capture the
+  // post-exit durable record before starting the independent trial.
+  const beforeTrial=await read(RESCUE_KEY);
+  const storyProgress=record=>{
+   const {pose,emy,pursuit,...progress}=record.houseCheckpoint;
+   const actor=pursuit?.actor;
+   // Compare phase and patrol state, excluding only animated transforms.
+   const normalized=actor?(()=>{const {x,y,z,facing,...state}=actor;return {...pursuit,actor:state};})():pursuit;
+   return {...record,houseCheckpoint:{...progress,pursuit:normalized}};
+  };
+  assert.deepEqual(storyProgress(beforeTrial),storyProgress(beforeExit),'Exit cannot alter durable progress or inventory');
+  assert(['trunk-run','trunk'].includes(beforeTrial.houseCheckpoint.emy?.stage),'Emy remains in her intended refuge phase');
   await page.getByRole('button',{name:/^Casa 3D/}).click();
   await page.locator('[data-act=start]').click();
   await waitForHouse();

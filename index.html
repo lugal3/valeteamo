@@ -48,7 +48,7 @@
   <button type="button" id="vale-diag-open" hidden>Diagnóstico</button>
   <script>
   (function(){
-   var list=[],blank=0,modal=document.getElementById('vale-blank-recovery');
+   var list=[],blank=0,autoRecovery=false,modal=document.getElementById('vale-blank-recovery');
    var report=document.getElementById('vale-blank-report');
    var diagnostic=new URLSearchParams(location.search).has('diag');
    var debugButton=document.getElementById('vale-diag-open');
@@ -85,14 +85,17 @@
      errors:list
     },null,2);
    }
-   function openReport(){report.textContent=getReport();modal.hidden=false;}
+   function openReport(automatic){autoRecovery=automatic===true;report.textContent=getReport();modal.hidden=false;}
    function check(){
     if(document.hidden||!document.getElementById('root'))return;
-    var scene=visible('#root main,#root .rescue-demo,#root .valeteamo-splash,#root .cosmos-experience,#lab3d,#lab-menu,#root [data-orientation-gate="portrait"]');
+    var scene=visible('#root main,#root .rescue-demo,#root .valeteamo-splash,#root .cosmos-experience,#root .adventure-canvas canvas,#root .adventure-overlay,#lab3d,#lab-menu,#root [data-orientation-gate="portrait"]');
     // The initial loading paragraph counts as progress while scripts load.
     var loading=visible('#root [role="status"]');
     blank=scene||loading?0:blank+1;
-    if(blank>=3)openReport();
+    // A recovered scene must not remain blocked by an automatic false alarm.
+    // Keep the explicit diagnostic panel open when the visitor requested it.
+    if(blank===0&&autoRecovery){modal.hidden=true;autoRecovery=false;}
+    if(blank>=3&&modal.hidden)openReport(true);
     if(!modal.hidden)report.textContent=getReport();
    }
    document.getElementById('vale-blank-retry').addEventListener('click',function(){
@@ -108,7 +111,7 @@
      }).catch(function(){report.focus();});
     else report.focus();
    });
-   debugButton.addEventListener('click',openReport);
+   debugButton.addEventListener('click',function(){openReport(false);});
    setInterval(check,1300);
   })();
   </script>

@@ -15,9 +15,10 @@ export const KITCHEN_HIDE_SPOT=Object.freeze({x:12.32,y:0,z:2.97,yaw:-Math.PI/2}
 export const KITCHEN_HIDE_APPROACH=Object.freeze([
  {x:9.48,z:2.18},
  {x:9.86,z:1.52},
- {x:10.20,z:1.48},
- {x:11.08,z:1.46},
- {x:11.97,z:1.46},
+ // This strip clears the fully extended kitchen drawer and the stone bar.
+ {x:10.20,z:1.65},
+ {x:11.08,z:1.65},
+ {x:11.97,z:1.65},
  {x:12.32,z:1.79},
  {x:12.32,z:2.35},
  {x:KITCHEN_HIDE_SPOT.x,z:KITCHEN_HIDE_SPOT.z}

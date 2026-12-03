@@ -9,6 +9,9 @@ export const DEFAULT_CAMERA_SETTINGS=Object.freeze({sensitivity:1.05,invertX:fal
 // Device-specific look gains: desktop mouse is deliberately unchanged.
 export const deviceLookMultiplier=device=>device==='touch'?1.35:device==='gamepad'?1.34*1.35:1;
 export const SENSITIVITY_MIN=0.35,SENSITIVITY_MAX=2.2,SENSITIVITY_STEP=0.05;
+// Device preference, not a save-slot or postprocessing preset setting.
+export const BRIGHTNESS_MIN=100,BRIGHTNESS_MAX=175,BRIGHTNESS_DEFAULT=135,BRIGHTNESS_STEP=5;
+export function normalizeBrightness(value){return typeof value==='number'&&Number.isFinite(value)?clamp(value,BRIGHTNESS_MIN,BRIGHTNESS_MAX):BRIGHTNESS_DEFAULT;}
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export function applyLookDelta(target,dx,dy,sensitivity=1,invertX=false){
  const sx=clamp(Number(sensitivity)||1,SENSITIVITY_MIN,SENSITIVITY_MAX);
@@ -47,6 +50,7 @@ export function readCameraSettings(storage){
 }
 function presentationPreferences(settings){
  const result={};
+ if(settings?.brightness!==undefined)result.brightness=normalizeBrightness(settings.brightness);
  if(['fixed','medium','low'].includes(settings?.qualityMode))result.qualityMode=settings.qualityMode;
  if(['easy','story','normal','tense'].includes(settings?.difficulty))result.difficulty=settings.difficulty;
  if(typeof settings?.adaptive==='boolean')result.adaptive=settings.adaptive;

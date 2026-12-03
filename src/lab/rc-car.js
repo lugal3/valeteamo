@@ -95,10 +95,29 @@ export function stopRC(rc){
  if(rc.mode==='driving'||rc.mode==='deploying'){rc.mode='parked';rc.noise=0;rc.velocity=0;rc.driveSpeed=0;rc.roll=0;rc.tilt=0;rc.suspension=0;syncRCObject(rc);return true;}
  return false;
 }
-export function crashRC(rc,world){
+// Optional reachability probe is created from Kitty's position by the house.
+// It must check the entire route, not only space immediately beside the toy.
+export function crashRC(rc,world,canReach=null){
  rc.crashes++;rc.mode='disabled';rc.noise=0;rc.velocity=0;rc.driveSpeed=0;rc.roll=0;rc.tilt=0;rc.suspension=0;rc.signal=0;
  const choices=RC_RECOVERY_SPOTS.slice(rc.crashes%RC_RECOVERY_SPOTS.length).concat(RC_RECOVERY_SPOTS.slice(0,rc.crashes%RC_RECOVERY_SPOTS.length));
- const pos=choices.find(p=>!blocked(world.boxes,p.x,p.y,p.z,.20,.4))||RC_RECOVERY_SPOTS[0];
+ const pos=choices.find(p=>{
+  const floor=groundHeight(p.x,p.z,p.y,world.hatch?.amount===1);
+  if(!Number.isFinite(floor)||Math.abs(floor-p.y)>.025||blocked(world.boxes,p.x,p.y,p.z,.20,.4))return false;
+  // Require a short, walkable approach for Kitty as well as space for the toy.
+  return [[.85,0],[-.85,0],[0,.85],[0,-.85],[.55,0],[-.55,0],[0,.55],[0,-.55]].some(([dx,dz])=>{
+   const near={x:p.x+dx,y:p.y,z:p.z+dz};
+   const nearFloor=groundHeight(near.x,near.z,p.y,world.hatch?.amount===1);
+   if(!Number.isFinite(nearFloor)||Math.abs(nearFloor-p.y)>.03||blocked(world.boxes,near.x,near.y,near.z,.155,1.64))return false;
+   if(lineBlocked(world.boxes,{...near,y:near.y+1.63},{...p,y:p.y+.14}))return false;
+   const approach={...near};navigate(approach,world,-dx,-dz,1.64);
+   return Math.hypot(approach.x-p.x,approach.z-p.z)<.04&&Math.abs(approach.y-p.y)<.03&&(!canReach||canReach(near));
+  });
+ });
+ if(!pos){
+  recoverRC(rc);
+  syncRCObject(rc);
+  return null;
+ }
  Object.assign(rc,{x:pos.x,y:pos.y,z:pos.z,yaw:0});
  rc.object.taken=false;rc.object.interactable=true;
  syncRCObject(rc);return pos;
@@ -106,7 +125,7 @@ export function crashRC(rc,world){
 export function recoverRC(rc){
  if(rc.mode!=='disabled'&&rc.mode!=='parked')return false;
  rc.mode='packed';rc.object.taken=true;rc.object.interactable=false;rc.noise=0;rc.driveSpeed=0;rc.roll=0;rc.tilt=0;rc.suspension=0;rc.signal=1;
- return true;
+ syncRCObject(rc);return true;
 }
 export function rcCamera(rc,world){
  const forward={x:Math.sin(rc.yaw),z:Math.cos(rc.yaw)};
@@ -157,7 +176,14 @@ export function rcDeploymentView(rc,world,player,view,reduced=false){
 }
 
 export function canTrapPursuer(pursuer,hatch,armed){
- return !!armed&&hatch.open&&hatch.amount>.92&&pursuer.active&&pursuer.y<-.55&&pursuer.z>4.35&&Math.abs(pursuer.x-8.55)<1.05;
+ return !!armed&&hatch.open&&hatch.amount>.92&&(pursuer.available??pursuer.active)&&[pursuer.x,pursuer.y,pursuer.z].every(Number.isFinite)&&pursuer.y<-.55&&pursuer.z>4.35&&Math.abs(pursuer.x-8.55)<1.05;
+}
+// The normal automatic trigger is a real hit, not merely entering the tunnel.
+// Both bodies must be on the underground surface and clear of the hatch throat.
+export function canAutoTrapPursuer(pursuer,hatch,trap,rc,phase,signal){
+ if(signal!=='rc-hit'||phase!=='rc-setup'||trap.closed||rc.mode!=='driving'||hatch.amount!==1||!canTrapPursuer(pursuer,hatch,trap.armed))return false;
+ const inside=(body,height)=>[body.x,body.y,body.z].every(Number.isFinite)&&body.z>4.35&&body.y+height<0&&!!basementDriveLane(body.x,body.y,body.z,true)&&Math.abs(groundHeight(body.x,body.z,body.y,true)-body.y)<.30;
+ return inside(pursuer,1.72)&&inside(rc,RC_HEIGHT)&&Math.abs(pursuer.y-rc.y)<.55&&Math.hypot(pursuer.x-rc.x,pursuer.z-rc.z)<.75;
 }
 export function rcCarModel(piece,kit=false){
  const parts=[],add=(id,x,y,z,w,h,d,mat,color,extra={})=>parts.push(piece(id,x,y,z,w,h,d,mat,{color,...extra}));

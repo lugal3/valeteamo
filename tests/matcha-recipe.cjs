@@ -88,6 +88,55 @@ const assert=require('node:assert/strict');(async()=>{
  const state=power.createMatchaPower();assert(power.activateMatchaPower(state));assert.equal(power.matchaClock(state.remaining),'07:00');
  assert(!power.activateMatchaPower(state));power.advanceMatchaPower(state,1,false);assert.equal(state.remaining,420);
  for(let i=0;i<419;i++)assert(!power.advanceMatchaPower(state,1,true));assert(power.advanceMatchaPower(state,1,true));assert.equal(state.remaining,0);assert(!power.activateMatchaPower(state));
+ const reusable=power.createMatchaPower(),vessel={form:'cup',held:true,waterAmount:0};
+ let hits=0;const kitty={x:1,y:0,z:1};
+ const target={mode:'chase',beginMatchaKnockout(player){assert.equal(player,kitty);if(this.mode!=='chase')return false;this.mode='matcha-ko';hits++;return true;}};
+ for(let cycle=0;cycle<3;cycle++){
+  vessel.held=true;assert.equal(m.scoopsOf(vessel),0);
+  for(let scoop=0;scoop<3;scoop++)assert(m.addScoop(vessel));
+  vessel.held=false;vessel.waterAmount=.72;assert(m.addMilk(vessel));assert(m.matchaReady(vessel));
+  assert(power.activateMatchaPower(reusable,true));assert.equal(reusable.remaining,420);
+  assert(!power.activateMatchaPower(reusable,true),'No stacked or renewed effects during the active seven minutes');
+  vessel.waterAmount=0;m.clearMatcha(vessel);
+  assert.equal(vessel.matchaSipped,0);assert.equal(vessel.appliedLiquidFill,null);
+  for(const elapsed of [0,20,100,299]){
+   power.advanceMatchaPower(reusable,elapsed,true);
+   const before=reusable.remaining,burst=reusable.burst;
+   target.mode='chase';assert(power.tryMatchaCounter(reusable,target,kitty));
+   assert.equal(reusable.remaining,before,'Counter must not consume or renew the timer');assert.equal(reusable.burst,burst);
+   assert(!power.tryMatchaCounter(reusable,target,kitty),'A downed actor cannot start another KO');
+   assert.equal(reusable.remaining,before);
+  }
+  assert.equal(reusable.remaining,1);
+  assert(power.advanceMatchaPower(reusable,1,true));assert.equal(reusable.remaining,0);
+  target.mode='chase';assert(!power.tryMatchaCounter(reusable,target,kitty),'Expired effect cannot counter');
+ }
+ assert.equal(hits,12);assert(!power.activateMatchaPower(reusable),'A previously used reward needs a fresh recipe');
+ assert(power.activateMatchaPower(reusable,true));
+ // Unsafe drink completion: change only the stored cup contents and effect.
+ const filled={id:'cup',x:3,y:1,z:4,waterAmount:.9,matchaScoops:3,matchaMilk:true,matchaMilkFraction:1,matchaSipped:.4,carefulWater:true};
+ const other={id:'glass',waterAmount:.6};
+ const safe={stage:'rc-setup',pose:{x:5,y:0,z:7},pursuit:{phase:'rc-setup',actor:{x:6,y:0,z:7}},environment:{version:1,props:[filled,other],taps:[{id:'tap',on:true}]}};
+ const debit=power.checkpointConsumedMatcha(safe,'cup',reusable);
+ assert.equal(debit.pose,safe.pose);assert.equal(debit.pursuit,safe.pursuit);assert.equal(debit.environment.taps,safe.environment.taps);
+ assert.equal(debit.environment.props[1],other);assert.equal(filled.waterAmount,.9);assert.equal(debit.environment.props[0].waterAmount,0);
+ assert.equal(debit.environment.props[0].matchaScoops,0);assert.equal(debit.environment.props[0].matchaMilk,false);
+ assert.equal(debit.environment.props[0].x,filled.x);assert.equal(debit.matchaPower.remaining,415);
+ const koState={available:true,mode:'matcha-ko',matchaAge:.4,checkpoint:()=>({x:4,y:0,z:7,knockout:{age:1.56}})};
+ assert.equal(power.checkpointLandedMatcha(debit,koState,'rc-setup',1.56),null);
+ koState.matchaAge=1.56;
+ assert.equal(power.checkpointLandedMatcha(debit,koState,'hunt',1.56),null);
+ assert.equal(power.checkpointLandedMatcha(debit,{...koState,available:false},'rc-setup',1.56),null);
+ const landed=power.checkpointLandedMatcha(debit,koState,'rc-setup',1.56);
+ assert.equal(landed.pursuit.actor.knockout.age,1.56);assert.equal(landed.matchaPower.remaining,415);
+ assert.equal(landed.pose,safe.pose);assert.equal(landed.environment,debit.environment);
+ const restored=power.createMatchaPower(landed.matchaPower);target.mode='chase';
+ assert(power.tryMatchaCounter(restored,target,kitty));assert.equal(restored.remaining,415);
+ assert(!power.activateMatchaPower(restored,true));assert(power.advanceMatchaPower(restored,415,true));
+ assert(power.activateMatchaPower(restored,true),'New complete recipe after natural expiration');
+ const {propGripContact}=await import('../src/lab/prop-grip.js');
+ const [gx,gy,gz]=propGripContact({form:'cup',box:{w:.13,h:.12,d:.13}});
+ assert(gx>.065&&gy<0&&gz===0,'Cup paw follows lower outer handle instead of rim');
  assert.equal(power.createMatchaPower({used:true,remaining:999}).remaining,420);
  assert(power.matchaGameplayActive({phase:'hunt'}));assert(!power.matchaGameplayActive({phase:'hide'}));assert(!power.matchaGameplayActive({suspended:true}));assert(!power.matchaGameplayActive({finalCutscene:true}));
  const elapsed=power.createMatchaPower();power.activateMatchaPower(elapsed);power.advanceMatchaPower(elapsed,2.5,true);assert.equal(elapsed.remaining,417.5,'Active dropped frames count real elapsed time');power.advanceMatchaPower(elapsed,100,false);assert.equal(elapsed.remaining,417.5);

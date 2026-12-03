@@ -72,7 +72,21 @@ export function emyLandmarks(mode='idle',phase=0,walking=false,reduced=false,tra
  }
  return {body,head,headRot,legs,sit,sleep,stretch,groom,crouch,alert};
 }
+// Three restrained comfort gestures share the existing purr state and rig.
+// No root movement, new bones, textures or per-frame allocations of geometry.
+export function sampleEmyPetGesture(variant,remaining,reduced=false){
+ if(!Number.isFinite(remaining)||remaining<=0||remaining>3.4||reduced)return null;
+ const age=3.4-remaining,smooth=t=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u);};
+ const weight=smooth(age/.38)*smooth(remaining/.55);
+ switch(variant){
+  case 0:return {pitch:-.13*weight,roll:.025*weight}; // chin lift
+  case 1:return {pitch:-.035*weight,roll:.105*Math.sin(age*3.1)*weight}; // cheek rub
+  case 2:return {pitch:.085*weight,roll:-.07*weight}; // relaxed head tilt
+  default:return null;
+ }
+}
 export function poseEmy(cat,options={}){
+ options={...options,petGesture:options.mode==='purr'?sampleEmyPetGesture(cat.petVariant,cat.reaction,options.reduced):null};
  cat.emyLastPose=options;
  const previousAge=cat.emyPoseAge;
  cat.emyPoseAge=cat.age;
@@ -80,7 +94,7 @@ export function poseEmy(cat,options={}){
   const elapsed=Number.isFinite(previousAge)?Math.max(0,Math.min(.1,cat.age-previousAge)):0;
   return cat.emyVariant.model.poseEmy(cat,{...options,dt:options.dt===undefined?(elapsed||null):options.dt});
  }
- let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,drink=null,sniff=0}=options;
+ let {walking=false,reduced=false,mode='idle',phase=cat.age,activityAge=null,headYaw=0,blend=1,leap,reunion=0,drink=null,sniff=0,petGesture=null}=options;
  const previous=cat.lastFootRoot;
  const moved=previous?Math.hypot(cat.x-previous.x,cat.z-previous.z):0;
  cat.walkTravel=(cat.walkTravel||0)+(walking?moved:0);
@@ -163,6 +177,7 @@ export function poseEmy(cat,options={}){
  if(fear>.01&&!l.sleep){for(const leg of Object.values(l.legs)){leg.hip[1]+=.035*fear;leg.knee[1]+=.018*fear;}}
  const headRotation=[l.headRot[0]-.14*fear,l.headRot[1]+headYaw,l.headRot[2]];
  if(drink){const a=drink.amount,dx=drink.target.x-cat.x,dz=drink.target.z-cat.z,c=Math.cos(cat.yaw),s=Math.sin(cat.yaw);headRotation[0]+=.52*a;const mouth=rotateEmy([0,-.063,.160],...headRotation);const goal=[dx*c-dz*s,drink.target.y-cat.y,dx*s+dz*c];l.head=l.head.map((v,k)=>v+Math.max(-.19,Math.min(.19,goal[k]-mouth[k]-v))*a);}
+ if(petGesture&&mode==='purr'&&!walking&&!leap&&!drink&&fear<.28){headRotation[0]+=petGesture.pitch;headRotation[2]+=petGesture.roll;}
  const blink=l.sleep||cat.age%4.6>4.42||(mode==='purr'&&Math.sin(phase*2.8)>.15),eyes=blink?.035:mode==='purr'?.65:1+.43*fear;
  const root=p=>{const v=rotateEmy(p,0,cat.yaw,0);return [cat.x+v[0],cat.y+v[1],cat.z+v[2]];};
  for(const part of cat.parts){
@@ -247,7 +262,7 @@ export function installUpstairsEmy(add,floor=3.15){
  const cat={parts:installEmyModel(add),age:0,x:6.05,y:floor,z:8.4,yaw:Math.PI,waypoint:1,direction:1,phase:'walk',phaseAge:0,cycle:0,reaction:0,hidden:false};
  poseEmy(cat);return cat;
 }
-export function petEmy(cat){if(cat.hidden)return false;cat.reaction=3.4;cat.phase='purr';cat.phaseAge=0;return true;}
+export function petEmy(cat){if(cat.hidden)return false;cat.petVariant=((Number.isInteger(cat.petVariant)?cat.petVariant: -1)+1)%3;cat.reaction=3.4;cat.phase='purr';cat.phaseAge=0;return true;}
 export function updateUpstairsEmy(cat,delta,{player,blocked=()=>false,reduced=false,hidden=false}={}){
  const dt=Number.isFinite(delta)?Math.max(0,Math.min(.1,delta)):0;
  cat.hidden=hidden;
