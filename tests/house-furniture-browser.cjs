@@ -40,7 +40,7 @@ const {chromium}=require('playwright');
   const snapshot=()=>page.evaluate(()=>window.__rescueHouse.snapshot());
   const amenities=()=>page.evaluate(()=>window.__rescueHouse.amenities());
   const waitState=async(fn,label,timeout=180000)=>{const end=Date.now()+timeout;let value;do{value=await page.evaluate(fn);if(value)return value;await new Promise(resolve=>setTimeout(resolve,250));}while(Date.now()<end);throw Error('State not reached: '+label);};
-  const pose=(x,z,yaw=0,pitch=0)=>page.evaluate(({x,z,yaw,pitch})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch}),{x,z,yaw,pitch});
+  const pose=(x,z,yaw=0,pitch=0,extra={})=>page.evaluate(({x,z,yaw,pitch,extra})=>window.__rescueHouse.setPose({x,y:0,z,yaw,pitch,...extra}),{x,z,yaw,pitch,extra});
   const close=()=>page.keyboard.press('Escape');
   const shot=async name=>{
    if(!process.env.HOUSE_QA_DIR)return;
@@ -166,10 +166,10 @@ const {chromium}=require('playwright');
 
   await pose(10.39,6.83,Math.PI/2,-.23);await page.keyboard.press('c');
   await page.keyboard.down('w');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>10.98);await page.keyboard.up('w');
-  // Keep the real movement assertion, then settle at a known point in front
-  // of the refuge. Software-WebGL CI can deliver keyboard-up a few frames late.
-  await pose(10.98,6.83,Math.PI/2,-.23);
   await page.keyboard.press('c');assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');
+  // Keep the real movement assertion, then settle at a known crouched pose
+  // inside the refuge's low ceiling. Software-WebGL CI can deliver keyboard-up late.
+  await pose(10.98,6.83,Math.PI/2,-.23,{crouched:true,eye:1.03});
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
    await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().hideType==='understairs');await shot('escondite-escalera');
