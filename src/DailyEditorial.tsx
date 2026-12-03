@@ -8,7 +8,7 @@ export const EDITORIAL:Record<string,{title:string;em:string;action:string;hint:
  garden:{title:'Lo que',em:'florece.',action:'Cultiva el jardín',hint:'Toca las semillas para hacerlas crecer.',total:6,done:'Un jardín entero para ti.'},
  pixel:{title:'NUEVA',em:'MISIÓN_',action:'Atrapa los corazones',hint:'Pulsa los corazones del escenario.',total:5,done:'¡Misión cumplida!'},
  aurora:{title:'Pinta',em:'el cielo.',action:'Borrar estelas',hint:'Arrastra sobre la aurora.',total:0,done:''},
- music:{title:'Lado A.',em:'Para Vale.',action:'Elegir canción',hint:'Pon una canción que te guste.',total:0,done:''},
+ music:{title:'Lado A.',em:'Para Vale.',action:'Reproducir canción',hint:'Una canción para ti.',total:0,done:''},
  finale:{title:'La última',em:'noche.',action:'Enciende las estrellas',hint:'Ilumina el cielo antes de medianoche.',total:6,done:'Pide un deseo. El resto puede esperar.'}
 };
 const FL=[[91,222],[146,177],[194,117],[255,47],[117,111],[280,169],[221,237],[344,107]];
@@ -18,18 +18,17 @@ const Dust=memo(function Dust(){return <div className="ed-dust" aria-hidden="tru
 function keyboard(e:KeyboardEvent,fn:()=>void){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}}
 export function DailyEditorial({theme,preview,children}:{theme:DailyTheme;preview:boolean;children:ReactNode}){
  const info=EDITORIAL[theme.id],key='valeteamo-daily-v1:'+theme.id;
- const [hits,setHits]=useState<number[]>(()=>{if(!preview)try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))return [...new Set(saved.filter(n=>Number.isInteger(n)&&n>=0&&n<info.total))] as number[];}catch{}return [];}),[open,setOpen]=useState(false),[playing,setPlaying]=useState(false),[track,setTrack]=useState(''),[elapsed,setElapsed]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(.65),[error,setError]=useState('');
- const canvas=useRef<HTMLCanvasElement>(null),last=useRef<[number,number]|null>(null),audio=useRef<HTMLAudioElement>(null),file=useRef<HTMLInputElement>(null),url=useRef<string|null>(null),letter=useRef<HTMLDialogElement>(null);
+ const [hits,setHits]=useState<number[]>(()=>{if(!preview)try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))return [...new Set(saved.filter(n=>Number.isInteger(n)&&n>=0&&n<info.total))] as number[];}catch{}return [];}),[open,setOpen]=useState(false),[playing,setPlaying]=useState(false),[elapsed,setElapsed]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(.65),[error,setError]=useState('');
+ const canvas=useRef<HTMLCanvasElement>(null),last=useRef<[number,number]|null>(null),audio=useRef<HTMLAudioElement>(null),letter=useRef<HTMLDialogElement>(null);
  // Preview never persists. Public interactions are scoped to the edition only.
  useEffect(()=>{if(!preview)try{localStorage.setItem(key,JSON.stringify(hits));}catch{}},[hits,key,preview]);
  function hit(n:number){setHits(old=>old.includes(n)?old:[...old,n]);}
- useEffect(()=>{const player=audio.current;return()=>{player?.pause();if(player){player.removeAttribute('src');player.load();}if(url.current){URL.revokeObjectURL(url.current);url.current=null;}};},[]);
+ useEffect(()=>{const player=audio.current;return()=>{player?.pause();};},[theme.id]);
  function clear(){const c=canvas.current;c?.getContext('2d')?.clearRect(0,0,c.width,c.height);}
  function point(e:PointerEvent<HTMLCanvasElement>):[number,number]{const r=e.currentTarget.getBoundingClientRect();return [(e.clientX-r.left)*e.currentTarget.width/r.width,(e.clientY-r.top)*e.currentTarget.height/r.height];}
  function draw(e:PointerEvent<HTMLCanvasElement>){if(!last.current)return;const c=e.currentTarget.getContext('2d');if(!c)return;const p=point(e);c.strokeStyle='#b9f2cdaa';c.lineWidth=5;c.lineCap='round';c.shadowColor='#a1eec6';c.shadowBlur=14;c.beginPath();c.moveTo(...last.current);c.lineTo(...p);c.stroke();last.current=p;}
  function showLetter(){setOpen(true);hit(0);letter.current?.showModal();}
- async function play(){const a=audio.current;if(!a||!url.current){file.current?.click();return;}if(a.paused){try{await a.play();setError('');}catch{setError('No se pudo reproducir este archivo.');}}else a.pause();}
- function choose(f?:File){if(!f||!audio.current)return;audio.current.pause();if(url.current)URL.revokeObjectURL(url.current);url.current=URL.createObjectURL(f);audio.current.src=url.current;audio.current.volume=volume;setTrack(f.name);setElapsed(0);setDuration(0);setError('');}
+ async function play(){const a=audio.current;if(!a)return;a.volume=volume;if(a.paused){try{await a.play();setError('');}catch{setError('No se pudo reproducir la canción. Intenta otra vez.');}}else a.pause();}
  function action(){if(theme.id==='letter'){showLetter();return;}if(theme.id==='music'){void play();return;}if(theme.id==='aurora'){clear();return;}const n=Array.from({length:info.total},(_,i)=>i).find(i=>!hits.includes(i));if(n!==undefined)hit(n);}
  const target=(n:number,label:string)=>({role:'button',tabIndex:0,'aria-label':label,'aria-pressed':hits.includes(n),onClick:()=>hit(n),onKeyDown:(e:KeyboardEvent)=>keyboard(e,()=>hit(n))});
  const time=(n:number)=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
@@ -44,13 +43,12 @@ export function DailyEditorial({theme,preview,children}:{theme:DailyTheme;previe
     <h1 id="birthday-countdown-title">{info.title}<br/><em>{info.em}</em></h1>
     <div className="daily-message"><p>{theme.message}</p></div>
     {children}
-    <button type="button" className="ed-action" onClick={action}>{theme.id==='music'&&track?(playing?'Pausar':'Reproducir'):info.action} ↗</button>
+    <button type="button" className="ed-action" onClick={action}>{theme.id==='music'?(playing?'Pausar canción':'Reproducir canción'):info.action} ↗</button>
     {info.total>0&&theme.id!=='letter'&&<p className="ed-progress" role="status">{complete?info.done:hits.length?hits.length+' / '+info.total:''}</p>}
     {theme.id==='music'&&<div className="ed-audio-controls">
-     <label>Elegir audio <input ref={file} type="file" accept="audio/*" onChange={e=>choose(e.target.files?.[0])}/></label>
-     {track&&<><span className="ed-track">{track}</span><label>Reproducción <input aria-label="Posición de reproducción" type="range" min={0} max={duration||1} step=".1" value={elapsed} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setElapsed(Number(e.target.value));}}/></label><span>{time(elapsed)} / {time(duration)}</span><label>Volumen <input type="range" min={0} max={1} step=".05" value={volume} onChange={e=>{setVolume(Number(e.target.value));if(audio.current)audio.current.volume=Number(e.target.value);}}/></label></>}
+     <><span className="ed-track">Vivo por ti — Zarcort y Town</span><label>Reproducción <input aria-label="Posición de reproducción" type="range" min={0} max={duration||1} step=".1" value={elapsed} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setElapsed(Number(e.target.value));}}/></label><span>{time(elapsed)} / {time(duration)}</span><label>Volumen <input type="range" min={0} max={1} step=".05" value={volume} onChange={e=>{setVolume(Number(e.target.value));if(audio.current)audio.current.volume=Number(e.target.value);}}/></label></>
      {error&&<span role="alert">{error}</span>}
-     <audio ref={audio} preload="metadata" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)} onTimeUpdate={e=>setElapsed(e.currentTarget.currentTime)} onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}/>
+     <audio ref={audio} src={`${import.meta.env.BASE_URL}audio/vivo-por-ti.m4a`} preload="none" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)} onTimeUpdate={e=>setElapsed(e.currentTarget.currentTime)} onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}/>
     </div>}
    </div>
    <div className="ed-object">
