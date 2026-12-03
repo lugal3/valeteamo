@@ -181,8 +181,15 @@ async function play(){
      assert.equal(await convo.getAttribute('data-complete'),'true');
      await page.screenshot({path:'artifacts/story-dialogue-full-vale-warm.png'});capturedDialogues.add('vale-warm');
      await page.touchscreen.tap(10,35);
+     await page.waitForFunction(()=>['Emy','Luis'].includes(document.querySelector('.prologue-dialog-backdrop')?.dataset.speaker));
+     const emyIntervened=await convo.getAttribute('data-speaker')==='Emy';
+     if(emyIntervened){
+      assert.equal(await convo.getAttribute('data-line'),'1');
+      await page.waitForFunction(()=>document.querySelector('.prologue-dialog-backdrop')?.dataset.complete==='true');
+      await page.getByRole('button',{name:'Continuar diálogo'}).click();
+     }
      await page.waitForFunction(()=>document.querySelector('.prologue-dialog-backdrop')?.dataset.speaker==='Luis');
-     assert.equal(await convo.getAttribute('data-line'),'1');
+     assert.equal(await convo.getAttribute('data-line'),emyIntervened?'2':'1');
      await page.waitForFunction(()=>{
       const s=window.__valePrologue.scene();
       return /story-person-luis-.*-talk-/.test(s.storyLuis?.texture?.key)&&/rescue-vale-idle-/.test(s.storyVale?.texture?.key);
