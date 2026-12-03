@@ -1,4 +1,6 @@
+/// <reference types="vite/client" />
 import Phaser from 'phaser';
+import {EMY_ATLAS_KEY,emyTextureAt,hasEmyAtlas} from './demo/emy-2d-atlas';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -21,7 +23,7 @@ import {installProloguePeople,louisSeatKey,luisTextureKey,luisAnimationFrame,LUI
  type LuisFacing,type LuisPose} from './demo/prologue-art';
 import {LUIS_BEATS,makeLuisMotion,luisEntryPoint,luisPointOnPath,
  luisMotionIsBlocking,type LuisMotion} from './demo/luis-choreography';
-import {CHURU_TEXTURE,greyCatTexture,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
+import {CHURU_TEXTURE,installRescueIntroArt,valeTexture,valeTalkTexture} from './demo/rescue-intro-art';
 import {installKittyMoments,kittySeatKey,KITTY_POSTCARD} from './demo/kitty-moments';
 import type {PrologueStage,PrologueCharacter} from './demo/prologue-story.js';
 import type {WildlifeEncounter} from './demo/rescue-ecology-render';
@@ -132,6 +134,9 @@ export class IsoAdventure extends Phaser.Scene {
  storyBubbles:{sprite:Phaser.GameObjects.Text;at:number;anchor:'kitty'|'louis'|'luis'|'target'|'van'}[]=[];
  constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge){super('iso-adventure');}
  preload(){const path=CHARACTERS[this.character].chibiSpriteSheet;if(path)this.load.spritesheet(`chibi-${this.character}-sheet`,path,{frameWidth:32,frameHeight:40});else{this.load.image(`${this.character}-reference-source`,new URL(`./sprites/${this.character}-reference-sheet.png`,document.baseURI).href);this.load.image(`${this.character}-walk-source`,new URL(`./sprites/${this.character}-walk-sheet.png`,document.baseURI).href);}if(this.story){
+ const emyAssets=import.meta.glob<string>('./demo/assets/emy-2d/*.png',{eager:true,query:'?url',import:'default'});
+ const emyUrl=emyAssets['./demo/assets/emy-2d/emy-atlas.png'];
+ if(emyUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,emyUrl);
  this.load.image('louis-reference-source',new URL('./sprites/louis-reference-sheet.png',document.baseURI).href);
  this.load.image('louis-walk-source',new URL('./sprites/louis-walk-sheet.png',document.baseURI).href);
 }
@@ -283,7 +288,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(stage==='feed-cat')marker('♡',GREY_CAT_POSITION);
    this.storyCatPoint=stage==='cat-fed'?previousCat:{...GREY_CAT_POSITION};
    const xy=toScreen(this.storyCatPoint);
-   this.storyCat=this.add.image(xy.x,xy.y,greyCatTexture('idle',0)).setOrigin(.5,.9)
+   this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,.9)
     .setScale(.95).setDepth(xy.y);
    this.storyObjects.push(this.storyCat);
    this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Kitty se despide. Sigue el sendero.');
@@ -371,7 +376,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.positionPlayer();const at=toScreen(this.p);this.cameras.main.centerOn(at.x,at.y);
   const add=(kind:'louis'|'emy'|'luis'|'vale',point:IsoPoint,follow:boolean)=>{
    const p=constrainRescue(point,this.storyMap),xy=toScreen(p);
-   const key=kind==='louis'?'chibi-louis-down-0':kind==='emy'?greyCatTexture('idle',0):kind==='luis'?luisTextureKey('down','idle',0):valeTexture(false,0);
+   const key=kind==='louis'?'chibi-louis-down-0':kind==='emy'?emyTextureAt(this,'idle',0):kind==='luis'?luisTextureKey('down','idle',0):valeTexture(false,0);
    const actor=this.add.image(xy.x,xy.y,key) .setOrigin(.5,kind==='luis'?LUIS_FOOT_ORIGIN:kind==='vale'?VALE_FOOT_ORIGIN:.9).setScale(kind==='louis'?1.3:kind==='emy'?.72:kind==='luis'?LUIS_WORLD_SCALE:VALE_WORLD_SCALE).setDepth(xy.y);
    this.storyObjects.push(actor);
    if(follow)this.epilogueFollowers.push({actor,point:p,trail:[],kind,facing:'down',walk:0});
@@ -450,7 +455,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
   if(this.storyVale)this.storyVale.setTexture(speaker==='Vale'&&talking?valeTalkTexture(frame%3):valeTexture(false,0));
   if(this.storyLouis)this.storyLouis.setTexture('chibi-louis-down-'+(speaker==='Louis'&&talking&&!this.reducedMotion?6+frame%2:0)).setFlipX(false);
-  if(this.storyCat)this.storyCat.setTexture(greyCatTexture('love',frame%4));
+  if(this.storyCat)this.storyCat.setTexture(emyTextureAt(this,'love',this.clock,frame%4,this.reducedMotion));
  }
  private updateEpilogue(dt:number,chapter:EpilogueChapter){
   // Each companion retains a separate short trail and follows real walkable
@@ -469,7 +474,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    else follower.walk=0;
    const dir=follower.facing==='left'?'right':follower.facing;
    const frame=this.reducedMotion?0:state.walking?1+Math.floor(follower.walk/150)%4:storyActorIdle(this.clock+1570,false).frame;
-   const key=follower.kind==='emy'?greyCatTexture(state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',this.reducedMotion?0:Math.floor((state.walking?follower.walk:this.clock)/180)%4):`chibi-louis-${dir}-${frame}`;
+   const key=follower.kind==='emy'?emyTextureAt(this,state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',state.walking?follower.walk:this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
    follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.facing==='left');
    if(this.textures.exists(key)&&follower.actor.texture.key!==key)follower.actor.setTexture(key);
    if(follower.kind==='emy')this.storyCatPoint=state.position;
@@ -553,7 +558,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    pose(this.storyVale,valeTalkTexture(0,'down'));
   }
   if(moment.id==='louis'||group)pose(this.storyLouis,'chibi-louis-down-6');
-  if(moment.id==='emy'||group)pose(this.storyCat,greyCatTexture('love',0));
+  if(moment.id==='emy'||group)pose(this.storyCat,emyTextureAt(this,'love',0));
   if(moment.id==='river'||moment.id==='rest'){
    // Replace the waving pose, while retaining the original restore record.
    if(this.textures.exists(kittySeatKey(2)))this.player.setTexture(kittySeatKey(2));
@@ -807,7 +812,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyFeeding){
    const feeding=this.storyFeeding;
    feeding.elapsed+=dt;
-   cat.setTexture(greyCatTexture('love',this.reducedMotion?0:Math.floor(feeding.elapsed/170)));
+   cat.setTexture(emyTextureAt(this,hasEmyAtlas(this)?'eat':'love',feeding.elapsed,Math.floor(feeding.elapsed/170),this.reducedMotion));
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setScale(.7).setAngle(this.reducedMotion?0:Math.sin(feeding.elapsed/110)*19).setDepth(this.player.y+2);
    if(feeding.elapsed>=2200){
     this.storyFeeding=undefined;
@@ -819,7 +824,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const elapsed=this.clock-this.storyStageAt,frame=this.reducedMotion?0:Math.floor(elapsed/280);
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
   if(this.storyPetUntil>this.clock&&this.storyStage!=='cat-fed'){
-   cat.setTexture(greyCatTexture('love',this.reducedMotion?0:Math.floor(this.clock/170)));
+   cat.setTexture(emyTextureAt(this,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);
    return;
   }
@@ -828,7 +833,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const start=this.storyCatPoint;
    const xy=toScreen(constrainRescue({u:start.u+4.5*distance,v:start.v-.65*distance},this.storyMap));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAlpha(Math.min(1,(1-distance)*5))
-    .setTexture(greyCatTexture(distance>0?'love-walk':'love',frame));
+    .setTexture(emyTextureAt(this,distance>0?'love-walk':'love',distance>0?elapsed-450:elapsed,frame,this.reducedMotion));
    if(this.storyPetUntil>this.clock&&distance<.8)cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);else cat.setAngle(0);
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setAngle(this.reducedMotion?0:Math.sin(elapsed/110)*19).setDepth(this.player.y+2).setVisible(elapsed<1700);
   }else{
@@ -840,7 +845,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.storyCatPoint={u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist};
    }
    const xy=toScreen(this.storyCatPoint);
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(xy.x<this.player.x).setTexture(greyCatTexture(step>.005?'walk':'idle',step>.005?frame:idleFrame));
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(xy.x<this.player.x).setTexture(emyTextureAt(this,step>.005?'walk':'idle',elapsed,step>.005?frame:idleFrame,this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:step>.005?Math.sin(elapsed/130)*1.2:Math.sin(elapsed/900)*.4);
    this.storyTarget={...this.storyCatPoint};
    this.storyChuru?.setPosition(this.player.x+(this.facing==='left'?-13:13),this.player.y-14).setDepth(this.player.y+1).setAngle(this.facing==='left'?-15:15);
