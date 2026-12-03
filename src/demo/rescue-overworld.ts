@@ -909,10 +909,16 @@ function drawBridge(scene:Phaser.Scene){
  const deck=scene.add.graphics().setDepth(1);
  for(let u=10;u<16;u++){
   for(let v=3;v<=6;v++){
-   diamond(deck,u,v,(u+v)%2?0x96704d:0xad8258);
+   // Warm, continuous plank palette rather than alternating whole tiles.
+   diamond(deck,u,v,[0xb08662,0xb68d68,0xad805c][Math.floor(hashCell(u,v,721)*3)]);
    const p=toScreen({u,v});
    for(let j=0;j<4;j++){const a=toScreen({u:u-.48+j*.25,v:v-.48}),b=toScreen({u:u-.48+j*.25,v:v+.48});deck.lineStyle(2,0x563d36,.65).lineBetween(a.x,a.y,b.x,b.y);deck.lineStyle(1,0xd3a573,.60).lineBetween(a.x+2,a.y+1,b.x+2,b.y+1);}
-   deck.fillStyle(0x473638,.8).fillRect(p.x-19,p.y-2,3,2).fillRect(p.x+19,p.y+2,3,2);
+   for(let j=0;j<5;j++){
+    const q=toScreen({u:u-.40+j*.16,v:v-.34+hashCell(u,v,722+j)*.45});
+    const end=toScreen({u:u-.40+j*.16,v:v-.34+hashCell(u,v,722+j)*.45+.16});
+    deck.lineStyle(1,0x784e42,.34).lineBetween(q.x,q.y,end.x,end.y);
+   }
+   deck.fillStyle(0x473638,.65).fillRect(p.x-19,p.y-2,3,2).fillRect(p.x+19,p.y+2,3,2);
   }
   for(const v of [2.6,6.4]){
    const p=toScreen({u,v}),rail=scene.add.graphics().setDepth(p.y);
@@ -1092,6 +1098,15 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   const center=(u:number)=>mainPathCenter(map,u),width=(u:number)=>map==='afternoon_meeting'?1.36+.22*Math.min(1,Math.max(0,(u-25)/1),Math.max(0,(38-u)/1)):1.36;
   paintPathRibbon(g,pathRibbon(start,end,center,u=>width(u)+.14),connectedPalette[map][0],map==='afternoon_meeting'?.26:.80);
   paintPathRibbon(g,pathRibbon(start,end,center,width),connectedPalette[map][1],map==='afternoon_meeting'?.20:.68);
+  // Only diamonds completely inside the ribbon; the curved edge, side
+  // trails and bridge stay original. A translucent texture retains the
+  // continuous underlying path instead of replacing it with a tile grid.
+  if(hasTerrain)for(let u=Math.ceil(start+.5);u<=end-.5;u++)for(let v=Math.floor(center(u)-1);v<=Math.ceil(center(u)+1);v++){
+   const inside=[u-.5,u,u+.5].every(x=>Math.abs(v-center(x))+.5<=width(x));
+   if(!inside)continue;
+   const frame='dirt-'+String(Math.floor(hashCell(u,v,724)*4)).padStart(2,'0'),p=toScreen({u,v});
+   if(scene.textures.get(terrainKey).has(frame))scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.08).setAlpha(.34).setTint(0xd6c6ad);
+  }
   for(let u=start+.25;u<end-.2;u+=.32){
    const n=hashCell(Math.round(u*100),3,91),v=center(u)+(n-.5)*1.8,p=toScreen({u,v});
    g.fillStyle(connectedPalette[map][0],.24).fillRect(Math.round(p.x),Math.round(p.y),3+Math.floor(n*4),1);

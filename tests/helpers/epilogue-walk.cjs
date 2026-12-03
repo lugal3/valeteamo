@@ -102,7 +102,10 @@ async function completeChapter(page,stage,shots){
  if(shots)await page.screenshot({path:shots+'/epilogue-'+stage+'.png'});
  await dialogue(page);
  if(stage==='celebration'){
+  const art=await page.evaluate(()=>window.__valeEpilogue().partyArt);
+  assert.equal(art.flames,3,'Three real cake flames');assert.equal(art.lit,3);assert(art.loops>=6,'Real animated celebration props');
   await physicalClick(page,page.getByRole('button',{name:/sopla las velas/}));
+  await page.waitForFunction(()=>window.__valeEpilogue()?.partyArt?.lit===0);
   await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
   await page.waitForFunction(()=>/^rescue-emy-v2-(sit|groom)-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:15000});
   const pet=page.getByRole('button',{name:'Acariciar a Emy',exact:true});

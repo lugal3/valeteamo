@@ -113,6 +113,11 @@ export class IsoAdventure extends Phaser.Scene {
  storyMomentId='';storyPetUntil=0;storyRestUntil=0;storyMomentCooldown=0;
  private photoActors:PhotoRestore[]=[];private storyPhoto=false;
  private epilogueFlames?:Phaser.GameObjects.Graphics;
+ private partyLoops:{image:Phaser.GameObjects.Image;name:string;count:number;fps:number;phase:number}[]=[];
+ private partyFlames:Phaser.GameObjects.Image[]=[];
+ private partySmoke:Phaser.GameObjects.Image[]=[];
+ private partyConfetti:{image:Phaser.GameObjects.Image;name:string;dx:number;dy:number}[]=[];
+ private partyBlownAt:number|null=null;
  private picnicSince:number|null=null;
  private picnicSittingAt:number|null=null;
  private picnicMarker:Phaser.GameObjects.GameObject[]=[];
@@ -137,7 +142,9 @@ export class IsoAdventure extends Phaser.Scene {
  preload(){const path=CHARACTERS[this.character].chibiSpriteSheet;if(path)this.load.spritesheet(`chibi-${this.character}-sheet`,path,{frameWidth:32,frameHeight:40});else{this.load.image(`${this.character}-reference-source`,new URL(`./sprites/${this.character}-reference-sheet.png`,document.baseURI).href);this.load.image(`${this.character}-walk-source`,new URL(`./sprites/${this.character}-walk-sheet.png`,document.baseURI).href);}if(this.story){
  if(this.emyAtlasUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,this.emyAtlasUrl);
  // Initial world-art pass. The procedural scene remains the complete fallback.
- for(const name of ['terrain-iso82x40','water-iso82x40','flora-plants','flora-reactive','wildlife-flying','wildlife-ground','water-life','atmosphere','weather-particles','flora-trees']){
+ const worldAtlases=['terrain-iso82x40','water-iso82x40','flora-plants','flora-reactive','wildlife-flying','wildlife-ground','water-life','atmosphere','weather-particles','flora-trees'];
+ if(this.story.epilogue?.next==='complete')worldAtlases.push('birthday-props','birthday-fx','interaction-fx','birthday-animals');
+ for(const name of worldAtlases){
   const path='./demo/assets/world-2d/'+name,key='world2d:'+name;
   const png=this.worldArtUrls[path+'.png'],json=this.worldArtUrls[path+'.json'];
   if(png&&json&&!this.textures.exists(key))this.load.atlas(key,png,json);
@@ -241,7 +248,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyLuisShadow=undefined;this.storyLuisMotion=undefined;
   this.storyLuisReady=false;this.storyLuisArriving=false;this.storyLuisFarewell=false;
   this.story.near('');
-  this.epilogueFollowers=[];this.epilogueFlames=undefined;this.picnicSince=null;this.picnicSittingAt=null;this.picnicMarker=[];
+  this.epilogueFollowers=[];this.epilogueFlames=undefined;this.partyLoops=[];this.partyFlames=[];this.partySmoke=[];this.partyConfetti=[];this.partyBlownAt=null;this.picnicSince=null;this.picnicSittingAt=null;this.picnicMarker=[];
   if(this.story.epilogue){this.setupEpilogue(this.story.epilogue);return;}
   if(force)this.p=mapForStage(stage)===this.storyMap?storyArrivalPoint(stage):{...RESCUE_SCENES[this.storyMap].spawn};
   this.p=constrainRescue(this.p,this.storyMap);this.positionPlayer();
@@ -425,31 +432,70 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    g.fillStyle((x+y)%2?0xe8b2c5:0xffe6d7,.94);
    g.fillRect(at.x-45+x*10,at.y-25+y*6,10,6);
   }
+  // Use the approved cake only when both the base and the entire candle
+  // cycle are available. The original drawing remains a complete fallback.
+  const ready=(atlas:string,name:string,count:number)=>this.textures.exists('world2d:'+atlas)&&Array.from({length:count},(_,i)=>name+'-'+String(i).padStart(2,'0')).every(f=>this.textures.get('world2d:'+atlas).has(f));
+  const props='birthday-props',fx='birthday-fx';
+  const make=(atlas:string,name:string,x:number,y:number,scale:number,originY:number,depth:number)=>{
+   const image=this.add.image(x,y,'world2d:'+atlas,name+'-00').setOrigin(.5,originY).setScale(scale).setDepth(depth);
+   this.storyObjects.push(image);return image;
+  };
+  const loop=(atlas:string,name:string,count:number,fps:number,x:number,y:number,scale:number,originY:number,depth:number,phase=0)=>{
+   if(!ready(atlas,name,count))return false;
+   this.partyLoops.push({image:make(atlas,name,x,y,scale,originY,depth),name,count,fps,phase});return true;
+  };
+  const artCake=ready(props,'cake-base',1)&&ready(fx,'candle-flame',8);
+  if(artCake){
+   const scale=.48,baseY=at.y-12;
+   make(props,'cake-base',at.x,baseY,scale,.94,at.y+1);
+   // Measured on the 128×96 source frame: three wick tops at y=22.
+   for(const wick of [49,65,82]){
+    const x=at.x+(wick-64)*scale,y=baseY+(22-96*.94)*scale;
+    const flame=make(fx,'candle-flame',x,y,.39,19/24,at.y+2);
+    this.partyFlames.push(flame);
+    if(ready(fx,'candle-smoke',12))this.partySmoke.push(make(fx,'candle-smoke',x,y,.48,45/56,at.y+3).setVisible(false));
+   }
+  }
   const cake=this.add.graphics().setDepth(at.y+1);
-  cake.fillStyle(0x765366,.25).fillEllipse(at.x,at.y-13,39,11);
+  if(!artCake){cake.fillStyle(0x765366,.25).fillEllipse(at.x,at.y-13,39,11);
   cake.fillStyle(0xfff0dc).fillEllipse(at.x,at.y-17,34,11);
   cake.fillStyle(0xcd829e).fillRoundedRect(at.x-13,at.y-36,26,18,4);
   cake.fillStyle(0xffe4d7).fillEllipse(at.x,at.y-36,26,8);
-  cake.fillStyle(0xc65e85).fillRect(at.x-12,at.y-27,24,3);
+  cake.fillStyle(0xc65e85).fillRect(at.x-12,at.y-27,24,3);}
   const flames=this.add.graphics().setDepth(at.y+2);this.epilogueFlames=flames;
-  for(let x=-8;x<=8;x+=8){cake.fillStyle(0xfff0c1).fillRect(at.x+x-1,at.y-45,3,9);
+  if(!artCake)for(let x=-8;x<=8;x+=8){cake.fillStyle(0xfff0c1).fillRect(at.x+x-1,at.y-45,3,9);
    flames.fillStyle(0xffb45d).fillEllipse(at.x+x,at.y-47,4,7);
    flames.fillStyle(0xffeed1).fillEllipse(at.x+x,at.y-47,2,3);}
   const bunting=this.add.graphics().setDepth(at.y-6);
-  bunting.lineStyle(3,0x92736b).lineBetween(at.x-58,at.y-9,at.x-58,at.y-77).lineBetween(at.x+58,at.y-9,at.x+58,at.y-77);
+  const artBunting=loop(props,'bunting',8,5,at.x,at.y-55,.85,.93,at.y-7);
+  if(!artBunting){bunting.lineStyle(3,0x92736b).lineBetween(at.x-58,at.y-9,at.x-58,at.y-77).lineBetween(at.x+58,at.y-9,at.x+58,at.y-77);
   bunting.lineStyle(1,0x9b7381).lineBetween(at.x-58,at.y-77,at.x,at.y-67).lineBetween(at.x,at.y-67,at.x+58,at.y-77);
   for(let i=0;i<8;i++){const x=at.x-52+i*14,y=at.y-76+10*(1-Math.abs(x-at.x)/58);
-   bunting.fillStyle([0xeaa4ba,0xf4cf93,0xc2d4a7][i%3]).fillTriangle(x,y,x+10,y+1,x+5,y+12);}
+   bunting.fillStyle([0xeaa4ba,0xf4cf93,0xc2d4a7][i%3]).fillTriangle(x,y,x+10,y+1,x+5,y+12);}}
   const treats=this.add.graphics().setDepth(at.y);
   treats.fillStyle(0x9e7352).fillRoundedRect(at.x-43,at.y-20,19,13,3);
   treats.lineStyle(2,0xb78862).strokeEllipse(at.x-33,at.y-21,15,16);
   for(const dx of [-23,23,34]){treats.fillStyle(0xfff0dc).fillEllipse(at.x+dx,at.y-4,12,5);treats.fillStyle(0xc8849a).fillCircle(at.x+dx,at.y-5,3);}
   treats.fillStyle(0xc4ac83).fillRoundedRect(at.x+27,at.y-25,16,11,2);treats.fillStyle(0xffdf9b).fillRect(at.x+34,at.y-25,2,11).fillRect(at.x+27,at.y-20,16,2);
+  loop(props,'balloons',12,6,at.x-66,at.y-7,.52,.94,at.y-3,0);
+  loop(props,'balloons',12,6,at.x+68,at.y-6,.52,.94,at.y-3,5);
+  if(ready(props,'gift-base',1))make(props,'gift-base',at.x+46,at.y-7,.36,.93,at.y+1);
+  // Existing story characters remain the center of the party. Small
+  // decorative dancers live at the margins and never get hitboxes.
+  loop('birthday-animals','party-rabbit-dance',6,7,at.x-73,at.y+8,.46,57/64,at.y+8,2);
+  loop('birthday-animals','party-puppy-dance',6,7,at.x+77,at.y+10,.46,57/64,at.y+10,4);
+  loop('birthday-animals','party-bird-dance',6,7,at.x-45,at.y-49,.38,57/64,at.y-8,1);
+  const colors=['pink','gold','lilac','blue','cream'];
+  if(colors.every(c=>ready('interaction-fx','confetti-'+c,8)))for(let i=0;i<20;i++){
+   const name='confetti-'+colors[i%colors.length],dx=(i%10-4.5)*17,dy=52+(i*19)%52;
+   this.partyConfetti.push({image:make('interaction-fx',name,at.x,at.y-24,.37,.5,1800).setVisible(false),name,dx,dy});
+  }
   this.storyObjects.push(g,cake,bunting,flames,treats);
  }
  blowEpilogueCandles(){
   if(!this.story?.epilogue||!this.epilogueFlames?.active||!this.epilogueFlames.visible)return;
   this.epilogueFlames.setVisible(false);
+  this.partyBlownAt=this.clock;for(const flame of this.partyFlames)flame.setVisible(false);
   if(!this.reducedMotion)this.tweens.add({targets:this.player,angle:-3,duration:180,yoyo:true});
   this.audio.tone(660,.25,.03);this.audio.tone(990,.45,.02);
  }
@@ -458,7 +504,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.picnicSince=this.clock;
   for(const marker of this.picnicMarker){this.tweens.killTweensOf(marker);if(marker instanceof Phaser.GameObjects.Ellipse||marker instanceof Phaser.GameObjects.Text)marker.setVisible(false);}
   if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);this.storyPetUntil=this.clock+2200;if(this.storyCat){this.emyAffectionAt=this.clock;this.burst(this.storyCatPoint,0xe9a9bf);}}
-  else this.epilogueFlames?.setVisible(false);
+  else{this.epilogueFlames?.setVisible(false);for(const flame of this.partyFlames)flame.setVisible(false);}
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
@@ -536,6 +582,20 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyLouis)this.storyLouis.setTexture('chibi-louis-down-'+(speaker==='Louis'&&talking&&!this.reducedMotion?6+frame%2:0)).setFlipX(false);
   if(this.storyCat){this.storyCat.setTexture(emyActorTexture(this,this.storyCat,'love',this.clock,frame%4,this.reducedMotion));this.syncEmyShadow();}
  }
+ private updatePartyArt(){
+  const frame=(name:string,index:number)=>name+'-'+String(index).padStart(2,'0');
+  for(const item of this.partyLoops){const i=this.reducedMotion?0:Math.floor(this.clock*item.fps/1000+item.phase)%item.count,k=frame(item.name,i);if(item.image.frame.name!==k)item.image.setFrame(k);}
+  for(const [i,flame] of this.partyFlames.entries())if(flame.visible){const k=frame('candle-flame',this.reducedMotion?0:(Math.floor(this.clock/100)+i*2)%8);if(flame.frame.name!==k)flame.setFrame(k);}
+  const age=this.partyBlownAt===null?-1:this.clock-this.partyBlownAt;
+  for(const smoke of this.partySmoke){const show=!this.reducedMotion&&age>=0&&age<1000;smoke.setVisible(show);if(show)smoke.setFrame(frame('candle-smoke',Math.min(11,Math.floor(age*12/1000))));}
+  const at=toScreen(this.storyTarget);
+  for(const [i,c] of this.partyConfetti.entries()){
+   const show=!this.reducedMotion&&age>=0&&age<1500;c.image.setVisible(show);
+   if(show){const t=age/1500;c.image.setPosition(at.x+c.dx*t,at.y-38-c.dy*4*t*(1-t)+24*t).setAlpha(Math.min(1,(1-t)*3));c.image.setFrame(frame(c.name,(Math.floor(age*12/1000)+i)%8));}
+  }
+ }
+ // Development probe used by the real epilogue browser test only.
+ partyArtDiagnostics(){return {flames:this.partyFlames.length,lit:this.partyFlames.filter(f=>f.visible).length,smoke:this.partySmoke.filter(f=>f.visible).length,confetti:this.partyConfetti.filter(f=>f.visible).length,loops:this.partyLoops.length};}
  private updateEpilogue(dt:number,chapter:EpilogueChapter){
   if(!this.emyIsSafe())this.removeUnsafeEmy();
   // Each companion retains a separate short trail and follows real walkable
@@ -1460,6 +1520,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyPhoto||this.paused||this.pendingOffer||this.ended)return;const dt=Math.min(delta,40),seconds=dt/1000;this.clock+=dt;
   if(this.story){
    this.updateStoryPerformance(dt);
+   if(this.story.epilogue?.next==='complete')this.updatePartyArt();
    // Continue light transitions during dialogue and scripted motion.
    if(!this.story.epilogue){
     const targetLight=darknessAt(this.p.u,this.storyStage,this.storyMap);
