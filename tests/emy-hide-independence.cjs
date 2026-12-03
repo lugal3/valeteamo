@@ -276,9 +276,10 @@ const fs=require('node:fs');
 
  // Kitty's player animation in house.js has no seven-second cat dependency.
  const house=fs.readFileSync('src/lab/house.js','utf8');
- const section=house.slice(house.indexOf(' function updateHiding(dt){'),house.indexOf(' function exitPose(){'));
- assert(section.includes('transition.elapsed+=dt;')&&section.includes('HIDE_SECONDS'),
-  'The regular wardrobe animation must remain intact');
+ const section=house.slice(house.indexOf(' function updateHiding(){'),house.indexOf(' function exitPose(){'));
+ assert(section.includes('transition.elapsed+=delta;')&&section.includes('transition.entryElapsed+delta')&&
+  section.includes('hideExitDelta(transition,performance.now(),suspended)')&&section.includes('HIDE_SECONDS'),
+  'The regular wardrobe animation must use the shared monotonic transition clock');
  assert(!/catWait|catMovedAt|lastCatPosition/.test(section),
   'Kitty may not wait for Emy at any point during wardrobe entry');
  assert(!/emyCompanion\.stage/.test(section),
