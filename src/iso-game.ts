@@ -537,9 +537,11 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const at=toScreen(this.p);
   const nearActor=(actor:StoryActor|undefined)=>!!actor?.active&&actor.visible&&actor.alpha>.65&&
    Math.hypot((actor.x-at.x)/41,(actor.y-at.y)/20)<1.85;
-  if(this.storyCat&&nearActor(this.storyCat))return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
+  // Emy now follows Kitty closely; never let her optional action hide
+  // the existing couple's photograph when Kitty is beside Luis and Vale.
   if(this.storyLuisReady&&nearActor(this.storyLuis)&&nearActor(this.storyVale))
    return {id:'couple',label:'Compartir un momento',title:'Con Luis y Vale',point:{...this.p}};
+  if(this.storyCat&&nearActor(this.storyCat))return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
   if(nearActor(this.storyLouis))return {id:'louis',label:'Compartir un momento',title:'Un paseo con Louis',point:{...this.p}};
   const landmark=nearbyRescueLandmark(this.storyMap,this.p);
   if(!landmark)return null;
@@ -565,7 +567,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    pose(this.storyVale,valeTalkTexture(0,'down'));
   }
   if(moment.id==='louis'||group)pose(this.storyLouis,'chibi-louis-down-6');
-  if(moment.id==='emy'||group)pose(this.storyCat,emyTextureAt(this,'love',0));
+  if(moment.id==='emy'||group||(moment.id==='couple'&&this.storyCat&&isoDistance(this.storyCatPoint,this.p)<2.5))pose(this.storyCat,emyTextureAt(this,'love',0));
   if(moment.id==='river'||moment.id==='rest'){
    // Replace the waving pose, while retaining the original restore record.
    if(this.textures.exists(kittySeatKey(2)))this.player.setTexture(kittySeatKey(2));
