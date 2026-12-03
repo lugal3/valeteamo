@@ -166,6 +166,9 @@ const {chromium}=require('playwright');
 
   await pose(10.39,6.83,Math.PI/2,-.23);await page.keyboard.press('c');
   await page.keyboard.down('w');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>10.98);await page.keyboard.up('w');
+  // Keep the real movement assertion, then settle at a known point in front
+  // of the refuge. Software-WebGL CI can deliver keyboard-up a few frames late.
+  await pose(10.98,6.83,Math.PI/2,-.23);
   await page.keyboard.press('c');assert.equal(await page.locator('#lab-crouch').getAttribute('aria-pressed'),'true');
   await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='understairs');
    await page.getByRole('button',{name:'Esconderse bajo la escalera',exact:true}).click();
