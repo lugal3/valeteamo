@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {EMY_ATLAS_KEY,EMY_ATLAS_FOOT_ORIGIN,emyTextureAt,emyActorTexture,emyAtlasFlip,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
+import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode} from './demo/emy-2d-feel';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -92,7 +93,7 @@ export class IsoAdventure extends Phaser.Scene {
  storyLouis?:StoryActor;storyLuis?:StoryActor;storyVillain?:StoryActor;
  storyVale?:StoryActor;storyValeShadow?:Phaser.GameObjects.Ellipse;storyHands?:Phaser.GameObjects.Graphics;
  storyChuru?:StoryActor;storyCatPoint:IsoPoint={...GREY_CAT_POSITION};
- storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];storyFeeding?:{elapsed:number;done:()=>void};
+ storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;storyFeeding?:{elapsed:number;done:()=>void};
  storyLouisWalk?:{from:{x:number;y:number};to:{x:number;y:number};elapsed:number;duration:number};
  storyAbduction?:{elapsed:number;origin:IsoPoint;phase:AbductionPhase;done:()=>void;
   van:Phaser.GameObjects.Image;fox:Phaser.GameObjects.Image;
@@ -210,7 +211,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  setStoryStage(stage:IsoStoryStage,force=false){
   if(!this.story||(!force&&this.storyStage===stage))return;
   const previousCat={...this.storyCatPoint},hadCat=!!this.storyCat?.active;
-  this.storyEmyTrail=[];
+  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emyAlarmAt=-1;
   const previousLouis=this.storyLouis?.active?
    {x:this.storyLouis.x,y:this.storyLouis.y}:undefined;
   this.endStoryPhoto();
@@ -454,7 +455,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
- picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear||!this.storyCat)return;this.storyPetUntil=this.clock+2000;this.burst(this.storyCatPoint,0xe9a9bf);if(!this.audio.playSample?.('cat',.1))this.audio.tone(780,.14,.018);}
+ private beginEmyPet(){
+  const cat=this.storyCat;
+  if(!cat?.active||!cat.visible||this.storyLuisFarewell||this.clock<this.storyPetUntil)return false;
+  this.storyPetUntil=this.clock+EMY_FEEL.petMs;this.emyStillMs=0;this.emyRunning=false;this.storyEmyTrail=[];
+  const kitty=toScreen(this.p);
+  if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(kitty.x-cat.x,cat.flipX));
+  this.burst(this.storyCatPoint,0xe9a9bf);
+  if(!this.audio.playSample?.('cat-purr',.19,2.25)&&!this.audio.playSample?.('cat',.09))this.audio.tone(360,.16,.013);
+  return true;
+ }
+ picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear)return;this.beginEmyPet();}
  private animateEpilogueTalk(){
   const speaker=this.story?.speaker?.(),talking=this.story?.speaking?.()??false,frame=this.reducedMotion?0:Math.floor(this.clock/160);
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
@@ -588,8 +599,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;
   this.storyVelocity={u:0,v:0};this.storyStepTravel=0;this.clearInput();
   if(moment.id==='emy'){
-   this.storyPetUntil=this.clock+1100;
-   if(!this.audio.playSample?.('cat',.1))this.audio.tone(720,.12,.018,'triangle');
+   if(!this.beginEmyPet())return false;
+   this.showStoryBubble('kitty','affection');return true;
   }else if(moment.id==='rest'||moment.id==='river')this.storyRestUntil=this.clock+1200;
   else if(moment.id==='louis')this.showStoryBubble('louis','affection');
   else if(moment.id==='couple')this.showStoryBubble('luis','affection');
@@ -709,6 +720,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.clearInput();
   const meeting=meetingPoint(this.storyTarget,this.storyStage);
   this.storyLuisMotion=makeLuisMotion('farewell-wave',meeting,done);
+  if(this.storyVale&&this.storyCat?.active){
+   this.storyLuisMotion.duration=EMY_FEEL.waveMs;this.emyAlarmAt=this.clock;
+   this.storyPetUntil=0;this.emyStillMs=0;
+   // Audible confirmation of Vale's warning; the later orchard cry remains.
+   this.audio.storyHelpCry?.(.45);
+  }
   this.showStoryBubble('luis','farewell');
   this.story?.guide(this.storyVale?'Emy se va con Vale y Luis por el sendero.':
    'Luis se despide con la mano y vuelve caminando al sendero.');
@@ -744,6 +761,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     'Acércate a Luis y pulsa E para hablar.');
   }else if(completed==='farewell-wave'){
    this.storyLuisMotion=makeLuisMotion('farewell-walk',meeting,done);
+   if(this.storyVale&&this.storyCat?.active)this.storyLuisMotion.duration=EMY_FEEL.leaveMs;
   }else{
    // Stage will change only after Luis has visibly walked away.
    this.storyLuisMotion=undefined;
@@ -834,7 +852,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
   if(this.storyPetUntil>this.clock&&!this.storyLuisFarewell){
    cat.setTexture(emyActorTexture(this,cat,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
-   cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);
+   cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/260)*1.2);
    return;
   }
   if(this.storyStage==='cat-fed'||this.storyStage==='meet-couple'){
@@ -846,12 +864,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     const x=(vale.x-ISO.originX)/(ISO.tileW/2),y=(vale.y-ISO.originY)/(ISO.tileH/2);
     lead=constrainRescue({u:(x+y)/2,v:(y-x)/2},this.storyMap);
    }
-   const state=stepRescueFollower(this.storyCatPoint,lead,this.storyEmyTrail,dt,this.storyMap);
+   const alarm=this.emyAlarmAt<0?null:emyDeparturePose(this.clock-this.emyAlarmAt);
+   const gap=isoDistance(this.storyCatPoint,lead);
+   this.emyRunning=emyChaseMode(gap,this.emyRunning);
+   const state=alarm==='alert'?{position:this.storyCatPoint,trail:[],walking:false}:
+    stepRescueFollower(this.storyCatPoint,lead,this.storyEmyTrail,dt*(this.emyRunning||vale?1.35:1),this.storyMap);
    this.storyEmyTrail=state.trail;this.storyCatPoint=state.position;
    const xy=toScreen(state.position),look=toScreen(lead);
    const dx=state.walking?xy.x-cat.x:look.x-xy.x;
    const happy=this.storyStage==='cat-fed'&&elapsed<2200;
-   const pose=state.walking?(happy?'love-walk':isoDistance(state.position,lead)>2.6?'run':'walk'):happy?'love':'idle';
+   this.emyStillMs=state.walking||vale?0:this.emyStillMs+dt;
+   const pose=alarm??(state.walking?(happy?'love-walk':this.emyRunning?'run':'walk'):happy?'love':emyRestPose(this.emyStillMs,this.reducedMotion));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)
     .setFlipX(hasEmyAtlas(this)?emyAtlasFlip(dx,cat.flipX):dx>0)
     .setTexture(emyActorTexture(this,cat,pose,this.clock,frame,this.reducedMotion));
@@ -868,7 +891,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    }
    const xy=toScreen(this.storyCatPoint);
    const flip=hasEmyAtlas(this)?emyAtlasFlip(step>.005?xy.x-cat.x:this.player.x-xy.x,cat.flipX):xy.x<this.player.x;
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(flip).setTexture(emyActorTexture(this,cat,step>.005?'walk':'idle',this.clock,step>.005?frame:idleFrame,this.reducedMotion));
+   this.emyStillMs=step>.005?0:this.emyStillMs+dt;
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(flip).setTexture(emyActorTexture(this,cat,step>.005?'walk':emyRestPose(this.emyStillMs,this.reducedMotion),this.clock,step>.005?frame:idleFrame,this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:step>.005?Math.sin(elapsed/130)*1.2:Math.sin(elapsed/900)*.4);
    this.storyTarget={...this.storyCatPoint};
    this.storyChuru?.setPosition(this.player.x+(this.facing==='left'?-13:13),this.player.y-14).setDepth(this.player.y+1).setAngle(this.facing==='left'?-15:15);

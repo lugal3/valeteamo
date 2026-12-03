@@ -1,0 +1,15 @@
+# Emy 2D — Final feel pass
+Base: ea43297. Scope: only 2D Emy; preserve 3D, classic Corazones, save schema, mandatory story targets, galaxy and Firebase.
+## Findings
+- Real atlas passed Chromium/WebKit at 10ae270; extended farewell failed Chromium at ea43297. Do not mark new behavior approved until retested.
+- Pet used short generic meow and UI chirp; the actual purr exists in user-sprite at .655125 for 5.3 s. Epilogue Sound had no recorded samples.
+- Idle and running needed state hysteresis; alert/fear were registered but unused.
+## Phases
+1. Baseline, reaction and farewell: activate alert/fear on audible warning, extend only the couple's farewell beats, no added narrative event or gate; bounded pursuit.
+2. Affection and audio: 2.4 s reaction, real truncated/faded purr, existing meow fallback, no duplicate generic UI chirp, recorded audio in epilogue, bounded repeats.
+3. Natural autonomy and locomotion: tune speed, spacing, obstacle recovery, follow/stop transitions, sit/groom when stationary, precise visual comparison and no random forced movements. Implemented initial rest cycle and run hysteresis; visual tuning pending.
+4. Interaction and close-up polish: native touch/keyboard/controller priority, real cat proximity for picnic, preserve photo/couple interactions, compare close-up art/mouth anchor before changing; improve Churu sound sync and cancel lifecycle. 
+5. Birthday: real proximity, responsive calm/pet/celebration variants, group photo, revisited checkpoint, optional gentle ambient meows with cooldown only if useful.
+6. Validation: Chromium/WebKit real atlas, complete prologue/epilogue, reduced motion, mute/pause, state reset, no dropped progress, physical iPhone/mando test by user; compare performance. No merge/deploy without explicit approval.
+## Current
+Phases 1–2 candidate implemented plus initial phase 3; tests added, CI and visual acceptance pending. Prior long browser runs may still be active; use latest SHA for final verdict.

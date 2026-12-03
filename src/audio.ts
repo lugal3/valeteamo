@@ -4,6 +4,7 @@ import type {AmbientKind} from './demo/rescue-ecology';
 // 2D cue offsets here (the full nine-cue map belongs to 3D's user-sprite-index.js).
 const RESCUE_AUDIO_SPRITE:Readonly<Record<string,Readonly<{start:number;duration:number}>>>={
  cat:{start:0,duration:.455125},
+ 'cat-purr':{start:.655125,duration:5.3},
  churu:{start:6.155125,duration:7.008375},
  'van-door':{start:27.918333,duration:1.44},
  'van-away':{start:29.558333,duration:13}
@@ -109,7 +110,7 @@ export class Sound {
     })().catch(()=>{}); // Previously installed preview recordings remain as fallback.
   }
  }
- playSample(kind:string,volume:number):boolean{
+ playSample(kind:string,volume:number,maxSeconds?:number):boolean{
   const context=this.ctx,buffer=this.samples.get(kind);
   if(!context||!buffer||this.muted||context.state!=='running'||this.voices.size>=6)return false;
   const source=context.createBufferSource(),gain=context.createGain();
@@ -117,7 +118,13 @@ export class Sound {
   source.connect(gain);gain.connect(context.destination);
   this.voices.add(source);
   source.onended=()=>{this.voices.delete(source);source.disconnect();gain.disconnect();};
-  source.start();
+  if(maxSeconds!==undefined&&Number.isFinite(maxSeconds)&&maxSeconds>0){
+   const duration=Math.min(maxSeconds,buffer.duration),at=context.currentTime;
+   gain.gain.setValueAtTime(volume,at);
+   gain.gain.setValueAtTime(volume,at+Math.max(0,duration-.16));
+   gain.gain.linearRampToValueAtTime(0,at+duration);
+   source.start(at,0,duration);
+  }else source.start();
   return true;
  }
  private stopSamples(){
@@ -218,7 +225,7 @@ export class Sound {
  // Short, original voice-like distress call. This plays ONLY after Kitty
  // walks toward the orchard, before Louis/attackers become visible.
  // Two swept voiced formants, no asset download, 0.7s lifetime.
- storyHelpCry(){
+ storyHelpCry(intensity=1){
   const ctx=this.ctx;
   if(!ctx||this.muted||ctx.state!=='running')return false;
   const at=ctx.currentTime;
@@ -231,8 +238,8 @@ export class Sound {
    osc.frequency.exponentialRampToValueAtTime(base*.92,at+.61);
    filter.type='bandpass';filter.frequency.value=formant;filter.Q.value=.65;
    gain.gain.setValueAtTime(.0001,at);
-   gain.gain.exponentialRampToValueAtTime(volume,at+.075);
-   gain.gain.setTargetAtTime(volume*.72,at+.20,.08);
+   gain.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*intensity),at+.075);
+   gain.gain.setTargetAtTime(volume*.72*intensity,at+.20,.08);
    gain.gain.exponentialRampToValueAtTime(.0001,at+.70);
    osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
    osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect();};

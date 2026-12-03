@@ -48,7 +48,7 @@ async function main(){
   await page.waitForFunction(()=>/^rescue-emy-v2-love-[1-5]$/.test(window.__valePrologue.scene().storyCat.texture.key),null,{timeout:5000});
   await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-pet.png'});
   await page.evaluate(()=>{const s=window.__valePrologue.scene();s.storyPetUntil=0;s.updateStoryCat(16);});
-  await page.waitForFunction(()=>/^rescue-emy-v2-(idle|walk)-/.test(window.__valePrologue.scene().storyCat.texture.key));
+  await page.waitForFunction(()=>/^rescue-emy-v2-(idle|walk|sit|groom)-/.test(window.__valePrologue.scene().storyCat.texture.key));
   // Real Churu interaction; use the existing test checkpoint only to position
   // Kitty at the mandatory interactions. No save or React state shortcuts.
   await page.evaluate(()=>window.__valePrologue.teleport(0));
@@ -76,11 +76,13 @@ async function main(){
   await dialog.waitFor();
   for(let i=0;i<48&&await dialog.isVisible();i++)await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
   await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>/^rescue-emy-v2-alert-/.test(window.__valePrologue.scene().storyCat?.texture.key??''),null,{timeout:5000,polling:30});
+  await page.waitForFunction(()=>/^rescue-emy-v2-fear-/.test(window.__valePrologue.scene().storyCat?.texture.key??''),null,{timeout:5000,polling:30});
   await page.waitForFunction(()=>window.__valePrologue.luisBeat()==='farewell-walk',null,{timeout:6000});
   const startLeave=await catAt();assert(startLeave.visible&&startLeave.vale);
-  await page.waitForTimeout(450);
+  await page.waitForFunction(start=>{const s=window.__valePrologue.scene(),c=s.storyCat,v=s.storyVale;return !!c?.active&&!!v&&c.alpha>.65&&Math.hypot(c.x-start.x,c.y-start.y)>4&&Math.hypot(c.x-v.x,c.y-v.y)<105;},startLeave,{timeout:3500,polling:40});
   const leaving=await catAt();
-  assert(leaving.visible&&Math.hypot(leaving.x-startLeave.x,leaving.y-startLeave.y)>1,'Emy walks away with Vale');
+  assert(leaving.visible&&Math.hypot(leaving.x-startLeave.x,leaving.y-startLeave.y)>4,'Emy physically moves and stays near Vale during farewell');
   await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-farewell.png'});
   await page.waitForFunction(()=>window.__valePrologue.stage()==='defend',null,{timeout:10000});
   assert(!(await catAt()).visible,'No Emy left in the combat stage');
