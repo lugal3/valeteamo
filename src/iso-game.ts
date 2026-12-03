@@ -137,7 +137,7 @@ export class IsoAdventure extends Phaser.Scene {
  preload(){const path=CHARACTERS[this.character].chibiSpriteSheet;if(path)this.load.spritesheet(`chibi-${this.character}-sheet`,path,{frameWidth:32,frameHeight:40});else{this.load.image(`${this.character}-reference-source`,new URL(`./sprites/${this.character}-reference-sheet.png`,document.baseURI).href);this.load.image(`${this.character}-walk-source`,new URL(`./sprites/${this.character}-walk-sheet.png`,document.baseURI).href);}if(this.story){
  if(this.emyAtlasUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,this.emyAtlasUrl);
  // Initial world-art pass. The procedural scene remains the complete fallback.
- for(const name of ['terrain-iso82x40','water-iso82x40','flora-plants','flora-reactive','wildlife-flying','wildlife-ground','water-life','atmosphere','weather-particles']){
+ for(const name of ['terrain-iso82x40','water-iso82x40','flora-plants','flora-reactive','wildlife-flying','wildlife-ground','water-life','atmosphere','weather-particles','flora-trees']){
   const path='./demo/assets/world-2d/'+name,key='world2d:'+name;
   const png=this.worldArtUrls[path+'.png'],json=this.worldArtUrls[path+'.json'];
   if(png&&json&&!this.textures.exists(key))this.load.atlas(key,png,json);

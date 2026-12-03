@@ -396,7 +396,7 @@ function picketFence(scene:Phaser.Scene,u:number,v:number,planks=6){
  g.fillStyle(0xd1aea4).fillRect(p.x-planks*6,p.y-15,planks*12,4);
  g.fillStyle(0xb8908f).fillRect(p.x-planks*6,p.y-7,planks*12,3);
 }
-type ReactiveTree={point:IsoPoint;screen:{x:number;y:number};crown:Phaser.GameObjects.Graphics;alpha:number;phase:number};
+type ReactiveTree={point:IsoPoint;screen:{x:number;y:number};crown:Phaser.GameObjects.Graphics|Phaser.GameObjects.Image;alpha:number;phase:number;atlasFamily?:string};
 export function canopyOccludes(foot:{x:number;y:number},player:{x:number;y:number}){
  // The head/body overlap the crown only if the tree is actually in front.
  return foot.y>=player.y&&Math.abs(foot.x-player.x)<65&&player.y>=foot.y-114&&player.y<=foot.y-15;
@@ -408,6 +408,15 @@ export function canopyAlpha(current:number,occluded:boolean,dt:number,reduced=fa
 function cherryTree(scene:Phaser.Scene,u:number,v:number,dusk=false,green=false,lush=false):ReactiveTree{
  const p=toScreen({u,v}),trunk=scene.add.graphics().setDepth(p.y);
  const x=p.x,y=p.y;
+ const phase=hashCell(Math.round(u*10),Math.round(v*10),94)*Math.PI*2;
+ const family=green?'oak':hashCell(Math.round(u*10),Math.round(v*10),95)>.72?'white-cherry':'cherry';
+ const treeKey='world2d:flora-trees';
+ if(scene.textures?.exists(treeKey)&&Array.from({length:8},(_,i)=>family+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(treeKey).has(frame))){
+  trunk.fillStyle(0x473d52,.15).fillEllipse(x+9,y+3,82,18);
+  trunk.fillStyle(0x473d52,.16).fillEllipse(x,y,43,10);
+  const crown=scene.add.image(x,y,treeKey,family+'-00').setOrigin(.5,.94).setScale(lush?1.04:.95).setDepth(y+.01).setTint(dusk?0xb7b8c7:0xffffff);
+  return {point:{u,v},screen:p,crown,alpha:1,phase,atlasFamily:family};
+ }
  const g=trunk;
  g.fillStyle(0x473d52,.12).fillEllipse(x+13,y+3,99,21);
  g.fillStyle(0x473d52,.19).fillEllipse(x+5,y,68,15);
@@ -921,9 +930,17 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  const before=new Set(scene.children.list),cfg=RESCUE_SCENES[map],g=ground;
  const reactiveTrees:ReactiveTree[]=[];
  const atlasWater:Phaser.GameObjects.Image[]=[];
+ const meadowTiles:Phaser.GameObjects.Image[]=[];
  const environmentalSprites:{image:Phaser.GameObjects.Image;point:IsoPoint;name:string;count:number;fps:number;phase:number;drift:number}[]=[];
  const terrainKey='world2d:terrain-iso82x40',waterKey='world2d:water-iso82x40';
- const hasTerrain=map==='morning_garden'&&!!scene.textures?.exists(terrainKey);
+ const hasTerrain=map==='morning_garden'&&!!scene.textures?.exists(terrainKey)&&Array.from({length:16},(_,i)=>'grass-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(terrainKey).has(frame));
+ // Blend into the existing palette; solid patches were visibly too bright in
+ // the Chromium capture. Continuous coverage includes the meadow shoulder.
+ const addMeadow=(u:number,v:number,p:{x:number;y:number},alpha:number)=>{
+  if(!hasTerrain)return;
+  const frame='grass-'+String(Math.floor(hashCell(u,v,411)*16)).padStart(2,'0');
+  meadowTiles.push(scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.09).setAlpha(alpha).setTint(0xa7c79a));
+ };
  const hasWater=map==='morning_garden'&&!!scene.textures?.exists(waterKey)&&Array.from({length:16},(_,i)=>'water-iso-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(waterKey).has(frame));
  let parkedVan:Phaser.GameObjects.Image|undefined;
  g.clear();
@@ -986,8 +1003,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     for(let k=0;k<8;k++){const x=p.x+Math.round((hashCell(u,v,130+k)-.5)*42),y=p.y+Math.round((hashCell(u,v,150+k)-.5)*15);g.fillStyle(k%3?0x5aa1bb:0x173d67,.20).fillRect(x,y,3+k%4,1+k%2);}
     // Only exposed water. Preserve the original bridge, banks and lily-pad
     // decoration above/beside it, and keep all physics unchanged.
-    if(hasWater&&(v<=1||v>=8)&&u>=11&&u<=14){
-     const tile=scene.add.image(p.x,p.y,waterKey,'water-iso-00').setDepth(.10);
+    if(hasWater){
+     // The deck at depth 1 masks the crossing; use the entire river width
+     // so no adjacent dark/bright checkerboard remains.
+     const tile=scene.add.image(p.x,p.y,waterKey,'water-iso-00').setDepth(.10).setAlpha(.77).setTint(0xb1d5ef);
      atlasWater.push(tile);
     }
     // Little lily pads and flowers live far from the wooden crossing.
@@ -1010,6 +1029,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
     // into the horizon. No new actors, hitboxes or per-frame work.
     const meadow=blendTerrain(inner,outer,.25);
     diamond(g,u,v,blendTerrain(meadow,n>.5?outer:inner,.22));
+    if((u<9||u>16)&&Math.abs(v-routeCenter(sample))>2.5)addMeadow(u,v,p,.24*clamp((lim.max+4.6-v)/2,0,1)*clamp((v-lim.min+4.6)/2,0,1));
     if(n>.67){
      g.fillStyle(canopy,.13).fillEllipse(p.x-8+n*12,p.y,15+n*13,5);
      paintGroundTexture(g,u,v,p,map,false);
@@ -1047,9 +1067,8 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   diamond(g,u,v,c);
   // Pilot pass: grass only in clear meadows. Retain continuous original
   // paths, side trails, riverbank and pavement until in-game visual QA.
-  if(hasTerrain&&distance>=2.5&&(u<8||u>17)&&!SIDE_TRAILS.some(t=>t.map===map&&u>=t.start-.8&&u<=t.end+.8&&Math.abs(v-sideTrailPoint(t,u).v)<1.25)){
-   const frame='grass-'+String(Math.floor(hashCell(u,v,411)*16)).padStart(2,'0');
-   if(scene.textures.get(terrainKey).has(frame))scene.add.image(p.x,p.y,terrainKey,frame).setDepth(.09).setAlpha(.92);
+  if(distance>=2.15&&(u<10||u>=16)&&!SIDE_TRAILS.some(t=>t.map===map&&u>=t.start-.8&&u<=t.end+.8&&Math.abs(v-sideTrailPoint(t,u).v)<1.45)){
+   addMeadow(u,v,p,.72*clamp((distance-1.9)/1.2,0,1));
   }
   if(map==='morning_garden')paintGardenPixels(g,u,v,p,isPath,edge);
   else if(map==='afternoon_meeting'&&villagePaved(u,v))paintVillagePaving(g,u,v);
@@ -1352,6 +1371,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  }
  if(map==='dusk_search'&&!dawn)for(let i=0;i<4;i++){const u=48+i*4;addEnvironment('atmosphere','forest-mist',12,5,{u,v:routeLimits(u).max+.8},.95,.76,.17,.5,12);}
  if((map==='dusk_search'&&!dawn)||map==='night_neighborhood')for(let i=0;i<5;i++){const u=low+1.5+(high-low-3)*i/4;addEnvironment('atmosphere','firefly',8,6,{u,v:routeCenter(u)+(i%2?2.8:-2.8)},.22,1701,.68,.5,8);}
+ // Replace selected existing motes, rather than adding a second emitter.
+ const weatherKey='world2d:weather-particles',weatherFamily=map==='dusk_search'?'leaf':'petal';
+ const weatherReady=map!=='night_neighborhood'&&!!scene.textures?.exists(weatherKey)&&Array.from({length:8},(_,i)=>weatherFamily+'-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get(weatherKey).has(frame));
+ const petalSprites=particles.map((_,i)=>weatherReady&&i%2===0?scene.add.image(0,0,weatherKey,weatherFamily+'-00').setScale(.55).setDepth(1700).setVisible(false):undefined);
+ const fallsReady=map==='morning_garden'&&!!scene.textures?.exists('world2d:water-life')&&Array.from({length:12},(_,i)=>'waterfall-'+String(i).padStart(2,'0')).every(frame=>scene.textures.get('world2d:water-life').has(frame));
+ if(fallsReady)for(const fall of GARDEN_FALLS)addEnvironment('water-life','waterfall',12,12,fall,fall.height/72,.54,1,.94);
  const ecology=createLivingEcology(scene,map,cfg.minU,cfg.maxU,
   routeCenter,reducedMotion);
  const created=scene.children.list.filter(x=>!before.has(x));
@@ -1399,6 +1424,12 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const target=hidden?.28:1,next=canopyAlpha(tree.alpha,hidden,visualDt,reducedMotion);
    const alpha=Math.abs(next-target)<.002?target:next;
    if(tree.alpha!==alpha){tree.alpha=alpha;tree.crown.setAlpha(alpha);}
+   if(tree.atlasFamily&&tree.crown instanceof Phaser.GameObjects.Image){
+    const index=reducedMotion?0:Math.floor(visualT*5+tree.phase)%8;
+    const frame=tree.atlasFamily+'-'+String(index).padStart(2,'0');
+    if(near&&tree.crown.frame.name!==frame)tree.crown.setFrame(frame);
+    continue; // baked crown motion; no rotation of the trunk/roots.
+   }
    // Sub-pixel sway is purely visual; trunk, ground shadow and collider are fixed.
    const angle=!near||reducedMotion?0:Math.sin(visualT*.85+tree.phase)*.75;
    if(Math.abs(tree.crown.angle-angle)>.015||angle===0&&tree.crown.angle!==0)tree.crown.setAngle(angle);
@@ -1415,7 +1446,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
      water.lineStyle(1,0xe5ffff,.16).strokeEllipse(x-3,p.y+5,20+(Math.sin(visualT+u)+1)*8,6);
     }
    }
-   paintGardenFalls(water,visualT,reducedMotion);
+   if(!fallsReady)paintGardenFalls(water,visualT,reducedMotion);
    // Reflected sky strokes follow the existing current, not the bridge.
    // A small set of deterministic clusters is painted on the water buffer.
    for(let i=0;i<riverReflections.length;i++){
@@ -1477,6 +1508,17 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const wake=reducedMotion?0:movement*Math.pow(clamp(1-distance/67,0,1),2);
    const x=px+wake*windDirection*15,y=py-wake*10;
    const alpha=.22+.53*Math.sin(life*Math.PI);
+   const sprite=petalSprites[i];
+   if(sprite){
+    const visible=Math.abs(particle.u-player.u)<8.5;
+    sprite.setVisible(visible);
+    if(visible){
+     const frame=weatherFamily+'-'+String(reducedMotion?0:Math.floor(visualT*7+i)%8).padStart(2,'0');
+     if(sprite.frame.name!==frame)sprite.setFrame(frame);
+     sprite.setPosition(x,y).setAlpha(alpha*.86);
+    }
+    continue;
+   }
    if(map==='night_neighborhood'){
     const pulse=Math.pow(Math.sin(visualT*2+i*1.4),2);
     motes.fillStyle(i%3?0xffe0ac:0xf3c1da,(alpha+.15*pulse)*(.55+night*.36));
