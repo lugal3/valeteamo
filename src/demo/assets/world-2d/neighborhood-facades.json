@@ -1,0 +1,108 @@
+{
+  "frames": {
+    "cottage-pink-00": {
+      "frame": {
+        "x": 163,
+        "y": 147,
+        "w": 160,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "cottage-blue-00": {
+      "frame": {
+        "x": 1,
+        "y": 1,
+        "w": 160,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "cottage-brown-00": {
+      "frame": {
+        "x": 1,
+        "y": 147,
+        "w": 160,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "flower-shop-00": {
+      "frame": {
+        "x": 163,
+        "y": 1,
+        "w": 160,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    }
+  },
+  "meta": {
+    "image": "neighborhood-facades.png",
+    "size": {
+      "w": 324,
+      "h": 292
+    },
+    "scale": "1"
+  }
+}

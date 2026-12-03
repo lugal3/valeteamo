@@ -1,0 +1,364 @@
+{
+  "status": "PASS offline",
+  "checks": [
+    "all 951 names preserved",
+    "all source frame RGBA bytes unchanged",
+    "all PNG files roundtrip lossless",
+    "all frame bounds and pivots valid",
+    "animation references and dimensions validated",
+    "all blank frames intentional endpoints",
+    "all atlases <=1024 px",
+    "optional UV alternatives never in default map profiles"
+  ],
+  "counts": {
+    "atlases": 22,
+    "logicalResources": 877,
+    "atlasEntries": 951,
+    "storedCells": 742,
+    "animatedSequences": 98,
+    "staticSequences": 57,
+    "transparentEndpoints": 19
+  },
+  "beforePngBytes": 3944792,
+  "afterPngBytes": 3846001,
+  "beforeRgbaBytes": 24204848,
+  "afterRgbaBytes": 16015584,
+  "atlases": [
+    {
+      "atlas": "terrain-iso82x40",
+      "frames": 74,
+      "storedCells": 73,
+      "before": [
+        504,
+        546
+      ],
+      "after": [
+        420,
+        630
+      ],
+      "oldBytes": 186644,
+      "newBytes": 222104
+    },
+    {
+      "atlas": "terrain-uv64",
+      "frames": 74,
+      "storedCells": 73,
+      "before": [
+        462,
+        726
+      ],
+      "after": [
+        330,
+        990
+      ],
+      "oldBytes": 392471,
+      "newBytes": 459100
+    },
+    {
+      "atlas": "water-iso82x40",
+      "frames": 32,
+      "storedCells": 32,
+      "before": [
+        1008,
+        126
+      ],
+      "after": [
+        336,
+        336
+      ],
+      "oldBytes": 68772,
+      "newBytes": 71704
+    },
+    {
+      "atlas": "water-life",
+      "frames": 56,
+      "storedCells": 50,
+      "before": [
+        990,
+        330
+      ],
+      "after": [
+        528,
+        512
+      ],
+      "oldBytes": 138556,
+      "newBytes": 159360
+    },
+    {
+      "atlas": "water-uv64",
+      "frames": 32,
+      "storedCells": 32,
+      "before": [
+        990,
+        198
+      ],
+      "after": [
+        264,
+        528
+      ],
+      "oldBytes": 118284,
+      "newBytes": 124119
+    },
+    {
+      "atlas": "atmosphere",
+      "frames": 36,
+      "storedCells": 27,
+      "before": [
+        1018,
+        394
+      ],
+      "after": [
+        520,
+        428
+      ],
+      "oldBytes": 37077,
+      "newBytes": 26878
+    },
+    {
+      "atlas": "flora-plants",
+      "frames": 96,
+      "storedCells": 60,
+      "before": [
+        990,
+        462
+      ],
+      "after": [
+        396,
+        660
+      ],
+      "oldBytes": 345866,
+      "newBytes": 341701
+    },
+    {
+      "atlas": "flora-reactive",
+      "frames": 32,
+      "storedCells": 16,
+      "before": [
+        990,
+        198
+      ],
+      "after": [
+        264,
+        264
+      ],
+      "oldBytes": 103887,
+      "newBytes": 91095
+    },
+    {
+      "atlas": "flora-trees",
+      "frames": 48,
+      "storedCells": 30,
+      "before": [
+        910,
+        910
+      ],
+      "after": [
+        650,
+        780
+      ],
+      "oldBytes": 659519,
+      "newBytes": 637778
+    },
+    {
+      "atlas": "weather-particles",
+      "frames": 24,
+      "storedCells": 24,
+      "before": [
+        944,
+        66
+      ],
+      "after": [
+        528,
+        92
+      ],
+      "oldBytes": 2996,
+      "newBytes": 2828
+    },
+    {
+      "atlas": "wildlife-flying",
+      "frames": 87,
+      "storedCells": 36,
+      "before": [
+        990,
+        396
+      ],
+      "after": [
+        396,
+        396
+      ],
+      "oldBytes": 247764,
+      "newBytes": 171569
+    },
+    {
+      "atlas": "wildlife-ground",
+      "frames": 85,
+      "storedCells": 52,
+      "before": [
+        990,
+        396
+      ],
+      "after": [
+        264,
+        858
+      ],
+      "oldBytes": 300196,
+      "newBytes": 252707
+    },
+    {
+      "atlas": "birthday-animals",
+      "frames": 18,
+      "storedCells": 12,
+      "before": [
+        990,
+        132
+      ],
+      "after": [
+        198,
+        264
+      ],
+      "oldBytes": 74937,
+      "newBytes": 62571
+    },
+    {
+      "atlas": "birthday-fx",
+      "frames": 28,
+      "storedCells": 24,
+      "before": [
+        952,
+        58
+      ],
+      "after": [
+        168,
+        234
+      ],
+      "oldBytes": 2090,
+      "newBytes": 1901
+    },
+    {
+      "atlas": "birthday-props",
+      "frames": 31,
+      "storedCells": 20,
+      "before": [
+        976,
+        474
+      ],
+      "after": [
+        488,
+        572
+      ],
+      "oldBytes": 279071,
+      "newBytes": 252572
+    },
+    {
+      "atlas": "interaction-fx",
+      "frames": 104,
+      "storedCells": 101,
+      "before": [
+        1020,
+        160
+      ],
+      "after": [
+        500,
+        246
+      ],
+      "oldBytes": 7669,
+      "newBytes": 7707
+    },
+    {
+      "atlas": "garden-props",
+      "frames": 16,
+      "storedCells": 16,
+      "before": [
+        978,
+        260
+      ],
+      "after": [
+        358,
+        572
+      ],
+      "oldBytes": 243257,
+      "newBytes": 241920
+    },
+    {
+      "atlas": "interior-optional",
+      "frames": 18,
+      "storedCells": 18,
+      "before": [
+        932,
+        292
+      ],
+      "after": [
+        394,
+        586
+      ],
+      "oldBytes": 302330,
+      "newBytes": 300716
+    },
+    {
+      "atlas": "neighborhood-facades",
+      "frames": 4,
+      "storedCells": 4,
+      "before": [
+        648,
+        146
+      ],
+      "after": [
+        324,
+        292
+      ],
+      "oldBytes": 147404,
+      "newBytes": 147970
+    },
+    {
+      "atlas": "neighborhood-light",
+      "frames": 24,
+      "storedCells": 16,
+      "before": [
+        1016,
+        278
+      ],
+      "after": [
+        492,
+        278
+      ],
+      "oldBytes": 22919,
+      "newBytes": 16897
+    },
+    {
+      "atlas": "neighborhood-motion",
+      "frames": 16,
+      "storedCells": 10,
+      "before": [
+        984,
+        148
+      ],
+      "after": [
+        456,
+        148
+      ],
+      "oldBytes": 70629,
+      "newBytes": 61811
+    },
+    {
+      "atlas": "neighborhood-props",
+      "frames": 16,
+      "storedCells": 16,
+      "before": [
+        914,
+        220
+      ],
+      "after": [
+        450,
+        376
+      ],
+      "oldBytes": 192454,
+      "newBytes": 190993
+    }
+  ],
+  "limitations": [
+    "No Phaser runtime test yet; repeated rectangle alias handling requires browser verification",
+    "No physical iPhone FPS measurement",
+    "Particle budgets proposed, not measured",
+    "No new gameplay or colliders"
+  ]
+}

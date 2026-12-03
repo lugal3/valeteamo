@@ -1,0 +1,396 @@
+{
+  "frames": {
+    "rock-small-00": {
+      "frame": {
+        "x": 1,
+        "y": 523,
+        "w": 64,
+        "h": 48
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 48
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 48
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "rock-medium-00": {
+      "frame": {
+        "x": 229,
+        "y": 449,
+        "w": 96,
+        "h": 72
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 72
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 72
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "rock-large-00": {
+      "frame": {
+        "x": 1,
+        "y": 147,
+        "w": 144,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 144,
+        "h": 112
+      },
+      "sourceSize": {
+        "w": 144,
+        "h": 112
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "stepping-stones-00": {
+      "frame": {
+        "x": 1,
+        "y": 449,
+        "w": 112,
+        "h": 72
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 72
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 72
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "fence-wood-00": {
+      "frame": {
+        "x": 67,
+        "y": 359,
+        "w": 112,
+        "h": 72
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 72
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 72
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "fence-cross-00": {
+      "frame": {
+        "x": 115,
+        "y": 449,
+        "w": 112,
+        "h": 72
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 72
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 72
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "fence-picket-00": {
+      "frame": {
+        "x": 181,
+        "y": 359,
+        "w": 112,
+        "h": 72
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 112,
+        "h": 72
+      },
+      "sourceSize": {
+        "w": 112,
+        "h": 72
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "wood-gate-00": {
+      "frame": {
+        "x": 163,
+        "y": 261,
+        "w": 128,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "signpost-00": {
+      "frame": {
+        "x": 147,
+        "y": 147,
+        "w": 80,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 80,
+        "h": 112
+      },
+      "sourceSize": {
+        "w": 80,
+        "h": 112
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "mailbox-paw-00": {
+      "frame": {
+        "x": 229,
+        "y": 147,
+        "w": 80,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 80,
+        "h": 112
+      },
+      "sourceSize": {
+        "w": 80,
+        "h": 112
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "lamp-wood-00": {
+      "frame": {
+        "x": 163,
+        "y": 1,
+        "w": 96,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "lamp-curved-00": {
+      "frame": {
+        "x": 261,
+        "y": 1,
+        "w": 96,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "lamp-arch-00": {
+      "frame": {
+        "x": 1,
+        "y": 1,
+        "w": 160,
+        "h": 144
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 144
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 144
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "garden-bench-00": {
+      "frame": {
+        "x": 1,
+        "y": 261,
+        "w": 160,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 160,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 160,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "flower-sign-00": {
+      "frame": {
+        "x": 1,
+        "y": 359,
+        "w": 64,
+        "h": 88
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 88
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 88
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    },
+    "paw-sign-00": {
+      "frame": {
+        "x": 293,
+        "y": 261,
+        "w": 64,
+        "h": 88
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 88
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 88
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.93
+      }
+    }
+  },
+  "meta": {
+    "image": "garden-props.png",
+    "size": {
+      "w": 358,
+      "h": 572
+    },
+    "scale": "1"
+  }
+}
