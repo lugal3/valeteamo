@@ -9,6 +9,24 @@ import {HOUSE_3D_REFERENCE,NIGHT_HOUSE,nightRouteCenter,nightRouteLimits,nightHo
 // Cuatro mapas cargados POR SEPARADO dentro de IsoAdventure. Ningún mapa crea
 // Phaser.Game, cámara, controles ni sprites: todo sigue siendo 2D Corazones.
 export type RescueMapId='morning_garden'|'afternoon_meeting'|'dusk_search'|'night_neighborhood';
+// The prologue transitions inside one Phaser instance: keep its complete
+// art set warm. Each epilogue chapter creates its own scene, so only load
+// what that chapter actually draws. Optional duplicate UV/interior atlases
+// never enter the runtime preload.
+export function worldArtPreload(epilogue?:{map:RescueMapId;next:string}):string[]{
+ const common=['flora-plants','flora-reactive','wildlife-flying','wildlife-ground','flora-trees','neighborhood-props','garden-props'];
+ const all=[...common,'terrain-iso82x40','water-iso82x40','water-life','atmosphere','weather-particles','neighborhood-facades','neighborhood-light'];
+ if(!epilogue)return all;
+ const map=epilogue.map,keys=[...common];
+ if(map!=='night_neighborhood')keys.push('weather-particles');
+ if(map==='morning_garden')keys.push('terrain-iso82x40','water-iso82x40','water-life');
+ else if(map==='afternoon_meeting')keys.push('neighborhood-facades','neighborhood-light');
+ else if(map==='night_neighborhood')keys.push('neighborhood-facades','neighborhood-light','atmosphere');
+ // Dawn forest keeps original creek and trees; mist/fireflies and forest
+ // lamps are used only in the non-epilogue dark forest.
+ if(epilogue.next==='complete')keys.push('birthday-props','birthday-fx','interaction-fx','birthday-animals');
+ return keys;
+}
 export type RouteArea='sendero'|'puente'|'jardin'|'bosque'|'vecindario'|'casa';
 type Portal={u:number;v:number;to:RescueMapId;unlock:string};
 type MapDefinition={id:RescueMapId;label:string;time:string;minU:number;maxU:number;
@@ -259,6 +277,7 @@ export type RescueOverworld={map:RescueMapId;area:(u:number)=>RouteArea;
  update:(elapsed:number,night:number,player?:IsoPoint)=>AmbientCue|null;
  destroy:()=>void;ecology:LivingWorld;
  water:Phaser.GameObjects.Graphics;tiles:number;
+ artStats:()=>{particlesTotal:number;particlesDrawn:number;waterTiles:number;meadowTiles:number;waterFrameWrites:number;visualUpdates:number};
  parkedVan?:Phaser.GameObjects.Image};
 
 function poly(g:Phaser.GameObjects.Graphics,c:number,pts:Array<[number,number]>,a=1){
@@ -1426,6 +1445,7 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  let lastVisualPaint=-Infinity,lastStaticNight=NaN;
  let lastPlayerX=toScreen(cfg.spawn).x,lastPlayerY=toScreen(cfg.spawn).y;
  let movement=0,windDirection=1,lastAtlasWater=-1;
+ let lastStaticCell=NaN,particlesDrawn=0,waterFrameWrites=0,visualUpdates=0;
  const petalBases=particles.map(p=>toScreen(p));
  const lantern=rescueLandmarks(map).find(o=>o.id==='lantern-clearing');
  const lanternScreen=lantern?toScreen(lantern.point):undefined;
@@ -1445,10 +1465,15 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   // About 30 FPS for purely decorative redraw; game input and camera stay 60 FPS.
   if(elapsed-lastVisualPaint<30)return null;
   const visualDt=Number.isFinite(lastVisualPaint)?clamp(elapsed-lastVisualPaint,0,70):30;
-  lastVisualPaint=elapsed;
+  lastVisualPaint=elapsed;visualUpdates++;
   const visualT=reducedMotion?0:elapsed/1000;
   const waterFrame=reducedMotion?0:Math.floor(elapsed*8/1000)%16;
-  if(atlasWater.length&&waterFrame!==lastAtlasWater){lastAtlasWater=waterFrame;const frame='water-iso-'+String(waterFrame).padStart(2,'0');for(const tile of atlasWater)tile.setFrame(frame);}
+  // All water frames remain synchronized. When far away, skip the entire
+  // animation update; on approach every tile catches up to the shared clock.
+  if(atlasWater.length&&Math.abs(player.u-12.5)<14&&waterFrame!==lastAtlasWater){
+   lastAtlasWater=waterFrame;const frame='water-iso-'+String(waterFrame).padStart(2,'0');
+   for(const tile of atlasWater){if(tile.frame.name!==frame){tile.setFrame(frame);waterFrameWrites++;}}
+  }
   for(const item of environmentalSprites){
    const visible=Math.abs(item.point.u-player.u)<9;item.image.setVisible(visible);if(!visible)continue;
    const index=reducedMotion?0:Math.floor(elapsed*item.fps/1000+item.phase)%item.count;
@@ -1484,8 +1509,11 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const angle=!near||reducedMotion?0:Math.sin(visualT*.85+tree.phase)*.75;
    if(Math.abs(tree.crown.angle-angle)>.015||angle===0&&tree.crown.angle!==0)tree.crown.setAngle(angle);
   }
-  if(!reducedMotion||lastStaticNight!==night){
-  lastStaticNight=night;
+  // With reduced motion, redraw static culling only when entering another
+  // coarse cell or when lighting changes, not on every visual tick.
+  const staticCell=Math.floor(player.u);
+  if(!reducedMotion||lastStaticNight!==night||lastStaticCell!==staticCell){
+  lastStaticNight=night;lastStaticCell=staticCell;particlesDrawn=0;
   water.clear();atmosphere.clear();motes.clear();portalGlow.clear();
   if(map==='morning_garden'){
    for(const {u,v,p} of riverLines){
@@ -1549,7 +1577,11 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
   // Same particle budget on every phone: morning butterflies/petals,
   // afternoon blossom drift, dusk leaves, night fireflies.
   for(let i=0;i<particles.length;i++){
-   const particle=particles[i],base=petalBases[i];
+   const particle=particles[i],base=petalBases[i],sprite=petalSprites[i];
+   const visible=Math.abs(particle.u-(reducedMotion?staticCell+.5:player.u))<8.5;
+   if(sprite&&sprite.visible!==visible)sprite.setVisible(visible);
+   if(!visible)continue;
+   particlesDrawn++;
    const life=(particle.phase+visualT*particle.speed)%1;
    const swing=Math.sin(visualT*1.45+particle.wobble)*13;
    const px=base.x+swing+(life-.5)*12,py=base.y-30+life*49+Math.sin(visualT*.5+particle.wobble)*5;
@@ -1558,15 +1590,10 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
    const wake=reducedMotion?0:movement*Math.pow(clamp(1-distance/67,0,1),2);
    const x=px+wake*windDirection*15,y=py-wake*10;
    const alpha=.22+.53*Math.sin(life*Math.PI);
-   const sprite=petalSprites[i];
    if(sprite){
-    const visible=Math.abs(particle.u-player.u)<8.5;
-    sprite.setVisible(visible);
-    if(visible){
-     const frame=weatherFamily+'-'+String(reducedMotion?0:Math.floor(visualT*7+i)%8).padStart(2,'0');
-     if(sprite.frame.name!==frame)sprite.setFrame(frame);
-     sprite.setPosition(x,y).setAlpha(alpha*.86);
-    }
+    const frame=weatherFamily+'-'+String(reducedMotion?0:Math.floor(visualT*7+i)%8).padStart(2,'0');
+    if(sprite.frame.name!==frame)sprite.setFrame(frame);
+    sprite.setPosition(x,y).setAlpha(alpha*.86);
     continue;
    }
    if(map==='night_neighborhood'){
@@ -1596,5 +1623,6 @@ export function buildRescueOverworld(scene:Phaser.Scene,ground:Phaser.GameObject
  };
  update(0,dawn?.06:darknessAt(cfg.spawn.u,'intro',map),cfg.spawn);
  return {map,area:rescueArea,water,tiles,parkedVan,update,ecology,
+  artStats:()=>({particlesTotal:particles.length,particlesDrawn,waterTiles:atlasWater.length,meadowTiles:meadowTiles.length,waterFrameWrites,visualUpdates}),
   destroy:()=>{for(const obj of created)if(obj.active)obj.destroy();g.clear();}};
 }

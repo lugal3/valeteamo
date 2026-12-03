@@ -97,7 +97,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
     // Development-only read telemetry: no teleport, stage advance or save mutation.
     if(import.meta.env.DEV){
      const target=window as Window&{__valeEpilogue?:()=>unknown};
-     if(value)target.__valeEpilogue=()=>({p:{...value.p},target:{...value.storyTarget},map:value.storyMap,clock:value.clock,near:value.storyNear,texture:value.player?.texture?.key,velocity:{...value.storyVelocity},enemies:value.enemies.length,companions:[value.storyLouis,value.storyCat].map(actor=>!!actor?.active&&actor.visible),emyTexture:value.storyCat?.texture?.key,emyPoint:{...value.storyCatPoint},partyArt:value.partyArtDiagnostics(),ready:!!value.player?.texture});
+     if(value)target.__valeEpilogue=()=>({p:{...value.p},target:{...value.storyTarget},map:value.storyMap,clock:value.clock,near:value.storyNear,texture:value.player?.texture?.key,velocity:{...value.storyVelocity},enemies:value.enemies.length,companions:[value.storyLouis,value.storyCat].map(actor=>!!actor?.active&&actor.visible),emyTexture:value.storyCat?.texture?.key,emyPoint:{...value.storyCatPoint},partyArt:value.partyArtDiagnostics(),worldAtlases:value.textures.getTextureKeys().filter(k=>k.startsWith('world2d:')),ready:!!value.player?.texture});
      else delete target.__valeEpilogue;
     }
    }} epilogueUI={<>

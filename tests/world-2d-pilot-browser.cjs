@@ -26,6 +26,17 @@ const {chromium,webkit}=require('playwright');
   const next=await read();assert.equal(new Set(next.frames).size,1);
   fs.mkdirSync('artifacts',{recursive:true});await page.screenshot({path:'artifacts/world2d-garden-'+engine+'.png'});
   console.log('PASS real meadow and water atlas, synchronized animation, Emy preserved:',JSON.stringify(next));
+  const culling=await page.evaluate(()=>{
+   const s=window.__valePrologue.scene(),w=s.storyWorld,t=s.clock+100;
+   w.update(t,s.storyDusk,{u:1,v:4.5});const edge=w.artStats();
+   w.update(t+200,s.storyDusk,{u:1,v:4.5});const next=w.artStats();
+   w.update(t+400,s.storyDusk,{u:12,v:4.5});const middle=w.artStats();
+   return {edge,next,middle};
+  });
+  assert(culling.edge.particlesDrawn<culling.edge.particlesTotal,'Far particles must not be drawn');
+  assert(culling.middle.particlesDrawn>=culling.edge.particlesDrawn,'More particles in the center');
+  assert.equal(culling.middle.waterTiles,102);
+  console.log('PASS decorative culling counters:',JSON.stringify(culling));
   // Exercise real scene construction and destruction with the loaded release.
   // This is a map lifecycle check, not a replacement for a story playthrough.
   const lifecycle=await page.evaluate(()=>{
