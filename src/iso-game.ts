@@ -570,7 +570,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const kitty=toScreen(this.p);this.facing=feelFacingToTarget(cat.x-kitty.x,cat.y-kitty.y,this.facing);
   if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(kitty.x-cat.x,cat.flipX));
   this.burst(this.storyCatPoint,0xe9a9bf);
-  if(!this.audio.playSample?.('cat-purr',.28,2.25))this.audio.playSample?.('cat',.20);
+  this.audio.playEmyPurr();
   return true;
  }
  picnicPet(){if(this.picnicSince===null)return false;return this.beginEmyPet();}

@@ -150,6 +150,17 @@ export class Sound {
   }else source.start();
   return true;
  }
+ // Use the recorded purr first; while decoding or on unsupported codecs,
+ // a bounded soft flutter preserves the interaction rather than a meow.
+ playEmyPurr():boolean{
+  if(this.playSample('cat-purr',.34,2.35))return true;
+  const ctx=this.ctx;if(!ctx||this.muted||ctx.state!=='running'||this.voices.size>=6)return false;
+  const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*1.8),ctx.sampleRate),data=buffer.getChannelData(0);
+  let smooth=0,seed=12345;
+  for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;smooth=smooth*.96+(seed/4294967296*2-1)*.04;const t=i/ctx.sampleRate;data[i]=(smooth*.75+Math.sin(t*2*Math.PI*48)*.08)*(.65+.35*Math.sin(t*2*Math.PI*15))*Math.min(1,t*12,(1.8-t)*5);}
+  const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;gain.gain.value=.28;source.connect(gain);gain.connect(ctx.destination);
+  this.voices.add(source);source.onended=()=>{this.voices.delete(source);source.disconnect();gain.disconnect();};source.start();return true;
+ }
  private stopSamples(){
   for(const source of this.voices)try{source.stop();}catch{}
   this.voices.clear();

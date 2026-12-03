@@ -852,3 +852,13 @@
 #lab3d .kitty-dialog[data-tone="warm"]{background:linear-gradient(160deg,#fff8eff5,#f9e7e7f5);border-color:#bd819b;color:#634759;box-shadow:0 2px 0 #7a5a6c,0 8px 18px #3a274655}
 #lab3d .kitty-dialog[data-tone="warm"] strong{color:#a54f75}
 @media(max-height:440px){#lab3d .kitty-dialog{max-width:min(440px,59vw);padding:6px 11px 7px;font-size:12px}}
+
+/* Short noninteractive enemy speech; no flashing or camera obstruction. */
+#lab3d .intruder-speech{position:absolute;z-index:27;left:50%;bottom:calc(max(10px,var(--house-safe-bottom,0px)) + 66px);transform:translateX(-50%);width:max-content;max-width:min(470px,60vw);box-sizing:border-box;display:grid;gap:5px;padding:9px 16px 11px;border:1px solid #75434b;border-radius:10px;background:#100e14ee;box-shadow:0 3px 0 #09070d,0 8px 22px #0c091d66;color:#ffe0e0;pointer-events:none}
+#lab3d .intruder-speech[hidden]{display:none}
+#lab3d .intruder-speech strong{font:800 10px/1.2 monospace;letter-spacing:.19em;color:#ef818b}
+#lab3d .intruder-speech span{font:800 clamp(13px,1.9vw,18px)/1.35 monospace;overflow-wrap:anywhere;animation:intruder-text-glitch 1.55s ease-in-out infinite}
+@keyframes intruder-text-glitch{0%,82%,94%,100%{transform:none;text-shadow:none}85%{transform:translateX(-1px);text-shadow:2px 0 #ef4358,-2px 0 #55bac2}90%{transform:translateX(1px);text-shadow:-1px 0 #ef4358,1px 0 #55bac2}}
+#lab3d.house-gamepad .intruder-speech{bottom:calc(max(10px,var(--house-safe-bottom,0px)) + 27px)}
+@media(max-height:430px){#lab3d .intruder-speech{bottom:calc(max(6px,var(--house-safe-bottom,0px)) + 52px);padding:7px 12px;max-width:57vw}#lab3d.house-gamepad .intruder-speech{bottom:calc(max(6px,var(--house-safe-bottom,0px)) + 21px)}}
+@media(prefers-reduced-motion:reduce){#lab3d .intruder-speech span{animation:none}}

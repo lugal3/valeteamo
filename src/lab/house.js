@@ -21,6 +21,7 @@ import './field-manual.css';
 import {startLoisReaction} from './lois-ps2-reactions.js';
 import {createLoisDialogue,loisDialogueContext,canTalkToLois} from './lois-dialogue.js';
 import {createHouseThoughts} from './house-thoughts.js';
+import {createIntruderSpeech} from './intruder-speech.js';
 import './lois-dialogue.css';
 const loisPortrait=new URL('./assets/lois-option-a-reference.jpg',import.meta.url).href;
 import {HouseMessages} from './hud-messages.js';
@@ -214,6 +215,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  <output id="house-fps" class="house-fps" hidden aria-live="off" aria-label="Fotogramas por segundo"></output>
  ${config.trial?'<output id="house-perf" class="house-perf" hidden aria-live="off"></output>':''}
  <div class="lab-focus" id="lab-focus" role="status" aria-live="polite"></div>
+ <div id="intruder-speech" class="intruder-speech" hidden role="status" aria-live="polite"><strong>DESCONOCIDO</strong><span aria-hidden="true"></span><i class="lois-sr"></i></div>
  <div id="kitty-dialog" class="kitty-dialog" hidden role="status" aria-live="polite"><strong>Kitty</strong><span></span></div>
  <i id="matcha-glint" class="matcha-glint" hidden aria-hidden="true">✧</i>
  <div id="matcha-impact" class="matcha-impact" hidden aria-hidden="true"><i></i><strong>¡PUM!</strong><span>✦</span></div>
@@ -294,7 +296,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   return result;
  }
  const guides=['wardrobe','underbed','mirror-note','mirror-safe','dormitorio'].map(id=>{const n=document.createElement('div');n.className='field-guide';n.hidden=true;n.dataset.target=id;n.innerHTML='<i>✧</i><span></span>';root.append(n);return n;});
- const loisDialogue=createLoisDialogue(),houseThoughts=createHouseThoughts();
+ const loisDialogue=createLoisDialogue(),houseThoughts=createHouseThoughts(),intruderSpeech=createIntruderSpeech();
  let rc=null,louis=null,loisShotDirector=null,rcTrap={armed:false,closed:false},finalCutscene=null;
  let altarVisit=createAltarVisit(),secretAltar=altarSecret();
  let emyAbilities=createEmyAbilities(),emyNameCue=createEmyNameCue(),emyMenuOpen=false,emyMapFloor=-1,emyMapSelected='',miniatureView=defaultMiniatureView(),noiseProps=[],heldNoise=null,propRelease=null,petAction=0;
@@ -505,7 +507,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   previousToolTarget=null;autoUseTarget=null;keyTurn=null;
   lifeNoticeLeft=0;$('house-lives').hidden=true;plushNoticeLeft=0;$('house-plush-toast').hidden=true;
   television.sync(false,false);notePresentation=false;
-  loisDialogue.reset();houseThoughts.interrupt();$('lois-chat').hidden=true;$('lois-talk').hidden=true;
+  loisDialogue.reset();houseThoughts.interrupt();intruderSpeech.clear();$('intruder-speech').hidden=true;$('lois-chat').hidden=true;$('lois-talk').hidden=true;
   louis=null;loisShotDirector=null;rcTrap={armed:false,closed:false};finalCutscene=null;
   mapReadOnly=false;mapPreview=null;mapReveal=false;emyMenuOpen=false;emyAbilities=createEmyAbilities();emyNameCue=createEmyNameCue();$('house-emy-name').hidden=true;heldNoise=null;propRelease=null;petAction=0;hopAge=HOP_COOLDOWN;hopCancelled=false;previousEquipment=null;lastHapticThreat=false;lastHapticPhase='';haptics.stop();clearMiniatureInput();
   $('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;$('house-emy-wave').hidden=true;
@@ -809,7 +811,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
   if(petAction>0||world.emy.reaction>0||!petEmy(world.emy))return false;
-  cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,1.0);say('Emy ronronea ♡',3);return true;
+  cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,1.25);say('Emy ronronea ♡',3);return true;
  }
  function operateLightSwitch(o){
   const now=performance.now();if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
@@ -1476,7 +1478,7 @@ function closeRCTrap(signal='manual'){
  const entrance=world.objects.find(o=>o.id==='entrada');entrance.sealed=true;entrance.locked=false;setDoor(entrance,false);
  for(const box of world.boxes)if(box.id.startsWith('entry-padlock'))box.hiddenGeometry=false;
  freeLouis(louis);events.phase='escape';sound.setThreat(false);resetInput();rebuild();saveCheckpoint();
- play('hatch-close',world.hatch);haptics.pulse('rc-trap');
+ play('hatch-close',world.hatch);haptics.pulse('rc-trap');intruderSpeech.trigger('trap');
  say(s.inventory.masterKey?'¡Atrapado! Abre la puerta principal con la llave maestra y sal con Louis.':'¡Atrapado! La llave maestra abre la puerta principal.',8);
  return true;
 }
@@ -2400,7 +2402,7 @@ function runAction(act,node){
       play('house-creak',pursuer,.42);pursuerCreakLeft=5.2+(pursuer.visited%3)*.7;
      }
     }
-    if(signal==='matcha-hit'){play('matcha-punch',pursuer,1);caption('¡PUM!');haptics.pulse('matcha-hit');}
+    if(signal==='matcha-hit'){intruderSpeech.trigger('matcha');play('matcha-punch',pursuer,1);caption('¡PUM!');haptics.pulse('matcha-hit');}
      if(signal==='matcha-flight')play('matcha-flight',pursuer,.58);
      if(signal==='matcha-wall'){play('matcha-wall',pursuer,.95);caption('¡PLOF!');haptics.pulse('matcha-wall');}
      if(signal==='matcha-rebound')play('matcha-rebound',pursuer,.52);
@@ -2424,6 +2426,10 @@ function runAction(act,node){
      play('alert',pursuer,1.1);haptics.pulse('rc-crash');
      say(pos?'El secuestrador golpeó el auto. Se perdió la señal; búscalo en '+roomAt(pos.x,pos.z,pos.y)+' ('+(pos.y>HEIGHT*.5?'planta alta':'planta baja')+').':'Se perdió la señal. El auto volvió a tu mochila. Equípalo para usarlo de nuevo.',7);
     }
+    if(signal==='investigate'||signal==='spotted'||signal==='lost'){
+     const near=Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<8&&Math.abs(pursuer.y-s.y)<1.0;
+     if(near)intruderSpeech.trigger(signal==='investigate'&&decoy?.noisy?'rc':signal);
+    }
     if(signal==='investigate'&&options.threatText===true)say('Notó movimiento. Busca cobertura.',2.5);
     if(signal==='spotted'&&options.threatText===true)say('Te vio. Gira una esquina para perderlo.',3);
     if(signal==='lost'&&options.threatText===true)say('Perdió de vista a Kitty y revisará la última zona. Sigue escondida.',3);
@@ -2444,14 +2450,14 @@ function runAction(act,node){
   for(const cue of events.advance(delta,wasHide?safeBedroomHide(s.hidden,poseTransition):!!s.hidden&&!poseTransition,{caught:pursuer.caught,clear:pursuer.lost>4&&pursuer.awareness<.1&&!pursuer.witnessed,visited:pursuer.visited,
    sleeping:pursuer.mode==='sleeping',leftBedroom:!poseTransition&&roomAt(s.x,s.z,s.y)!=='Dormitorio',entranceLocked:world.objects.find(o=>o.id==='entrada').sealed})){
    if(cue==='keys')sound.sequence('keys');if(cue==='knock')sound.sequence('trying');
-   if(cue==='hide'){setDoor(world.objects.find(o=>o.id==='entrada'),false);poseFurniture(world.entryWindow,0);world.entryWindow.latch.hiddenGeometry=false;rebuild();play('latch',world.entryWindow.box);resetInput();phone.close();say('Cerró la ventana. ¡Escóndete en el armario o bajo la cama!',4);pursuer.reset();poseArrivingPursuer(pursuer,10);tutorial('hide');}
-   if(cue==='patrol'){if(wasHide)finishArrivingPursuer(pursuer);else pursuer.start();saveCheckpoint();queueTutorial('stealth');if(options.threatText===true)say('Está en la planta alta. Espera en silencio.',4);}
+   if(cue==='hide'){intruderSpeech.trigger('arrival');setDoor(world.objects.find(o=>o.id==='entrada'),false);poseFurniture(world.entryWindow,0);world.entryWindow.latch.hiddenGeometry=false;rebuild();play('latch',world.entryWindow.box);resetInput();phone.close();say('Cerró la ventana. ¡Escóndete en el armario o bajo la cama!',4);pursuer.reset();poseArrivingPursuer(pursuer,10);tutorial('hide');}
+   if(cue==='patrol'){intruderSpeech.trigger('patrol');if(wasHide)finishArrivingPursuer(pursuer);else pursuer.start();saveCheckpoint();queueTutorial('stealth');if(options.threatText===true)say('Está en la planta alta. Espera en silencio.',4);}
    if(cue==='resting')pursuer.goToBed();
    if(cue==='sleep'){sound.setThreat(false);saveCheckpoint();say('Se durmió. Investiga el dormitorio antes de salir.',5);}
    if(cue==='hint-message'&&!phone.open){sound.sequence('notification');caption('Notificación del teléfono');}
    if(cue==='wake-message'){sound.sequence('notification',true);caption('Notificación del teléfono');say('Nuevo mensaje de Luis',1.2);}
    if(cue==='wake'){
-    phone.close();resetInput();pursuer.wake();sound.setThreat(true);
+    phone.close();resetInput();pursuer.wake();sound.setThreat(true);intruderSpeech.trigger('wake');
     if(options.threatText===true)say('¡El mensaje lo despertó!',3);
    }
    if(cue==='hunt'){pursuer.resumeSearch();saveCheckpoint();queueTutorial('stealth');}
@@ -3102,7 +3108,11 @@ function runAction(act,node){
    saveCheckpoint();
    play('pickup');
   }
-  const kittyBlocked=isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||!!s.lying||events.phase==='hide'||remoteInUse()||!!loisDialogue.active;
+  const intruderBlocked=isSuspended()||!!captureShot||!!finalCutscene||!!loisDialogue.active||phone.open||!!cinematic||['safe','failed'].includes(events.phase);
+  const intruderLine=intruderSpeech.tick(shotDelta,intruderBlocked,i=>sound.intruderChirp(i));
+  const intruderNode=$('intruder-speech');intruderNode.hidden=!intruderLine;
+  if(intruderLine){const visible=intruderLine.text.slice(0,intruderLine.shown),body=intruderNode.querySelector('span'),live=intruderNode.querySelector('i');if(body.textContent!==visible)body.textContent=visible;if(live.textContent!==intruderLine.text)live.textContent=intruderLine.text;}
+  const kittyBlocked=!!intruderLine||isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||!!s.lying||events.phase==='hide'||remoteInUse()||!!loisDialogue.active;
   const narrativeUnsafe=kittyBlocked||chasing||investigating||!danger.hidden||!!captureShot||lifeNoticeLeft>0||notePresentation||!!heldNoise||!!matchaPrep||!!matchaActive;
   // Existing puzzle hints win over optional story thoughts. Never replay a
   // stale thought after a chase, modal, checkpoint restore or room change.
@@ -3512,7 +3522,7 @@ function runAction(act,node){
     }
     throw Error('No safe Louis talk position');
    },
-   narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null}),
+   narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null,intruder:intruderSpeech.seen(),intruderChirps:sound.intruderChirps||0,purr:sound.lastPurr??null}),
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
    emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),

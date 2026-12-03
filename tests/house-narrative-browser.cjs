@@ -29,7 +29,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chrom
   await page.screenshot({path:'artifacts/narrative/louis-3d-touch.png'});
   await chat.locator('[data-act="lois:close"]').tap();await chat.waitFor({state:'hidden'});
   const pad=async n=>{await page.evaluate(n=>window.qaPad=n,n);await page.waitForTimeout(600);await page.evaluate(()=>window.qaPad=-1);await page.waitForTimeout(600);};
-  await pad(13);await chat.waitFor();
+  await page.waitForTimeout(1200);await pad(13);if(!await chat.isVisible()){await page.waitForTimeout(1200);await pad(13);}await chat.waitFor();
   assert.equal(await page.locator('#lab3d').getAttribute('data-input-mode'),'gamepad');
   await pad(2);
   await page.screenshot({path:'artifacts/narrative/louis-3d-pad.png'});

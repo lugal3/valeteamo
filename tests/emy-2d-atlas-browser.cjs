@@ -83,6 +83,13 @@ async function main(){
   await page.waitForTimeout(3200);
   const catAt=()=>page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat;return {p:{...s.storyCatPoint},player:{...s.p},target:{...s.storyTarget},key:c?.texture?.key,alpha:c?.alpha,visible:!!c?.active&&c.visible,vale:s.storyVale?{x:s.storyVale.x,y:s.storyVale.y}:null,x:c?.x,y:c?.y};});
   const fed=await catAt();assert(fed.visible&&fed.alpha===1,'Fed Emy stays with Kitty');
+  // Real pet routine, at the genuine safe companion position, not just
+  // forcing a love animation as the earlier atlas-only check did.
+  await page.evaluate(()=>{window.__emyAudioCalls.length=0;const s=window.__valePrologue.scene();s.p={...s.storyCatPoint};s.clearInput();if(!s.beginEmyPet())throw Error('Pet action rejected');});
+  await page.waitForFunction(()=>window.__emyAudioCalls.some(c=>c.kind==='cat-purr'&&c.ok&&c.context==='running'));
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-real-purr.png'});
+  await page.waitForFunction(()=>{const s=window.__valePrologue.scene();return s.clock>=s.storyPetUntil;},null,{timeout:15000});
+  console.log('PASS real pet interaction starts decoded purr');
   assert(await page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat,h=s.emyShadow;return !!h?.active&&h.visible&&Math.abs(h.y-c.y)<2&&h.depth<c.depth;}),'One grounded cat shadow');
   await page.evaluate(()=>window.__valePrologue.exit());
   await page.waitForFunction(()=>window.__valePrologue.stage()==='meet-couple'&&window.__valePrologue.map()==='afternoon_meeting'&&!window.__valePrologue.changing(),null,{timeout:20000});
