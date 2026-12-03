@@ -845,3 +845,10 @@
 @media(prefers-reduced-motion:reduce){#lab3d .matcha-impact i{transform:none;box-shadow:none;}}
 
 .ending-discovery{display:grid;gap:5px;text-align:center;padding:14px;margin:4px 0 12px;border:1px solid #bc927e;border-radius:12px;background:linear-gradient(145deg,#38293c,#4c3440);color:#ffe9c3}.ending-discovery span{font-size:20px;letter-spacing:5px}.ending-discovery strong{font-size:1.18rem}.ending-discovery small{color:#efccd6;font-size:.78rem}
+
+/* Small noninteractive narrative card, matching the larger Louis dialogue. */
+#lab3d .kitty-dialog{max-width:min(460px,60vw);text-align:left;gap:5px;padding:8px 14px 10px;background:linear-gradient(145deg,#342b43f5,#211f32f5);border:1px solid #ad849e;box-shadow:0 2px 0 #191529,0 8px 18px #0c091d55;color:#fff1e8;pointer-events:none}
+#lab3d .kitty-dialog strong{color:#ffd0d8;letter-spacing:.025em}
+#lab3d .kitty-dialog[data-tone="warm"]{background:linear-gradient(160deg,#fff8eff5,#f9e7e7f5);border-color:#bd819b;color:#634759;box-shadow:0 2px 0 #7a5a6c,0 8px 18px #3a274655}
+#lab3d .kitty-dialog[data-tone="warm"] strong{color:#a54f75}
+@media(max-height:440px){#lab3d .kitty-dialog{max-width:min(440px,59vw);padding:6px 11px 7px;font-size:12px}}

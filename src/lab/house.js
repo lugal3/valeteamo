@@ -20,6 +20,7 @@ import {safeBedroomHide,poseArrivingPursuer,finishArrivingPursuer} from './field
 import './field-manual.css';
 import {startLoisReaction} from './lois-ps2-reactions.js';
 import {createLoisDialogue,loisDialogueContext,canTalkToLois} from './lois-dialogue.js';
+import {createHouseThoughts} from './house-thoughts.js';
 import './lois-dialogue.css';
 const loisPortrait=new URL('./assets/lois-option-a-reference.jpg',import.meta.url).href;
 import {HouseMessages} from './hud-messages.js';
@@ -293,7 +294,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   return result;
  }
  const guides=['wardrobe','underbed','mirror-note','mirror-safe','dormitorio'].map(id=>{const n=document.createElement('div');n.className='field-guide';n.hidden=true;n.dataset.target=id;n.innerHTML='<i>✧</i><span></span>';root.append(n);return n;});
- const loisDialogue=createLoisDialogue();
+ const loisDialogue=createLoisDialogue(),houseThoughts=createHouseThoughts();
  let rc=null,louis=null,loisShotDirector=null,rcTrap={armed:false,closed:false},finalCutscene=null;
  let altarVisit=createAltarVisit(),secretAltar=altarSecret();
  let emyAbilities=createEmyAbilities(),emyNameCue=createEmyNameCue(),emyMenuOpen=false,emyMapFloor=-1,emyMapSelected='',miniatureView=defaultMiniatureView(),noiseProps=[],heldNoise=null,propRelease=null,petAction=0;
@@ -338,7 +339,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  let kittyLine=null,lastMatchaHint='',matchaPrep=null,matchaVisuals=null,matchaPower=createMatchaPower(),matchaSaveBucket=-1,matchaLandingSaved=false,matchaPunch=0;
  const say=(text,seconds=2.4)=>{
   if(typeof text==='string'&&text.startsWith('Kitty: ')){
-   const line=text.slice(7);if(kittyLine?.text!==line)kittyLine={text:line,remaining:seconds};
+   const line=text.slice(7);if(kittyLine?.text!==line||kittyLine?.narrative)kittyLine={text:line,remaining:seconds};
    return;
   }
   hudMessages.say(text,seconds);
@@ -347,7 +348,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   const node=$('kitty-dialog');
   if(!blocked&&kittyLine){kittyLine.remaining-=Math.max(0,dt);if(kittyLine.remaining<=0)kittyLine=null;}
   node.hidden=blocked||!kittyLine;
-  if(!node.hidden&&node.lastElementChild.textContent!==kittyLine.text)node.lastElementChild.textContent=kittyLine.text;
+  if(!node.hidden){if(node.lastElementChild.textContent!==kittyLine.text)node.lastElementChild.textContent=kittyLine.text;node.dataset.tone=events.phase==='explore'?'warm':'night';}
  }
  const caption=text=>{if(options.captions!==false)hudMessages.describeSound(text);};
  const isPortrait=()=>window.innerHeight>window.innerWidth;
@@ -504,7 +505,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   previousToolTarget=null;autoUseTarget=null;keyTurn=null;
   lifeNoticeLeft=0;$('house-lives').hidden=true;plushNoticeLeft=0;$('house-plush-toast').hidden=true;
   television.sync(false,false);notePresentation=false;
-  loisDialogue.reset();$('lois-chat').hidden=true;$('lois-talk').hidden=true;
+  loisDialogue.reset();houseThoughts.interrupt();$('lois-chat').hidden=true;$('lois-talk').hidden=true;
   louis=null;loisShotDirector=null;rcTrap={armed:false,closed:false};finalCutscene=null;
   mapReadOnly=false;mapPreview=null;mapReveal=false;emyMenuOpen=false;emyAbilities=createEmyAbilities();emyNameCue=createEmyNameCue();$('house-emy-name').hidden=true;heldNoise=null;propRelease=null;petAction=0;hopAge=HOP_COOLDOWN;hopCancelled=false;previousEquipment=null;lastHapticThreat=false;lastHapticPhase='';haptics.stop();clearMiniatureInput();
   $('house-emy-menu').hidden=true;$('house-emy-map').hidden=true;$('house-emy-wave').hidden=true;
@@ -3101,7 +3102,17 @@ function runAction(act,node){
    saveCheckpoint();
    play('pickup');
   }
-  updateKittyDialog(shotDelta,isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||events.phase==='hide'||remoteInUse()||!!loisDialogue.active);
+  const kittyBlocked=isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||!!s.lying||events.phase==='hide'||remoteInUse()||!!loisDialogue.active;
+  const narrativeUnsafe=kittyBlocked||chasing||investigating||!danger.hidden||!!captureShot||lifeNoticeLeft>0||notePresentation||!!heldNoise||!!matchaPrep||!!matchaActive;
+  // Existing puzzle hints win over optional story thoughts. Never replay a
+  // stale thought after a chase, modal, checkpoint restore or room change.
+  const thoughtRoom=roomAt(s.x,s.z,s.y),thoughtPhase=events.phase;
+  if(kittyLine?.narrative&&(narrativeUnsafe||kittyLine.room!==thoughtRoom||kittyLine.phase!==thoughtPhase))kittyLine=null;
+  if(demo&&!scenario){
+   const thought=houseThoughts.step(shotDelta,{phase:thoughtPhase,room:thoughtRoom,emyFollowing:emyCompanion?.stage==='following',louisPhase:louis?.phase,blocked:narrativeUnsafe,danger:chasing||investigating,busy:!!kittyLine});
+   if(thought)kittyLine={text:thought.text,remaining:thought.seconds,narrative:true,room:thoughtRoom,phase:thoughtPhase};
+  }
+  updateKittyDialog(shotDelta,kittyBlocked);
   hudMessages.update({dt:isPaused()?0:shotDelta,blocked:isSuspended()||!!cinematic,danger:danger.hidden||options.threatText!==true&&events.phase!=='hide'?'':danger.textContent,showObjective:!finalCutscene&&(options.hints===true||!!scenario),revelation:readingMirror&&mirrorSafe.collected&&mirrorSafe.revealed&&!mirrorSafe.opened?'En el espejo: '+SAFE_CODE+' · combinación de la caja fuerte':'',unread:phone.messageCount>phone.readCount,messageCount:phone.messageCount,phoneOpen:phone.open,dock:phone.rect});
   const sample=visualBudget.record(now,qualitySampleActive());
   if(sample){
@@ -3485,6 +3496,7 @@ function runAction(act,node){
     duration:sound.recordings?.sprite?.duration||0,
     errors:sound.recordings?.errors.filter(error=>error.startsWith('user-sprite'))||[]}),
    rc:()=>({projection:renderer.lastProjection,mode:rc.mode,elapsed:rc.elapsed,position:{x:rc.x,y:rc.y,z:rc.z,yaw:rc.yaw},noise:rc.noise,crashes:rc.crashes,driveSpeed:rc.driveSpeed,steerAngle:rc.steerAngle,roll:rc.roll,tilt:rc.tilt,suspension:rc.suspension,signal:rc.signal,inventory:!!s.inventory.rc,trap:{...rcTrap},pursuer:{x:pursuer.x,y:pursuer.y,z:pursuer.z,mode:pursuer.mode}}),
+   narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null}),
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
    emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),
