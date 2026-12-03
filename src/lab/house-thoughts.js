@@ -8,9 +8,9 @@ const rooms={
  'Sala de lectura':'Entradas de conciertos… ¿desde cuándo lo estaban siguiendo?',
  'Sala de música':'Louis dijo que cantar lo calmaba. Ojalá pueda volver a hacerlo pronto.'
 };
-export function houseThoughtCandidate({phase,room,emyFollowing=false,louisPhase=null}={}){
+export function houseThoughtCandidate({phase,room,emyFollowing=false,louisPhase=null}={},seen=new Set()){
  if(phase==='explore'){
-  if(emyFollowing)return {id:'emy',text:'Gracias por venir, Emy. No estás sola; yo tampoco.'};
+  if(emyFollowing&&!seen.has('emy'))return {id:'emy',text:'Gracias por venir, Emy. No estás sola; yo tampoco.'};
   if(rooms[room])return {id:'room:'+room,text:rooms[room]};
   return {id:'entry',text:'Louis… si estás aquí, aguanta un poquito más. Voy a encontrarte.'};
  }
@@ -29,7 +29,7 @@ export function createHouseThoughts(){
    // Never queue a line while blocked: require fresh stable context.
    if(state.blocked||state.danger){pending=null;age=0;return null;}
    cooldown=Math.max(0,cooldown-delta);
-   const candidate=houseThoughtCandidate(state);
+   const candidate=houseThoughtCandidate(state,seen);
    if(!candidate||seen.has(candidate.id)){pending=null;age=0;return null;}
    if(candidate.id!==pending){pending=candidate.id;age=0;}
    age+=delta;
