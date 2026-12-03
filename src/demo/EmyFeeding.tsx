@@ -94,7 +94,7 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
    <div className={'emy-pet'+(full?' is-happy':eating?' is-eating':reaction?' is-curious':'')} style={{'--look-x':lookX+'px','--look-y':lookY+'px'} as React.CSSProperties}>
     <img src={`./sprites/emy-${expression}.png`} alt="Emy, gatita gris de pelo largo y ojos dorados" draggable={false}/>
    </div>
-   {(reaction>0||full||eating)&&<div className="emy-speech" role="status">{full?'¡Miau! ♡':eating?'Ñam…': '¿Miau?'}</div>}
+   {(reaction||full||eating)&&<div className="emy-speech" role="status">{full?'¡Miau! ♡':eating?'Ñam…': '¿Miau?'}</div>}
    {full&&<div className="emy-love" aria-hidden="true"><i>♥</i><i>♡</i><i>♥</i></div>}
    {!full&&<span className={'emy-mouth-guide'+(eating?' is-eating':'')} style={{left:EMY_MOUTH.x*100+'%',top:EMY_MOUTH.y*100+'%'}} aria-hidden="true"/>}
    <button ref={tube} type="button" className={'emy-churu'+(full?' is-empty':'')} aria-label="Mover Churu: flechas; mantén espacio o Enter para alimentar" aria-describedby="emy-keys" disabled={full}

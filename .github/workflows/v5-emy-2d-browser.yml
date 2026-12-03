@@ -5,6 +5,13 @@ on:
     paths:
       - 'src/demo/assets/emy-2d/**'
       - 'src/demo/emy-2d-atlas.ts'
+      - 'src/demo/emy-2d-feel.ts'
+      - 'src/demo/EmyFeeding.tsx'
+      - 'src/demo/emy-feeding*'
+      - 'public/sprites/emy-*.png'
+      - 'src/demo/rescue-overworld.ts'
+      - 'src/audio.ts'
+      - 'tests/helpers/feed-emy.cjs'
       - 'src/iso-game.ts'
       - 'src/StoryGame.tsx'
       - 'src/demo/GardenEpilogue.tsx'

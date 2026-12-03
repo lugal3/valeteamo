@@ -25,3 +25,6 @@ A reunion greeting requires genuine separation (700 ms beyond 2.8 tiles), closen
 
 ## Close-up continuity and input polish
 At 4a47955 the quick and browser QA workflows passed. Actual original close-up images inspected: front-facing 512px indexed pixel art had green irises, unlike the new golden atlas. Only PLTE colors of idle/lick changed (26 entries each), blink and love intentionally unchanged. All compressed pixel indices, alpha and mouth anchor are preserved; no art redesign or changes to feeding difficulty. Lick cycle follows consumption progress rather than wall time, no whole-body wobble at contact, softer curious/happy motion, pointer-ID isolation, gamepad release after interruption, hidden-tab safeguards. Browser tests now cancel and reopen real Churu before completion; palette and timing assertions added. Latest CI pending; visual acceptance of the revised close-up still needed.
+
+## Final QA, first correction
+2844aa5 passed the unit suite including palette and feeding timing assertions, but TypeScript caught the old numeric comparison on the new boolean reaction value. Corrected the expression. Browser workflow now also triggers on close-up assets, feeding, motion policy and audio edits. No gameplay changes in this correction.
