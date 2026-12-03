@@ -116,9 +116,9 @@ export const PROLOGUE_DIALOGUES={
   {speaker:'Luis',tone:'calm',text:'Vale y yo iremos al pueblo a buscar ayuda. Si ves algo, avísame; llevo mi teléfono.'}
  ],
  victory:[
-  {speaker:'Louis',tone:'warm',text:'¡Uf, gracias! Soy Louis. Venía de ensayar para un concierto… no esperaba necesitar un rescate.'},
+  {speaker:'Louis',tone:'warm',text:'¡Uf, gracias! Soy Louis. Venía de ensayar para un concierto… cantar siempre me calma, pero hoy sentía que algo no estaba bien.'},
   {speaker:'Kitty',tone:'warm',text:'¡Soy Kitty! Sentémonos un ratito. ¿Estás bien?'},
-  {speaker:'Louis',tone:'suspense',text:'Creo que alguien me sigue. Vi la misma furgoneta al salir del ensayo. No sé quién viene detrás de mí.'},
+  {speaker:'Louis',tone:'suspense',text:'Creo que alguien me sigue. Vi la misma furgoneta al salir del ensayo. Intenté convencerme de que era casualidad… ¿puedo caminar contigo un rato?'},
   {speaker:'Kitty',tone:'warm',text:'Ven, conozco un atajo tranquilo. No tienes que caminar solo.'}
  ],
  luis:[

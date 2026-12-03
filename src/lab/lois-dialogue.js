@@ -2,13 +2,13 @@ import {dialogueGlyphs,dialogueDelay,dialogueVoice} from '../demo/dialogue-feel.
 import {startLoisReaction} from './lois-ps2-reactions.js';
 const line=(speaker,text,tone)=>({speaker,text,tone});
 const scripts={
- captive:[[line('Kitty','Louis… soy yo. Voy a sacarte de aquí.','whisper'),line('Louis','Kitty… sabía que vendrías. Ten cuidado, por favor.','whisper')],[line('Louis','La llave está junto a mí. No quiero que vuelvas por ella.','whisper')]],
- hidden:[[line('Kitty','Quédate detrás de la barra. Yo prepararé la salida.','whisper'),line('Louis','De acuerdo. Si escucho algo, no me moveré.','whisper')],[line('Louis','Estoy bien aquí. Confío en ti, Kitty.','calm')]],
- follow:[[line('Louis','Gracias por volver por mí. ¿Nos vamos juntos?','warm'),line('Kitty','Sí. Emy nos ayudará a salir.','warm')],[line('Louis','No quiero quedarme atrás. Vamos hacia la salida.','calm')]],
- garden:[[line('Louis','¡Lo conseguimos! Gracias, Kitty… y gracias, Emy.','warm'),line('Kitty','Ya casi estamos a salvo. Vamos juntos.','warm')]]
+ captive:[[line('Kitty','Louis… soy yo. Respira. No voy a dejarte aquí. Vamos a salir juntos.','whisper'),line('Louis','Pensé que nadie me encontraría. Me acordé del jardín y de ti… gracias por volver. La llave está aquí, junto a mí.','whisper')],[line('Louis','Coge la llave antes de irnos. No quiero que tengas que volver por ella.','whisper')]],
+ hidden:[[line('Kitty','Quédate detrás de la barra. Voy a preparar la salida con Emy. No tienes que hacer nada más.','whisper'),line('Louis','Me cuesta estar quieto después de todo esto. Pero si tú dices que aquí estoy a salvo, te creo.','whisper'),line('Kitty','Cuando vuelva, nos vamos. No tienes que ser valiente todo el tiempo.','warm')],[line('Louis','Estoy bien aquí. Iré contando los segundos hasta que vuelvas. Cuídate.','calm')]],
+ follow:[[line('Louis','Cuando escuché tus pasos pensé que era él otra vez. Nunca me había alegrado tanto de ver un lazo rosa.','warm'),line('Kitty','Emy también vino a buscarte. Ahora lo único importante es que salgamos los tres.','warm'),line('Louis','Prometo no separarme de ustedes. Cuando esto termine… ¿volvemos al jardín?','warm')],[line('Louis','Estoy contigo. Vamos hacia la salida; ya hablaremos cuando estemos fuera.','calm')]],
+ garden:[[line('Louis','Mira el cielo… se me había olvidado lo bonito que era poder respirar sin miedo.','warm'),line('Kitty','Ya no tienes que esconderte. Emy está aquí y yo también.','warm'),line('Louis','Gracias por no rendirte conmigo. Ahora quiero volver a ver a nuestros amigos. Y celebrar que estamos juntos.','warm')]]
 };
 export function loisDialogueContext(actor,phase,finalePlayable=false){
- if(!actor||actor.taken)return null;
+ if(!actor||actor.taken||['arrival','hide','hunt','lockdown','failed'].includes(phase))return null;
  if(finalePlayable&&actor.phase==='follow')return 'garden';
  if(actor.phase==='hidden'&&phase==='rc-setup'&&actor.age>=1.6)return 'hidden';
  if(actor.phase==='follow'&&phase==='escape'&&!actor.exitRouteActive)return 'follow';

@@ -245,7 +245,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  </div>
  <div class="house-rc-caption" id="house-rc-caption" hidden role="status"></div>
  <button id="lois-talk" class="lois-talk" data-act="lois:talk" aria-keyshortcuts="L" hidden>Hablar con Louis · L</button>
- <section id="lois-chat" class="lois-chat" role="region" aria-label="Conversación con Louis" hidden><img class="lois-chat-face" src="${loisPortrait}" alt="Retrato de Louis"><div><strong id="lois-chat-speaker"></strong><p id="lois-chat-text"></p><span id="lois-chat-live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-live="polite"></span><div class="lois-chat-actions"><button data-act="lois:close">Cerrar</button><button id="lois-chat-next" data-act="lois:next">Continuar ▸</button></div></div></section>
+ <section id="lois-chat" class="lois-chat" role="region" aria-label="Conversación con Louis" hidden><div class="lois-chat-portrait" aria-hidden="true"><img class="lois-chat-face" src="${loisPortrait}" alt=""><span class="lois-kitty-mark">♡</span></div><div class="lois-chat-copy"><strong id="lois-chat-speaker"></strong><p id="lois-chat-text"></p><span id="lois-chat-live" class="lois-sr" aria-live="polite"></span><div class="lois-chat-meta"><span id="lois-chat-count"></span><span id="lois-chat-hint"></span></div></div><div class="lois-chat-actions"><button id="lois-chat-next" data-act="lois:next">Continuar ▸</button><button data-act="lois:close">Cerrar</button></div></section>
  <div id="lab-turn" class="lab-turn"><div><span>↻</span><h2>Gira tu teléfono</h2><p>La casa se explora en horizontal. Tu lugar se conserva y el mundo queda en pausa.</p><button data-act="exit">${exitLabel}</button></div></div>
  <div id="lab-dialog" class="lab-dialog lab-hidden"></div>`;
  const handoff=config.campaignHandoff===true?document.createElement('div'):null;
@@ -838,6 +838,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function interact(){
    if(s.seated){leaveSeat(s.seated);return;}
+  if(loisDialogue.active){runAction('lois:next');return;}
   if(!canLook()||phone.open||finalCutscene)return;
   // Throw is a distinct action from pickup: do not swallow an intentional
   // press of the newly enabled action button during the pickup debounce.
@@ -868,7 +869,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }
   const now=performance.now();
   if(s.hidden||s.lying){if(now-lastInteraction<260)return;lastInteraction=now;handAction=1;exitPose();return;}
-  const o=closestObject(world,s,focus);if(!o){say('Acércate a un objeto y míralo para interactuar');return;}
+  const o=closestObject(world,s,focus);if(!o){if(loisTalkTarget()){runAction('lois:talk');return;}say('Acércate a un objeto y míralo para interactuar');return;}
   // Rapid presses on the same target are debounced, not a different object.
   if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
   lastInteraction=now;lastInteractionTarget=o.id;handAction=1;
@@ -1446,9 +1447,15 @@ function syncLoisDialogue(delta=0){
  const candidate=loisTalkTarget(),panel=$('lois-chat');
  if(loisDialogue.active&&(!candidate||candidate.actor!==loisDialogue.active.actor||candidate.context!==loisDialogue.active.context))loisDialogue.close();
  if(loisDialogue.active)loisDialogue.tick(delta*1000,tone=>sound.dialogueChirp(tone));
- const q=loisDialogue.active;$('lois-talk').hidden=!candidate||!!q;panel.hidden=!q;if(!q)return;
+ const q=loisDialogue.active,talk=$('lois-talk'),mode=padSession.mode;talk.hidden=!candidate||!!q;panel.hidden=!q;
+ const talkLabel=mode==='gamepad'?'Hablar con Louis · ↓':mode==='keyboard'?'Hablar con Louis · L':'Hablar con Louis';if(talk.textContent!==talkLabel)talk.textContent=talkLabel;
+ if(!q)return;
  panel.dataset.speaking=String(q.actor.dialogueSpeaking===true);
- $('lois-chat-speaker').textContent=q.line.speaker;panel.querySelector('img').style.visibility=q.line.speaker==='Louis'?'visible':'hidden';
+ panel.dataset.speaker=q.line.speaker;panel.dataset.tone=q.context==='garden'?'warm':'night';
+ $('lois-chat-speaker').textContent=q.line.speaker;
+ const count=(q.index+1)+' / '+q.lines.length,hint=mode==='gamepad'?'□ / ✕ avanzar · ○ cerrar':mode==='keyboard'?'E / Enter avanzar · Esc cerrar':'Toca para continuar';
+ if($('lois-chat-count').textContent!==count)$('lois-chat-count').textContent=count;
+ if($('lois-chat-hint').textContent!==hint)$('lois-chat-hint').textContent=hint;
  const text=q.glyphs.slice(0,q.shown).join('');if($('lois-chat-text').textContent!==text)$('lois-chat-text').textContent=text;
  if($('lois-chat-live').textContent!==q.line.text)$('lois-chat-live').textContent=q.line.text;
  const label=q.shown<q.glyphs.length?'Mostrar texto':q.index===q.lines.length-1?'Terminar ▸':'Continuar ▸';if($('lois-chat-next').textContent!==label)$('lois-chat-next').textContent=label;
@@ -1482,7 +1489,7 @@ function runAction(act,node){
  if(act==='pad-calibrate'){releaseMouse();resetInput();padSession.calibrate();return;}
  if(act.startsWith('lois:')){
   if(act==='lois:close'){loisDialogue.close();syncLoisDialogue();return;}
-  if(act==='lois:next'){loisDialogue.next();syncLoisDialogue();return;}
+  if(act==='lois:next'){if(!loisTalkTarget())loisDialogue.close();else loisDialogue.next();syncLoisDialogue();return;}
   const target=loisTalkTarget();if(target&&loisDialogue.open(target.actor,target.context)){releaseMouse();resetInput();syncLoisDialogue();$('lois-chat-next').focus({preventScroll:true});}return;
  }
   if(manual.active)return;
@@ -3094,7 +3101,7 @@ function runAction(act,node){
    saveCheckpoint();
    play('pickup');
   }
-  updateKittyDialog(shotDelta,isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||events.phase==='hide'||remoteInUse());
+  updateKittyDialog(shotDelta,isPaused()||isSuspended()||!!cinematic||!!finalCutscene||phone.open||!!s.hidden||events.phase==='hide'||remoteInUse()||!!loisDialogue.active);
   hudMessages.update({dt:isPaused()?0:shotDelta,blocked:isSuspended()||!!cinematic,danger:danger.hidden||options.threatText!==true&&events.phase!=='hide'?'':danger.textContent,showObjective:!finalCutscene&&(options.hints===true||!!scenario),revelation:readingMirror&&mirrorSafe.collected&&mirrorSafe.revealed&&!mirrorSafe.opened?'En el espejo: '+SAFE_CODE+' · combinación de la caja fuerte':'',unread:phone.messageCount>phone.readCount,messageCount:phone.messageCount,phoneOpen:phone.open,dock:phone.rect});
   const sample=visualBudget.record(now,qualitySampleActive());
   if(sample){
@@ -3321,7 +3328,7 @@ function runAction(act,node){
  window.addEventListener('keydown',e=>{
   if(!active||padSession.calibrating||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
   if(manual.key(e))return;
-  if(loisDialogue.active&&['Escape','Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)runAction(e.key==='Escape'?'lois:close':'lois:next');return;}
+  if(loisDialogue.active&&(['Escape','Enter',' '].includes(e.key)||e.key.toLowerCase()==='e')){e.preventDefault();if(!e.repeat)runAction(e.key==='Escape'?'lois:close':e.target?.closest?.('[data-act="lois:close"]')&&['Enter',' '].includes(e.key)?'lois:close':'lois:next');return;}
   if(e.key.toLowerCase()==='l'&&!e.repeat&&!isPaused()&&!phone.open&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)){e.preventDefault();runAction('lois:talk');return;}
   if(e.key.toLowerCase()==='v'&&hidePeekSupported(s?.hidden)&&!isPaused()&&!phone.open){e.preventDefault();peekHeld=true;return;}
   if(captureShot&&!contextLost){e.preventDefault();return;}

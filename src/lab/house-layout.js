@@ -293,7 +293,7 @@ export function buildHouse(spawn='ground'){
  add('kitchen-backsplash-cap',10.20,1.183,.155,4.34,.029,.076,'tile',false,{surface:'glaze',color:[.58,.65,.60]});
  installRefrigerator(add,obj);
  installCabinet(add,obj,{id:'kitchen-drawer',label:'Cajón de la cocina',x:11.51,z:.48,w:1.45,h:.885,d:.66,color:[.28,.44,.44],
-  items:[{id:'pantry-note',kind:'note',label:'Lista de compras arrugada',dx:-.21,text:'Uvas. Café. Velas nuevas para la sala de música. La última línea dice «no volver a dejarlo salir».'}]});
+  items:[{id:'pantry-note',kind:'note',label:'Lista de compras arrugada',dx:-.21,text:'Uvas. Café. Velas nuevas para la sala de música. Al margen, con otra tinta: «Dejarle agua. Que no se oiga la música desde la calle».'}]});
  add('oven',8.50,.43,.49,.79,.86,.70,'torchmetal');add('oven-glass',8.50,.46,.86,.63,.45,.029,'glass',false,{color:[.16,.21,.26]});
  add('oven-handle',8.50,.74,.897,.56,.04,.045,'torchmetal',false);
  for(const x of [8.36,8.64])for(const z of [.33,.62])add('hob-'+x+z,x,.98,z,.19,.031,.19,'dark',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:10});
@@ -332,7 +332,7 @@ export function buildHouse(spawn='ground'){
  add('bath-wall-tile-south',8.75,.70,7.295,2.28,1.40,.012,'tile',false,{surface:'bath-wall-tile',color:[.78,.84,.83],worldUV:true});
  for(const [id,x,z,w,d] of [['east',9.89,5.90,.026,2.79],['north',8.75,4.51,2.28,.026],['south',8.75,7.29,2.28,.026]])add('bath-tile-trim-'+id,x,1.405,z,w,.025,d,'ceramica',false,{color:[.57,.68,.67]});add('toilet-base',9.25,.27,6.55,.45,.54,.65,'cream',true,{shape:'round',surface:'porcelain'});add('toilet-seat',9.25,.56,6.5,.52,.08,.63,'cream',false,{shape:'round',surface:'porcelain'});add('toilet-tank',9.25,.70,7.0,.50,.56,.22,'cream',true,{surface:'porcelain'});
  installCabinet(add,obj,{id:'basin-cabinet',label:'Gabinete bajo el lavamanos',x:8.66,z:4.8,w:.89,h:.86,d:.57,color:[.37,.45,.47],
-  items:[{id:'bath-battery',kind:'battery',label:'Pila del lavamanos',dx:.235},{id:'bath-note',kind:'note',label:'Papel bajo el lavamanos',dx:-.17,text:'W. mandó quitar el pestillo de la sala de música. Desde entonces la cierra por fuera.'}]});
+  items:[{id:'bath-battery',kind:'battery',label:'Pila del lavamanos',dx:.235},{id:'bath-note',kind:'note',label:'Papel bajo el lavamanos',dx:-.17,text:'W. mandó quitar el pestillo de la sala de música. Desde entonces la cierra por fuera. Anoche escuché tres golpes. No contesté.'}]});
  add('basin',8.66,.922,4.81,.81,.13,.53,'cream',false,{shape:'lathe',profile:BASIN_PROFILE,segments:20,surface:'porcelain',color:[.92,.94,.91]});
  add('bath-drain',8.66,.889,4.81,.071,.012,.071,'torchmetal',false,{shape:'round',segments:7,rings:4});
  add('bath-tap',8.66,1.014,4.57,.056,.056,.30,'brass',false,{shape:'cylinder',pitch:-Math.PI/2,segments:12});
@@ -393,9 +393,9 @@ export function buildHouse(spawn='ground'){
  add('bedroom-writing-book-pages',4.04,HEIGHT+.961,1.08,.21,.012,.27,'paper',false,{yaw:.18});
  obj('mirror-note','note','Nota con el código invertido',3.81,HEIGHT+.926,1.47,{text:'Cuatro cifras trazadas con una escritura extraña.',mirrored:true});
  frame('bed',3.8,HEIGHT+1.95,.15,'south',4);
- obj('note-upper','note','Carta en el dormitorio',bedsideX-.15,HEIGHT+.755,bedsideZ+.19,{text:'Hay una canción que siempre me recuerda a ti.'});
+ obj('note-upper','note','Carta en el dormitorio',bedsideX-.15,HEIGHT+.755,bedsideZ+.19,{text:'Hay una canción que siempre me recuerda a ti. Si llegas a leer esto, acuérdate de las tardes en que cantábamos sin que nadie nos pidiera silencio.'});
  obj('battery-upper','battery','Pila del dormitorio',bedsideX+.17,HEIGHT+.78,bedsideZ+.13);
- obj('basement-note','note','Papel clavado en el dormitorio',3.55,HEIGHT+1.46,.19,{text:'Lo bajé a la fuerza. La trampilla queda bajo el tapete rojo de la cocina.'});
+ obj('basement-note','note','Papel clavado en el dormitorio',3.55,HEIGHT+1.46,.19,{text:'Lo bajé a la fuerza. La trampilla queda bajo el tapete rojo de la cocina. No debe volver a acercarse a la ventana.'});
  obj('bed','bed','Cama con lazo',bedX,HEIGHT+1.0,2.07,{returnX:2.80,returnZ:2.63});
  obj('underbed','hide','Esconderse bajo la cama',bedX,HEIGHT+.32,2.31,{hideType:'underbed',requiresCrouch:true,returnX:bedX,returnZ:2.72,hideCamera:{x:bedX,y:HEIGHT+.28,z:1.72,yaw:0,pitch:0}});
  // Wardrobe is a hollow shell. Its two physical louvered leaves leave real sight gaps.
@@ -416,7 +416,7 @@ export function buildHouse(spawn='ground'){
  add('record-deck',9.78,HEIGHT+.966,.40,.52,.105,.41,'wood',false,{shape:'rounded-box',roundness:.20,segments:8,rings:4});
  add('record-player',9.73,HEIGHT+1.026,.40,.33,.022,.33,'dark',false,{shape:'lathe',profile:CLOCK_PROFILE,segments:16});
  add('record-arm',9.94,HEIGHT+1.035,.41,.025,.026,.29,'torchmetal',false,{yaw:.19});
- obj('record-player','inspect','Tocadiscos · escuchar',9.78,HEIGHT+1.05,.42,{text:'El vinilo está rayado en el mismo surco. Al lado, alguien escribió «Otra vez, desde el principio».'});
+ obj('record-player','inspect','Tocadiscos · escuchar',9.78,HEIGHT+1.05,.42,{text:'El vinilo está rayado en el mismo surco. Al lado, alguien escribió «Otra vez, desde el principio». Debajo, otra mano añadió: «Quiero cantar afuera».'});
  shelf('music-books',13.80,HEIGHT,2.03,Math.PI/2);chair('music-chair',8.24,HEIGHT,1.33,.98);
  add('guitar-body',10.92,HEIGHT+1.13,.20,.35,.48,.10,'wood',false,{shape:'round'});add('guitar-neck',10.92,HEIGHT+1.6,.20,.055,.65,.08,'wood',false);
  add('guitar-wall-hanger',10.92,HEIGHT+1.91,.17,.16,.045,.12,'brass',false);
@@ -426,7 +426,7 @@ export function buildHouse(spawn='ground'){
  installHolidayTree(add,HEIGHT,holiday);
  frame('archive',12.45,HEIGHT+1.71,2.86,'north',13,{width:1.36,height:.745,label:'Afiche de archivo',text:'Un afiche de campaña viejo, guardado junto a los recortes de la casa.'});
  chair('reading-chair',.67,HEIGHT,7.55,-Math.PI/2);table('reading-table',1.50,HEIGHT,7.92,.72,.62);lamp('reading-light',1.30,HEIGHT+.91,7.76);shelf('reading-books',.19,HEIGHT,9.8,-Math.PI/2);plant('reading-plant',4.02,HEIGHT,5.33);frame('reading',3.75,HEIGHT+1.9,11.83,'north',2);
- obj('reading-books','inspect','Biblioteca de la planta alta',.47,HEIGHT+1.16,9.8,{text:'Los anuarios tienen los lomos gastados. Entre ellos hay entradas de conciertos archivadas por fecha.'});
+ obj('reading-books','inspect','Biblioteca de la planta alta',.47,HEIGHT+1.16,9.8,{text:'Los anuarios tienen los lomos gastados. Entre las entradas de conciertos hay un papel con una fecha de ensayo y una media luna dibujada a lápiz.'});
  installCabinet(add,obj,{id:'reading-cabinet',label:'Cajón de la sala de lectura',x:2.05,y:HEIGHT,z:5.12,w:1.28,d:.60,
   items:[{id:'reading-battery',kind:'battery',label:'Pila de la sala de lectura',dx:.27}]});
  // Keep the existing pickup ID, drawer and save compatibility. The cabinet

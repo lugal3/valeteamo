@@ -28,4 +28,4 @@ export function nearbyScoreThreat(kitty,foe,previous=false){
  // Separate enter/leave thresholds avoid oscillation at a doorway.
  return distance<(previous?5.0:3.8);
 }
-export function scoreFallbackGain(mood,hasRecording,level){return mood==='silent'||hasRecording?0:Math.max(0,Number(level)||0)*(mood==='ambient'?.5:1);}
+export function scoreFallbackGain(mood,hasRecording,level){return mood==='silent'||hasRecording?0:Math.max(0,Number(level)||0)*(mood==='ambient'?.6:1);}
