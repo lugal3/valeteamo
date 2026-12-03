@@ -4,6 +4,8 @@ on:
     branches: [fix/v5-release-stabilization]
     paths:
       - 'tests/house-furniture-browser.cjs'
+      - 'src/lab/house.js'
+      - 'src/lab/hiding.js'
       - '.github/workflows/stabilization-furniture-qa.yml'
   workflow_dispatch:
 permissions:
