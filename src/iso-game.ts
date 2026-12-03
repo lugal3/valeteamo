@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 import Phaser from 'phaser';
 import {EMY_ATLAS_KEY,emyTextureAt,hasEmyAtlas} from './demo/emy-2d-atlas';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
@@ -132,11 +131,9 @@ export class IsoAdventure extends Phaser.Scene {
  private storyConversationAt:number|null=null;
  storyDramaOffset={x:0,y:0};storyLouisFacing:'up'|'down'|'left'|'right'='down';
  storyBubbles:{sprite:Phaser.GameObjects.Text;at:number;anchor:'kitty'|'louis'|'luis'|'target'|'van'}[]=[];
- constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge){super('iso-adventure');}
+ constructor(public level:1|2|3,public character:CharacterId,public report:(h:AdventureHud)=>void,public finish:(outcome:'win'|'dead')=>void,public onPause:(v:boolean)=>void,public audio:Sound,public ready:()=>void,public progress:(n:number)=>void=()=>{},public story?:IsoStoryBridge,private emyAtlasUrl?:string){super('iso-adventure');}
  preload(){const path=CHARACTERS[this.character].chibiSpriteSheet;if(path)this.load.spritesheet(`chibi-${this.character}-sheet`,path,{frameWidth:32,frameHeight:40});else{this.load.image(`${this.character}-reference-source`,new URL(`./sprites/${this.character}-reference-sheet.png`,document.baseURI).href);this.load.image(`${this.character}-walk-source`,new URL(`./sprites/${this.character}-walk-sheet.png`,document.baseURI).href);}if(this.story){
- const emyAssets=import.meta.glob<string>('./demo/assets/emy-2d/*.png',{eager:true,query:'?url',import:'default'});
- const emyUrl=emyAssets['./demo/assets/emy-2d/emy-atlas.png'];
- if(emyUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,emyUrl);
+ if(this.emyAtlasUrl&&!this.textures.exists(EMY_ATLAS_KEY))this.load.image(EMY_ATLAS_KEY,this.emyAtlasUrl);
  this.load.image('louis-reference-source',new URL('./sprites/louis-reference-sheet.png',document.baseURI).href);
  this.load.image('louis-walk-source',new URL('./sprites/louis-walk-sheet.png',document.baseURI).href);
 }
