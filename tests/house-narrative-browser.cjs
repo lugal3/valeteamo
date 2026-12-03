@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{chromium}=require('playwright');
+(async()=>{
+ const server=await(await import('vite')).createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0},plugins:[{name:'narrative-house-qa',configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!='/__narrative-house')return next();res.setHeader('Content-Type','text/html');res.end('<html lang="es"><body><button id="launch">Entrar</button><script type="module">import {launchHouse} from "/src/lab/house.js";document.querySelector("#launch").onclick=()=>{window.stopHouse=launchHouse(()=>{},"ground",{demo:true,trial:true,scenario:{title:"Prueba de diálogo",description:"Sótano",milestone:9}});};</script></body></html>');});}}]});
+ await server.listen();let browser;
+ try{
+  browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,reducedMotion:'reduce'});page.setDefaultTimeout(60000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{window.qaPad=-1;Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,id:'QA DualShock standard',index:0,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},(_,i)=>({pressed:i===window.qaPad,value:Number(i===window.qaPad)}))}]});});
+  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__narrative-house');
+  await page.click('#launch');await page.click('[data-act=start]');
+  await page.waitForFunction(()=>window.__rescueHouse&&!window.__rescueHouse.snapshot().paused&&window.__rescueHouse.snapshot().renderedFrames>2);
+  await page.evaluate(()=>window.__rescueHouse.aimLouisDialogue());
+  const talk=page.locator('#lois-talk'),chat=page.locator('#lois-chat'),next=page.locator('#lois-chat-next');
+  await talk.waitFor();
+  await page.keyboard.press('l');await chat.waitFor();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#lois-chat-text').textContent===document.querySelector('#lois-chat-live').textContent);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#lois-chat-speaker').textContent==='Louis');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#lois-chat-text').textContent===document.querySelector('#lois-chat-live').textContent);
+  await fs.mkdir('artifacts/narrative',{recursive:true});
+  const bounds=await chat.boundingBox();assert(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=844&&bounds.y+bounds.height<=390);
+  assert((await next.boundingBox()).height>=44);
+  await page.screenshot({path:'artifacts/narrative/louis-3d-mobile.png'});
+  await page.keyboard.press('Escape');await chat.waitFor({state:'hidden'});
+  await talk.tap();await chat.waitFor();await next.tap();
+  await page.screenshot({path:'artifacts/narrative/louis-3d-touch.png'});
+  await chat.locator('[data-act="lois:close"]').tap();await chat.waitFor({state:'hidden'});
+  const pad=async n=>{await page.evaluate(n=>window.qaPad=n,n);await page.waitForTimeout(600);await page.evaluate(()=>window.qaPad=-1);await page.waitForTimeout(600);};
+  await pad(13);await chat.waitFor();
+  assert.equal(await page.locator('#lab3d').getAttribute('data-input-mode'),'gamepad');
+  await pad(2);
+  await page.screenshot({path:'artifacts/narrative/louis-3d-pad.png'});
+  await pad(1);await chat.waitFor({state:'hidden'});
+  assert.deepEqual(errors,[]);
+  console.log('PASS real Louis dialogue keyboard/touch/simulated standard pad, no viewport overflow');
+ }finally{await browser?.close();await server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

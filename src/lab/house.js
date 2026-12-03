@@ -3496,6 +3496,22 @@ function runAction(act,node){
     duration:sound.recordings?.sprite?.duration||0,
     errors:sound.recordings?.errors.filter(error=>error.startsWith('user-sprite'))||[]}),
    rc:()=>({projection:renderer.lastProjection,mode:rc.mode,elapsed:rc.elapsed,position:{x:rc.x,y:rc.y,z:rc.z,yaw:rc.yaw},noise:rc.noise,crashes:rc.crashes,driveSpeed:rc.driveSpeed,steerAngle:rc.steerAngle,roll:rc.roll,tilt:rc.tilt,suspension:rc.suspension,signal:rc.signal,inventory:!!s.inventory.rc,trap:{...rcTrap},pursuer:{x:pursuer.x,y:pursuer.y,z:pursuer.z,mode:pursuer.mode}}),
+   // DEV-only setup: find a genuine legal talk position without opening
+   // the conversation or modifying the actor/quest state.
+   aimLouisDialogue:()=>{
+    const actor=louis||world.objects.find(o=>o.id==='captive-louis'&&!o.taken);
+    const context=loisDialogueContext(actor,events.phase,!!finalCutscene?.playable);
+    if(!actor||!context)throw Error('No Louis conversation in this milestone');
+    for(const radius of [1.15,1.35,1.55,1.75])for(let i=0;i<40;i++){
+     const a=i*Math.PI*2/40,x=actor.x+Math.cos(a)*radius,z=actor.z+Math.sin(a)*radius,y=actor.y;
+     if(Math.abs(groundHeight(x,z,y,world.hatch?.amount===1)-y)>.06||blocked(world.boxes,x,y,z,.2,1.69))continue;
+     const yaw=Math.atan2(actor.x-x,actor.z-z),pitch=Math.atan2((context==='captive'?1.24:1.55)-1.63,radius);
+     const pose={x,y,z,yaw,pitch,cameraGround:y,eye:1.63,crouched:false};
+     if(!canTalkToLois(actor,pose,context,p=>!lineBlocked(world.boxes,cameraOf(pose),p)))continue;
+     Object.assign(s,pose);lookTarget.yaw=yaw;lookTarget.pitch=pitch;resetInput();focus=null;return {context,x,y,z};
+    }
+    throw Error('No safe Louis talk position');
+   },
    narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null}),
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
