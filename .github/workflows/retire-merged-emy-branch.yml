@@ -1,0 +1,35 @@
+name: One-time authorized redundant branch cleanup
+on:
+  push:
+    branches: [feature/2d-art-renewal]
+    paths:
+      - '.github/workflows/retire-merged-emy-branch.yml'
+permissions:
+  contents: read
+jobs:
+  retire:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal' && github.event.head_commit.message == 'chore: unify Emy and world QA and retire redundant branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Delete only the verified redundant branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          old=refs/heads/fix/v5-final-regression-audit
+          expected=b96582e1dc24f8ef9550a5c81ad2e58953144805
+          actual="$(git ls-remote --heads origin "$old" | cut -f1)"
+          if [ -z "$actual" ]; then
+            echo 'Old branch already absent'
+            exit 0
+          fi
+          test "$actual" = "$expected"
+          git merge-base --is-ancestor "$expected" HEAD
+          git push --force-with-lease="$old:$expected" origin ":$old"
+          test -z "$(git ls-remote --heads origin "$old")"
+          echo 'Verified redundant branch removed; main and current branch untouched'

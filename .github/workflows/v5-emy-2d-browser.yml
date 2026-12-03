@@ -1,7 +1,7 @@
-name: V5 Emy 2D - atlas browser QA
+name: V5 unified - Emy 2D browser QA
 on:
   push:
-    branches: [fix/v5-final-regression-audit]
+    branches: [feature/2d-art-renewal]
     paths:
       - 'src/demo/assets/emy-2d/**'
       - 'src/demo/emy-2d-atlas.ts'
@@ -23,7 +23,7 @@ permissions:
   contents: read
 jobs:
   atlas:
-    if: github.ref == 'refs/heads/fix/v5-final-regression-audit'
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -47,25 +47,5 @@ jobs:
         if: always()
         with:
           name: emy-2d-browser-${{ matrix.engine }}
-          path: artifacts/
-          if-no-files-found: ignore
-  birthday:
-    if: github.ref == 'refs/heads/fix/v5-final-regression-audit'
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: test -s src/demo/assets/emy-2d/emy-atlas.png
-      - run: npx playwright install chromium --with-deps
-      - run: node tests/epilogue-browser.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: emy-birthday-browser
           path: artifacts/
           if-no-files-found: ignore

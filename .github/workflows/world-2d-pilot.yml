@@ -29,33 +29,22 @@ jobs:
         engine: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
-      - name: Check asset upload
-        id: assets
-        shell: bash
+      - name: Require the actual uploaded release
         run: |
-          if [ -f src/demo/assets/world-2d/world-manifest.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Real world atlas upload pending; browser pilot not run."
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
+          test -s src/demo/assets/world-2d/world-manifest.json
+          test -s src/demo/assets/emy-2d/emy-atlas.png
       - uses: actions/setup-node@v4
-        if: steps.assets.outputs.present == 'true'
         with:
           node-version: '22'
           cache: npm
-      - if: steps.assets.outputs.present == 'true'
-        run: npm ci
-      - if: steps.assets.outputs.present == 'true'
-        run: npm run test:world-art
-      - if: steps.assets.outputs.present == 'true'
-        run: npx playwright install ${{ matrix.engine }} --with-deps
-      - if: steps.assets.outputs.present == 'true'
-        run: node tests/world-2d-pilot-browser.cjs
+      - run: npm ci
+      - run: npm run test:world-art
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - run: node tests/world-2d-pilot-browser.cjs
         env:
           WORLD_2D_ENGINE: ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
-        if: always() && steps.assets.outputs.present == 'true'
+        if: always()
         with:
           name: world2d-pilot-${{ matrix.engine }}
           path: artifacts/
