@@ -16,3 +16,6 @@ Phases 1–2 candidate implemented plus initial phase 3; tests added, CI and vis
 
 ## Safety and interaction pass
 Explicit safe stage/map allowlist; Emy never follows into combat or kidnapping. In the afternoon she stops following at the safe garden boundary before the orchard; peaceful epilogue is separate. A hostile event defensively removes her actor and interaction. Pet requires actual distance, active visible actor and no busy state; keyboard E/square fallback only when no primary story action; birthday uses a proximity-specific button. Churu wrapper once at first actual consumption, subtle lick cue only during progress, short purr at completion; no replay of wrapper in the world. Close-up retains original art and mouth anchor pending visual validation. New tests cover allowlist, distance and hostile reveal; latest CI pending.
+
+## Locomotion and ground contact pass
+Prior safety validation passed quick and real atlas/birthday browser jobs. Emy-only acceleration/braking, bounded speed and a single reusable foot-anchor shadow with pose-dependent width and synchronized alpha. Other followers retain their default speed. Unit and browser regression assertions added; latest CI and visual approval pending.

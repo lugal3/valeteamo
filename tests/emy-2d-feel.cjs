@@ -19,3 +19,15 @@ assert(emySafePresence('house','night_neighborhood',true,false));assert(!emySafe
 assert.equal(emySafeLeadU(35,'afternoon_meeting',false),29.7);assert.equal(emySafeLeadU(28,'afternoon_meeting',false),28);assert.equal(emySafeLeadU(35,'afternoon_meeting',true),35);
 assert(emyCanPet(1.1,true,false));assert(!emyCanPet(2.36,true,false));assert(!emyCanPet(1,false,false));assert(!emyCanPet(1,true,true));
 console.log('PASS Emy safety allowlist, safe lead and real proximity');
+
+const {emyMoveSpeed,emyShadowStyle}=ctx.exports;
+let speed=0;for(let i=0;i<10;i++)speed=emyMoveSpeed(speed,4,true,16);
+assert(speed>1.5&&speed<2);for(let i=0;i<30;i++)speed=emyMoveSpeed(speed,4,true,16);
+assert(Math.abs(speed-3.65)<1e-8);let slowed=emyMoveSpeed(speed,.9,false,16);assert(slowed<speed&&slowed>3);
+for(let i=0;i<20;i++)slowed=emyMoveSpeed(slowed,.9,false,16);assert(Math.abs(slowed-.65)<1e-8);
+assert.equal(emyMoveSpeed(0,4,true,0),0);
+assert.equal(emyShadowStyle('idle',false,1,1).offset,-3);
+assert.equal(emyShadowStyle('idle',true,1,1).offset,3);
+assert(emyShadowStyle('sit',false,1,1).width<emyShadowStyle('idle',false,1,1).width);
+assert.equal(emyShadowStyle('run',false,1,0).alpha,0);
+console.log('PASS Emy locomotion acceleration, braking and ground shadow');

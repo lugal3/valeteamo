@@ -59,6 +59,7 @@ async function main(){
   await page.waitForTimeout(3200);
   const catAt=()=>page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat;return {p:{...s.storyCatPoint},player:{...s.p},target:{...s.storyTarget},key:c?.texture?.key,alpha:c?.alpha,visible:!!c?.active&&c.visible,vale:s.storyVale?{x:s.storyVale.x,y:s.storyVale.y}:null,x:c?.x,y:c?.y};});
   const fed=await catAt();assert(fed.visible&&fed.alpha===1,'Fed Emy stays with Kitty');
+  assert(await page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat,h=s.emyShadow;return !!h?.active&&h.visible&&Math.abs(h.y-c.y)<2&&h.depth<c.depth;}),'One grounded cat shadow');
   await page.evaluate(()=>window.__valePrologue.exit());
   await page.waitForFunction(()=>window.__valePrologue.stage()==='meet-couple'&&window.__valePrologue.map()==='afternoon_meeting'&&!window.__valePrologue.changing(),null,{timeout:20000});
   const arrived=await catAt();
@@ -90,6 +91,7 @@ async function main(){
   await page.evaluate(()=>window.__valePrologue.teleport(0));
   await page.waitForFunction(()=>window.__valePrologue.scene().enemies.length>0,null,{timeout:7000});
   assert(!(await catAt()).visible,'No Emy during active enemies');
+  assert(await page.evaluate(()=>!window.__valePrologue.scene().emyShadow),'No orphan cat shadow in combat');
   assert.equal(await page.getByRole('button',{name:/Acariciar a Emy/}).count(),0,'No cat interaction in combat');
   assert.deepEqual(errors,[]);
   console.log('PASS Emy 2D browser: '+mode+' atlas / '+engine+' / 57 live Phaser textures / real actor and pet transition');

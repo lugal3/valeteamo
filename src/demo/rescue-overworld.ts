@@ -155,7 +155,7 @@ export function rescueLandmarkBlocks(p:IsoPoint,map:RescueMapId):boolean{
 }
 // A bounded breadcrumb queue follows the actual player path around obstacles.
 // No path planner runs every frame. Both actors use the same collision rules.
-export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:readonly IsoPoint[],dtMs:number,map:RescueMapId){
+export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:readonly IsoPoint[],dtMs:number,map:RescueMapId,speed=2.7){
  const distance=(a:IsoPoint,b:IsoPoint)=>Math.hypot(a.u-b.u,a.v-b.v);
  let trail=previous.slice();
  const last=trail[trail.length-1];
@@ -165,7 +165,7 @@ export function stepRescueFollower(current:IsoPoint,player:IsoPoint,previous:rea
  while(trail.length>1&&distance(current,trail[0])<.22)trail.shift();
  const target=trail[0]??player,gap=distance(current,target);
  const stop=trail.length===1?.82:.10;
- const amount=Math.min(Math.max(0,gap-stop),Math.max(0,Math.min(65,dtMs))/1000*2.7);
+ const amount=Math.min(Math.max(0,gap-stop),Math.max(0,Math.min(65,dtMs))/1000*Math.max(0,Math.min(4,Number.isFinite(speed)?speed:2.7)));
  const candidate=gap>1e-6?{u:current.u+(target.u-current.u)*amount/gap,v:current.v+(target.v-current.v)*amount/gap}:current;
  const position=constrainRescue(candidate,map,current);
  // If an early breadcrumb is blocked, try the next nearby sample rather than

@@ -33,3 +33,18 @@ export function emySafeLeadU(u:number,map:string,peaceful:boolean){
 export function emyCanPet(distance:number,visible:boolean,busy:boolean){
  return visible&&!busy&&Number.isFinite(distance)&&distance<=2.35;
 }
+
+// Units are tiles/second. Acceleration is independent of frame rate.
+// Keep the farewell's proven pace; no teleport or forced story wait.
+export function emyMoveSpeed(previous:number,gap:number,running:boolean,dtMs:number,departing=false){
+ const dt=Math.max(0,Math.min(65,Number.isFinite(dtMs)?dtMs:0))/1000;
+ const old=Math.max(0,Math.min(4,Number.isFinite(previous)?previous:0));
+ const target=departing?3.65:Math.min(running?3.65:2.65,Math.max(.65,(gap-.82)*3.6));
+ const maxChange=(target>old?11:15)*dt;
+ return old+Math.max(-maxChange,Math.min(maxChange,target-old));
+}
+export function emyShadowStyle(pose:Emy2DPose,flip:boolean,scale:number,alpha:number){
+ const size=pose==='sit'||pose==='groom'?.84:pose==='run'?1.08:1;
+ return {offset:(flip?3:-3)*scale,width:25*scale*size,height:7*scale,
+  alpha:.23*Math.max(0,Math.min(1,alpha))};
+}
