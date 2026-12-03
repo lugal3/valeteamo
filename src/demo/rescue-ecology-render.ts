@@ -3,7 +3,7 @@ import {toScreen,type IsoPoint} from '../isometric';
 import {NIGHT_HOUSE,HOUSE_3D_REFERENCE,NIGHT_LAMPS,NIGHT_STREET} from './night-house-layout';
 import type {RescueMapId} from './rescue-overworld';
 import {ECOLOGY_CAPS,ecologySeeds,ecologyFloraFrame,ecologyWildlifeStep,
- ecologyAmbientCue,ecologyMicroEvent,ecoLean,type AmbientCue,type WildlifeKind,
+ ecologyAmbientCue,ecologyMicroEvent,ecoLean,atlasFloraFamily,atlasFloraFrame,type AmbientCue,type WildlifeKind,
  type WildlifeState,type WildlifeFrame,type FloraSeed,type FloraFrame,
  type MicroEvent} from './rescue-ecology';
 
@@ -151,8 +151,16 @@ export function createLivingEcology(
  const seeds=ecologySeeds(map,minU,maxU,center);
  const flora=seeds.flora.map(seed=>{
   const pos=toScreen(seed.p);
-  return {seed,lean:0,painted:false,graphics:scene.add.graphics().setPosition(pos.x,pos.y)
-   .setDepth(pos.y-1)};
+  // New floral sprites share the existing seed, lean and culling policy.
+  // Keep one reusable image per eligible plant, and a procedural fallback.
+  const family=map==='morning_garden'?atlasFloraFamily(seed.kind,seed.id):undefined;
+  const first=family?atlasFloraFrame(family,0,seed.phase,-1,true):undefined;
+  const image=first&&scene.textures.exists(first.atlas)&&
+   Array.from({length:8},(_,i)=>family+'-'+String(i).padStart(2,'0')).every(k=>scene.textures.get(first.atlas).has(k))?
+   scene.add.image(pos.x,pos.y,first.atlas,first.frame).setOrigin(.5,.91).setScale(seed.size*.68).setDepth(pos.y-1):undefined;
+  const graphics=scene.add.graphics().setPosition(pos.x,pos.y).setDepth(pos.y-1);
+  if(image)graphics.setVisible(false);
+  return {seed,lean:0,painted:false,graphics,image,family,brushAt:-1,brushing:false};
  });
  const wildlife=seeds.wildlife.map(seed=>{
   const pos=toScreen(seed.p);
@@ -183,13 +191,26 @@ export function createLivingEcology(
   for(const item of flora){
    const range=Math.abs(item.seed.p.u-player.u);
    const visible=range<8.4;
-   if(item.graphics.visible!==visible)item.graphics.setVisible(visible);
-   if(!visible){item.lean=0;continue;}
+   if(item.image){
+    if(item.image.visible!==visible)item.image.setVisible(visible);
+   }else if(item.graphics.visible!==visible)item.graphics.setVisible(visible);
+   if(!visible){item.lean=0;item.brushing=false;item.brushAt=-1;continue;}
    if(reducedMotion&&item.painted)continue;
    const f=ecologyFloraFrame(item.seed,elapsed,player,reducedMotion);
    item.lean=reducedMotion?0:ecoLean(item.lean,f.lean,dt);
    if(Math.abs(item.lean)>1.1)reactiveFlora++;
-   f.lean=item.lean;paintFlower(item.graphics,item.seed,f,reducedMotion);item.painted=true;
+   if(item.image&&item.family){
+    if(!item.brushing&&Math.abs(item.lean)>1.6){item.brushing=true;item.brushAt=elapsed;}
+    if(item.brushing&&Math.abs(item.lean)<.75)item.brushing=false;
+    let pose=atlasFloraFrame(item.family,elapsed,item.seed.phase,item.brushAt<0?-1:elapsed-item.brushAt,reducedMotion);
+    if(!scene.textures.exists(pose.atlas)||!scene.textures.get(pose.atlas).has(pose.frame))
+     pose=atlasFloraFrame(item.family,elapsed,item.seed.phase,-1,reducedMotion);
+    if(item.image.texture.key!==pose.atlas)item.image.setTexture(pose.atlas,pose.frame);
+    else if(item.image.frame.name!==pose.frame)item.image.setFrame(pose.frame);
+    // Foot anchor stays fixed; existing lean supplies directional response.
+    item.image.setAngle(reducedMotion?0:clamp(item.lean*.8,-5,5));
+   }else{f.lean=item.lean;paintFlower(item.graphics,item.seed,f,reducedMotion);}
+   item.painted=true;
   }
   for(const item of wildlife){
    const range=Math.abs(item.seed.p.u-player.u);

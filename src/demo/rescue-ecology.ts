@@ -143,3 +143,18 @@ export function ecologyAmbientCue(map:RescueMapId,
 export function ecologyIsFrozen(phase:string):boolean{
  return phase==='paused'||phase==='transition'||phase==='destroyed';
 }
+
+// First visual pilot uses only the actual atlas families verified in the
+// release. Keep original willow/ivy/tree shapes until their separate pass.
+export function atlasFloraFamily(kind:FloraKind,id:number){
+ if(kind==='grass'||kind==='reed')return kind==='reed'?'reeds':'grass';
+ if(kind==='wildflower')return ['daisy','pink-flowers','tulips','hydrangea','yellow-flowers','pansies'][Math.abs(id)%6];
+ if(kind==='blossom')return 'pink-flowers';
+ return undefined;
+}
+export function atlasFloraBrush(family:string){return ['grass','reeds','daisy','pink-flowers'].includes(family);}
+export function atlasFloraFrame(family:string,elapsed:number,phase:number,brushAge:number,reduced:boolean){
+ const brush=!reduced&&atlasFloraBrush(family)&&brushAge>=0&&brushAge<8*1000/12;
+ const n=reduced?0:brush?Math.min(7,Math.floor(brushAge*12/1000)):((Math.floor(elapsed*6/1000+phase*8/TAU)%8)+8)%8;
+ return {atlas:brush?'world2d:flora-reactive':'world2d:flora-plants',frame:family+(brush?'-brush':'')+'-'+String(n).padStart(2,'0')};
+}
