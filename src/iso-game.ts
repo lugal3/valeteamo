@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import {EMY_ATLAS_KEY,emyTextureAt,hasEmyAtlas} from './demo/emy-2d-atlas';
+import {EMY_ATLAS_KEY,emyTextureAt,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -157,7 +157,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    if(!CHARACTERS.louis.chibiSpriteSheet)installReferenceCharacter(this,'louis');
    installProloguePeople(this);
    this.storyVisited=new Set(this.story.discoveries?.()??[]);
-   installRescueIntroArt(this);
+   installRescueIntroArt(this,!installEmyAtlas(this));
    if(this.character==='kitty')installKittyMoments(this);
    this.setStoryStage(this.story.stage(),true);
   }

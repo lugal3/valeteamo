@@ -30,7 +30,7 @@ export function installEmyAtlas(scene:Phaser.Scene){
  if(installed.has(manager))return true;
  if(!manager.exists(EMY_ATLAS_KEY))return false;
  const source=manager.get(EMY_ATLAS_KEY).getSourceImage() as HTMLImageElement;
- if(source.width!==512||source.height!==512)return false;
+ if(!source||source.width!==512||source.height!==512)return false;
  const created:string[]=[];
  try{
   for(const pose of Object.keys(EMY_ATLAS_ANIMATIONS) as Emy2DPose[]){

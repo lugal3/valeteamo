@@ -17,6 +17,8 @@ const scene={textures:{exists:k=>images.has(k),get:k=>images.get(k),remove:k=>im
 assert(!installEmyAtlas(scene));
 assert.equal(emyTextureAt(scene,'walk',999,7),'rescue-grey-cat-walk-3');
 assert.equal(emyTextureAt(scene,'fear',999,7,true),'rescue-grey-cat-idle-0');
+images.set(EMY_ATLAS_KEY,{getSourceImage:()=>({width:256,height:512})});
+assert(!installEmyAtlas(scene));assert.equal(draws.length,0);
 images.set(EMY_ATLAS_KEY,{getSourceImage:()=>({width:512,height:512})});
 assert(installEmyAtlas(scene));assert(hasEmyAtlas(scene));
 assert.equal(draws.length,57);assert(sizes.every(([w,h])=>w===64&&h===64));
@@ -25,4 +27,8 @@ assert(installEmyAtlas(scene));assert.equal(draws.length,57,'No repeated allocat
 assert.equal(emyTextureAt(scene,'walk',1000,0),'rescue-emy-v2-walk-1');
 assert.equal(emyTextureAt(scene,'fear',10000,0),'rescue-emy-v2-fear-3');
 assert.equal(emyTextureAt(scene,'love-walk',10000,0,true),'rescue-emy-v2-love-walk-0');
+const partial=new Map([[EMY_ATLAS_KEY,{getSourceImage:()=>({width:512,height:512})}]]);let allocations=0;
+const broken={textures:{exists:k=>partial.has(k),get:k=>partial.get(k),remove:k=>partial.delete(k),createCanvas(k){if(++allocations===4)return null;const tex={getContext:()=>({drawImage(){}}),refresh(){}};partial.set(k,tex);return tex;}}};
+assert(!installEmyAtlas(broken));assert(!hasEmyAtlas(broken));assert.equal(partial.size,1,'Remove partial textures on allocation failure');
+assert.equal(emyTextureAt(broken,'walk',100,2),'rescue-grey-cat-walk-2');
 console.log('PASS Emy 2D atlas layout, time-based cycles, reduced motion, fallback and one-time allocation');
