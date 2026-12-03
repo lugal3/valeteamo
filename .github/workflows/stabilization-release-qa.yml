@@ -1,7 +1,7 @@
 name: V5 entrega - universo y producción
 on:
   push:
-    branches: [fix/v5-release-stabilization]
+    branches: [fix/v5-release-stabilization, feature/2d-art-renewal]
     paths:
       - '.github/workflows/stabilization-release-qa.yml'
       - 'index.html'
@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   release-browser:
-    if: ${{ github.ref == 'refs/heads/fix/v5-release-stabilization' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[furniture-only]')) }}
+    if: ${{ (github.ref == 'refs/heads/fix/v5-release-stabilization' || github.ref == 'refs/heads/feature/2d-art-renewal') && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[furniture-only]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -41,7 +41,11 @@ jobs:
           cache: npm
       - run: npm ci
       - if: matrix.script == 'tests/ios-production-smoke.cjs'
-        run: npm run build
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: matrix.script == 'tests/ios-production-smoke.cjs'
+        run: npm run build && node scripts/assert-flac-dist.mjs dist
+        env:
+          VALE_REQUIRE_FLAC: '1'
       - run: npx playwright install ${{ matrix.engines }} --with-deps
       - run: node ${{ matrix.script }}
       - uses: actions/upload-artifact@v4
