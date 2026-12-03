@@ -93,7 +93,15 @@ function validateRestoredProps(world,props,records){
   const b=p.box;
   if(![b.w,b.h,b.d].every(Number.isFinite))continue;
   const probe={...p,box:{...b,w:Math.max(.001,b.w-.024),h:Math.max(.001,b.h-.024),d:Math.max(.001,b.d-.024)}};
-  if(!record.recoveryPending&&!propPoseBlocked(world.boxes,probe,b))continue;
+  // A book at its exact authored position can overlap its own upright
+  // shelf's coarse proxy. Preserve that placement, but validate moved
+  // books against all solids and honor recovery requests and fallen shelves.
+  const home=p.shelfHome;
+  const atShelfHome=home&&record.x===home.x&&record.y===home.y&&record.z===home.z&&
+   (b.yaw||0)===home.yaw&&!b.roll&&!b.pitch;
+  const shelf=atShelfHome&&world.bookShelves?.find(s=>s.id===p.shelfId&&s.state==='upright');
+  const boxes=shelf?world.boxes.filter(box=>!shelf.wood.some(part=>part.proxy===box)):world.boxes;
+  if(!record.recoveryPending&&!propPoseBlocked(boxes,probe,b))continue;
   p.environmentRest={...record};p.flight={vx:0,vy:0,vz:0,ttl:0};
   if(!recoverNoiseProp(world,p))quarantineNoiseProp(world,p);
  }

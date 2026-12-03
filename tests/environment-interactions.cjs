@@ -188,6 +188,15 @@ const assert=require('node:assert/strict');
  const {createHouse}=await import('../src/lab/world.js');
  const {HouseRenderer}=await import('../src/lab/renderer.js');
  const world=createHouse(),all=installNoiseProps(world);
+ // Upright shelves use conservative collision proxies. Reloading a pristine
+ // checkpoint must not scatter the books into the room.
+ const shelfSave=captureEnvironment(world,all);
+ const reopened=createHouse(),reopenedProps=installNoiseProps(reopened);
+ assert(restoreEnvironment(shelfSave,reopened,reopenedProps));
+ const isShelfBook=p=>/^noise-(study-shelf|reading-books|music-books)-book-/.test(p.id);
+ const sameBooks=captureEnvironment(reopened,reopenedProps).props.filter(isShelfBook);
+ assert(sameBooks.length>0,'The checkpoint includes real shelf books');
+ assert.deepEqual(sameBooks,shelfSave.props.filter(isShelfBook),'Books stay in place on upright shelves after reload');
  const {settleInitialProps,supportBounds,fitsSupport}=await import('../src/lab/prop-settlement.js');
  const report=world.spawnSettlement;
  assert(report.some(r=>r.status==='settled'));
