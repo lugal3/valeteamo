@@ -58,9 +58,17 @@ async function main(){
   const phaser=page.locator('.adventure-canvas canvas');
   await phaser.waitFor({timeout:25000});
   const fieldManual=page.getByRole('dialog',{name:'Manual de controles del jardín'});
-  if(!await fieldManual.isVisible())await page.getByRole('button',{name:'Controles y mando'}).click();
+  const pauseButton=page.getByRole('button',{name:'Pausar aventura',exact:true});
+  const pause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+  await pauseButton.or(fieldManual).first().waitFor({state:'visible'});
+  const openedFromPause=!await fieldManual.isVisible();
+  if(openedFromPause){
+   await pauseButton.click();
+   await pause.getByRole('button',{name:'Controles y mando',exact:true}).click();
+  }
   await fieldManual.waitFor({timeout:12000});
   await fieldManual.getByRole('button',{name:'Entendido'}).click();
+  if(openedFromPause)await pause.getByRole('button',{name:'Continuar',exact:true}).click();
   await page.locator('.story-prologue .adventure-objective').waitFor({timeout:12000});
   await phaser.evaluate(el=>{el.dataset.orientationPersistence='game';});
   await page.setViewportSize({width:390,height:844});

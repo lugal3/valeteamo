@@ -20,7 +20,9 @@ async function main(){
   await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[KEY,prior]);
   await page.getByRole('button',{name:/Exterior · Amanecer/}).click();
   await completeChapter(page,'outside','artifacts');
-  await page.getByRole('button',{name:'Salir',exact:true}).click();
+  await page.getByRole('button',{name:'Pausar aventura',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar y salir',exact:true}).click();
+  await page.getByRole('button',{name:'Confirmar salida',exact:true}).click();
   await page.locator('.lp-swagger').waitFor();
   assert.deepEqual(await read(),prior,'LP trial leaves the real unsuccessful rescue unchanged');
   // Record actual load-to-ready timings (development browser, not phone FPS).
@@ -32,18 +34,26 @@ async function main(){
   await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[KEY,rescued]);
   const resume=async()=>{await openLP();await page.getByRole('button',{name:/Volver a Feliz cumpleaños/}).click();await page.getByRole('button',{name:/Continuar el rescate/}).click();};
   await resume();await waitScene(page,'outside');
-  // Persist only the mute preference; use the actual HUD, no handler shortcut.
-  if(await page.getByRole('button',{name:'Silenciar sonido'}).isVisible())await page.getByRole('button',{name:'Silenciar sonido'}).click();
-  await page.getByRole('button',{name:'Activar sonido'}).waitFor();
+  // The campaign keeps its mute control in the live pause menu.
+  const verifyMute=async({muteIfNeeded=false}={})=>{
+   await page.getByRole('button',{name:'Pausar aventura',exact:true}).click();
+   const pause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+   await pause.waitFor();
+   const silence=pause.getByRole('button',{name:'Silenciar sonido',exact:true});
+   if(muteIfNeeded&&await silence.isVisible())await silence.click();
+   await pause.getByRole('button',{name:'Activar sonido',exact:true}).waitFor();
+   await pause.getByRole('button',{name:'Continuar',exact:true}).click();
+  };
+  await verifyMute({muteIfNeeded:true});
   for(const stage of stages){
    await waitScene(page,stage);await measure(stage);
    await completeChapter(page,stage,'artifacts');
    const expected=stages[stages.indexOf(stage)+1]??'complete';
    assert.equal((await read()).epilogue.stage,expected);
    if(stage==='outside'){
-    await page.getByRole('button',{name:'Activar sonido'}).waitFor();
+    await verifyMute();
     await resume();await waitScene(page,'return-path');
-    await page.getByRole('button',{name:'Activar sonido'}).waitFor();
+    await verifyMute();
    }
   }
   await resume();await page.locator('.garden-epilogue[data-epilogue-stage="complete"][data-picnic-live="true"]').waitFor();
