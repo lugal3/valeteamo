@@ -19,3 +19,6 @@ Explicit safe stage/map allowlist; Emy never follows into combat or kidnapping. 
 
 ## Locomotion and ground contact pass
 Prior safety validation passed quick and real atlas/birthday browser jobs. Emy-only acceleration/braking, bounded speed and a single reusable foot-anchor shadow with pose-dependent width and synchronized alpha. Other followers retain their default speed. Unit and browser regression assertions added; latest CI and visual approval pending.
+
+## Affection and social polish
+A reunion greeting requires genuine separation (700 ms beyond 2.8 tiles), closeness and settled motion (320 ms), with an 18-second cooldown; disabled during dialogue, feeding, departure, danger and active petting. Existing real meow at low volume, no synthetic ambient beep. Single reusable heart over the cat follows its position, honors reduced motion, disappears in photos or unsafe scenes. Fixed double shadow opacity and premature velocity reset at short frame deltas. Added unit assertions and birthday button anti-repeat test. Pending CI and visual acceptance.

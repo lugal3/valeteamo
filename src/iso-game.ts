@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {EMY_ATLAS_KEY,EMY_ATLAS_FOOT_ORIGIN,emyTextureAt,emyActorTexture,emyAtlasFlip,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
-import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode,emySafePresence,emySafeLeadU,emyCanPet,emyMoveSpeed,emyShadowStyle} from './demo/emy-2d-feel';
+import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode,emySafePresence,emySafeLeadU,emyCanPet,emyMoveSpeed,emyShadowStyle,makeEmySocial,stepEmySocial,emyAffectionEffect} from './demo/emy-2d-feel';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -94,7 +94,7 @@ export class IsoAdventure extends Phaser.Scene {
  storyLouis?:StoryActor;storyLuis?:StoryActor;storyVillain?:StoryActor;
  storyVale?:StoryActor;storyValeShadow?:Phaser.GameObjects.Ellipse;storyHands?:Phaser.GameObjects.Graphics;
  storyChuru?:StoryActor;storyCatPoint:IsoPoint={...GREY_CAT_POSITION};
- storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;private emyPetAvailable=false;private emySpeed=0;private emyShadow?:Phaser.GameObjects.Ellipse;storyFeeding?:{elapsed:number;done:()=>void};
+ storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;private emyPetAvailable=false;private emySpeed=0;private emyShadow?:Phaser.GameObjects.Ellipse;private emyHeart?:Phaser.GameObjects.Text;private emyAffectionAt=-1;private emySocial=makeEmySocial();storyFeeding?:{elapsed:number;done:()=>void};
  storyLouisWalk?:{from:{x:number;y:number};to:{x:number;y:number};elapsed:number;duration:number};
  storyAbduction?:{elapsed:number;origin:IsoPoint;phase:AbductionPhase;done:()=>void;
   van:Phaser.GameObjects.Image;fox:Phaser.GameObjects.Image;
@@ -212,7 +212,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  setStoryStage(stage:IsoStoryStage,force=false){
   if(!this.story||(!force&&this.storyStage===stage))return;
   const previousCat={...this.storyCatPoint},hadCat=!!this.storyCat?.active;
-  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.emyAlarmAt=-1;this.emyPetAvailable=false;this.story.emyPetAvailable?.(false);
+  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.emySocial=makeEmySocial(this.clock);this.emyAffectionAt=-1;this.emyAlarmAt=-1;this.emyPetAvailable=false;this.story.emyPetAvailable?.(false);
   const previousLouis=this.storyLouis?.active?
    {x:this.storyLouis.x,y:this.storyLouis.y}:undefined;
   this.endStoryPhoto();
@@ -230,7 +230,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   for(const light of this.collectibles)light.s.destroy();this.collectibles=[];
   this.dangers=[];this.bursts=[];this.charm=undefined;this.pendingOffer=false;
   this.storyLouis=undefined;this.storyLuis=undefined;this.storyVillain=undefined;
-  this.storyVale=undefined;this.storyValeShadow=undefined;this.storyHands=undefined;this.storyCat=undefined;this.emyShadow=undefined;this.storyChuru=undefined;this.storyFeeding=undefined;
+  this.storyVale=undefined;this.storyValeShadow=undefined;this.storyHands=undefined;this.storyCat=undefined;this.emyShadow=undefined;this.emyHeart=undefined;this.storyChuru=undefined;this.storyFeeding=undefined;
   this.storyLouisWalk=undefined;this.storyAbduction=undefined;
   this.storyLuisShadow=undefined;this.storyLuisMotion=undefined;
   this.storyLuisReady=false;this.storyLuisArriving=false;this.storyLuisFarewell=false;
@@ -451,15 +451,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.story?.epilogue?.next!=='complete'||this.picnicSince!==null)return;
   this.picnicSince=this.clock;
   for(const marker of this.picnicMarker){this.tweens.killTweensOf(marker);if(marker instanceof Phaser.GameObjects.Ellipse||marker instanceof Phaser.GameObjects.Text)marker.setVisible(false);}
-  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);this.storyPetUntil=this.clock+2200;if(this.storyCat)this.burst(this.storyCatPoint,0xe9a9bf);}
+  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);this.storyPetUntil=this.clock+2200;if(this.storyCat){this.emyAffectionAt=this.clock;this.burst(this.storyCatPoint,0xe9a9bf);}}
   else this.epilogueFlames?.setVisible(false);
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
  private installEmyShadow(){
   const cat=this.storyCat;if(!cat)return;
-  this.emyShadow=this.add.ellipse(cat.x,cat.y,25,7,0x504651,.23).setDepth(cat.depth-1);
-  this.storyObjects.push(this.emyShadow);this.syncEmyShadow();
+  this.emyShadow=this.add.ellipse(cat.x,cat.y,25,7,0x504651,1).setDepth(cat.depth-1);
+  // One reusable effect, not a new display object per reaction or frame.
+  this.emyHeart=this.add.text(cat.x,cat.y,'♡',{fontFamily:'Georgia',fontSize:'16px',color:'#ffe1ec',stroke:'#855c78',strokeThickness:2}).setOrigin(.5,1).setVisible(false);
+  this.storyObjects.push(this.emyShadow,this.emyHeart);this.syncEmyShadow();
  }
  private syncEmyShadow(){
   const cat=this.storyCat,shadow=this.emyShadow;
@@ -469,6 +471,24 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   // Phaser coordinates are the actual foot anchor, not the frame's top.
   shadow.setPosition(cat.x+style.offset,cat.y+.5).setDepth(cat.depth-1)
    .setScale(style.width/25,style.height/7).setAlpha(style.alpha).setVisible(cat.visible);
+  const heart=this.emyHeart;
+  if(heart?.active){
+   const effect=emyAffectionEffect(this.emyAffectionAt<0?-1:this.clock-this.emyAffectionAt,this.reducedMotion);
+   heart.setVisible(effect.visible&&cat.visible&&!this.storyPhoto&&cat.alpha>.65);
+   if(heart.visible)heart.setPosition(cat.x+(cat.flipX?3:-3),cat.y-cat.displayHeight*.77-effect.y)
+    .setDepth(cat.depth+4).setAlpha(effect.alpha*cat.alpha).setScale(effect.scale);
+  }
+ }
+ private updateEmySocial(dt:number,moving:boolean,allow:boolean){
+  const cat=this.storyCat;if(!cat?.active)return false;
+  const blocked=!allow||!this.emyIsSafe()||!cat.visible||cat.alpha<.85||!!this.story?.locked()||this.storyExitPending||
+   this.storyPhoto||!!this.storyFeeding||!!this.storyLuisMotion||this.storyLuisFarewell||this.storyPetUntil>this.clock;
+  if(stepEmySocial(this.emySocial,this.clock,dt,isoDistance(this.p,this.storyCatPoint),moving,blocked)){
+   this.emyAffectionAt=this.clock;
+   // Quiet real meow only if the sample has loaded; no UI beep for ambient greetings.
+   this.audio.playSample?.('cat',.055);
+  }
+  return !blocked&&this.emySocial.until>this.clock;
  }
  private emyIsSafe(){
   return emySafePresence(this.storyStage,this.storyMap,!!this.story?.epilogue,
@@ -476,8 +496,9 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  }
  private removeUnsafeEmy(){
   const cat=this.storyCat;if(!cat)return;
-  this.storyObjects=this.storyObjects.filter(o=>o!==cat&&o!==this.emyShadow);
-  this.emyShadow?.destroy();this.emyShadow=undefined;this.emySpeed=0;
+  this.storyObjects=this.storyObjects.filter(o=>o!==cat&&o!==this.emyShadow&&o!==this.emyHeart);
+  this.emyShadow?.destroy();this.emyShadow=undefined;this.emyHeart?.destroy();this.emyHeart=undefined;this.emySpeed=0;
+  this.emyAffectionAt=-1;this.emySocial=makeEmySocial(this.clock);
   this.epilogueFollowers=this.epilogueFollowers.filter(f=>f.actor!==cat);
   cat.destroy();this.storyCat=undefined;this.storyPetUntil=0;this.storyEmyTrail=[];
   if(this.emyPetAvailable){this.emyPetAvailable=false;this.story?.emyPetAvailable?.(false);}
@@ -492,7 +513,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  private beginEmyPet(){
   const cat=this.storyCat;
   if(!cat||!this.canPetEmy())return false;
-  this.storyPetUntil=this.clock+EMY_FEEL.petMs;this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.storyEmyTrail=[];
+  this.storyPetUntil=this.clock+EMY_FEEL.petMs;this.emyAffectionAt=this.clock;this.emySocial.until=0;this.emySocial.nextAt=Math.max(this.emySocial.nextAt,this.clock+18000);this.emyStillMs=0;this.emyRunning=false;this.emySpeed=0;this.storyEmyTrail=[];
   this.storyVelocity={u:0,v:0};this.storyStepTravel=0;this.clearInput();
   this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;
   const kitty=toScreen(this.p);this.facing=feelFacingToTarget(cat.x-kitty.x,cat.y-kitty.y,this.facing);
@@ -524,14 +545,17 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const emy=follower.kind==='emy',gap=isoDistance(follower.point,lead);
    if(emy){this.emyRunning=emyChaseMode(gap,this.emyRunning);this.emySpeed=petting?0:emyMoveSpeed(this.emySpeed,gap,this.emyRunning,dt);}
    const state=petting?{position:follower.point,trail:[],walking:false}:stepRescueFollower(follower.point,lead,follower.trail,dt,this.storyMap,emy?this.emySpeed:2.7);
-   if(emy&&!state.walking)this.emySpeed=0;
+   if(emy&&!state.walking&&gap<=.84&&state.trail.length<=1)this.emySpeed=0;
    follower.trail=state.trail;follower.point=state.position;
    const xy=toScreen(state.position),dx=xy.x-follower.actor.x,dy=xy.y-follower.actor.y;
    if(state.walking){follower.walk+=dt;follower.facing=feelFacingToTarget(dx,dy,follower.facing);}
    else follower.walk=0;
    const dir=follower.facing==='left'?'right':follower.facing;
    const frame=this.reducedMotion?0:state.walking?1+Math.floor(follower.walk/150)%4:storyActorIdle(this.clock+1570,false).frame;
-   const emyPose=petting?'love':state.walking?this.emyRunning?'run':'walk':picnic?(this.reducedMotion||age%11000<7800?'sit':'groom'):this.storyPetUntil>this.clock?'love':'idle';
+   if(emy)this.storyCatPoint=state.position;
+   const greeting=emy&&this.updateEmySocial(dt,state.walking,picnic);
+   if(emy)this.emyStillMs=state.walking||petting?0:this.emyStillMs+dt;
+   const emyPose=petting?'love':state.walking?(this.emyRunning?'run':greeting?'love-walk':'walk'):greeting?'love':picnic?emyRestPose(Math.max(EMY_FEEL.restMs,this.emyStillMs),this.reducedMotion):this.storyPetUntil>this.clock?'love':'idle';
    const key=follower.kind==='emy'?emyActorTexture(this,follower.actor,emyPose,this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
    follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.kind==='emy'&&hasEmyAtlas(this)?emyAtlasFlip(dx,follower.actor.flipX):follower.facing==='left');
    if(this.textures.exists(key)&&follower.actor.texture.key!==key)follower.actor.setTexture(key);
@@ -621,6 +645,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   }
   if(moment.id==='louis'||group)pose(this.storyLouis,'chibi-louis-down-6');
   if(moment.id==='emy'||group||(moment.id==='couple'&&this.storyCat&&isoDistance(this.storyCatPoint,this.p)<2.5))pose(this.storyCat,emyTextureAt(this,'love',0));
+  this.syncEmyShadow();
   if(moment.id==='river'||moment.id==='rest'){
    // Replace the waving pose, while retaining the original restore record.
    if(this.textures.exists(kittySeatKey(2)))this.player.setTexture(kittySeatKey(2));
@@ -766,6 +791,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  playStoryLuisFarewell(done:()=>void){
   if(!this.storyLuis?.active){done();return;}
   if(this.storyLuisFarewell)return;
+  this.emyAffectionAt=-1;this.emySocial.until=0;
   this.storyLuisFarewell=true;this.storyEmyTrail=[];this.story?.near('');this.storyNear='';
   this.clearInput();
   const meeting=meetingPoint(this.storyTarget,this.storyStage);
@@ -902,6 +928,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const elapsed=this.clock-this.storyStageAt,frame=this.reducedMotion?0:Math.floor(elapsed/280);
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
   if(this.storyPetUntil>this.clock&&!this.storyLuisFarewell){
+   this.updateEmySocial(dt,false,false);
    cat.setTexture(emyActorTexture(this,cat,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/260)*1.2);
    return;
@@ -923,10 +950,11 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const state=alarm==='alert'?{position:this.storyCatPoint,trail:[],walking:false}:
     stepRescueFollower(this.storyCatPoint,lead,this.storyEmyTrail,dt,this.storyMap,this.emySpeed);
    this.storyEmyTrail=state.trail;this.storyCatPoint=state.position;
-   if(!state.walking&&alarm!=='alert')this.emySpeed=0;
+   if(!state.walking&&alarm!=='alert'&&gap<=.84&&state.trail.length<=1)this.emySpeed=0;
    const xy=toScreen(state.position),look=toScreen(lead);
    const dx=state.walking?xy.x-cat.x:look.x-xy.x;
-   const happy=this.storyStage==='cat-fed'&&elapsed<2200;
+   const greeting=this.updateEmySocial(dt,state.walking,!vale&&!alarm);
+   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting;
    this.emyStillMs=state.walking||vale?0:this.emyStillMs+dt;
    const pose=alarm??(state.walking?(happy?'love-walk':this.emyRunning?'run':'walk'):happy?'love':emyRestPose(this.emyStillMs,this.reducedMotion));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)

@@ -31,3 +31,21 @@ assert.equal(emyShadowStyle('idle',true,1,1).offset,3);
 assert(emyShadowStyle('sit',false,1,1).width<emyShadowStyle('idle',false,1,1).width);
 assert.equal(emyShadowStyle('run',false,1,0).alpha,0);
 console.log('PASS Emy locomotion acceleration, braking and ground shadow');
+
+const {makeEmySocial,stepEmySocial,emyAffectionEffect}=ctx.exports;
+let social=makeEmySocial(0),now=9000;
+for(let i=0;i<30;i++){now+=40;assert(!stepEmySocial(social,now,40,.9,false,false));}
+assert(!social.armed,'No arbitrary greeting while already beside Kitty');
+for(let i=0;i<18;i++){now+=40;assert(!stepEmySocial(social,now,40,3.2,true,false));}
+assert(social.armed);
+for(let i=0;i<8;i++){now+=40;assert(!stepEmySocial(social,now,40,1,true,false));}
+let count=0;for(let i=0;i<10;i++){now+=40;if(stepEmySocial(social,now,40,1,false,false))count++;}
+assert.equal(count,1);assert(social.until>now);assert(!social.armed);
+assert(!stepEmySocial(social,now+40,40,1,false,true));assert.equal(social.until,0);
+for(let i=0;i<20;i++){now+=40;stepEmySocial(social,now,40,4,true,false);}
+for(let i=0;i<10;i++){now+=40;assert(!stepEmySocial(social,now,40,1,false,false));}
+assert(social.armed,'Cooldown does not consume a genuine reunion');
+assert(!emyAffectionEffect(-1,false).visible);assert(emyAffectionEffect(500,false).visible);
+assert(emyAffectionEffect(500,false).y>0);assert.equal(emyAffectionEffect(500,true).y,0);
+assert(!emyAffectionEffect(1250,false).visible);
+console.log('PASS Emy social reunion, cooldown, busy suppression and reduced motion');

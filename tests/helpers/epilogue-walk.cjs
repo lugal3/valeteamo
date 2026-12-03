@@ -105,8 +105,11 @@ async function completeChapter(page,stage,shots){
   await physicalClick(page,page.getByRole('button',{name:/sopla las velas/}));
   await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
   await page.waitForFunction(()=>/^rescue-emy-v2-(sit|groom)-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:15000});
-  await physicalClick(page,page.getByRole('button',{name:'Acariciar a Emy',exact:true}));
+  const pet=page.getByRole('button',{name:'Acariciar a Emy',exact:true});
+  await physicalClick(page,pet);
   await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
+  await page.waitForFunction(()=>document.querySelector('.epilogue-picnic-tools button:nth-child(2)')?.disabled===true,null,{timeout:5000});
+  // Petting cannot be repeatedly restarted while the same reaction is active.
   if(shots)await page.screenshot({path:shots+'/epilogue-emy-birthday.png'});
   await physicalClick(page,page.getByRole('button',{name:'Leer carta'}));
   await page.locator('.epilogue-letter').waitFor();
