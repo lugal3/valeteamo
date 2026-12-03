@@ -5,8 +5,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 
 (async()=>{
- // Regress the clock at ordinary and extremely low frame rates. Verify a
- // genuine pause consumes no time; only the real exit uses this helper.
+ // Regress the shared hide-transition clock at ordinary and very low frame
+ // rates. A genuine pause consumes no time for either entry or exit.
  const {hideExitDelta,HIDE_SECONDS}=await import('../src/lab/hiding.js');
  for(const intervals of [[16,16,16],[500,500,500],[2000]]){
   const clock={lastExitTick:0};let elapsed=0,now=0;
@@ -16,6 +16,9 @@ const {chromium}=require('playwright');
  const clock={lastExitTick:0};assert.equal(hideExitDelta(clock,500),.5);
  assert.equal(hideExitDelta(clock,20500,true),0);
  assert.equal(hideExitDelta(clock,20750),.25);
+ const entryClock={lastExitTick:1000};assert.equal(hideExitDelta(entryClock,1750),.75);
+ assert.equal(hideExitDelta(entryClock,21750,true),0);
+ assert.equal(hideExitDelta(entryClock,22000),.25);
  const {createServer}=await import('vite');
  const server=await createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0}});
  await server.listen();let browser;

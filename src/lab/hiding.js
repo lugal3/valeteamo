@@ -1,9 +1,9 @@
 import {blocked,groundHeight,lineBlocked,overlaps,roomAt} from './world.js';
 
 export const HIDE_SECONDS=1.45;
-// A scripted exit is a camera interpolation to a collision-checked pose,
-// not a physics step. Low FPS must not stretch it indefinitely. A blocked
-// frame refreshes the clock without consuming any animation time.
+// Hide entry and exit are camera interpolations to collision-checked poses,
+// not physics steps. Use a monotonic clock so low FPS cannot stretch them
+// indefinitely. A suspended frame refreshes the clock without consuming time.
 export function hideExitDelta(transition,now,blocked=false){
  if(!Number.isFinite(now))return 0;
  const previous=transition.lastExitTick;

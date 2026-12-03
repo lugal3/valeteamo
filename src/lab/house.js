@@ -694,17 +694,17 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   }
   resetInput();poseTransition=transition;
   if(reducedMotion.matches)poseTransition.entryElapsed=HIDE_SECONDS;
-  if(transition.walk){updateHiding(0);return;}
-  play(object.wardrobeLeaves?'door-open':'cloth',object,.65);updateHiding(0);
+  if(transition.walk){updateHiding();return;}
+  play(object.wardrobeLeaves?'door-open':'cloth',object,.65);updateHiding();
  }
- function updateHiding(dt){
+ function updateHiding(){
   if(!poseTransition)return;
   const transition=poseTransition;
   const suspended=!!(manual.active||paused||modal||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost);
   // isPaused() includes poseTransition itself; use the actual suspension
   // reasons, not that aggregate. The exit clock is reset on input/lifecycle
   // boundaries, and never advances while genuinely suspended.
-  const delta=transition.entering?dt:hideExitDelta(transition,performance.now(),suspended);
+  const delta=hideExitDelta(transition,performance.now(),suspended);
   if(suspended)return;
   // Kitty's wardrobe animation is authoritative. Emy may be downstairs,
   // distracting, stuck or joining the closet, but none of those states may
@@ -2488,7 +2488,7 @@ function runAction(act,node){
    if(!hop.cancelled&&hopAge<HOP_DURATION&&hop.age>=HOP_DURATION){haptics.pulse('landing');play('land',null,.18);}
    hopAge=hop.age;hopCancelled=hop.cancelled;
   }
-  updateHiding(dt);
+  updateHiding();
   const canPeek=hidePeekSupported(s.hidden)&&!isPaused()&&!phone.open&&!finalCutscene;
   peekButton.hidden=!canPeek;if(!canPeek)endPeek();
   if(s.hidden){const near=pursuer.available&&!['sleeping','dormant'].includes(pursuer.mode)&&Math.abs(pursuer.y-s.y)<1&&Math.hypot(pursuer.x-s.x,pursuer.z-s.z)<4.5;
