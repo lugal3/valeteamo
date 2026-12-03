@@ -17,7 +17,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
  const revisiting=useRef(completed);
  const chapter=useMemo(()=>{const base=EPILOGUE_CHAPTERS[stage];return revisiting.current&&stage==='celebration'?{...base,spawn:{u:base.target.u+.72,v:base.target.v+.25}}:base;},[stage]);
  const lines=useMemo(()=>epilogueDialogue(stage,memory),[stage,memory]);
- const [near,setNear]=useState(''),[leaving,setLeaving]=useState(false);
+ const [near,setNear]=useState(''),[leaving,setLeaving]=useState(false),[emyPetAvailable,setEmyPetAvailable]=useState(false);
  const [line,setLine]=useState(-1),[letters,setLetters]=useState(0),[portraits,setPortraits]=useState<Record<string,string>>({});
  const [celebrating,setCelebrating]=useState(completed),[candlesOut,setCandlesOut]=useState(completed),[letterOpen,setLetterOpen]=useState(false);
  const picnicStarted=useRef(candlesOut);picnicStarted.current=candlesOut;
@@ -47,7 +47,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
  };
  const beginRef=useRef(begin);beginRef.current=begin;
  const story=useMemo<IsoStoryBridge>(()=>({
-  stage:()=> 'house',epilogue:chapter,objective:()=>chapter.objective,locked:()=>locked.current,near:setNear,
+  stage:()=> 'house',epilogue:chapter,objective:()=>chapter.objective,locked:()=>locked.current,near:setNear,emyPetAvailable:setEmyPetAvailable,
   speaker:()=>activeLine.current?.speaker,speaking:()=>speaking.current,
   ready:()=>{
    const s=scene.current;if(!s)return;
@@ -118,7 +118,7 @@ export function GardenEpilogue({stage,onAdvance,onExit,muted,onMute,audio,memory
     <div className="epilogue-celebration-actions"><button onClick={()=>setLetterOpen(v=>!v)}>{letterOpen?'Cerrar carta':'Leer carta'}</button><button onClick={takePhoto} disabled={!near}>Foto grupal</button>{!completed?<button onClick={finish}>Terminar aventura</button>:<button onClick={onReturn??onExit}>{returnLabel}</button>}</div>
    </>}
   </section>}
-  {candlesOut&&!postcard&&!letterOpen&&<div className="epilogue-picnic-tools" style={{pointerEvents:'auto'}}><button onClick={()=>scene.current?.picnicRest()}>Sentarse</button><button onClick={()=>scene.current?.picnicPet()} disabled={!near}>Acariciar a Emy</button>{completed&&onReplay&&<button onClick={onReplay}>Volver a jugar</button>}</div>}
+  {candlesOut&&!postcard&&!letterOpen&&<div className="epilogue-picnic-tools" style={{pointerEvents:'auto'}}><button onClick={()=>scene.current?.picnicRest()}>Sentarse</button><button onClick={()=>scene.current?.picnicPet()} disabled={!emyPetAvailable}>Acariciar a Emy</button>{completed&&onReplay&&<button onClick={onReplay}>Volver a jugar</button>}</div>}
   {postcard&&<GardenPostcard title="Feliz cumpleaños, Vale" image={postcard.image} error={postcard.error} onClose={closePostcard}/>}
   <div className="epilogue-fade" aria-hidden="true"/>
   </>}/>

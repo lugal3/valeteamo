@@ -522,7 +522,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
   {!dialog&&!feeding&&near&&<button type="button" className="prologue-interact"
    onClick={()=>sceneRef.current?.storyInteract()}>{near}<span className="input-key-hint"> · E</span><span className="input-pad-hint"> · □</span></button>}
   {moment&&!dialog&&!feeding&&!transition&&!houseHandoff&&!postcard&&<div className="prologue-moment" aria-label="Momentos opcionales">
-   <button type="button" onClick={()=>sceneRef.current?.enjoyStoryMoment()}>{moment.label}</button>
+   <button type="button" onClick={()=>sceneRef.current?.enjoyStoryMoment()}>{moment.label}{moment.id==='emy'&&!near&&<><span className="input-key-hint"> · E</span><span className="input-pad-hint"> · □</span></>}</button>
    <button type="button" className="prologue-photo-button" aria-label="Crear postal del jardín" onClick={openPostcard}>▣ Postal</button>
   </div>}
   {postcard&&<GardenPostcard title={postcard.title} image={postcard.image} error={postcard.error} onClose={closePostcard}/>}

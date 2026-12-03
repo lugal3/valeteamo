@@ -17,3 +17,19 @@ export function emyRestPose(stillMs:number,reduced:boolean):Emy2DPose{
 export function emyChaseMode(gap:number,running:boolean){
  return running?gap>1.8:gap>2.6;
 }
+
+// Emy's safe appearance policy is independent of sprite/animation state.
+// In the peaceful postgame, the same maps are used without combat.
+export const EMY_SAFE_GARDEN_END=30;
+export function emySafePresence(stage:string,map:string,peaceful:boolean,hostile:boolean){
+ if(hostile)return false;
+ if(peaceful)return true;
+ return (map==='morning_garden'&&(stage==='feed-cat'||stage==='cat-fed'))||
+  (map==='afternoon_meeting'&&(stage==='cat-fed'||stage==='meet-couple'));
+}
+export function emySafeLeadU(u:number,map:string,peaceful:boolean){
+ return !peaceful&&map==='afternoon_meeting'?Math.min(u,EMY_SAFE_GARDEN_END-.3):u;
+}
+export function emyCanPet(distance:number,visible:boolean,busy:boolean){
+ return visible&&!busy&&Number.isFinite(distance)&&distance<=2.35;
+}

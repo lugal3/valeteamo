@@ -6,3 +6,16 @@ assert.equal(emyDeparturePose(-1),null);assert.equal(emyDeparturePose(0),'alert'
 assert.equal(emyRestPose(0,false),'idle');assert.equal(emyRestPose(2200,false),'sit');assert.equal(emyRestPose(8800,false),'groom');assert.equal(emyRestPose(8800,true),'sit');assert.equal(emyRestPose(12700,false),'sit');
 assert.equal(emyChaseMode(2.5,false),false);assert.equal(emyChaseMode(2.7,false),true);assert.equal(emyChaseMode(2.1,true),true);assert.equal(emyChaseMode(1.7,true),false);
 console.log('PASS Emy feel: alert/fear timing, idle rest/groom, reduced motion, chase hysteresis');
+
+const {emySafePresence,emySafeLeadU,emyCanPet}=ctx.exports;
+assert(emySafePresence('feed-cat','morning_garden',false,false));
+assert(emySafePresence('cat-fed','morning_garden',false,false));
+assert(emySafePresence('cat-fed','afternoon_meeting',false,false));
+assert(emySafePresence('meet-couple','afternoon_meeting',false,false));
+for(const stage of ['intro','defend','talk-louis','talk-luis','walk-together','disappearance','ribbon','petals','wheel','door','window','house'])assert(!emySafePresence(stage,'afternoon_meeting',false,false),stage);
+for(const map of ['dusk_search','night_neighborhood'])assert(!emySafePresence('meet-couple',map,false,false));
+assert(!emySafePresence('meet-couple','afternoon_meeting',false,true));
+assert(emySafePresence('house','night_neighborhood',true,false));assert(!emySafePresence('house','night_neighborhood',true,true));
+assert.equal(emySafeLeadU(35,'afternoon_meeting',false),29.7);assert.equal(emySafeLeadU(28,'afternoon_meeting',false),28);assert.equal(emySafeLeadU(35,'afternoon_meeting',true),35);
+assert(emyCanPet(1.1,true,false));assert(!emyCanPet(2.36,true,false));assert(!emyCanPet(1,false,false));assert(!emyCanPet(1,true,true));
+console.log('PASS Emy safety allowlist, safe lead and real proximity');

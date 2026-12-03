@@ -12,7 +12,7 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
  const [clock,setClock]=useState(0);
  const [reaction,setReaction]=useState(0);
  const stage=useRef<HTMLDivElement>(null),tube=useRef<HTMLButtonElement>(null);
- const live=useRef({tip,progress:0,holding:false,done:false,lastSound:0});
+ const live=useRef({tip,progress:0,holding:false,done:false,lastSound:0,opened:false});
  const drag=useRef<number|null>(null),grab=useRef({x:0,y:0}),completion=useRef(onComplete),cancel=useRef(onCancel);
  const reduced=useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
  completion.current=onComplete;cancel.current=onCancel;
@@ -52,15 +52,19 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
     const next=raw>=99.5?100:raw;
     if(next!==s.progress){
      s.progress=next;setProgress(next);
-     if(now-s.lastSound>550){audio.tone(410+next*2,.07,.012,'sine');s.lastSound=now;}
+     if(!s.opened){
+      s.opened=true;s.lastSound=now;
+      if(!audio.playSample('churu',.12,.85))audio.tone(410,.07,.012,'triangle');
+     }else if(now-s.lastSound>760&&next<99){
+      // A quiet, short lick cue, only while actually consuming.
+      audio.tone(220+Math.round(next)%4*18,.045,.009,'sine');s.lastSound=now;
+     }
     }
     if(next>=100){
      s.done=true;stop();
      if(!reduced.current)try{navigator.vibrate?.([35,45,70]);}catch{}
-     audio.tone(660,.18,.025,'triangle');audio.tone(990,.3,.016);
+     if(!audio.playSample('cat-purr',.16,.8)&&!audio.playSample('cat',.1))audio.tone(660,.18,.015,'triangle');
      finishTimer=window.setTimeout(()=>{
-      // Closing pop also works when the supplied sample has not loaded yet.
-      audio.tone(350,.09,.02,'triangle');audio.tone(190,.12,.012);
       completion.current();
      },reduced.current?900:1550);
     }
@@ -92,7 +96,7 @@ export function EmyFeeding({audio,onComplete,onCancel}:{audio:Sound;onComplete:(
   <div className="emy-stage" ref={stage} data-reaction={full?'love':eating?'eating':reaction?'curious':'idle'}>
    <div className="emy-ground" aria-hidden="true"/>
    <div className={'emy-pet'+(full?' is-happy':eating?' is-eating':reaction?' is-curious':'')} style={{'--look-x':lookX+'px','--look-y':lookY+'px'} as React.CSSProperties}>
-    <img src={`./sprites/emy-${expression}.png`} alt="Emy, gatita gris de pelo largo y ojos verdes" draggable={false}/>
+    <img src={`./sprites/emy-${expression}.png`} alt="Emy, gatita gris de pelo largo y ojos dorados" draggable={false}/>
    </div>
    {(reaction>0||full||eating)&&<div className="emy-speech" role="status">{full?'¡Miau! ♡':eating?'Ñam…': '¿Miau?'}</div>}
    {full&&<div className="emy-love" aria-hidden="true"><i>♥</i><i>♡</i><i>♥</i></div>}

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {EMY_ATLAS_KEY,EMY_ATLAS_FOOT_ORIGIN,emyTextureAt,emyActorTexture,emyAtlasFlip,hasEmyAtlas,installEmyAtlas} from './demo/emy-2d-atlas';
-import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode} from './demo/emy-2d-feel';
+import {EMY_FEEL,emyDeparturePose,emyRestPose,emyChaseMode,emySafePresence,emySafeLeadU,emyCanPet} from './demo/emy-2d-feel';
 import {EMPTY_PAD,type PadSample} from './adaptive-input.js';
 import {CHARACTERS,type CharacterId} from './characters';
 import {buildArt} from './art';
@@ -55,6 +55,7 @@ export type IsoStoryBridge={
  discoveries?:()=>readonly string[];
  discover?:(id:string)=>void;
  moment?:(moment:StoryMoment|null)=>void;
+ emyPetAvailable?:(available:boolean)=>void;
  speaker?:()=>PrologueCharacter|undefined;
  speaking?:()=>boolean;
  ready:()=>void;
@@ -93,7 +94,7 @@ export class IsoAdventure extends Phaser.Scene {
  storyLouis?:StoryActor;storyLuis?:StoryActor;storyVillain?:StoryActor;
  storyVale?:StoryActor;storyValeShadow?:Phaser.GameObjects.Ellipse;storyHands?:Phaser.GameObjects.Graphics;
  storyChuru?:StoryActor;storyCatPoint:IsoPoint={...GREY_CAT_POSITION};
- storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;storyFeeding?:{elapsed:number;done:()=>void};
+ storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];private emyStillMs=0;private emyRunning=false;private emyAlarmAt=-1;private emyPetAvailable=false;storyFeeding?:{elapsed:number;done:()=>void};
  storyLouisWalk?:{from:{x:number;y:number};to:{x:number;y:number};elapsed:number;duration:number};
  storyAbduction?:{elapsed:number;origin:IsoPoint;phase:AbductionPhase;done:()=>void;
   van:Phaser.GameObjects.Image;fox:Phaser.GameObjects.Image;
@@ -211,7 +212,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  setStoryStage(stage:IsoStoryStage,force=false){
   if(!this.story||(!force&&this.storyStage===stage))return;
   const previousCat={...this.storyCatPoint},hadCat=!!this.storyCat?.active;
-  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emyAlarmAt=-1;
+  this.storyEmyTrail=[];this.emyStillMs=0;this.emyRunning=false;this.emyAlarmAt=-1;this.emyPetAvailable=false;this.story.emyPetAvailable?.(false);
   const previousLouis=this.storyLouis?.active?
    {x:this.storyLouis.x,y:this.storyLouis.y}:undefined;
   this.endStoryPhoto();
@@ -283,14 +284,14 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.storyObjects.push(flower);this.storyPractice={point,marker:flower};
    }
   }
-  if(stage==='feed-cat'||stage==='cat-fed'||stage==='meet-couple'){
+  if(emySafePresence(stage,this.storyMap,false,false)){
    if(stage==='feed-cat')marker('♡',GREY_CAT_POSITION);
    // Preserve Emy within a map; on a portal or resumed checkpoint she
    // enters beside Kitty under the existing black fade, never on the old map.
    const bounds=RESCUE_SCENES[this.storyMap];
    const sameMap=hadCat&&previousCat.u>=bounds.minU&&previousCat.u<=bounds.maxU;
    this.storyCatPoint=stage==='feed-cat'?{...GREY_CAT_POSITION}:sameMap?previousCat:
-    constrainRescue({u:this.p.u-.65,v:this.p.v+.28},this.storyMap);
+    constrainRescue({u:emySafeLeadU(this.p.u-.65,this.storyMap,false),v:this.p.v+.28},this.storyMap);
    const xy=toScreen(this.storyCatPoint);
    this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9)
     .setScale(.95).setDepth(xy.y);
@@ -393,7 +394,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    return actor;
   };
   add('louis',{u:this.p.u+.65,v:this.p.v+.38},true);
-  add('emy',{u:this.p.u-.55,v:this.p.v-.38},true);
+  if(emySafePresence(this.storyStage,this.storyMap,true,false))add('emy',{u:this.p.u-.55,v:this.p.v-.38},true);
   if(chapter.couple){
    add('luis',{u:this.storyTarget.u-.55,v:this.storyTarget.v+.65},false);
    add('vale',{u:this.storyTarget.u-.98,v:this.storyTarget.v+.65},false);
@@ -455,17 +456,37 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
+ private emyIsSafe(){
+  return emySafePresence(this.storyStage,this.storyMap,!!this.story?.epilogue,
+   !!this.storyAbduction||this.enemies.length>0||this.shots.some(shot=>shot.enemy)||this.dyingAt>0);
+ }
+ private removeUnsafeEmy(){
+  const cat=this.storyCat;if(!cat)return;
+  this.storyObjects=this.storyObjects.filter(o=>o!==cat);
+  this.epilogueFollowers=this.epilogueFollowers.filter(f=>f.actor!==cat);
+  cat.destroy();this.storyCat=undefined;this.storyPetUntil=0;this.storyEmyTrail=[];
+  if(this.emyPetAvailable){this.emyPetAvailable=false;this.story?.emyPetAvailable?.(false);}
+ }
+ private canPetEmy(){
+  const cat=this.storyCat;
+  return this.emyIsSafe()&&emyCanPet(isoDistance(this.p,this.storyCatPoint),
+   !!cat?.active&&cat.visible&&cat.alpha>.65,
+   this.paused||this.storyPhoto||!!this.story?.locked()||this.storyExitPending||this.storyLuisFarewell||!!this.storyFeeding||
+   luisMotionIsBlocking(this.storyLuisMotion)||this.clock<this.storyPetUntil);
+ }
  private beginEmyPet(){
   const cat=this.storyCat;
-  if(!cat?.active||!cat.visible||this.storyLuisFarewell||this.clock<this.storyPetUntil)return false;
+  if(!cat||!this.canPetEmy())return false;
   this.storyPetUntil=this.clock+EMY_FEEL.petMs;this.emyStillMs=0;this.emyRunning=false;this.storyEmyTrail=[];
-  const kitty=toScreen(this.p);
+  this.storyVelocity={u:0,v:0};this.storyStepTravel=0;this.clearInput();
+  this.storyInteractUntil=this.clock+RESCUE_FEEL.interactMs;
+  const kitty=toScreen(this.p);this.facing=feelFacingToTarget(cat.x-kitty.x,cat.y-kitty.y,this.facing);
   if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(kitty.x-cat.x,cat.flipX));
   this.burst(this.storyCatPoint,0xe9a9bf);
   if(!this.audio.playSample?.('cat-purr',.19,2.25)&&!this.audio.playSample?.('cat',.09))this.audio.tone(360,.16,.013);
   return true;
  }
- picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear)return;this.beginEmyPet();}
+ picnicPet(){if(this.picnicSince===null)return false;return this.beginEmyPet();}
  private animateEpilogueTalk(){
   const speaker=this.story?.speaker?.(),talking=this.story?.speaking?.()??false,frame=this.reducedMotion?0:Math.floor(this.clock/160);
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
@@ -474,6 +495,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyCat)this.storyCat.setTexture(emyActorTexture(this,this.storyCat,'love',this.clock,frame%4,this.reducedMotion));
  }
  private updateEpilogue(dt:number,chapter:EpilogueChapter){
+  if(!this.emyIsSafe())this.removeUnsafeEmy();
   // Each companion retains a separate short trail and follows real walkable
   // samples. Distinct final spacing keeps their silhouettes readable.
   for(const follower of this.epilogueFollowers){
@@ -510,6 +532,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   const together=chapter.next!=='complete'||this.picnicSince!==null||this.epilogueFollowers.every(f=>isoDistance(f.point,this.p)<2.5);
   const label=isoDistance(this.p,this.storyTarget)<1.25&&together?chapter.action:'';
   if(label!==this.storyNear){this.storyNear=label;this.story?.near(label);}
+  const canPet=this.picnicSince!==null&&this.canPetEmy();
+  if(canPet!==this.emyPetAvailable){this.emyPetAvailable=canPet;this.story?.emyPetAvailable?.(canPet);}
  }
  drawPhysicalClue(stage:IsoStoryStage){
   const xy=toScreen(this.storyTarget),clue=this.add.graphics().setDepth(xy.y+1);
@@ -552,7 +576,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   // the existing couple's photograph when Kitty is beside Luis and Vale.
   if(this.storyLuisReady&&nearActor(this.storyLuis)&&nearActor(this.storyVale))
    return {id:'couple',label:'Compartir un momento',title:'Con Luis y Vale',point:{...this.p}};
-  if(this.storyCat&&nearActor(this.storyCat))return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
+  if(this.storyCat&&nearActor(this.storyCat)&&this.emyIsSafe())return {id:'emy',label:'Acariciar a Emy',title:'Un ratito con Emy',point:{...this.storyCatPoint}};
   if(nearActor(this.storyLouis))return {id:'louis',label:'Compartir un momento',title:'Un paseo con Louis',point:{...this.p}};
   const landmark=nearbyRescueLandmark(this.storyMap,this.p);
   if(!landmark)return null;
@@ -592,7 +616,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  }
  enjoyStoryMoment(){
   const moment=this.availableStoryMoment();
-  if(!moment||this.clock<this.storyMomentCooldown)return false;
+  if(!moment||this.clock<this.storyMomentCooldown||(moment.id==='emy'&&!this.canPetEmy()))return false;
   this.storyMomentCooldown=this.clock+900;
   const a=toScreen(this.p),b=toScreen(moment.point);
   if(Math.hypot(b.x-a.x,b.y-a.y)>2)this.facing=feelFacingToTarget(b.x-a.x,b.y-a.y,this.facing);
@@ -609,8 +633,16 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   return true;
  }
  storyInteract(){
-  if(!this.story||this.paused||this.story.locked()||luisMotionIsBlocking(this.storyLuisMotion)||!this.storyNear)return;
-  if(this.story.epilogue){this.clearInput();this.story.interact(this.storyStage);return;}
+  if(!this.story||this.paused||this.story.locked()||this.storyPhoto||luisMotionIsBlocking(this.storyLuisMotion))return;
+  if(this.story.epilogue){
+   if(this.picnicSince!==null){this.picnicPet();return;}
+   if(!this.storyNear)return;
+   this.clearInput();this.story.interact(this.storyStage);return;
+  }
+  if(!this.storyNear){
+   if(this.availableStoryMoment()?.id==='emy')this.enjoyStoryMoment();
+   return;
+  }
   if(this.storyAnimal){
    const animal=this.storyWorld?.ecology.interact(this.storyAnimal.id,this.p,this.clock);
    this.storyAnimal=undefined;this.storyNear='';this.story.near('');
@@ -831,11 +863,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   this.storyChuru?.setTexture('emy-kitty-wave');
   this.storyNear='';this.story?.near('');
   this.clearInput();
-  if(!this.audio.playSample?.('churu',.12))this.audio.tone(554,.14,.025,'triangle');
+  // The wrapper was heard on the actual Churu interaction; do not replay it here.
  }
  updateStoryCat(dt:number){
   const cat=this.storyCat;
   if(!cat?.active)return;
+  if(!this.emyIsSafe()){this.removeUnsafeEmy();return;}
   if(this.storyFeeding){
    const feeding=this.storyFeeding;
    feeding.elapsed+=dt;
@@ -864,6 +897,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     const x=(vale.x-ISO.originX)/(ISO.tileW/2),y=(vale.y-ISO.originY)/(ISO.tileH/2);
     lead=constrainRescue({u:(x+y)/2,v:(y-x)/2},this.storyMap);
    }
+   lead=constrainRescue({u:emySafeLeadU(lead.u,this.storyMap,false),v:lead.v},this.storyMap);
    const alarm=this.emyAlarmAt<0?null:emyDeparturePose(this.clock-this.emyAlarmAt);
    const gap=isoDistance(this.storyCatPoint,lead);
    this.emyRunning=emyChaseMode(gap,this.emyRunning);
@@ -887,7 +921,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const target=constrainRescue({u:this.p.u+.65,v:this.p.v+.25},this.storyMap);
    const dist=isoDistance(target,this.storyCatPoint),step=close?Math.min(dist,dt*.0015):0;
    if(dist>1e-5&&step>0){
-    this.storyCatPoint={u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist};
+    this.storyCatPoint=constrainRescue({u:this.storyCatPoint.u+(target.u-this.storyCatPoint.u)*step/dist,v:this.storyCatPoint.v+(target.v-this.storyCatPoint.v)*step/dist},this.storyMap,this.storyCatPoint);
    }
    const xy=toScreen(this.storyCatPoint);
    const flip=hasEmyAtlas(this)?emyAtlasFlip(step>.005?xy.x-cat.x:this.player.x-xy.x,cat.flipX):xy.x<this.player.x;

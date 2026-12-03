@@ -86,6 +86,11 @@ async function main(){
   await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-farewell.png'});
   await page.waitForFunction(()=>window.__valePrologue.stage()==='defend',null,{timeout:10000});
   assert(!(await catAt()).visible,'No Emy left in the combat stage');
+  // Verify the actual hostile reveal cannot respawn or retain a cat actor.
+  await page.evaluate(()=>window.__valePrologue.teleport(0));
+  await page.waitForFunction(()=>window.__valePrologue.scene().enemies.length>0,null,{timeout:7000});
+  assert(!(await catAt()).visible,'No Emy during active enemies');
+  assert.equal(await page.getByRole('button',{name:/Acariciar a Emy/}).count(),0,'No cat interaction in combat');
   assert.deepEqual(errors,[]);
   console.log('PASS Emy 2D browser: '+mode+' atlas / '+engine+' / 57 live Phaser textures / real actor and pet transition');
  }finally{await browser?.close();await server.close();}
