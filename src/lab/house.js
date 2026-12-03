@@ -40,7 +40,7 @@ import {movementKey,releasedPointer,hasControlTouch,advanceHudDrag,createHudClic
 import {CharacterAnimator} from './animator.js';
 import {BATH_MIRROR} from './mirror.js';
 import {MirrorSafePuzzle,SAFE_CODE,MIRROR_HINT} from './mirror-safe.js';
-import {HIDE_SECONDS,hiddenPose,hidingExit,hidingFrame,hidePeekSupported,hideLookBounds,advanceHidePeek,hiddenCamera} from './hiding.js';
+import {HIDE_SECONDS,hideExitDelta,hiddenPose,hidingExit,hidingFrame,hidePeekSupported,hideLookBounds,advanceHidePeek,hiddenCamera} from './hiding.js';
 import {STAND_SECONDS,wardrobeWalk} from './animations/wardrobe-entry.js';
 import {CAR_ARRIVAL_SECONDS,arrivalCarCamera,poseArrivalCar} from './arrival-car.js';
 import {BED_EXIT} from './pursuer-model.js';
@@ -391,6 +391,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   releaseCapture($('lab-charge-throw'),oldChargePointer);
  }
  function resetInput(){
+  if(poseTransition&&!poseTransition.entering)hideExitDelta(poseTransition,performance.now(),true);
   cancelThrowCharge();
   endPeek();
   keys.clear();joystick.x=joystick.z=0;joystick.sprint=false;velocity.forward=velocity.side=0;velocity.speed=KITTY_SPEED.walk;
@@ -682,7 +683,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   if(entering&&object.requiresCrouch&&!s.crouched){say('Agáchate para entrar al escondite');return;}
   const from=cameraOf(s),inside={...object.hideCamera},outside=hidingExit(world,object,s.y,s);
   if(!outside){say('Deja libre el espacio delante del escondite');return;}
-  const transition={object,entering,from,inside,outside,elapsed:0,entryElapsed:0};
+  const transition={object,entering,from,inside,outside,elapsed:0,entryElapsed:0,lastExitTick:performance.now()};
   const distance=Math.hypot(outside.x-from.x,outside.z-from.z);
   if(entering&&events.phase!=='hide'&&object.wardrobeLeaves&&canStand(s,world)&&!reducedMotion.matches&&(s.crouched||events.phase==='hide'||scenario?.crouched)){
    const camera={x:3.95,y:s.y+1.55,z:2.30};
@@ -697,12 +698,18 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
   play(object.wardrobeLeaves?'door-open':'cloth',object,.65);updateHiding(0);
  }
  function updateHiding(dt){
-  if(!poseTransition||manual.active||paused||modal||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost)return;
+  if(!poseTransition)return;
   const transition=poseTransition;
+  const suspended=!!(manual.active||paused||modal||$('lab-camera-settings').open||isPortrait()||document.hidden||!hasFocus||contextLost);
+  // isPaused() includes poseTransition itself; use the actual suspension
+  // reasons, not that aggregate. The exit clock is reset on input/lifecycle
+  // boundaries, and never advances while genuinely suspended.
+  const delta=transition.entering?dt:hideExitDelta(transition,performance.now(),suspended);
+  if(suspended)return;
   // Kitty's wardrobe animation is authoritative. Emy may be downstairs,
   // distracting, stuck or joining the closet, but none of those states may
   // stall the player's entrance or prolong exposure to the pursuer.
-  transition.elapsed+=dt;
+  transition.elapsed+=delta;
   if(transition.walk){
    const action=wardrobeWalk(transition.elapsed,transition.walk);
    s.x=action.x;s.z=action.z;
@@ -711,7 +718,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
    transition.from={...transition.outside,y:s.y+1.63};
    if(!transition.approached){transition.approached=true;play('door-open',transition.object,.65);}
   }
-  transition.entryElapsed=Math.min(HIDE_SECONDS,transition.entryElapsed+dt);
+  transition.entryElapsed=Math.min(HIDE_SECONDS,transition.entryElapsed+delta);
   const frame=hidingFrame({...transition,progress:transition.entryElapsed/HIDE_SECONDS,wardrobe:!!transition.object.wardrobeLeaves});
   s.poseCamera=frame.camera;if(transition.object.wardrobeLeaves)poseFurniture(transition.object,frame.doorAmount);
   if(transition.object.lid){const t=transition.entryElapsed/HIDE_SECONDS;poseTrunk(transition.object.lid,Math.sin(t*Math.PI));}
@@ -3391,7 +3398,7 @@ function runAction(act,node){
  window.addEventListener('pageshow',()=>{hasFocus=document.hasFocus();resetInput();last=performance.now();resumeFromBackground();},{signal});
  document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){haptics.stop();resetInput();suspendPianoClock();sound.pause();if(campaignPause&&ready){backgroundPause=true;saveForPause();}}else resumeFromBackground();},{signal});
  let previousPortrait=isPortrait();
- window.addEventListener('resize',()=>{last=performance.now();const portrait=isPortrait();if(portrait!==previousPortrait){previousPortrait=portrait;resetInput();}if(portrait){haptics.stop();suspendPianoClock();sound.pause();}else resumeHouseAudio();},{signal});
+ window.addEventListener('resize',()=>{last=performance.now();if(poseTransition&&!poseTransition.entering)hideExitDelta(poseTransition,last,true);const portrait=isPortrait();if(portrait!==previousPortrait){previousPortrait=portrait;resetInput();}if(portrait){haptics.stop();suspendPianoClock();sound.pause();}else resumeHouseAudio();},{signal});
  canvas.addEventListener('webglcontextlost',e=>{
   e.preventDefault();
   interruptGraphics('Gráficos interrumpidos','Si el navegador recupera los gráficos, podrás seguir desde aquí.');

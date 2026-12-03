@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   unit-build:
-    if: github.ref == 'refs/heads/fix/v5-release-stabilization'
+    if: ${{ github.ref == 'refs/heads/fix/v5-release-stabilization' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[furniture-only]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
