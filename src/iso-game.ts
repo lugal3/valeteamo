@@ -92,7 +92,7 @@ export class IsoAdventure extends Phaser.Scene {
  storyLouis?:StoryActor;storyLuis?:StoryActor;storyVillain?:StoryActor;
  storyVale?:StoryActor;storyValeShadow?:Phaser.GameObjects.Ellipse;storyHands?:Phaser.GameObjects.Graphics;
  storyChuru?:StoryActor;storyCatPoint:IsoPoint={...GREY_CAT_POSITION};
- storyCat?:StoryActor;storyFeeding?:{elapsed:number;done:()=>void};
+ storyCat?:StoryActor;private storyEmyTrail:IsoPoint[]=[];storyFeeding?:{elapsed:number;done:()=>void};
  storyLouisWalk?:{from:{x:number;y:number};to:{x:number;y:number};elapsed:number;duration:number};
  storyAbduction?:{elapsed:number;origin:IsoPoint;phase:AbductionPhase;done:()=>void;
   van:Phaser.GameObjects.Image;fox:Phaser.GameObjects.Image;
@@ -209,7 +209,8 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  // La historia conserva los sprites del Corazones original; no recreamos el motor.
  setStoryStage(stage:IsoStoryStage,force=false){
   if(!this.story||(!force&&this.storyStage===stage))return;
-  const previousCat={...this.storyCatPoint};
+  const previousCat={...this.storyCatPoint},hadCat=!!this.storyCat?.active;
+  this.storyEmyTrail=[];
   const previousLouis=this.storyLouis?.active?
    {x:this.storyLouis.x,y:this.storyLouis.y}:undefined;
   this.endStoryPhoto();
@@ -281,16 +282,23 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
     this.storyObjects.push(flower);this.storyPractice={point,marker:flower};
    }
   }
-  if(stage==='feed-cat'||(stage==='cat-fed'&&this.storyMap==='morning_garden')){
+  if(stage==='feed-cat'||stage==='cat-fed'||stage==='meet-couple'){
    if(stage==='feed-cat')marker('♡',GREY_CAT_POSITION);
-   this.storyCatPoint=stage==='cat-fed'?previousCat:{...GREY_CAT_POSITION};
+   // Preserve Emy within a map; on a portal or resumed checkpoint she
+   // enters beside Kitty under the existing black fade, never on the old map.
+   const bounds=RESCUE_SCENES[this.storyMap];
+   const sameMap=hadCat&&previousCat.u>=bounds.minU&&previousCat.u<=bounds.maxU;
+   this.storyCatPoint=stage==='feed-cat'?{...GREY_CAT_POSITION}:sameMap?previousCat:
+    constrainRescue({u:this.p.u-.65,v:this.p.v+.28},this.storyMap);
    const xy=toScreen(this.storyCatPoint);
    this.storyCat=this.add.image(xy.x,xy.y,emyTextureAt(this,'idle',0)).setOrigin(.5,hasEmyAtlas(this)?EMY_ATLAS_FOOT_ORIGIN:.9)
     .setScale(.95).setDepth(xy.y);
    this.storyObjects.push(this.storyCat);
-   this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Kitty se despide. Sigue el sendero.');
-   this.storyChuru=this.add.image(this.player.x+13,this.player.y-14,stage==='feed-cat'?CHURU_TEXTURE:'emy-kitty-wave').setScale(.48).setDepth(this.player.y+1);
-   this.storyObjects.push(this.storyChuru);
+   if(stage==='feed-cat'||(stage==='cat-fed'&&this.storyMap==='morning_garden')){
+    this.story.guide(stage==='feed-cat'?'Llevas el Churu en la mano. Emy se acercará al cruzar el puente.':'¡Emy está feliz! Te acompañará por el sendero.');
+    this.storyChuru=this.add.image(this.player.x+13,this.player.y-14,stage==='feed-cat'?CHURU_TEXTURE:'emy-kitty-wave').setScale(.48).setDepth(this.player.y+1);
+    this.storyObjects.push(this.storyChuru);
+   }
   }
   if(stage==='defend'){
    // Kitty does NOT know Louis yet. She follows an audible cry through the
@@ -441,12 +449,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.story?.epilogue?.next!=='complete'||this.picnicSince!==null)return;
   this.picnicSince=this.clock;
   for(const marker of this.picnicMarker){this.tweens.killTweensOf(marker);if(marker instanceof Phaser.GameObjects.Ellipse||marker instanceof Phaser.GameObjects.Text)marker.setVisible(false);}
-  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);}
+  if(celebrate){this.blowEpilogueCandles();this.burst(this.storyTarget,0xffd78c);this.burst(this.storyTarget,0xe9a9bf);this.storyPetUntil=this.clock+2200;if(this.storyCat)this.burst(this.storyCatPoint,0xe9a9bf);}
   else this.epilogueFlames?.setVisible(false);
   for(const follower of this.epilogueFollowers)follower.trail=[];
  }
  picnicRest(){if(this.picnicSince===null||this.paused||this.storyPhoto)return;this.clearInput();this.storyVelocity={u:0,v:0};this.picnicSittingAt=this.clock;}
- picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear||!this.storyCat)return;this.storyPetUntil=this.clock+2000;this.burst(this.storyCatPoint,0xe9a9bf);this.audio.tone(780,.14,.018);}
+ picnicPet(){if(this.picnicSince===null||this.paused||this.storyPhoto||!this.storyNear||!this.storyCat)return;this.storyPetUntil=this.clock+2000;this.burst(this.storyCatPoint,0xe9a9bf);if(!this.audio.playSample?.('cat',.1))this.audio.tone(780,.14,.018);}
  private animateEpilogueTalk(){
   const speaker=this.story?.speaker?.(),talking=this.story?.speaking?.()??false,frame=this.reducedMotion?0:Math.floor(this.clock/160);
   if(this.storyLuis){const speaks=speaker==='Luis'&&talking;this.storyLuis.setTexture(luisTextureKey('down',speaks?'talk':'idle',speaks?frame%3:0));}
@@ -464,14 +472,16 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const visit=picnic&&!this.reducedMotion&&Math.floor(age/7000)%2===1;
    const goal=constrainRescue({u:this.storyTarget.u+offset.u+(visit?.35:0),v:this.storyTarget.v+offset.v},this.storyMap);
    const lead=picnic?goal:follower.kind==='emy'?this.epilogueFollowers[0]?.point??this.p:this.p;
-   const state=stepRescueFollower(follower.point,lead,follower.trail,dt,this.storyMap);
+   const petting=picnic&&follower.kind==='emy'&&this.storyPetUntil>this.clock;
+   const state=petting?{position:follower.point,trail:[],walking:false}:stepRescueFollower(follower.point,lead,follower.trail,dt,this.storyMap);
    follower.trail=state.trail;follower.point=state.position;
    const xy=toScreen(state.position),dx=xy.x-follower.actor.x,dy=xy.y-follower.actor.y;
    if(state.walking){follower.walk+=dt;follower.facing=feelFacingToTarget(dx,dy,follower.facing);}
    else follower.walk=0;
    const dir=follower.facing==='left'?'right':follower.facing;
    const frame=this.reducedMotion?0:state.walking?1+Math.floor(follower.walk/150)%4:storyActorIdle(this.clock+1570,false).frame;
-   const key=follower.kind==='emy'?emyActorTexture(this,follower.actor,state.walking?'walk':this.storyPetUntil>this.clock?'love':'idle',this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
+   const emyPose=petting?'love':state.walking?'walk':picnic?(this.reducedMotion||age%11000<7800?'sit':'groom'):this.storyPetUntil>this.clock?'love':'idle';
+   const key=follower.kind==='emy'?emyActorTexture(this,follower.actor,emyPose,this.clock,Math.floor((state.walking?follower.walk:this.clock)/180)%4,this.reducedMotion):`chibi-louis-${dir}-${frame}`;
    follower.actor.setPosition(xy.x,xy.y).setDepth(xy.y).setFlipX(follower.kind==='emy'&&hasEmyAtlas(this)?emyAtlasFlip(dx,follower.actor.flipX):follower.facing==='left');
    if(this.textures.exists(key)&&follower.actor.texture.key!==key)follower.actor.setTexture(key);
    if(follower.kind==='emy')this.storyCatPoint=state.position;
@@ -693,12 +703,12 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
  playStoryLuisFarewell(done:()=>void){
   if(!this.storyLuis?.active){done();return;}
   if(this.storyLuisFarewell)return;
-  this.storyLuisFarewell=true;this.story?.near('');this.storyNear='';
+  this.storyLuisFarewell=true;this.storyEmyTrail=[];this.story?.near('');this.storyNear='';
   this.clearInput();
   const meeting=meetingPoint(this.storyTarget,this.storyStage);
   this.storyLuisMotion=makeLuisMotion('farewell-wave',meeting,done);
   this.showStoryBubble('luis','farewell');
-  this.story?.guide(this.storyVale?'Luis y Vale se despiden y vuelven por el sendero.':
+  this.story?.guide(this.storyVale?'Emy se va con Vale y Luis por el sendero.':
    'Luis se despide con la mano y vuelve caminando al sendero.');
   this.luisHeart(meeting);
  }
@@ -820,19 +830,31 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   }
   const elapsed=this.clock-this.storyStageAt,frame=this.reducedMotion?0:Math.floor(elapsed/280);
   const idleFrame=this.reducedMotion?0:elapsed%4200>4010?3:Math.floor(elapsed/360)%3;
-  if(this.storyPetUntil>this.clock&&this.storyStage!=='cat-fed'){
+  if(this.storyPetUntil>this.clock&&!this.storyLuisFarewell){
    cat.setTexture(emyActorTexture(this,cat,'love',this.clock,Math.floor(this.clock/170),this.reducedMotion));
    cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);
    return;
   }
-  if(this.storyStage==='cat-fed'){
-   const distance=Math.min(1,Math.max(0,(elapsed-450)/2300));
-   const start=this.storyCatPoint;
-   const xy=toScreen(constrainRescue({u:start.u+4.5*distance,v:start.v-.65*distance},this.storyMap));
-   if(hasEmyAtlas(this))cat.setFlipX(emyAtlasFlip(xy.x-cat.x,cat.flipX));
-   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAlpha(Math.min(1,(1-distance)*5))
-    .setTexture(emyActorTexture(this,cat,distance>0?'love-walk':'love',this.clock,frame,this.reducedMotion));
-   if(this.storyPetUntil>this.clock&&distance<.8)cat.setAngle(this.reducedMotion?0:Math.sin(this.clock/190)*2);else cat.setAngle(0);
+  if(this.storyStage==='cat-fed'||this.storyStage==='meet-couple'){
+   // Optional companion: no gate on the exit, no collision body, no save change.
+   // During the existing farewell follow Vale's actual curved world path.
+   const vale=this.storyLuisFarewell?this.storyVale:undefined;
+   let lead=this.p;
+   if(vale){
+    const x=(vale.x-ISO.originX)/(ISO.tileW/2),y=(vale.y-ISO.originY)/(ISO.tileH/2);
+    lead=constrainRescue({u:(x+y)/2,v:(y-x)/2},this.storyMap);
+   }
+   const state=stepRescueFollower(this.storyCatPoint,lead,this.storyEmyTrail,dt,this.storyMap);
+   this.storyEmyTrail=state.trail;this.storyCatPoint=state.position;
+   const xy=toScreen(state.position),look=toScreen(lead);
+   const dx=state.walking?xy.x-cat.x:look.x-xy.x;
+   const happy=this.storyStage==='cat-fed'&&elapsed<2200;
+   const pose=state.walking?(happy?'love-walk':isoDistance(state.position,lead)>2.6?'run':'walk'):happy?'love':'idle';
+   cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)
+    .setFlipX(hasEmyAtlas(this)?emyAtlasFlip(dx,cat.flipX):dx>0)
+    .setTexture(emyActorTexture(this,cat,pose,this.clock,frame,this.reducedMotion));
+   // Fade together with the actual exiting couple, never on a timer after feeding.
+   cat.setAlpha(vale?vale.alpha:1);
    this.storyChuru?.setPosition(this.player.x+15,this.player.y-26).setAngle(this.reducedMotion?0:Math.sin(elapsed/110)*19).setDepth(this.player.y+2).setVisible(elapsed<1700);
   }else{
    // Only approach on the same bank: Emy never crosses the water/bridge.

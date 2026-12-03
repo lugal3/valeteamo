@@ -49,6 +49,41 @@ async function main(){
   await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-pet.png'});
   await page.evaluate(()=>{const s=window.__valePrologue.scene();s.storyPetUntil=0;s.updateStoryCat(16);});
   await page.waitForFunction(()=>/^rescue-emy-v2-(idle|walk)-/.test(window.__valePrologue.scene().storyCat.texture.key));
+  // Real Churu interaction; use the existing test checkpoint only to position
+  // Kitty at the mandatory interactions. No save or React state shortcuts.
+  await page.evaluate(()=>window.__valePrologue.teleport(0));
+  await page.getByRole('button',{name:/Alimentar a Emy/}).click();
+  await require('./helpers/feed-emy.cjs')(page);
+  await page.waitForFunction(()=>window.__valePrologue.stage()==='cat-fed');
+  // Formerly Emy vanished after 2.75 s, even if Kitty stayed still.
+  await page.waitForTimeout(3200);
+  const catAt=()=>page.evaluate(()=>{const s=window.__valePrologue.scene(),c=s.storyCat;return {p:{...s.storyCatPoint},player:{...s.p},target:{...s.storyTarget},key:c?.texture?.key,alpha:c?.alpha,visible:!!c?.active&&c.visible,vale:s.storyVale?{x:s.storyVale.x,y:s.storyVale.y}:null,x:c?.x,y:c?.y};});
+  const fed=await catAt();assert(fed.visible&&fed.alpha===1,'Fed Emy stays with Kitty');
+  await page.evaluate(()=>window.__valePrologue.exit());
+  await page.waitForFunction(()=>window.__valePrologue.stage()==='meet-couple'&&window.__valePrologue.map()==='afternoon_meeting'&&!window.__valePrologue.changing(),null,{timeout:20000});
+  const arrived=await catAt();
+  assert(arrived.visible&&arrived.p.u>=23&&Math.hypot(arrived.p.u-arrived.player.u,arrived.p.v-arrived.player.v)<2,'Emy comes through the actual map transition');
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-afternoon.png'});
+  // Move Kitty using native keyboard input on the new map.
+  await page.keyboard.down('d');await page.keyboard.down('s');
+  try{await page.waitForTimeout(1300);}finally{await page.keyboard.up('d');await page.keyboard.up('s');}
+  await page.waitForFunction(p=>{const s=window.__valePrologue.scene();return Math.hypot(s.storyCatPoint.u-p.u,s.storyCatPoint.v-p.v)>.15;},arrived.p,{timeout:7000});
+  const followed=await catAt();assert.deepEqual(followed.target,arrived.target,'Emy never replaces the mandatory meeting target');
+  await page.evaluate(()=>window.__valePrologue.teleport(0));
+  await page.waitForFunction(()=>window.__valePrologue.luisReady(),null,{timeout:10000});
+  await page.getByRole('button',{name:/Saludar a Luis y Vale/}).click();
+  const dialog=page.getByRole('dialog',{name:'Conversación'});
+  await dialog.waitFor();
+  for(let i=0;i<48&&await dialog.isVisible();i++)await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
+  await dialog.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>window.__valePrologue.luisBeat()==='farewell-walk',null,{timeout:6000});
+  const startLeave=await catAt();assert(startLeave.visible&&startLeave.vale);
+  await page.waitForTimeout(450);
+  const leaving=await catAt();
+  assert(leaving.visible&&Math.hypot(leaving.x-startLeave.x,leaving.y-startLeave.y)>1,'Emy walks away with Vale');
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-farewell.png'});
+  await page.waitForFunction(()=>window.__valePrologue.stage()==='defend',null,{timeout:10000});
+  assert(!(await catAt()).visible,'No Emy left in the combat stage');
   assert.deepEqual(errors,[]);
   console.log('PASS Emy 2D browser: '+mode+' atlas / '+engine+' / 57 live Phaser textures / real actor and pet transition');
  }finally{await browser?.close();await server.close();}

@@ -7,6 +7,8 @@ on:
       - 'src/demo/emy-2d-atlas.ts'
       - 'src/iso-game.ts'
       - 'src/StoryGame.tsx'
+      - 'src/demo/GardenEpilogue.tsx'
+      - 'tests/helpers/epilogue-walk.cjs'
       - 'tests/emy-2d-atlas-browser.cjs'
       - '.github/workflows/v5-emy-2d-browser.yml'
   workflow_dispatch:
@@ -28,30 +30,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Select actual asset or clearly labelled temporary test fixture
-        shell: bash
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import struct,zlib,os
-          p=Path('src/demo/assets/emy-2d/emy-atlas.png')
-          mode='real' if p.exists() else 'fixture'
-          if mode=='fixture':
-              p.parent.mkdir(parents=True,exist_ok=True)
-              def chunk(tag, data):
-                  return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data)&0xffffffff)
-              raw=bytearray()
-              for y in range(512):
-                  raw.append(0)
-                  for x in range(512):
-                      i=y//64*8+x//64
-                      if i<57 and 8<=x%64<56 and 12<=y%64<57:
-                          raw.extend(((i*7)%256,(i*17)%256,(i*31)%256,255))
-                      else:raw.extend((0,0,0,0))
-              p.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',512,512,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
-          with open(os.environ['GITHUB_ENV'],'a') as f:f.write('EMY_2D_ART_MODE='+mode+'\n')
-          print('Atlas mode:',mode,'— fixture is not Emy artwork; it is never committed.')
-          PY
+      - name: Require the real uploaded atlas
+        run: test -s src/demo/assets/emy-2d/emy-atlas.png
       - run: npx playwright install ${{ matrix.engine }} --with-deps
       - run: node tests/emy-2d-atlas-browser.cjs
         env:
@@ -60,5 +40,25 @@ jobs:
         if: always()
         with:
           name: emy-2d-browser-${{ matrix.engine }}
+          path: artifacts/
+          if-no-files-found: ignore
+  birthday:
+    if: github.ref == 'refs/heads/fix/v5-final-regression-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: test -s src/demo/assets/emy-2d/emy-atlas.png
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/epilogue-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emy-birthday-browser
           path: artifacts/
           if-no-files-found: ignore
