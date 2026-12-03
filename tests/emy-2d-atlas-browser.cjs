@@ -106,7 +106,20 @@ async function main(){
   await page.getByRole('button',{name:/Saludar a Luis y Vale/}).click();
   const dialog=page.getByRole('dialog',{name:'Conversación'});
   await dialog.waitFor();
-  for(let i=0;i<48&&await dialog.isVisible();i++)await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
+  const meowLines=new Set();await page.evaluate(()=>window.__emyAudioCalls.length=0);
+  for(let i=0;i<48&&await dialog.isVisible();i++){
+   if(await dialog.getAttribute('data-speaker')==='Emy'){
+    const index=await dialog.getAttribute('data-line');
+    if(!meowLines.has(index)){
+     meowLines.add(index);assert(await dialog.locator('.prologue-portrait img').isVisible(),'Emy uses real sprite portrait');
+     await page.waitForFunction(n=>window.__emyAudioCalls.filter(c=>c.kind==='cat'&&c.ok&&c.context==='running').length>=n,meowLines.size,{timeout:5000});
+     await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-dialogue-'+meowLines.size+'.png'});
+    }
+   }
+   await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
+  }
+  assert.equal(meowLines.size,2,'Exactly two Emy interjections in the couple scene');
+  console.log('PASS two Emy dialogue interjections with portrait and recorded meows');
   await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>/^rescue-emy-v2-alert-/.test(window.__valePrologue.scene().storyCat?.texture.key??''),null,{timeout:5000,polling:30});
   await page.waitForFunction(()=>/^rescue-emy-v2-fear-/.test(window.__valePrologue.scene().storyCat?.texture.key??''),null,{timeout:5000,polling:30});

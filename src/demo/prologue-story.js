@@ -113,7 +113,9 @@ export function resetPrologue(){
 export const PROLOGUE_DIALOGUES={
  couple:[
   {speaker:'Vale',tone:'warm',text:'¡Kitty! Qué lindo día. Oye… ¿escuchaste eso? Alguien pidió ayuda entre los cerezos.'},
-  {speaker:'Luis',tone:'calm',text:'Vale y yo iremos al pueblo a buscar ayuda. Si ves algo, avísame; llevo mi teléfono.'}
+  {speaker:'Emy',tone:'warm',text:'Miau.'},
+  {speaker:'Luis',tone:'calm',text:'Vale y yo iremos al pueblo a buscar ayuda. Si ves algo, avísame; llevo mi teléfono.'},
+  {speaker:'Emy',tone:'warm',text:'Miaumiaumiaumiaumiau.'}
  ],
  victory:[
   {speaker:'Louis',tone:'warm',text:'¡Uf, gracias! Soy Louis. Venía de ensayar para un concierto… cantar siempre me calma, pero hoy sentía que algo no estaba bien.'},

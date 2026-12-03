@@ -61,7 +61,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
 
  const sceneRef=useRef<IsoAdventure|null>(null),phaseRef=useRef(run);
  const dialogRef=useRef<Dialog|null>(null),dialogDone=useRef<null|(()=>void)>(null);
- const lettersRef=useRef(0),portraitRef=useRef<HTMLImageElement|null>(null);
+ const lettersRef=useRef(0),portraitRef=useRef<HTMLImageElement|null>(null),emySpoken=useRef<Dialog|null>(null);
  const [speechPulse,setSpeechPulse]=useState(0);
  const [portraitClock,setPortraitClock]=useState(0);
  useEffect(()=>{
@@ -131,6 +131,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
  useEffect(()=>{
   if(!dialog)return;
   const line=dialog.lines[dialog.index],glyphs=dialogueGlyphs(line.text),tone=line.tone??'calm';
+  if(line.speaker==='Emy'&&emySpoken.current!==dialog){emySpoken.current=dialog;audio.playSample('cat',.27);}
   if(letters>=glyphs.length)return;
   const timer=window.setTimeout(()=>{
    // A skip, restart or unmount may have happened before the timer fired.
@@ -183,14 +184,15 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
      ['luis','story-person-luis'],['luis-blink','story-person-luis-down-idle-3'],
      ['luis-talk-1','story-person-luis-down-talk-1'],['luis-talk-2','story-person-luis-down-talk-2'],
      ['vale',valeTexture(false,0)],['vale-blink',valeTexture(false,3)],
-     ['vale-talk-1','rescue-vale-talk-1'],['vale-talk-2','rescue-vale-talk-2']
+     ['vale-talk-1','rescue-vale-talk-1'],['vale-talk-2','rescue-vale-talk-2'],
+     ['emy','rescue-emy-v2-idle-0'],['emy-talk-1','rescue-emy-v2-love-1'],['emy-talk-2','rescue-emy-v2-love-3']
     ]){
      if(!scene.textures.exists(key))continue;
      const source=scene.textures.get(key).getSourceImage();
      if(source instanceof HTMLCanvasElement||source instanceof HTMLImageElement){
       // Close-up of the real in-world sprite, not a different character asset.
       const canvas=document.createElement('canvas');
-      const w=source.width,h=Math.max(1,Math.round(source.height*(person.startsWith('luis')?.72:.66)));
+      const w=source.width,h=Math.max(1,Math.round(source.height*(person.startsWith('emy')?1:person.startsWith('luis')?.72:.66)));
       canvas.width=w;canvas.height=h;
       const ctx=canvas.getContext('2d');
       if(ctx){ctx.imageSmoothingEnabled=false;ctx.drawImage(source,0,0,w,h,0,0,w,h);avatars[person]=canvas.toDataURL('image/png');}
@@ -241,7 +243,7 @@ export function GardenPrologue({test=false,checkpoint='intro',onExit,onEnterHous
     changed('churu');audio.ui();
    }
    if(stage==='feed-cat')showFeeding('offer');
-   if(stage==='meet-couple')showDialog(PROLOGUE_DIALOGUES.couple,()=>{
+   if(stage==='meet-couple')showDialog(PROLOGUE_DIALOGUES.couple.filter(line=>line.speaker!=='Emy'||!!sceneRef.current?.storyCat?.active&&sceneRef.current.storyCat.visible),()=>{
     const scene=sceneRef.current;
     if(scene)scene.playStoryLuisFarewell(()=>changed('met'));
     else changed('met');

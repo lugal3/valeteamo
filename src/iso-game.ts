@@ -1019,7 +1019,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const xy=toScreen(state.position),look=toScreen(lead);
    const dx=state.walking?xy.x-cat.x:look.x-xy.x;
    const greeting=this.updateEmySocial(dt,state.walking,!vale&&!alarm);
-   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting;
+   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting||this.story.speaker?.()==='Emy';
    this.emyStillMs=state.walking||vale?0:this.emyStillMs+dt;
    const pose=alarm??(state.walking?(happy?'love-walk':this.emyRunning?'run':'walk'):happy?'love':emyRestPose(this.emyStillMs,this.reducedMotion));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)
@@ -1330,7 +1330,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
   if(this.storyStage==='talk-louis'&&speaker&&!this.storyLouisWalk)this.storyConversationAt??=this.clock;
   else if(!speaker||this.storyStage!=='talk-louis')this.storyConversationAt=null;
   if(speaker&&!this.storyAbduction&&!luisMotionIsBlocking(this.storyLuisMotion)){
-   const actor=speaker==='Louis'?this.storyLouis:speaker==='Luis'?this.storyLuis:speaker==='Vale'?this.storyVale:undefined;
+   const actor=speaker==='Louis'?this.storyLouis:speaker==='Luis'?this.storyLuis:speaker==='Vale'?this.storyVale:speaker==='Emy'?this.storyCat:undefined;
    if(actor?.active&&actor.visible){const kitty=toScreen(this.p);this.facing=attentiveFacing(actor.x-kitty.x,actor.y-kitty.y,this.facing);}
   }
   const beat=storyboardBeat(this.storyStage,this.clock-this.storyStageAt);
