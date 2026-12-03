@@ -79,6 +79,9 @@ jobs:
           - name: Checkpoints pruebas
             script: tests/house-checkpoint-browser.cjs
             section: trials
+          - name: V5 recorrido, escaleras y cama
+            script: tests/house-v5-browser.cjs
+            section: v5
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -99,6 +102,7 @@ jobs:
           RC_QA_DIR: artifacts/rc
           MATCHA_QA_DIR: artifacts/matcha
           HOUSE_QA_DIR: artifacts/furniture
+          HOUSE_V5_QA_DIR: artifacts/house-v5
       - uses: actions/upload-artifact@v4
         if: always()
         with:

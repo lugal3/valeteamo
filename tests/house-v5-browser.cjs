@@ -2,7 +2,7 @@ const togglePhoneSettings=require('./helpers/toggle-phone-settings.cjs');
 const passBirthdayCountdown=require('./helpers/pass-birthday-countdown.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),net=require('node:net'),{chromium}=require('playwright');
 (async()=>{
- const folder=path.resolve('docs/capturas/casa-v5');fs.mkdirSync(folder,{recursive:true});
+ const folder=path.resolve(process.env.HOUSE_V5_QA_DIR||'docs/capturas/casa-v5');fs.mkdirSync(folder,{recursive:true});
  const reservation=net.createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r));
  const server=await (await import('vite')).createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port,strictPort:true}});await server.listen();let browser;
  try{
@@ -26,7 +26,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   const views=[['05-escalera-espacio',{x:12,y:0,z:10.9,yaw:Math.PI,pitch:.10}],['06-descansillo-superior',{x:12,y:3.15,z:4.1,yaw:0,pitch:-.30}],['07-escalera-lateral',{x:10.2,y:0,z:10.9,yaw:2.72,pitch:.12}],['08-bano',{x:8.1,y:0,z:6.2,yaw:Math.PI/2,pitch:-.35}],['09-cocina',{x:8.6,y:0,z:3.7,yaw:2.35,pitch:-.18}],['10-estudio',{x:3.65,y:0,z:3.6,yaw:-2.9,pitch:-.27}],['11-lectura',{x:3.7,y:3.15,z:10.8,yaw:-2.6,pitch:-.08}],['12-distribuidor',{x:8.7,y:3.15,z:8.5,yaw:Math.PI/2,pitch:-.15}],['13-sala',{x:3.85,y:0,z:10.8,yaw:-2.2,pitch:-.12}],['14-exterior',{x:18,y:0,z:20.5,yaw:-2.6,pitch:.22}]];
   for(const [name,p] of views){await pose(p);await shot(name);}
   console.log('V5: walking from hall across the bottom landing and both stair directions');
-  await pose({x:6,y:0,z:10.7,yaw:0,pitch:0});await page.keyboard.down('d');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>11.9,null,{timeout:15000});await page.keyboard.up('d');const bottom=await snap();await pose({...bottom.position,yaw:Math.PI,pitch:0});await page.keyboard.down('w');await page.waitForFunction(()=>{const p=window.__rescueHouse.snapshot().position;return p.y>3.10&&p.z<4.5;},null,{timeout:25000});await page.keyboard.up('w');await page.keyboard.down('s');await page.waitForFunction(()=>{const p=window.__rescueHouse.snapshot().position;return p.y<.04&&p.z>10.4;},null,{timeout:25000});await page.keyboard.up('s');
+  await pose({x:6,y:0,z:10.7,yaw:0,pitch:0});await page.keyboard.down('d');await page.waitForFunction(()=>window.__rescueHouse.snapshot().position.x>11.9,null,{timeout:15000});await page.keyboard.up('d');const bottom=await snap();await pose({...bottom.position,yaw:Math.PI,pitch:0});await page.keyboard.down('w');await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot(),p=state.position;return p.y>3.10&&p.z<4.5&&state.animation.weight>.05&&state.animation.speed>.05;},null,{timeout:25000});await page.keyboard.up('w');await page.keyboard.down('s');await page.waitForFunction(()=>{const state=window.__rescueHouse.snapshot(),p=state.position;return p.y<.04&&p.z>10.4&&state.animation.weight>.05&&state.animation.speed>.05;},null,{timeout:25000});await page.keyboard.up('s');
+  console.log('V5: bed posture and reliable stand-up recovery');
+  await page.evaluate(()=>window.__rescueHouse.interactWith('bed'));
+  await page.waitForFunction(()=>document.querySelector('#lab-interact')?.textContent.includes('Levantarse'),null,{timeout:7000});
+  assert((await snap()).position.y>3.10,'Lying pose remains on the upper floor');
+  await page.locator('#lab-canvas').focus();await page.keyboard.press('e');
+  await page.waitForFunction(()=>{const p=window.__rescueHouse.snapshot().position,b=document.querySelector('#lab-interact');return p.y>3.10&&p.x>2.5&&p.z>2.3&&!b?.textContent.includes('Levantarse');},null,{timeout:7000});
   console.log('V5: independent atmosphere, exterior crickets, bathroom pipes, mute and cleanup');
   await togglePhoneSettings(page);for(const [key,value] of [['music','0'],['effects','0'],['ambient','.8']])await page.locator('#lab-camera-settings [data-setting="'+key+'"]').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},value);await page.locator('#lab-camera-settings [data-setting="mute"]').uncheck();await togglePhoneSettings(page);
   await pose({x:5.9,y:0,z:16.5,yaw:Math.PI,pitch:0});await page.waitForFunction(()=>window.__rescueHouse.atmosphere().lastEvent==='cricket',null,{timeout:12000});
