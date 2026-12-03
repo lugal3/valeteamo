@@ -401,7 +401,7 @@ export class HouseSound {
   const reflection=origin&&!['cat-purr','matcha-sip','clock-tick'].includes(kind)?roomReflection(listener.room):0;
   const cutoff=stepAcoustics({otherFloor,occluded,otherRoom});
   if(custom&&this.recordings?.play?.('custom:'+custom,{gain:gain*(kind==='cat-purr'?1.45:(.92+Math.random()*.16)),pan:stereo,rate:.96+Math.random()*.08,output,cutoff,reflection})){
-   if(kind==='cat-purr')this.lastPurr={source:'custom:emy-purr',gain:gain*1.45};
+   if(kind==='cat-purr')this.lastPurr={source:'custom:emy-purr',gain:gain*1.45,count:(this.lastPurr?.count||0)+1};
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   const matchaFoley={
@@ -579,7 +579,7 @@ export class HouseSound {
    playFoley(ctx,output,this.atmosphere.noise,kind,gain*(kind==='clock-tick'?.82:1.7),stereo);
    this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
-  if(this.recordings?.kind(kind,{gain:gain*(kind==='cat-purr'?1.05:1.8),pan:stereo,output,cutoff,reflection,rate:kind==='cat-purr'?1:.96+Math.random()*.08})){if(kind==='cat-purr')this.lastPurr={source:'user-sprite',gain:gain*1.05};this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;}
+  if(this.recordings?.kind(kind,{gain:gain*(kind==='cat-purr'?1.05:1.8),pan:stereo,output,cutoff,reflection,rate:kind==='cat-purr'?1:.96+Math.random()*.08})){if(kind==='cat-purr')this.lastPurr={source:'user-sprite',gain:gain*1.05,count:(this.lastPurr?.count||0)+1};this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;}
   // A missing purr clip uses a short, soft, modulated low-frequency noise,
   // not the generic sawtooth UI chirp. The pet cooldown owns retriggering.
   if(kind==='cat-purr'&&this.atmosphere?.noise){
@@ -587,7 +587,7 @@ export class HouseSound {
    source.buffer=this.atmosphere.noise;source.loop=true;filter.type='lowpass';filter.frequency.value=180;filter.Q.value=.8;pan.pan.value=stereo;
    amp.gain.setValueAtTime(0,at);for(let i=1;i<=20;i++)amp.gain.linearRampToValueAtTime(gain*(i%2?.24:.10)*Math.min(1,i/3,(21-i)/4),at+i*.075);amp.gain.linearRampToValueAtTime(0,at+1.65);
    source.connect(filter);filter.connect(amp);amp.connect(pan);pan.connect(output);this.sequenceNodes.add(source);
-   source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};source.start(at);source.stop(at+1.65);this.lastPurr={source:'procedural',gain};this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
+   source.onended=()=>{this.sequenceNodes.delete(source);source.disconnect();filter.disconnect();amp.disconnect();pan.disconnect();};source.start(at);source.stop(at+1.65);this.lastPurr={source:'procedural',gain,count:(this.lastPurr?.count||0)+1};this.lastEffect=kind;this.effectCount=(this.effectCount||0)+1;return;
   }
   // Do not substitute artificial pitched tones for missing breathing recordings.
   if(kind==='kitty-breath-calm'||kind==='kitty-breath-fear'||kind==='rc-wheel-wood'||kind==='rc-wheel-tile'||kind==='rc-signal-loss'||kind==='rc-damage'||kind==='inspect-cloth')return;

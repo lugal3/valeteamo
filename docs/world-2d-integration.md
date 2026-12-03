@@ -35,3 +35,5 @@ Added a pure one-shot director with stable context dwell, 13-second cooldown and
 
 ## Last narrative/audio pass
 2D art frozen at user approval. Nine event-driven intruder lines, one per house visit, bounded reveal/chirps and no input ownership. No new AI or save fields. CSS subtle RGB displacement, reduced-motion disables animation. 2D real pet calls recorded purr at .34 for 2.35 s with short low-frequency flutter fallback, rather than meow if recording unavailable; 3D purr gain increased modestly and records actual selected audio path for DEV diagnostics. Added real 2D pet-audio regression and pure intruder director test. Physical speakers/controller not tested. Prior epilogue fix verified green; prior narrative simulated pad test failed to open after touch, retried after neutral interval; still needs confirmation.
+
+Follow-up: 3D pet menu suspends audio, so caricia now waits for AudioContext.resume if required, with actor, proximity, motion and 1.2s lifetime guards. Added real 3D recorded-source test in the Emy abilities browser suite, count-based to avoid false positives from a previous interaction. Still pending CI.

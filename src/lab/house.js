@@ -811,7 +811,14 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  function beginEmyPet(){
   if(!canPetEmy(null,false)){say('Acércate a Emy cuando esté tranquila.');return false;}
   if(petAction>0||world.emy.reaction>0||!petEmy(world.emy))return false;
-  cancelEmote({immediate:true});petAction=1;play('cat-purr',world.emy,1.25);say('Emy ronronea ♡',3);return true;
+  cancelEmote({immediate:true});petAction=1;
+  const cat=world.emy,requestAt=performance.now();
+  const purr=()=>{if(active&&world.emy===cat&&petAction>0&&performance.now()-requestAt<1200&&canPetEmy(null,false)&&!sound.settings.muted)play('cat-purr',cat,1.25);};
+  // Emy menu suspends the AudioContext. Do not lose the purr while the
+  // close action resumes it asynchronously, or play it after danger.
+  if(sound.context?.state==='running'&&!sound.paused)purr();
+  else if(!sound.settings.muted)void sound.resume().then(ok=>{if(ok)purr();});
+  say('Emy ronronea ♡',3);return true;
  }
  function operateLightSwitch(o){
   const now=performance.now();if(lastInteractionTarget===o.id&&now-lastInteraction<260)return;
@@ -3522,7 +3529,7 @@ function runAction(act,node){
     }
     throw Error('No safe Louis talk position');
    },
-   narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null,intruder:intruderSpeech.seen(),intruderChirps:sound.intruderChirps||0,purr:sound.lastPurr??null}),
+   narrative:()=>({seen:houseThoughts.seen(),thought:kittyLine?.narrative?kittyLine.text:null,intruder:intruderSpeech.seen(),intruderChirps:sound.intruderChirps||0,purr:sound.lastPurr??null,purrReady:!!(sound.recordings?.sprite||sound.recordings?.buffers.has('custom:emy-purr')),audioState:sound.context?.state??null,muted:sound.settings.muted}),
    loisDialogue:()=>loisDialogue.active?{context:loisDialogue.active.context,index:loisDialogue.active.index,shown:loisDialogue.active.shown,speaker:loisDialogue.active.line.speaker}:null,
    louis:()=>louis?{x:louis.x,y:louis.y,z:louis.z,phase:louis.phase,waypoint:louis.waypoint,age:louis.age,walk:louis.walk,speed:louis.speed,crouch:louis.crouch,reaction:louis.visualReaction?.type??null,motion:louis.visualMotion?{...louis.visualMotion}:null,cameraPhase:loisShotDirector?.phase??null}:null,
    emyModel:()=>({id:world.emy.emyVariant?.id??'original',grey:world.greyCat.emyVariant?.id??'original',selected:selectedEmy.id,phone:phone.emyModel,ready:renderer.emyCoatTexture.ready,failed:renderer.emyCoatTexture.failed,parts:world.emy.parts.length,neural:!!world.emy.parts[0].box.emySpec.neural,vertices:renderer.dynamicVertices.length/16}),

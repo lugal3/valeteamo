@@ -112,6 +112,18 @@ const {chromium,webkit}=require('playwright');
   assert(Math.abs(cards[0].y-cards[1].y)<2&&Math.abs(cards[2].y-cards[3].y)<2&&cards[2].y>cards[0].y+40,'Four Emy cards must form a compact 2x2 grid: '+JSON.stringify(cards));
   assert(Math.abs(cards[0].w-cards[3].w)<2,'All four cards have equal width');
   await shot(page,'01-emy-acciones');
+  // Verify the actual audio source started after closing the pet menu,
+  // rather than relying on the caption or forcing the animation.
+  await page.waitForFunction(()=>window.__rescueHouse.narrative().purrReady,null,{timeout:45000});
+  const initialPurr=await page.evaluate(()=>window.__rescueHouse.narrative().purr?.count||0);
+  await page.locator('#house-emy-menu [data-act="emy:pet"]').click();
+  await page.waitForFunction(n=>{const d=window.__rescueHouse.narrative();return d.purr?.count>n&&d.audioState==='running';},initialPurr,{timeout:12000});
+  const purr=await page.evaluate(()=>window.__rescueHouse.narrative().purr);
+  assert(['custom:emy-purr','user-sprite'].includes(purr.source)&&purr.gain>0,'Recorded 3D purr must start');
+  console.log('PASS 3D pet menu resumes real recorded purr:',JSON.stringify(purr));
+  await shot(page,'01b-emy-ronroneo');
+  await page.waitForFunction(()=>{const h=window.__rescueHouse;return h.environment().petAction===0&&h.emy().reaction<=0;},null,{timeout:20000});
+  await interactEmy();assert.equal((await skills()).menu,true);
   // Position the threat while gameplay is paused by the menu, but keep the
   // camera looking at Emy until the wave has actually rendered.
   await page.evaluate(()=>window.__rescueHouse.placeThreat({x:8.1,y:0,z:6.2,yaw:Math.PI}));
