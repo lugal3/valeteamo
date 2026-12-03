@@ -1,0 +1,56 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {chromium,webkit}=require('playwright');
+
+async function main(){
+ const engine=process.env.EMY_2D_ENGINE==='webkit'?'webkit':'chromium';
+ const mode=process.env.EMY_2D_ART_MODE||'real';
+ assert(fs.existsSync('src/demo/assets/emy-2d/emy-atlas.png'),'Atlas required for the active-texture browser test');
+ const {createServer}=await import('vite');
+ const server=await createServer({configFile:false,logLevel:'silent',server:{host:'127.0.0.1',port:0,strictPort:true}});
+ let browser;
+ try{
+  await server.listen();
+  browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
+  const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  fs.mkdirSync('artifacts',{recursive:true});
+  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/emy-preview.html',{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Probar encuentro en el jardín 2D'}).click();
+  const sceneReady=()=>!!window.__valePrologue?.scene()?.storyCat?.active;
+  await page.waitForFunction(sceneReady,null,{timeout:30000});
+  const result=await page.evaluate(()=>{
+   const s=window.__valePrologue.scene(),c=s.storyCat;
+   const groups={idle:6,walk:8,run:6,sit:3,groom:6,love:6,eat:6,'love-walk':8,alert:4,fear:4};
+   const frames=[];
+   for(const [pose,count] of Object.entries(groups))for(let i=0;i<count;i++){
+    const key='rescue-emy-v2-'+pose+'-'+i;
+    if(!s.textures.exists(key))continue;
+    const tex=s.textures.get(key),image=tex.getSourceImage(),ctx=image.getContext('2d');
+    const pixels=ctx.getImageData(0,0,64,64).data;
+    let opaque=0,transparent=0;for(let j=3;j<pixels.length;j+=4){if(pixels[j]>0)opaque++;else transparent++;}
+    frames.push({key,w:image.width,h:image.height,opaque,transparent});
+   }
+   return {key:c.texture.key,origin:c.originY,frames,source:s.textures.exists('rescue-emy-2d-source'),map:s.storyMap};
+  });
+  assert(result.source,'Vite asset actually loaded by Phaser');
+  assert.match(result.key,/^rescue-emy-v2-/,'Active actor must use new atlas, not legacy fallback');
+  assert.equal(result.frames.length,57);
+  assert(result.frames.every(f=>f.w===64&&f.h===64&&f.opaque>0&&f.transparent>0),'Each real canvas contains visible art and transparency');
+  assert.equal(result.origin,57/64);assert.equal(result.map,'morning_garden');
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-garden.png'});
+  const transition=await page.evaluate(()=>{
+   const s=window.__valePrologue.scene();
+   s.storyPetUntil=s.clock+4500;s.updateStoryCat(16);
+   return s.storyCat.texture.key;
+  });
+  assert.equal(transition,'rescue-emy-v2-love-0','Caricia starts from its first pose');
+  await page.waitForFunction(()=>/^rescue-emy-v2-love-[1-5]$/.test(window.__valePrologue.scene().storyCat.texture.key),null,{timeout:5000});
+  await page.screenshot({path:'artifacts/emy-2d-'+mode+'-'+engine+'-pet.png'});
+  await page.evaluate(()=>{const s=window.__valePrologue.scene();s.storyPetUntil=0;s.updateStoryCat(16);});
+  await page.waitForFunction(()=>/^rescue-emy-v2-(idle|walk)-/.test(window.__valePrologue.scene().storyCat.texture.key));
+  assert.deepEqual(errors,[]);
+  console.log('PASS Emy 2D browser: '+mode+' atlas / '+engine+' / 57 live Phaser textures / real actor and pet transition');
+ }finally{await browser?.close();await server.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
