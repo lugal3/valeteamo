@@ -272,10 +272,14 @@ const {chromium,webkit}=require('playwright');
    // which can fall behind another depth-sorted face.
    const target=await page.evaluate(()=>{
     const el=document.querySelector('#house-emy-miniature polygon[data-act="emy:room:study"]'),r=el.getBoundingClientRect();
-    for(let y=r.top+2;y<r.bottom-1;y+=3)for(let x=r.left+2;x<r.right-1;x+=3){
-     if(document.elementFromPoint(x,y)===el)return {x,y};
+    // WebKit may round a synthesized touch to an adjacent CSS pixel.
+    // Choose a genuinely interior integer pixel, not the first edge hit.
+    const candidates=[];
+    for(let y=Math.ceil(r.top)+3;y<=Math.floor(r.bottom)-3;y+=2)for(let x=Math.ceil(r.left)+3;x<=Math.floor(r.right)-3;x+=2){
+     if([-2,0,2].every(dx=>[-2,0,2].every(dy=>document.elementFromPoint(x+dx,y+dy)===el)))candidates.push({x,y});
     }
-    return null;
+    candidates.sort((a,b)=>Math.hypot(a.x-r.x-r.width/2,a.y-r.y-r.height/2)-Math.hypot(b.x-r.x-r.width/2,b.y-r.y-r.height/2));
+    return candidates[0]??null;
    });
    assert(target,'Study has a real touchable polygon');
    await page.evaluate(()=>{window.__mapTapTrace=[];for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','touchstart','touchend','touchcancel','click'])document.addEventListener(type,e=>{if(window.__mapTapTrace.length<40)window.__mapTapTrace.push({type,target:e.target?.tagName,act:e.target?.closest?.('[data-act]')?.dataset.act,pointerType:e.pointerType});},{capture:true});});

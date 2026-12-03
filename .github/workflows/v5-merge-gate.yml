@@ -1,0 +1,50 @@
+name: V5 cierre focalizado - sin despliegue
+on:
+  push:
+    branches: [feature/2d-art-renewal]
+    paths:
+      - '.github/workflows/v5-merge-gate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    if: github.ref == 'refs/heads/feature/2d-art-renewal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {name: RC y escape, engine: chromium, script: tests/rc-browser.cjs}
+          - {name: Prólogo completo, engine: chromium, script: tests/prologue-browser.cjs}
+          - {name: Recorrido V5, engine: chromium, script: tests/house-v5-browser.cjs}
+          - {name: Muebles y escondite, engine: chromium, script: tests/house-furniture-browser.cjs}
+          - {name: Emy táctil, engine: webkit, script: tests/emy-abilities-browser.cjs}
+          - {name: Amenaza y espacio, engine: chromium, script: tests/house-threat-browser.cjs}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }} --with-deps
+      - if: matrix.script == 'tests/house-threat-browser.cjs'
+        run: node tests/house-space-audit.cjs
+      - run: node ${{ matrix.script }}
+        env:
+          EMY_QA_ENGINE: ${{ matrix.engine }}
+          EMY_THREAT_QA_LOW: '1'
+          EMY_QA_DIR: artifacts/emy
+          RC_QA_DIR: artifacts/rc
+          HOUSE_QA_DIR: artifacts/furniture
+          HOUSE_V5_QA_DIR: artifacts/house-v5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merge-gate-${{ strategy.job-index }}
+          path: artifacts/
+          if-no-files-found: ignore
