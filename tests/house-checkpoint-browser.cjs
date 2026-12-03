@@ -104,10 +104,24 @@ async function run(){
     if(firstExit){
      // Leaving a stable house saves the live pose and Emy. Campaign progress must survive.
      const storyFields=record=>{
-      const {pose,emy,...progress}=record.houseCheckpoint;
+      const {pose,emy,chat,...progress}=record.houseCheckpoint;
       return {...record,houseCheckpoint:progress};
      };
      assert.deepEqual(storyFields(durable),storyFields(expected),'Exit autosave preserves story and inventory');
+     const beforeChat=expected.houseCheckpoint.chat,afterChat=durable.houseCheckpoint.chat;
+     if(Number.isFinite(beforeChat?.replyAt)&&beforeChat.notified===true&&beforeChat.replied===false){
+      const {replyAt:beforeTimer,replied:beforeReplied,messages:beforeMessages,...beforeOther}=beforeChat;
+      const {replyAt:afterTimer,replied:afterReplied,messages:afterMessages,...afterOther}=afterChat;
+      assert.deepEqual(afterOther,beforeOther,'Exit autosave preserves the chat metadata');
+      if(afterReplied===true){
+       assert.equal(afterTimer,null,'Completed reply clears its timer');
+       assert.deepEqual(afterMessages,[...beforeMessages,{from:'Tú',text:'Estoy a punto de descubrir algo. Veré qué puedo hacer.',read:true}].slice(-96),'Only the scheduled reply may be appended');
+      }else{
+       assert.equal(afterReplied,beforeReplied);
+       assert(Number.isFinite(afterTimer)&&afterTimer>=0&&afterTimer<=beforeTimer,'Pending reply timer advances without being reset or lost');
+       assert.deepEqual(afterMessages,beforeMessages,'A pending reply does not change saved messages');
+      }
+     }else assert.deepEqual(afterChat,beforeChat,'Exit autosave preserves stable chat state');
      assert.deepEqual(durable.houseCheckpoint.pose,treePose,'Exit autosave writes the safe live pose');
      const storage=await page.context().storageState();
      await freshPage(storage);await openMenu();

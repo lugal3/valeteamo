@@ -137,7 +137,8 @@ function companionIdle(companion,dt,{reduced=false,lookAt=null,quiet=false,world
  const observing=attention&&companion.age<attention.until&&!quiet&&!watchful&&alarm<.20&&!cat.reaction&&!companion.drink;
  if(!observing)companion.environmentAttention=null;
  if(observing){mode=attention.kind==='break'?'alert':'idle';companion.mood='curious';}
- const target=alarm>.28?cat.senseTarget:observing?attention:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||lookAt);
+ const playerGlance=!quiet&&!watchful&&!reduced&&alarm<=.20&&!cat.hidden&&lookAt&&distance(cat,lookAt)<2.5?lookAt:null;
+ const target=alarm>.28?cat.senseTarget:observing?attention:sniff||((companion.mood==='curious'&&cat.curiosityTarget)||playerGlance);
  if(target&&Math.abs((target.y??cat.y)-cat.y)<2.1&&mode!=='sleep'&&mode!=='groom'&&mode!=='stretch'){
   const rig=visualRig(cat);
   headYaw=deltaAngle(cat.yaw+faceYaw(cat),Math.atan2(target.x-cat.x,target.z-cat.z));

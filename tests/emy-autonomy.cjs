@@ -10,6 +10,16 @@ const fs=require('node:fs');
  assert(commandEmyStay(emy),'available only during following');
  assert(!commandEmyStay(emy),'duplicate command must not reset stay');
  const start={x:emy.cat.x,y:emy.cat.y,z:emy.cat.z};
+ // Exercise the pose delivered by the stationary companion controller.
+ const nearbyKitty={x:start.x+.5,y:start.y,z:start.z-.65};
+ for(const interruption of [{threat:{...nearbyKitty,active:true}},{optionalBusy:true},{reduced:true},{enteringHide:{objectId:'wardrobe'}}]){
+  updateEmyCompanion(emy,1/60,{world,player:nearbyKitty});
+  assert(Math.abs(emy.cat.emyLastPose.headYaw)>.1,'Quiet Emy looks toward nearby Kitty');
+  updateEmyCompanion(emy,1/60,{world,player:nearbyKitty,...interruption});
+  assert.equal(emy.cat.emyLastPose.headYaw,0,'Interrupt the player glance on the same update');
+  assert.equal(emy.cat.emyLastPose.lookBearing,null);
+  assert.equal(emy.cat.emyLastPose.lookUp,0);
+ }
  const modes=new Set(),moods=new Set();
  for(let i=0;i<2100;i++){
   if(i===600)kitty.hidden={objectId:'wardrobe',returnX:2.3,returnZ:3.85};
