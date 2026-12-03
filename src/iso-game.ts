@@ -1019,7 +1019,7 @@ this.load.on('progress',(n:number)=>this.progress(60+n*30));}
    const xy=toScreen(state.position),look=toScreen(lead);
    const dx=state.walking?xy.x-cat.x:look.x-xy.x;
    const greeting=this.updateEmySocial(dt,state.walking,!vale&&!alarm);
-   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting||this.story.speaker?.()==='Emy';
+   const happy=(this.storyStage==='cat-fed'&&elapsed<2200)||greeting||this.story?.speaker?.()==='Emy';
    this.emyStillMs=state.walking||vale?0:this.emyStillMs+dt;
    const pose=alarm??(state.walking?(happy?'love-walk':this.emyRunning?'run':'walk'):happy?'love':emyRestPose(this.emyStillMs,this.reducedMotion));
    cat.setPosition(xy.x,xy.y).setDepth(xy.y).setAngle(0)
