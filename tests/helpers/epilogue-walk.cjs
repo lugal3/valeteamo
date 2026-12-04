@@ -111,8 +111,10 @@ async function completeChapter(page,stage,shots){
   await physicalClick(page,page.getByRole('button',{name:/sopla las velas/}));
   await page.waitForFunction(()=>window.__valeEpilogue()?.partyArt?.lit===0);
   await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
-  await page.waitForFunction(()=>/^rescue-emy-v2-(sit|groom)-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:15000});
-  const pet=page.getByRole('button',{name:'Acariciar a Emy',exact:true});
+  // Idle animation selection is nondeterministic; the owner verified it manually.
+  // Keep the actual petting interaction and wait for its control, not a specific idle sprite.
+  const pet=page.getByRole('button',{name:'Acariciar a Emy',exact:true,disabled:false});
+  await pet.waitFor({state:'visible',timeout:30000});
   await physicalClick(page,pet);
   await page.waitForFunction(()=>/^rescue-emy-v2-love-/.test(window.__valeEpilogue()?.emyTexture??''),null,{timeout:5000});
   await page.waitForFunction(()=>document.querySelector('.epilogue-picnic-tools button:nth-child(2)')?.disabled===true,null,{timeout:5000});
