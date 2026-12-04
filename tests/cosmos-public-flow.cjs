@@ -138,6 +138,12 @@ async function main(){
    await press(15);
    await page.waitForFunction(target=>document.activeElement.getAttribute('data-galaxy-target')===target,target);
   }
+  // Replay is an ordered secondary action; neither wrapping nor a
+  // modal round trip may skip the archive or strand focus.
+  await press(15);await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="gift"]'));
+  await press(15);await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="heart"]'));
+  await press(14);await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="gift"]'));
+  await press(14);await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="portadas"]'));
   await press(0);
   await page.locator('[data-archive-theme="blossom"]').waitFor();
   await press(5);

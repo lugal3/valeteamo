@@ -499,7 +499,15 @@ const {chromium,webkit}=require('playwright');
   objects=await page.evaluate(()=>window.__rescueHouse.noiseProps());
   assert(!objects.find(p=>p.id===item).held,'Released throwable no longer occupies the hand');
   await page.waitForFunction(()=>!document.querySelector('[data-equip="phone"]').disabled);
-  await page.waitForFunction(id=>window.__rescueHouse.noiseProps().find(p=>p.id===id)?.spent,item,{timeout:8000});
+  // SwiftShader desktop can advance only a few simulation ticks in 8s.
+  // Still require a real broken glass; do not accept merely releasing it.
+  const flightFrame=await page.evaluate(()=>window.__rescueHouse.environment().frame);
+  try{
+   await page.waitForFunction(id=>{const p=window.__rescueHouse.noiseProps().find(p=>p.id===id);return p?.spent&&p?.broken&&!p?.flight;},item,{timeout:90000});
+  }catch(error){
+   console.error('THROW_IMPACT_DIAGNOSTIC',JSON.stringify(await page.evaluate(({item,flightFrame})=>({prop:window.__rescueHouse.noiseProps().find(p=>p.id===item),frames:window.__rescueHouse.environment().frame-flightFrame,paused:window.__rescueHouse.snapshot().paused}),{item,flightFrame})));
+   throw error;
+  }
   await shot(page,'05-objeto-lanzado');
   // V2 phase 02: actual keyboard movement (also supported on mobile),
   // speed and camera continuity, plus a checkpoint teleport across floors.

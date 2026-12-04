@@ -34,6 +34,12 @@ export function createMenuRepeat(){
   return null;
  }};
 }
+// Horizontal navigation in explicitly ordered menus follows DOM order,
+// even when the viewport wraps the controls onto a second row.
+export function orderedHorizontalNext(index,count,dir){
+ if(count<2||index<0||!['left','right'].includes(dir))return index;
+ return (index+(dir==='left'?-1:1)+count)%count;
+}
 const selector='button,summary,input:not([type=hidden]),select,a[href],[role=button],[role=tab]';
 function available(scope){
  return Array.from(scope.querySelectorAll(selector)).filter(el=>{
@@ -42,7 +48,7 @@ function available(scope){
   const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';
  });
 }
-const identity=el=>el.id?'id:'+el.id:[el.tagName,...['data-act','data-id','data-inspect','data-manual','data-app','data-emy-model','data-emy-preview','data-emy-apply','data-photo','data-photo-index','data-home-page','data-setting','data-hud','data-layout','data-dir','aria-label','name','value'].map(a=>el.getAttribute(a)||'')].join('|');
+const identity=el=>el.id?'id:'+el.id:[el.tagName,...['data-act','data-id','data-inspect','data-manual','data-app','data-emy-model','data-emy-preview','data-emy-apply','data-photo','data-photo-index','data-home-page','data-setting','data-hud','data-layout','data-dir','data-galaxy-target','data-save-slot','aria-label','name','value'].map(a=>el.getAttribute(a)||'')].join('|');
 function adjust(el,dir){
  if(dir!=='left'&&dir!=='right')return false;
  const n=dir==='right'?1:-1;
@@ -70,10 +76,17 @@ export function createHouseMenu(){
   if(neutralRequired){if(menuDirection(pad))return false;neutralRequired=false;}
   const dir=repeat.step(pad,now);
   if(dir&&!adjust(current,dir)){
-   const rects=items.map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
-   const index=items.indexOf(current);
-   const next=cards.length?(index+(['up','left'].includes(dir)?-1:1)+items.length)%items.length:spatialNext(rects,index,dir);
-   focus(items[next]);
+   const order=current.closest('[data-pad-order="horizontal"]');
+   if(order&&(dir==='left'||dir==='right')){
+    const group=items.filter(el=>el.closest('[data-pad-order="horizontal"]')===order);
+    const next=orderedHorizontalNext(group.indexOf(current),group.length,dir);
+    focus(group[next]??current);
+   }else{
+    const rects=items.map(el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
+    const index=items.indexOf(current);
+    const next=cards.length?(index+(['up','left'].includes(dir)?-1:1)+items.length)%items.length:spatialNext(rects,index,dir);
+    focus(items[next]);
+   }
   }
   if(confirm&&!changed&&pad.pressed?.[0]){
    const el=selected;
