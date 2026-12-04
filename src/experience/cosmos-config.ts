@@ -39,7 +39,7 @@ export const MEMORIES:GalaxyMemory[]=[
  image:'',pixelPortrait:'',x:1.45,y:-.28,z:.06,tint:'#87d9ff'},
  {id:'cartas',title:'Siempre juntos',eyebrow:'CONSTELACIÓN 05',
  description:'Un sobre con nuestra postal de Robin y Starfire. Al darle la vuelta, descubrirás una carta para ti.',
- letter:'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Maecenas eget nulla nec urna feugiat blandit. Donec varius, eros sed accumsan cursus, lectus neque varius dolor, vel tincidunt lorem lectus eu nibh.\n\nAenean vitae nibh vitae eros cursus feugiat. Donec at lectus non leo accumsan cursus. Un día escribiré aquí nuestra historia.',
+ letter:'Hola,\n\nDurante este último periodo de tiempo me he encontrado construyendo un pequeño universo para ti.\n\nUn lugar para, de alguna manera, demostrarte lo que provocas en mí sin tener que decir una sola palabra… Las cosas que siento con solamente acordarme de ti.\n\nEstá lejos de ser perfecto, pero cada cosa, incluso el detalle más mínimo, está puesto de esa manera por alguna razón.\n\nNo quiero darte demasiados detalles. Prefiero que los veas y vayas descubriendo de a poco. Que disfrutes de esta aventura.\n\nSi pudiera darte el universo de verdad, lo haría. Por el momento, espero que mi sorpresa sea de tu agrado y te guste.\n\nFeliz cumpleaños, Valentina.\n\nTe amo muchísimo.\n\nLuis ❤️',
  image:'/experience/postcards/robin-starfire.webp',pixelPortrait:'',x:-.2,y:-.72,z:.54,tint:'#ffb9f2'},
  {id:'lo-que-viene',title:'Lo que viene',eyebrow:'CONSTELACIÓN 06',
  description:'Un espacio para imaginar y recordar momentos nuevos.',letter:'Una página en blanco para todo lo que viene.',
