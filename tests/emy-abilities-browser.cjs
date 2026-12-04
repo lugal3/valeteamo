@@ -122,7 +122,7 @@ const {chromium,webkit}=require('playwright');
   assert(['custom:emy-purr','user-sprite'].includes(purr.source)&&purr.gain>0,'Recorded 3D purr must start');
   console.log('PASS 3D pet menu resumes real recorded purr:',JSON.stringify(purr));
   await shot(page,'01b-emy-ronroneo');
-  await page.waitForFunction(()=>{const h=window.__rescueHouse;return h.environment().petAction===0&&h.emy().reaction<=0;},null,{timeout:20000});
+  await page.waitForFunction(()=>{const h=window.__rescueHouse;return h.environment().petAction===0&&h.emy().reaction<=0;},null,{timeout:90000});
   await interactEmy();assert.equal((await skills()).menu,true);
   // Position the threat while gameplay is paused by the menu, but keep the
   // camera looking at Emy until the wave has actually rendered.

@@ -40,7 +40,9 @@ async function main(){
     assert.equal(await root.locator('.ed-dancers svg').count(),2,'both animated characters are present');
     assert.equal(await root.locator('.ed-eq i').count(),8,'equalizer bars');
     assert.match(await root.locator('.ed-track').innerText(),/Vivo por ti/);
-    assert.equal(await root.getByRole('button',{name:'Reproducir disco',exact:true}).count(),1);
+    const playButton=root.getByRole('button',{name:'Reproducir disco',exact:true});
+    assert.equal(await playButton.count(),1);
+    assert(await playButton.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'Dancers must not obstruct the playback button');
     assert.equal(await root.getByRole('slider',{name:'Posición de reproducción'}).count(),1);
     assert.equal(await root.getByRole('slider',{name:'Volumen'}).count(),1);
     const audio=root.locator('audio');

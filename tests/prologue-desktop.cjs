@@ -91,10 +91,11 @@ async function verifyDesktop(){
    if(!await dialog.isVisible())break;
    await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
   }
-  await page.locator('.story-prologue[data-prologue-stage="defend"]').waitFor({timeout:12000});
+  // Wait for the authored farewell to finish on the real simulation clock.
+  await page.locator('.story-prologue[data-prologue-stage="defend"]').waitFor({timeout:60000});
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(470);
-  await page.keyboard.up('ArrowRight');
+  try{await page.waitForFunction(()=>window.__valePrologue.scene().last>0,null,{timeout:15000});}
+  finally{await page.keyboard.up('ArrowRight');}
   const fired=await page.evaluate(()=>({
    last:window.__valePrologue.scene().last,
    shots:window.__valePrologue.scene().shots.length
