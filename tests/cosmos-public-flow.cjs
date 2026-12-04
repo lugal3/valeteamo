@@ -110,6 +110,14 @@ async function main(){
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   await page.screenshot({path:'artifacts/public-heart-2d-choice.png'});
   assert.equal(await page.locator('.cosmos-save-slot').count(),3,'three independently selectable slots');
+  assert.equal(await page.locator('.vt-slot-picture').count(),3,'three illustrated save cards');
+  const menuBounds=await page.locator('.vt-save-menu').boundingBox();assert(menuBounds&&menuBounds.x>=0&&menuBounds.y>=0&&menuBounds.x+menuBounds.width<=844&&menuBounds.y+menuBounds.height<=390,'save menu fits landscape');
+  await page.getByRole('button',{name:'Seguir explorando'}).click();
+  const base=await canvas.evaluate(el=>({x:Number(el.dataset.heartBaseX),y:Number(el.dataset.heartBaseY)}));
+  assert(Number.isFinite(base.x)&&Number.isFinite(base.y),'projected nucleus has a target');
+  await page.touchscreen.tap(base.x,base.y);
+  await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
+  assert.equal(await page.locator('.cosmos-save-slot').count(),3,'base opens the same save menu');
   await page.getByRole('button',{name:'Álbum de partida 02'}).click();
   await page.getByRole('heading',{name:'Álbum de recuerdos'}).waitFor();
   assert.equal(await page.locator('.campaign-album-endings .unlocked').count(),0,'fresh slot has no ending');
@@ -140,6 +148,7 @@ async function main(){
   assert.equal(await page.locator('main.cosmos-gift,main.cosmos-intro').count(),0,'returning visitor bypasses gift and introduction');
   await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:25000});
   assert.equal(await page.locator('.story-prologue').count(),0,'reopen goes to galaxy, not directly into a save');
+  assert.equal(await page.locator('.cosmos-save-slot').count(),0,'slots are closed until the heart is selected');
   await page.locator('[data-galaxy-target="heart"]').click();
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   assert.equal(await page.locator('[data-save-slot="1"] small').first().innerText(),' · Última');

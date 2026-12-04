@@ -73,6 +73,8 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
   let pinch:{startDistance:number;startZoom:number}|null=null;
   let hot:Hotspot[]=[];
   let heartBoundary:{x:number;y:number}[]=[];
+  let baseBoundary:{x:number;y:number}[]=[];
+  let heartBase:{x:number;y:number}|null=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(reduced)seconds=GALAXY_ARRIVAL_SECONDS;
   const low=quality==='suave'||(quality==='auto'&&(window.innerWidth<620||(navigator.hardwareConcurrency||6)<=4));
@@ -307,7 +309,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     circle(tip.x,tip.y,2.3*hProgress,'rgba(255,237,250,.8)',9);
    }
    hot=[];
-   heartBoundary=[];
+   heartBoundary=[];baseBoundary=[];heartBase=null;
    if(hProgress>.9){
     // The tall luminous heart is selectable without adding any visible UI.
     // This polygon follows the rendered heart under drag, pinch and zoom.
@@ -319,6 +321,15 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     const center=project(0,1.48,0,camYaw,camPitch);
     element.dataset.heartX=center.x.toFixed(1);
     element.dataset.heartY=center.y.toFixed(1);
+    // The two bright inner rings and the compact nucleus are the same adventure target.
+    // Project the outer inner-ring boundary with the live camera, not a static rectangle.
+    for(let j=0;j<=80;j++){
+     const a=j/80*TAU,p=project(.70*Math.cos(a),0,.70*Math.sin(a),camYaw,camPitch);
+     baseBoundary.push({x:p.x,y:p.y});
+    }
+    heartBase=project(0,.04,0,camYaw,camPitch);
+    element.dataset.heartBaseX=heartBase.x.toFixed(1);
+    element.dataset.heartBaseY=heartBase.y.toFixed(1);
     element.dataset.heartSelectable='true';
    }else{
     element.dataset.heartSelectable='false';
@@ -413,12 +424,15 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    const rect=el.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
    // Ray-casting inside the actual rendered heart outline, not a fixed
    // invisible rectangular button that would block gestures or memories.
-   let inside=false;
-   for(let i=0,j=heartBoundary.length-1;i<heartBoundary.length;j=i++){
-    const a=heartBoundary[i],b=heartBoundary[j];
-    if((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
-   }
-   if(inside){heartCallback.current?.();return;}
+   const inside=(boundary:{x:number;y:number}[])=>{
+    let hit=false;
+    for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){
+     const a=boundary[i],b=boundary[j];
+     if((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;
+    }
+    return hit;
+   };
+   if(inside(heartBoundary)||inside(baseBoundary)||(heartBase&&Math.hypot(x-heartBase.x,y-heartBase.y)<26)){heartCallback.current?.();return;}
    const closest=hot.map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
    if(closest&&closest.d<48){
     const selected=MEMORIES.find(m=>m.id===closest.id);
