@@ -185,7 +185,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  const threat=finaleThreat({mode:'chase'},1.65,false);
  assert(threat.captureReach>.5&&threat.captureFace.left>0&&threat.captureFace.jaw>0,'Visible rig-native transformation during the grab');
  assert(finaleThreat({mode:'chase'},3.78,true).captureReach<.01,'Grasp released before control returns');
- const {pursuerPose}=await import('../src/lab/pursuer-model.js');
+ const {pursuerPose,pursuerPieces,posePursuer}=await import('../src/lab/pursuer-model.js');
+ const {FINALE_FALL_START}=await import('../src/lab/escape-finale.js');
+ const {sampleMatchaFall,MATCHA_LAND,MATCHA_WAKE}=await import('../src/lab/matcha-knockout.js');
+ const fallMesh=geometry(pursuerPieces(false));
  const live={x:6,y:0,z:12.6,yaw:0,walk:0,speed:0,age:3.78,mode:'trapped'};
  for(const reduced of [false,true]){
   for(let i=0;i<=378;i++){
@@ -196,7 +199,27 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   const hit=pursuerPose(finaleThreat(live,2.23,reduced),reduced);
   assert(hit.chest.pitch<before.chest.pitch-.15,'Distinct chest recoil after contact');
   assert(hit['arm-1'].pitch-hit['arm1'].pitch>.35,'Asymmetric shoulder reaction');
-  assert.deepEqual(pursuerPose(finaleThreat(live,FINALE_BEATS.run,reduced),reduced),pursuerPose(live,reduced),'No residual cinematic pose on gameplay handoff');
+  // The real actor stays trapped while the purely visual KO persists at handoff.
+  const original={...live};
+  assert.equal(finaleThreat(live,FINALE_FALL_START-.001,reduced).mode,'trapped');
+  const fallen=finaleThreat(live,FINALE_BEATS.run,reduced);
+  assert.deepEqual(live,original,'No live actor mutation, collision or AI change');
+  assert.equal(fallen.mode,'matcha-ko');
+  assert.equal(fallen.captureFace,undefined);
+  assert.equal(fallen.matchaTravel,0);
+  assert.equal(fallen.matchaWallCue,false);
+  assert(fallen.matchaAge>=MATCHA_LAND&&fallen.matchaAge<MATCHA_WAKE);
+  assert.equal(sampleMatchaFall(fallen.matchaAge,1,reduced,false,0).angle,Math.PI/2,'Fully horizontal before escape handoff');
+  assert.deepEqual(finaleThreat(live,60,reduced),fallen,'Never stands up again during the ending');
+  const out=new Float32Array(fallMesh.vertices.length);
+  for(const time of [FINALE_FALL_START,2.75,3.08,FINALE_BEATS.run]){
+   const actor=finaleThreat(live,time,reduced);
+   posePursuer(fallMesh.vertices,out,fallMesh.groups,actor,reduced);
+   let low=Infinity,high=-Infinity;
+   for(let i=0;i<out.length;i+=16){assert(Number.isFinite(out[i])&&Number.isFinite(out[i+1])&&Number.isFinite(out[i+2]));low=Math.min(low,out[i+1]);high=Math.max(high,out[i+1]);}
+   assert(low>=-.005,'Rig does not sink below the porch');
+   if(time===FINALE_BEATS.run){assert(low<.06,'Grounded body');assert(high<1,'Body no longer upright');}
+  }
  }
  assert.equal(finaleThreat(live,3.78).captureReach,0,'No phantom grip');
  const left=finaleEmyGoal({x:5.899,z:18}),right=finaleEmyGoal({x:5.901,z:18});
