@@ -10,6 +10,8 @@ import {hasCompletedEpilogue} from '../demo/epilogue-progress.js';
 import {CAMPAIGN_SLOTS,campaignStorage,selectCampaignSlot,lastCampaignSlot,type CampaignSlot} from '../demo/campaign-slots.js';
 import {CampaignAlbumView} from '../demo/CampaignAlbumView';
 import {SlotCard,SlotManagement} from './SlotManagement';
+import {GalaxyExtras,type ExtraStar} from './GalaxyExtras';
+import {hasOpenedAdventure,rememberAdventureOpened} from './making-of-entry.js';
 import type {ReplayChapter} from '../demo/slot-management.js';
 import {rememberGalaxyOpened} from './galaxy-entry.js';
 import {RESCUE_SAVE_KEY,parseRescue} from '../demo/progression.js';
@@ -102,6 +104,10 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const [arrivalReady,setArrivalReady]=useState(false);
  const [gearOpen,setGearOpen]=useState(false);
  const [heartMenuOpen,setHeartMenuOpen]=useState(false);
+ const [extraPanel,setExtraPanel]=useState<ExtraStar|null>(null);
+ const [makingUnlocked,setMakingUnlocked]=useState(()=>preview||hasOpenedAdventure());
+ const closeExtra=()=>{setExtraPanel(null);};
+ const openExtra=(star:ExtraStar)=>{if(heartMenuOpen||heartApproaching||enteringAdventure||gearOpen||installOpen||extraPanel||approachTimer.current!==undefined)return;setExtraPanel(star);};
  const [heartApproaching,setHeartApproaching]=useState(false);
  const [enteringAdventure,setEnteringAdventure]=useState(false);
  const [lastSlot]=useState(()=>lastCampaignSlot());
@@ -119,7 +125,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
  const timeout=useRef<number|undefined>(undefined);
  const {enabled:audioEnabled,toggle:toggleAudio}=useAmbientSound(scene);
  const reading=scene==='memory'||scene==='letter';
- const warmGarden=!preview&&!enteringAdventure&&!heartMenuOpen&&!heartApproaching&&!gearOpen&&!installOpen&&albumSlot===null&&manageSlot===null&&(reading||scene==='galaxy'&&arrivalReady);
+ const warmGarden=!preview&&!enteringAdventure&&!heartMenuOpen&&!heartApproaching&&!gearOpen&&!installOpen&&extraPanel===null&&albumSlot===null&&manageSlot===null&&(reading||scene==='galaxy'&&arrivalReady);
  useEffect(()=>{if(warmGarden)return startStagePreload('garden');},[warmGarden,scene]);
  useEffect(()=>{
   const tick=()=>setClock(secondsUntil());
@@ -134,7 +140,7 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   if(enterTimer.current!==undefined)return;
   promoteStagePreload('garden');setEnteringAdventure(true);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  enterTimer.current=window.setTimeout(()=>{createPreviewBridge(()=>{onEnterGame?onEnterGame(replay):onExit();}).send({type:'OPEN_GAME',entry:'rescue-prologue',profile:preview?'demo':'birthday'});},reduced?0:600);
+  enterTimer.current=window.setTimeout(()=>{if(!preview){rememberAdventureOpened();setMakingUnlocked(true);}createPreviewBridge(()=>{onEnterGame?onEnterGame(replay):onExit();}).send({type:'OPEN_GAME',entry:'rescue-prologue',profile:preview?'demo':'birthday'});},reduced?0:600);
  },[onEnterGame,onExit,preview]);
  const openHeart=()=>{if(approachTimer.current!==undefined||enterTimer.current!==undefined)return;setGearOpen(false);setHeartApproaching(true);approachTimer.current=window.setTimeout(()=>{approachTimer.current=undefined;setHeartApproaching(false);setHeartMenuOpen(true);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);};
  const returnGalaxy=()=>{window.clearTimeout(approachTimer.current);approachTimer.current=undefined;setHeartApproaching(false);setHeartMenuOpen(false);setArrivalReady(false);setReplaySignal(n=>n+1);setScene('loading');};
@@ -192,15 +198,15 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
   setScene('loading');
  };
  const leave=()=>{setHeartMenuOpen(false);setGearOpen(false);window.clearTimeout(timeout.current);onExit();};
- useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen+':'+albumSlot+':'+manageSlot,preferred:heartMenuOpen&&!preview&&albumSlot===null&&manageSlot===null?'[data-save-slot="'+lastSlot+'"]':scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(installOpen)setInstallOpen(false);else if(manageSlot!==null)setManageSlot(null);else if(albumSlot!==null)setAlbumSlot(null);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory'||scene==='gift'||scene==='intro')returnGalaxy();else if(preview)leave();},sample:pad=>{if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
+ useMenuPad(root,{page:scene+':'+heartMenuOpen+':'+gearOpen+':'+installOpen+':'+albumSlot+':'+manageSlot+':'+extraPanel,preferred:heartMenuOpen&&!preview&&albumSlot===null&&manageSlot===null?'[data-save-slot="'+lastSlot+'"]':scene==='galaxy'&&!heartMenuOpen&&!gearOpen?'[data-galaxy-target=heart]':'',back:()=>{if(extraPanel){const nested=root.current?.querySelector<HTMLDialogElement>('.vt-extra-panel dialog[open]');if(nested)nested.close();else closeExtra();}else if(installOpen)setInstallOpen(false);else if(manageSlot!==null)setManageSlot(null);else if(albumSlot!==null)setAlbumSlot(null);else if(heartMenuOpen)setHeartMenuOpen(false);else if(gearOpen)setGearOpen(false);else if(scene==='letter'||scene==='memory'||scene==='gift'||scene==='intro')returnGalaxy();else if(preview)leave();},sample:pad=>{if(extraPanel){if(pad.pressed[4]||pad.pressed[5])root.current?.querySelector('.vt-extra-panel')?.dispatchEvent(new CustomEvent('vt-extra-step',{detail:pad.pressed[5]?1:-1}));return;}if(scene==='galaxy'&&arrivalReady&&!heartMenuOpen&&!gearOpen){root.current?.querySelector('canvas.cosmos-video-canvas')?.dispatchEvent(new CustomEvent('vt-galaxy-orbit',{detail:{x:pad.aimX,y:pad.aimY,zoom:Number(!!pad.buttons[7])-Number(!!pad.buttons[6])}}));}if(scene==='letter'&&Math.hypot(pad.aimX,pad.aimY)>.25)root.current?.querySelector('.cx-postcard-object')?.dispatchEvent(new CustomEvent('vt-postcard-orbit',{detail:{x:pad.aimX,y:pad.aimY}}));}});
  return <main ref={root} data-visual-version="directional-tunnel-v3" className={'cosmos-experience cosmos-'+scene+' cosmos-palette-'+palette+(heartApproaching?' cosmos-heart-approach':'')+(enteringAdventure?' cosmos-enter-adventure':'')} style={vars}>
   {!isVideoCosmos&&<CosmosCanvas interactive={false} quality={quality}/>}
-  <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady&&!heartMenuOpen&&!gearOpen&&!installOpen&&!heartApproaching&&!enteringAdventure} completedJourney={finishedJourney}
+  <VideoGalaxyCanvas visible={isVideoCosmos} interactive={isGalaxy&&arrivalReady&&!heartMenuOpen&&!gearOpen&&!installOpen&&!heartApproaching&&!enteringAdventure&&extraPanel===null} completedJourney={finishedJourney} makingUnlocked={makingUnlocked} onExtraSelect={openExtra}
    quality={quality} palette={palette} onSelect={selectMemory} onHeartSelect={openHeart}
    onArrivalComplete={arrivalComplete} startCompleted={arrivalReady}
    replaySignal={replaySignal} skipSignal={skipSignal}/>
   <div className="cosmos-vignette" aria-hidden="true"/><Particles/>{enteringAdventure&&<div className="cosmos-heart-transition" role="status" aria-label="Entrando en la aventura">♡</div>}
-  {preview&&<>
+  {preview&&extraPanel===null&&<>
    {gearOpen&&<div className="cosmos-gear-dismiss" onClick={()=>setGearOpen(false)} aria-hidden="true"/>}
    <div className="cosmos-gear-wrap">
     <button type="button" className="cosmos-gear-button" onClick={()=>setGearOpen(v=>!v)}
@@ -281,7 +287,8 @@ export default function CosmosExperience({preview=false,startAt='countdown',onEx
 
   {/* La llegada se dibuja sin recuadro de carga: deja el túnel completamente visible. */}
 
-  {scene==='galaxy'&&arrivalReady&&<><span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Selecciona la carta de Robin y Starfire o el corazón.</span>{!heartMenuOpen&&!gearOpen&&<nav className="galaxy-pad-targets" aria-label="Recuerdos disponibles"><button data-galaxy-target="heart" disabled={heartApproaching||enteringAdventure} onClick={openHeart}>♡ {finishedJourney?'Nuestra aventura':'Aventura'}</button><button data-galaxy-target="letter" disabled={heartApproaching||enteringAdventure} onClick={()=>selectMemory(MEMORIES.find(m=>m.id==='cartas')!)}>✉ Carta de Robin</button><button className="galaxy-replay-gift" disabled={heartApproaching||enteringAdventure} onClick={replayGift} aria-label="Repetir regalo">↻ Regalo</button></nav>}</>}
+  {scene==='galaxy'&&arrivalReady&&<><span className="cosmos-screenreader" aria-live="polite">Galaxia interactiva. Explora la aventura, la carta, Making of y Portadas.</span>{!heartMenuOpen&&!gearOpen&&extraPanel===null&&<nav className="galaxy-pad-targets" aria-label="Recuerdos disponibles"><button data-galaxy-target="heart" disabled={heartApproaching||enteringAdventure} onClick={openHeart}>♡ {finishedJourney?'Nuestra aventura':'Aventura'}</button><button data-galaxy-target="letter" disabled={heartApproaching||enteringAdventure} onClick={()=>selectMemory(MEMORIES.find(m=>m.id==='cartas')!)}>✉ Carta de Robin</button><button data-galaxy-target="making-of" disabled={heartApproaching||enteringAdventure} onClick={()=>openExtra('making-of')}>{makingUnlocked?'✦':'🔒'} Making of</button><button data-galaxy-target="portadas" disabled={heartApproaching||enteringAdventure} onClick={()=>openExtra('portadas')}>✧ Portadas</button><button className="galaxy-replay-gift" disabled={heartApproaching||enteringAdventure} onClick={replayGift} aria-label="Repetir regalo">↻ Regalo</button></nav>}</>}
+  {extraPanel&&scene==='galaxy'&&<GalaxyExtras key={extraPanel} star={extraPanel} unlocked={makingUnlocked} onClose={closeExtra}/>}
   {heartMenuOpen&&scene==='galaxy'&&arrivalReady&&<div className="cosmos-heart-backdrop" onClick={e=>{if(e.target===e.currentTarget){setManageSlot(null);setAlbumSlot(null);setHeartMenuOpen(false);}}}>
    <section className={"cosmos-heart-menu"+(!preview&&manageSlot===null&&albumSlot===null?" vt-save-menu":"")} role="dialog" aria-modal="true" aria-label={albumSlot!==null?'Álbum de recuerdos':undefined} aria-labelledby={albumSlot===null?'cosmos-heart-menu-title':undefined}>
     {manageSlot!==null?<SlotManagement key={manageSlot} slot={manageSlot} onClose={()=>setManageSlot(null)} onReplay={chapter=>{setManageSlot(null);setHeartMenuOpen(false);enterGame(chapter);}}/>:albumSlot!==null?<CampaignAlbumView key={albumSlot} slot={albumSlot} onClose={()=>setAlbumSlot(null)}/>:<>

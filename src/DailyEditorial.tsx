@@ -129,7 +129,7 @@ function EmyDancer({special,onTap}:{special:boolean;onTap:()=>void}){
 }
 const Dust=memo(function Dust(){return <div className="ed-dust" aria-hidden="true">{Array.from({length:32},(_,i)=><i className="daily-particle" key={i} style={{left:(i*37+4)%100+'%',top:(i*61+11)%100+'%',animationDelay:-i*.7+'s',animationDuration:7+i%7+'s'}}/>)}</div>});
 function keyboard(e:KeyboardEvent,fn:()=>void){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}}
-export function DailyEditorial({theme,preview,children}:{theme:DailyTheme;preview:boolean;children:ReactNode}){
+export function DailyEditorial({theme,preview,children,archive=false}:{theme:DailyTheme;preview:boolean;children:ReactNode;archive?:boolean}){
  const info=EDITORIAL[theme.id],key='valeteamo-daily-v1:'+theme.id;
  const [hits,setHits]=useState<number[]>(()=>{if(!preview)try{const saved=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(saved))return [...new Set(saved.filter(n=>Number.isInteger(n)&&n>=0&&n<info.total))] as number[];}catch{}return [];}),[open,setOpen]=useState(false),[playing,setPlaying]=useState(false),[elapsed,setElapsed]=useState(0),[duration,setDuration]=useState(0),[volume,setVolume]=useState(.65),[error,setError]=useState(''),[specialKitty,setSpecialKitty]=useState(false),[specialEmy,setSpecialEmy]=useState(false);
  const canvas=useRef<HTMLCanvasElement>(null),last=useRef<[number,number]|null>(null),audio=useRef<HTMLAudioElement>(null),letter=useRef<HTMLDialogElement>(null),playPending=useRef(false),specialTimers=useRef<{kitty?:number;emy?:number}>({});
@@ -182,7 +182,7 @@ export function DailyEditorial({theme,preview,children}:{theme:DailyTheme;previe
   <Dust/>
   {theme.id==='blossom'&&<div className="ed-petal-field" aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i} className="ed-falling-petal" style={{left:((i*37+5)%100)+'%',animationDelay:(-i*1.19)+'s',animationDuration:(10+i%8)+'s',width:(7+i%4*3)+'px',height:(12+i%4*4)+'px'}}/>)}{Array.from({length:14},(_,i)=><b key={i} className="ed-warm-spark" style={{left:((i*53+8)%100)+'%',top:((i*41+12)%100)+'%',animationDelay:-i*.37+'s'}}>{i%5===0?'♡':'✦'}</b>)}</div>}
   {theme.id==='music'&&<div className="ed-music-ambient" aria-hidden="true"><div className="ed-music-glow"/>{MUSIC_SPARKS.map((p,i)=><i key={i} className={'ed-music-spark is-'+p.c} style={{left:p.x+'%',top:p.y+'%',animationDelay:-p.d+'s',transform:`scale(${p.s})`}}/>)}</div>}
-  <div className="ed-top"><span>{preview?'LP / Vista previa · VALE':'VALE / una cuenta atrás'}</span><span>{theme.date} 2026</span></div>
+  <div className="ed-top"><span>{archive?'VALE / archivo de portadas':preview?'LP / Vista previa · VALE':'VALE / una cuenta atrás'}</span><span>{theme.date} 2026</span></div>
   <div className="ed-main">
    <div className="ed-copy">
     <div className="ed-eyebrow">5 de diciembre · 00:00</div>

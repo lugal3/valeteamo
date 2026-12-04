@@ -95,8 +95,25 @@ async function main(){
    'no admin gear displayed on the unlocked public galaxy');
   assert.equal(await page.locator('.cosmos-bottomline,.cosmos-decor-side,.cosmos-topbar').count(),0,
    'no decorative bars surrounding the public galaxy');
-  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),3,
-   'two memory targets and the replay gift utility');
+  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),5,
+   'four memory targets and the replay gift utility');
+  await page.locator('[data-galaxy-target="making-of"]').click();
+  await page.getByText('Making of está bloqueado',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver a la galaxia',exact:true}).click();
+  const beforeArchive=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>k.startsWith('valeteamo-daily-v1:')).sort().map(k=>[k,localStorage.getItem(k)])));
+  await page.locator('[data-galaxy-target="portadas"]').click();
+  await page.getByRole('dialog',{name:'Portadas'}).waitFor();
+  assert.equal(await page.locator('.vt-cover-tabs button').count(),8);
+  for(const date of ['27 NOV','28 NOV','29 NOV','30 NOV','01 DIC','02 DIC','03 DIC','04 DIC']){
+   await page.getByRole('button',{name:date,exact:true}).click();
+   assert.equal(await page.getByRole('button',{name:date,exact:true}).getAttribute('aria-pressed'),'true');
+  }
+  await page.getByRole('button',{name:'03 DIC',exact:true}).click();
+  await page.locator('.vt-cover-body .ed-deck').waitFor();
+  assert.equal(await page.locator('.vt-cover-body audio').count(),1);
+  await page.getByRole('button',{name:'Volver a la galaxia',exact:true}).click();
+  assert.equal(await page.locator('.vt-extra-panel').count(),0);
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>k.startsWith('valeteamo-daily-v1:')).sort().map(k=>[k,localStorage.getItem(k)]))),beforeArchive,'archive must not modify countdown progress');
   assert.equal(await page.locator('main.cosmos-galaxy').getAttribute('data-visual-version'),
    'directional-tunnel-v3');
 
@@ -151,6 +168,13 @@ async function main(){
   await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:25000});
   assert.equal(await page.locator('.story-prologue').count(),0,'reopen goes to galaxy, not directly into a save');
   assert.equal(await page.locator('.cosmos-save-slot').count(),0,'slots are closed until the heart is selected');
+  await page.locator('[data-galaxy-target="making-of"]').click();
+  await page.getByRole('dialog',{name:'Making of'}).waitFor();
+  assert.equal(await page.getByText('Making of está bloqueado',{exact:true}).count(),0,'starting the public campaign unlocks credits');
+  await page.getByRole('button',{name:'Siguiente',exact:true}).click();
+  await page.getByRole('button',{name:'Siguiente',exact:true}).click();
+  await page.getByText('Líneas fuente no vacías (incluye comentarios)',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Volver a la galaxia',exact:true}).click();
   await page.locator('[data-galaxy-target="heart"]').click();
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
   assert.match(await page.locator('[data-save-slot="1"] strong').innerText(),/Última/);
