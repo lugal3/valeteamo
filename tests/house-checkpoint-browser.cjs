@@ -71,9 +71,13 @@ async function run(){
    await page.mouse.click(point.x,point.y);
   };
   const openMenu=async()=>{
-   await page.goto(url,{waitUntil:'domcontentloaded'});
+   // Vite module loading and software WebGL teardown can delay DOMContentLoaded.
+   // Require a successful document response and the actual interactive UI instead.
+   const response=await page.goto(url,{waitUntil:'commit',timeout:120000});
+   assert(response?.ok(),'Menu document must load successfully');
+   await page.locator('.birthday-countdown,.splash-start').first().waitFor({timeout:120000});
    await passBirthdayCountdown(page);
-   await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor();
+   await page.locator('.playtest-menu[data-admin-panel="lp"]').waitFor({timeout:120000});
   };
   const continueRescue=async()=>{
    await page.getByRole('button',{name:/Volver a Feliz cumpleaños/}).click();
@@ -104,6 +108,13 @@ async function run(){
    const expected=firstExit?await read(RESCUE_KEY):JSON.parse(persisted.value);
    if(!firstExit)await freshPage(storage);
    try{
+    if(firstExit){
+     // Real pagehide/visibilitychange in the same tab and origin storage.
+     // Unload the live GPU scene before asking Vite to boot a new document.
+     // Do not seed, copy or repair the saved state before this exit check.
+     await page.goto('about:blank',{waitUntil:'domcontentloaded',timeout:120000});
+     console.log('Checkpoint QA: live house unloaded in same browser');
+    }
     await openMenu();
     const durable=await read(RESCUE_KEY);
     if(firstExit){
