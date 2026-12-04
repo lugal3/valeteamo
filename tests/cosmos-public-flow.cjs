@@ -4,7 +4,9 @@ const {chromium}=require('playwright');
 
 async function main(){
  const {createServer}=await import('vite');
- const server=await createServer({configFile:false,server:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'silent'});
+ const {makingOfStats,collectMakingOfStats}=await import('../scripts/vite-making-of.mjs');
+ const expectedStats=collectMakingOfStats();
+ const server=await createServer({configFile:false,plugins:[makingOfStats()],server:{host:'127.0.0.1',port:0,strictPort:true},logLevel:'silent'});
  let browser;
  try{
   await server.listen();
@@ -210,6 +212,8 @@ async function main(){
   await page.getByRole('button',{name:'Siguiente',exact:true}).click();
   await page.getByRole('button',{name:'Siguiente',exact:true}).click();
   await page.getByText('Líneas fuente no vacías (incluye comentarios)',{exact:true}).waitFor();
+  await page.locator('.vt-making-stat strong').first().filter({hasText:expectedStats.lines.toLocaleString('es-CL')}).waitFor();
+  assert.equal(await page.locator('.vt-making-stat strong').nth(1).innerText(),expectedStats.files.toLocaleString('es-CL'),'actual counted source files rendered');
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
   for(let i=1;i<=6;i++){
@@ -230,7 +234,9 @@ async function main(){
   assert.equal(await page.evaluate(k=>localStorage.getItem('valeteamo-slot-2:'+k),saveKey),null,'slot 02 remains independent');
   await page.reload();
   await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:25000});
-  await page.getByRole('button',{name:'Repetir regalo'}).click();await page.getByRole('heading',{name:/Hay algo/}).waitFor();
+  const beforeReplay=await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+  await page.getByRole('button',{name:'Repetir sorpresa',exact:true}).click();await page.getByRole('heading',{name:/Hay algo/}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)]))),beforeReplay,'repeating the gift does not reset storage');
   assert.deepEqual(errors,[],'No JavaScript exceptions in the locked → unlocked → 2D flow');
   await context.close();
   console.log('PASS: public birthday countdown, heart and NEW 2D rescue prologue; classic mode preserved in LP.');
