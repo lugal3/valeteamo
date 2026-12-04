@@ -13,7 +13,7 @@ export function useMenuPad(root:RefObject<HTMLElement|null>,options:Options={}){
    const pad=session.poll();
    if(session.mode!=='gamepad'||session.calibrating||document.hidden){menu.clear();initial=true;return;}
    const o=latest.current;
-   const scope=Array.from(surface.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"],dialog[open],#cosmos-gear-panel')).find(el=>el.getClientRects().length)??surface;
+   const scope=Array.from(surface.querySelectorAll<HTMLElement>('dialog[open]')).find(el=>el.getClientRects().length)??Array.from(surface.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"],#cosmos-gear-panel')).find(el=>el.getClientRects().length)??surface;
    if(initial){initial=false;menu.step(scope,pad,{page:o.page??'',preferred:o.preferred??'',confirm:false});return;}
    if(pad.pressed[1]&&o.back){o.back();menu.clear();return;}
    if(o.confirmAny&&pad.pressed.some(Boolean)){o.confirmAny();return;}

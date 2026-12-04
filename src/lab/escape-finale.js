@@ -1,6 +1,7 @@
 // Deterministic first-person director for the final porch encounter.
 // Uses the actual doorway and the existing Louis/Emy/pursuer rigs.
 // Independent of DOM, input, puzzle flags and rendering.
+import {MATCHA_CONTACT,MATCHA_LAND} from './matcha-knockout.js';
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const ease=n=>{const t=clamp(n);return t*t*t*(10+t*(-15+6*t));};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -69,11 +70,21 @@ export function finaleStage(shot,enemy,reduced=false,emy=null){
  const view={x,y,z,yaw:mix(facing,outward,leave),pitch:mix(mix(origin.pitch,tilt,reveal),-.28,leave)+(reduced?0:.045*impact)};
  return {view,louis,stage:t<b.turnStart?'noise':t<b.turnEnd?'turn':t<b.leap?'grab':t<b.release?'intervention':t<b.run?'release':'run'};
 }
+// Render-only collapse after Emy frees Louis. Keep the existing grounded
+// articulated rig; never call the matcha gameplay or change the real actor.
+export const FINALE_FALL_START=2.50;
 export function finaleThreat(actor,elapsed,reduced=false){
+ if(elapsed>=FINALE_FALL_START){
+  const yaw=actor.facing??actor.yaw??0;
+  const age=Math.min(MATCHA_LAND+.28,MATCHA_CONTACT+(elapsed-FINALE_FALL_START)*1.20);
+  return {...actor,mode:'matcha-ko',speed:0,captureReach:0,captureLift:0,captureFace:undefined,
+   finalePose:undefined,finaleImpact:undefined,matchaAge:age,matchaFallYaw:yaw,matchaBodyYaw:yaw,
+   matchaTravel:0,matchaWallCue:false,matchaFallLimit:1,matchaPoseSpace:1};
+ }
  const morph=ease((elapsed-.90)/.76),recoil=ease((elapsed-2.08)/.15)*(1-ease((elapsed-2.30)/.82)),release=ease((elapsed-2.15)/.55);
  const reach=ease((elapsed-.38)/.63)*(1-release);
  const pawReaction=ease((elapsed-2.08)/.10)*(1-ease((elapsed-2.28)/.29));
- const face=morph*(1-ease((elapsed-2.52)/.92));
+ const face=morph*(1-ease((elapsed-2.20)/(FINALE_FALL_START-2.20)));
  const relax=ease((elapsed-2.70)/.65);
  // Keep the capture mesh during the recoil/morph transition but drive a
  // dedicated skeletal impact rather than the previous perpetual grab.

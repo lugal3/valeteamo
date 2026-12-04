@@ -35,19 +35,28 @@ async function verifyDesktop(){
    .evaluate(x=>{const r=x.getBoundingClientRect();return {width:r.width,height:r.height}});
   assert(rect.width>600&&rect.height>300,'canvas scales correctly to desktop viewport');
   await page.screenshot({path:'artifacts/story-desktop-morning.png'});
+  const initialManual=page.getByRole('dialog',{name:'Manual de controles del jardín'});
+  if(await initialManual.isVisible())await initialManual.getByRole('button',{name:'Entendido'}).click();
+  await page.getByRole('button',{name:'Pausar aventura'}).click();
   await page.getByRole('button',{name:'Controles y mando'}).click();
   const manual=page.getByRole('dialog',{name:'Manual de controles del jardín'});
   await manual.waitFor();await page.waitForFunction(()=>window.__valePrologue.scene().paused);
   assert.equal(await manual.locator('.adventure-manual-grid p').count(),4);
   await page.screenshot({path:'artifacts/story-desktop-field-manual.png'});
   await manual.getByRole('button',{name:'Entendido'}).click();
+  const pause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+  if(await pause.isVisible())await pause.getByRole('button',{name:'Continuar',exact:true}).click();
   await page.waitForFunction(()=>!window.__valePrologue.scene().paused);
   // Keyboard movement must remain fluid after new environment / cinematic code.
+  // The simulation clamps frame delta; a fixed wall-clock delay under SwiftShader
+  // is not a reliable measure of movement. Still require real keyboard travel.
+  const beforeMove=await page.evaluate(()=>({...window.__valePrologue.scene().p}));
+  await page.locator('.story-prologue .adventure-canvas canvas').evaluate(el=>{el.tabIndex=0;el.focus({preventScroll:true});});
   await page.keyboard.down('d');
-  await page.waitForTimeout(620);
-  await page.keyboard.up('d');
+  try{await page.waitForFunction(p=>{const s=window.__valePrologue.scene();return Math.hypot(s.p.u-p.u,s.p.v-p.v)>.10;},beforeMove,{timeout:15000});}
+  finally{await page.keyboard.up('d');}
   const moved=await page.evaluate(()=>window.__valePrologue.scene().p);
-  assert(Math.hypot(moved.u-scene.u,moved.v-scene.v)>.10,'WASD must actually move Kitty in desktop map');
+  assert(Math.hypot(moved.u-beforeMove.u,moved.v-beforeMove.v)>.10,'WASD must actually move Kitty in desktop map');
   const teleport=()=>page.evaluate(()=>window.__valePrologue.teleport(0));
   await teleport();
   await page.getByRole('button',{name:/Recoger Churu/}).waitFor();
@@ -82,10 +91,11 @@ async function verifyDesktop(){
    if(!await dialog.isVisible())break;
    await dialog.getByRole('button',{name:/Mostrar todo|Continuar/}).click();
   }
-  await page.locator('.story-prologue[data-prologue-stage="defend"]').waitFor({timeout:12000});
+  // Wait for the authored farewell to finish on the real simulation clock.
+  await page.locator('.story-prologue[data-prologue-stage="defend"]').waitFor({timeout:60000});
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(470);
-  await page.keyboard.up('ArrowRight');
+  try{await page.waitForFunction(()=>window.__valePrologue.scene().last>0,null,{timeout:15000});}
+  finally{await page.keyboard.up('ArrowRight');}
   const fired=await page.evaluate(()=>({
    last:window.__valePrologue.scene().last,
    shots:window.__valePrologue.scene().shots.length

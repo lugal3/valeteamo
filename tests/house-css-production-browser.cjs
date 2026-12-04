@@ -143,7 +143,9 @@ async function enterHouseAndReadGuides(page){
        }
        for(let entryNumber=0;entryNumber<2;entryNumber++){
         await togglePhoneSettings(page);
-        await page.locator('.lab-exit').click();
+        // The actual click destroys the entire house synchronously. Use a
+        // checked screen point so Playwright does not retry a detached node.
+        await clickVisible(page,page.locator('.lab-exit'));
         await page.locator('#lab3d').waitFor({state:'detached'});
         await page.waitForFunction(()=>window.testHouseAudio.every(ctx=>ctx.state==='closed'));
         if(entryNumber===0){

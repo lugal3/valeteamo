@@ -289,46 +289,40 @@ async function play(){
   await page.screenshot({path:'artifacts/story-luis-and-louis.png'});
   await page.evaluate(()=>window.__valePrologue.teleport(1543,336));
   await game.locator('xpath=self::*[@data-prologue-stage="disappearance"]').waitFor({timeout:6000});
-  await finishDialogue(); // one very short warning before the cinematic
-  await page.waitForFunction(()=>window.__valePrologue.abduction().phase==='arrival',
-   null,{timeout:3000});
-  const vanStart=await page.evaluate(()=>window.__valePrologue.abduction());
-  await page.screenshot({path:'artifacts/story-van-arrives.png'});
-  assert(vanStart.van?.visible,'van must drive into the clearing on screen');
-  await page.waitForFunction(()=>window.__valePrologue.abduction().phase==='disembark',
-   null,{timeout:4500});
-  const exit=await page.evaluate(()=>window.__valePrologue.abduction());
-  assert(exit.captors?.fox&&exit.captors?.rabbit,
-   'BOTH fox- and rabbit-masked kidnappers must visibly step out');
-  await page.screenshot({path:'artifacts/story-two-animal-masks-leave-van.png'});
-  await page.waitForFunction(()=>['struggle','load'].includes(
-   window.__valePrologue.abduction().phase),null,{timeout:5500});
-  const victimStart=vanStart.louis;
-  await page.waitForFunction(()=>window.__valePrologue.abduction().phase==='load',
-   null,{timeout:2000});
-  // At the very FIRST loading frame the hostage is still beside the captor.
-  // Measure actual traversal after part of the continuous walk-to-door beat.
-  await page.waitForTimeout(480);
-  const loading=await page.evaluate(()=>window.__valePrologue.abduction());
-  const performance=await page.evaluate(()=>{
-   const s=window.__valePrologue.scene();
-   return {focus:{...s.storyDramaOffset},emotes:s.storyBubbles.length};
+  // Record real rendered simulation frames BEFORE dismissing the warning.
+  // Screenshot encoding and software rendering may otherwise miss short phases.
+  await page.evaluate(()=>{
+   const evidence=window.qaAbductionFrames={};
+   const sample=()=>{
+    const api=window.__valePrologue;if(!api)return;
+    const f=api.abduction(),s=api.scene();
+    if(f.phase!=='none'){
+     const item={...f,focus:{...s.storyDramaOffset},emotes:s.storyBubbles.length};
+     const phase=evidence[f.phase]??(evidence[f.phase]={first:item,last:item});
+     phase.last=item;if(item.louis?.visible)phase.lastVisible=item;
+    }
+    if(f.phase!=='done'&&!(f.phase==='none'&&evidence.escape))requestAnimationFrame(sample);
+   };requestAnimationFrame(sample);
   });
-  assert(Math.hypot(performance.focus.x,performance.focus.y)>1,
-   'camera gently tracks the physical kidnapping without a sudden cut');
-  assert(performance.emotes<=3,'nonblocking emotion glyphs stay finite on mobile');
-  assert(Math.abs(performance.focus.x)<=84&&Math.abs(performance.focus.y)<=46,
-   'camera focus is strictly bounded near Kitty');
-  await page.screenshot({path:'artifacts/story-kidnapping-soft-camera-and-reactions.png'});
-  assert(loading.louis?.visible,'Louis cannot vanish before entering the van');
-  assert(Math.hypot(loading.louis.x-victimStart.x,
-   loading.louis.y-victimStart.y)>8,'captors MUST physically move hostage to van');
+  await finishDialogue(); // one very short warning before the cinematic
+  await page.waitForFunction(()=>window.qaAbductionFrames?.arrival,null,{timeout:30000});
+  await page.screenshot({path:'artifacts/story-van-arrives.png'});
+  await page.waitForFunction(()=>window.qaAbductionFrames?.disembark,null,{timeout:30000});
+  await page.screenshot({path:'artifacts/story-two-animal-masks-leave-van.png'});
+  await page.waitForFunction(()=>window.qaAbductionFrames?.load?.lastVisible?.elapsed-window.qaAbductionFrames?.load?.first?.elapsed>=400,null,{timeout:30000});
   await page.screenshot({path:'artifacts/story-hostage-led-into-van.png'});
-  await page.waitForFunction(()=>window.__valePrologue.abduction().phase==='escape',
-   null,{timeout:5000});
-  const vanEscape=await page.evaluate(()=>window.__valePrologue.abduction());
-  assert(Math.hypot(vanStart.van.x-vanEscape.van.x,
-   vanStart.van.y-vanEscape.van.y)>20,'vehicle must drive away, not disappear');
+  await page.waitForFunction(()=>window.qaAbductionFrames?.escape?.last?.elapsed-window.qaAbductionFrames?.escape?.first?.elapsed>=400,null,{timeout:30000});
+  const evidence=await page.evaluate(()=>window.qaAbductionFrames);
+  const vanStart=evidence.arrival.first,exit=evidence.disembark.last,loading=evidence.load.lastVisible,vanEscape=evidence.escape.last;
+  assert(vanStart.van?.visible,'van must drive into the clearing on screen');
+  assert(exit.captors?.fox&&exit.captors?.rabbit,'BOTH masked kidnappers must visibly step out');
+  assert(evidence.struggle,'the physical struggle must render');
+  assert(loading.louis?.visible,'Louis cannot vanish before entering the van');
+  assert(Math.hypot(loading.louis.x-vanStart.louis.x,loading.louis.y-vanStart.louis.y)>8,'captors MUST physically move hostage to van');
+  assert(Math.hypot(loading.focus.x,loading.focus.y)>1,'camera tracks the physical kidnapping');
+  assert(loading.emotes<=3,'nonblocking emotion glyphs stay finite');
+  assert(Math.abs(loading.focus.x)<=84&&Math.abs(loading.focus.y)<=46,'camera focus stays bounded');
+  assert(Math.hypot(vanStart.van.x-vanEscape.van.x,vanStart.van.y-vanEscape.van.y)>20,'vehicle must drive away, not disappear');
   await page.screenshot({path:'artifacts/story-van-escapes.png'});
   await convo.waitFor({state:'visible',timeout:9000});
   await page.screenshot({path:'artifacts/story-abduction-nightfall.png'});

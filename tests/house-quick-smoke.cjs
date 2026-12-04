@@ -24,5 +24,16 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await page.locator('#lab3d canvas').count(),1);
   assert.deepEqual(errors,[],'No runtime errors during real 3D startup');
   console.log('PASS real 3D startup');
+  // Only aim via the existing DEV helper; activate with real keyboard input.
+  for(const [id,line] of [['study-books','¿Por qué alguien tendría tantas cosas sobre Louis? Esto empieza a parecerme extraño…'],['oven','Con todo esto del rescate, hasta se me olvidó comer algo.']]){
+   await page.evaluate(id=>window.__rescueHouse.interactWith(id,false),id);
+   await page.waitForFunction(id=>window.__rescueHouse.snapshot().target===id,id,{timeout:45000});
+   assert.notEqual(await page.locator('#kitty-dialog span').textContent(),line,'Aiming alone must not trigger the object dialogue');
+   await page.keyboard.press('e');
+   await page.waitForFunction(line=>{const el=document.querySelector('#kitty-dialog');return !el.hidden&&el.lastElementChild.textContent===line;},line,{timeout:45000});
+   assert.equal((await page.evaluate(()=>window.__rescueHouse.snapshot())).paused,false,'The object dialogue must not pause the house');
+  }
+  assert.deepEqual(errors,[],'No runtime errors during object interactions');
+  console.log('PASS real object dialogues: explicit interaction, correct text, nonblocking');
  }finally{await browser?.close();await server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

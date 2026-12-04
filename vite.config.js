@@ -2,11 +2,12 @@ import {defineConfig} from 'vite';
 import {resolve} from 'node:path';
 import {approvedLosslessAudio} from './scripts/vite-lossless-audio.mjs';
 import {stagedPreloadPlan} from './scripts/vite-preload-plan.mjs';
+import {makingOfStats} from './scripts/vite-making-of.mjs';
 
 // The PS2-B model viewer is intentionally a separate HTML entry so it can
 // load even if the admin React route crashes or a saved game becomes corrupt.
 export default defineConfig({
- plugins:[approvedLosslessAudio(),stagedPreloadPlan()],
+ plugins:[approvedLosslessAudio(),stagedPreloadPlan(),makingOfStats()],
  assetsInclude:['**/*.flac'],
  build:{
   rollupOptions:{

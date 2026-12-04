@@ -47,7 +47,7 @@ const {chromium}=require('playwright');
    const floor=['outside','ground','upper'][attempt-1];
    const result=await trigger(attempt===1?beats.map(([,t])=>t):[1.83,3.05],floor);assert.deepEqual(result,{lives:3,emyRescue:true,easy:true});
    assert.equal((await save()).lives,3);assert.equal((await save()).emyRescueUsed,false);
-   await page.waitForFunction(()=>!window.__rescueHouse.emergencyRescue()&&!document.querySelector('#lab3d').classList.contains('house-capture-active'),null,{polling:250,timeout:90000});
+   await page.waitForFunction(()=>!window.__rescueHouse.emergencyRescue()&&!document.querySelector('#lab3d').classList.contains('house-capture-active'),null,{polling:250,timeout:180000});
    if(attempt===1){
     // Read each real WebGL frame inside its rendering callback, not by
     // taking blocking screenshots while the live timeline continues.

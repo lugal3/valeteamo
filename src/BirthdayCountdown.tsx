@@ -73,7 +73,7 @@ export function BirthdayCountdown({children,simulation,stylePreview}:{children:R
    ?cloneElement(children as ReactElement<{initialRoute?:'classic'|'rescue'|'tests';initialReplay?:ReplayChapter}>,{initialRoute,initialReplay})
    :children;
  }
- if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt={returning?'galaxy':'gift'} onExit={simulation?.onExit??(()=>setEntered(true))} onAdmin={!simulation?()=>{setAdminMode(true);setEntered(true);}:undefined} onEnterGame={simulation?.onEnterGame??((replay)=>{setInitialReplay(replay);setLaunchClassic(true);setEntered(true);})}/></Suspense>;
+ if(giftLaunched)return <Suspense fallback={<main className="birthday-countdown" role="status">Abriendo el universo…</main>}><CosmosExperience preview={!!simulation} startAt={returning?'loading':'gift'} onExit={simulation?.onExit??(()=>setEntered(true))} onAdmin={!simulation?()=>{setAdminMode(true);setEntered(true);}:undefined} onEnterGame={simulation?.onEnterGame??((replay)=>{setInitialReplay(replay);setLaunchClassic(true);setEntered(true);})}/></Suspense>;
  const parts=[
   ['Días',Math.floor(seconds/86400)],
   ['Horas',Math.floor(seconds/3600)%24],

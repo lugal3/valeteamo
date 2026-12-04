@@ -8,7 +8,8 @@ type Star={x:number;y:number;z:number;px:number;py:number;pz:number;size:number;
 type HeartDot=Star&{pulse:number};
 type Projected={x:number;y:number;scale:number;depth:number};
 type Hotspot={id:string;x:number;y:number};
-type Props={visible:boolean;interactive:boolean;palette:CosmosPalette;quality:Quality;onSelect?:(memory:GalaxyMemory)=>void;onHeartSelect?:()=>void;onArrivalComplete?:()=>void;replaySignal?:number;skipSignal?:number;startCompleted?:boolean;completedJourney?:boolean};
+type ExtraStar='making-of'|'portadas';
+type Props={visible:boolean;interactive:boolean;palette:CosmosPalette;quality:Quality;onSelect?:(memory:GalaxyMemory)=>void;onHeartSelect?:()=>void;onArrivalComplete?:()=>void;replaySignal?:number;skipSignal?:number;startCompleted?:boolean;completedJourney?:boolean;makingUnlocked?:boolean;onExtraSelect?:(star:ExtraStar)=>void};
 
 function rand(seed=12052026){let a=seed>>>0;return()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296;};}
 const random=rand();
@@ -43,10 +44,12 @@ function clamp(v:number,min=0,max=1){return Math.max(min,Math.min(max,v));}
 function ease(v:number){const x=clamp(v);return x*x*(3-2*x);}
 function colorCss(hex:string,alpha:number){const h=hex.replace('#','');const x=parseInt(h,16);return 'rgba('+((x>>16)&255)+','+((x>>8)&255)+','+(x&255)+','+alpha+')';}
 
-export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,onHeartSelect,onArrivalComplete,replaySignal=0,skipSignal=0,startCompleted=false,completedJourney=false}:Props){
+export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,onHeartSelect,onArrivalComplete,replaySignal=0,skipSignal=0,startCompleted=false,completedJourney=false,makingUnlocked=false,onExtraSelect}:Props){
  const canvas=useRef<HTMLCanvasElement>(null);
  const callback=useRef(onSelect);callback.current=onSelect;
  const heartCallback=useRef(onHeartSelect);heartCallback.current=onHeartSelect;
+ const extraCallback=useRef(onExtraSelect);extraCallback.current=onExtraSelect;
+ const unlocked=useRef(makingUnlocked);unlocked.current=makingUnlocked;
  // These refs deliberately DO NOT restart WebGL/Canvas when loading -> galaxy
  // changes interactive from false to true.
  const interaction=useRef(interactive);interaction.current=interactive;
@@ -73,6 +76,8 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
   let pinch:{startDistance:number;startZoom:number}|null=null;
   let hot:Hotspot[]=[];
   let heartBoundary:{x:number;y:number}[]=[];
+  let baseBoundary:{x:number;y:number}[]=[];
+  let heartBase:{x:number;y:number}|null=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(reduced)seconds=GALAXY_ARRIVAL_SECONDS;
   const low=quality==='suave'||(quality==='auto'&&(window.innerWidth<620||(navigator.hardwareConcurrency||6)<=4));
@@ -307,7 +312,7 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     circle(tip.x,tip.y,2.3*hProgress,'rgba(255,237,250,.8)',9);
    }
    hot=[];
-   heartBoundary=[];
+   heartBoundary=[];baseBoundary=[];heartBase=null;
    if(hProgress>.9){
     // The tall luminous heart is selectable without adding any visible UI.
     // This polygon follows the rendered heart under drag, pinch and zoom.
@@ -319,6 +324,15 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
     const center=project(0,1.48,0,camYaw,camPitch);
     element.dataset.heartX=center.x.toFixed(1);
     element.dataset.heartY=center.y.toFixed(1);
+    // The two bright inner rings and the compact nucleus are the same adventure target.
+    // Project the outer inner-ring boundary with the live camera, not a static rectangle.
+    for(let j=0;j<=80;j++){
+     const a=j/80*TAU,p=project(.70*Math.cos(a),0,.70*Math.sin(a),camYaw,camPitch);
+     baseBoundary.push({x:p.x,y:p.y});
+    }
+    heartBase=project(0,.04,0,camYaw,camPitch);
+    element.dataset.heartBaseX=heartBase.x.toFixed(1);
+    element.dataset.heartBaseY=heartBase.y.toFixed(1);
     element.dataset.heartSelectable='true';
    }else{
     element.dataset.heartSelectable='false';
@@ -361,6 +375,18 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
      ctx.shadowColor='#ee4393';ctx.shadowBlur=5;ctx.fillText(m.title,p.x,p.y+29);
      ctx.shadowBlur=0;
      if(m.id==='cartas'){hot.push({id:m.id,x:p.x,y:p.y});element.dataset.letterX=p.x.toFixed(1);element.dataset.letterY=p.y.toFixed(1);}
+    }
+    // Two orbiting stars, using the same projected hit testing as the letter.
+    for(const [i,id,title] of [[0,'making-of','Making of'],[1,'portadas','Portadas']] as const){
+     const a=4/MEMORIES.length*TAU+t*.035+.8+(i===0?-2.09:2.09);
+     const p=project(Math.cos(a)*2.65,.48,Math.sin(a)*2.65,camYaw,camPitch);
+     if(p.depth<=.6)continue;
+     const locked=id==='making-of'&&!unlocked.current,r=14,alpha=.9*labelProgress;
+     ctx.save();ctx.translate(p.x,p.y);ctx.shadowColor=locked?'#c2a7c7':'#ff92d4';ctx.shadowBlur=13;ctx.fillStyle=locked?'#c7b5ca':'#ffe7f5';ctx.beginPath();
+     for(let j=0;j<8;j++){const a=j*TAU/8-Math.PI/2,rr=j%2?r*.34:r;const x=Math.cos(a)*rr,y=Math.sin(a)*rr;if(!j)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+     if(locked){ctx.fillStyle='#4a2545';ctx.fillRect(-5,-1,10,8);ctx.strokeStyle='#4a2545';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-1,3.3,Math.PI,0);ctx.stroke();}
+     ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(255,235,246,'+alpha+')';ctx.fillText(title,0,28);ctx.restore();
+     hot.push({id,x:p.x,y:p.y});element.dataset[id==='making-of'?'makingOfX':'coversX']=p.x.toFixed(1);element.dataset[id==='making-of'?'makingOfY':'coversY']=p.y.toFixed(1);
     }
    }
    ctx.globalCompositeOperation='source-over';
@@ -413,13 +439,18 @@ export function VideoGalaxyCanvas({visible,interactive,palette,quality,onSelect,
    const rect=el.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
    // Ray-casting inside the actual rendered heart outline, not a fixed
    // invisible rectangular button that would block gestures or memories.
-   let inside=false;
-   for(let i=0,j=heartBoundary.length-1;i<heartBoundary.length;j=i++){
-    const a=heartBoundary[i],b=heartBoundary[j];
-    if((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
-   }
-   if(inside){heartCallback.current?.();return;}
-   const closest=hot.map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+   const inside=(boundary:{x:number;y:number}[])=>{
+    let hit=false;
+    for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){
+     const a=boundary[i],b=boundary[j];
+     if((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;
+    }
+    return hit;
+   };
+   const extra=hot.filter(p=>p.id==='making-of'||p.id==='portadas').map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+   if(extra&&extra.d<22){extraCallback.current?.(extra.id as ExtraStar);return;}
+   if(inside(heartBoundary)||inside(baseBoundary)||(heartBase&&Math.hypot(x-heartBase.x,y-heartBase.y)<26)){heartCallback.current?.();return;}
+   const closest=hot.filter(p=>p.id==='cartas').map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
    if(closest&&closest.d<48){
     const selected=MEMORIES.find(m=>m.id===closest.id);
     if(selected)callback.current?.(selected);

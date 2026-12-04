@@ -13,13 +13,14 @@ async function main(){
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   fs.mkdirSync('artifacts',{recursive:true});
+  await page.clock.setFixedTime(new Date('2026-11-27T15:00:00Z'));
   await page.goto('http://127.0.0.1:'+port+'/');
   await page.getByRole('button',{name:'Administración'}).click();
   await page.getByLabel('Código de acceso').fill('LP');
   await page.getByRole('dialog',{name:'Administración'}).getByRole('button',{name:'Entrar'}).click();
   const menu=page.locator('.lp-swagger[data-admin-panel="lp"]');
   await menu.waitFor();
-  assert.equal(await menu.locator('.lp-tag').count(),5,'five operational groups');
+  assert.equal(await menu.locator('.lp-tag').count(),6,'six operational groups including V5');
   await page.screenshot({path:'artifacts/lp-swagger-horizontal.png'});
   await menu.getByRole('button',{name:'Contraer',exact:true}).click();
   assert.equal(await menu.locator('.lp-endpoint:visible').count(),0);
@@ -68,11 +69,15 @@ async function main(){
   assert(await drawing.evaluate(c=>!c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)),'clear removes drawing');
   await styles.getByRole('button',{name:'03 DIC'}).click();
   await page.locator('.ed-deck').waitFor();
-  // Original generated silent WAV fixture; no external song or autoplay.
-  const samples=16000,wav=Buffer.alloc(44+samples*2);
-  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
-  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
-  await page.locator('.ed-audio-controls input[type=file]').setInputFiles({name:'prueba.wav',mimeType:'audio/wav',buffer:wav});
+  // The final record player uses the shipped M4A, not a file picker.
+  const record=page.locator('.ed-audio-controls audio');
+  const trackURL=await record.evaluate(el=>el.src);
+  assert.match(trackURL,/\/audio\/vivo-por-ti\.m4a$/);
+  const response=await context.request.get(trackURL,{headers:{Range:'bytes=0-31'}});
+  assert([200,206].includes(response.status()),'Shipped record must be reachable');
+  const bytes=await response.body();
+  assert(bytes.length>=12&&bytes.subarray(4,8).toString()==='ftyp','Shipped audio is an M4A container');
+  await response.dispose();
   await page.getByRole('button',{name:'Reproducir disco'}).click();
   await page.locator('.ed-deck.playing').waitFor();
   await page.getByRole('button',{name:'Pausar disco'}).click();
@@ -90,13 +95,19 @@ async function main(){
   await menu.getByRole('button',{name:/Experiencia completa/}).click();
   await page.getByText('LP · SIMULACIÓN T−10 s',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'simulation starts locked');
+  // The test deliberately froze Date; advance that same clock past T+10s.
+  const simulationStart=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(simulationStart+11000));
   await page.getByRole('button',{name:'Abrir mi sorpresa'}).waitFor({timeout:14000});
   await page.getByRole('button',{name:'Volver a pruebas',exact:true}).click();
   await menu.waitFor();
   await menu.getByRole('button',{name:/Picnic · Celebración/}).click();
   await page.locator('.garden-epilogue[data-epilogue-stage="celebration"] .adventure-canvas canvas').waitFor({timeout:25000});
   await page.screenshot({path:'artifacts/lp-epilogue-checkpoint.png'});
-  await page.getByRole('button',{name:'Salir',exact:true}).click();
+  await page.getByRole('button',{name:'Pausar aventura',exact:true}).click();
+  const picnicPause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+  await picnicPause.getByRole('button',{name:'Guardar y salir',exact:true}).click();
+  await picnicPause.getByRole('button',{name:'Confirmar salida',exact:true}).click();
   await menu.waitFor();
   const saveBefore=await page.evaluate(()=>['valeteamo-rescue-v2','valeteamo-story-acts-1-2-v1'].map(k=>localStorage.getItem(k)));
   await page.getByRole('button',{name:/Contador y colores/}).click();
@@ -132,7 +143,7 @@ async function main(){
   await page.getByRole('button',{name:'Ajustes de la galaxia'}).waitFor({timeout:20000});
   await page.locator('canvas.cosmos-video-canvas[data-arrival-stage="explore"]').waitFor({timeout:20000});
   assert.equal(await cinematicCanvas.getAttribute('data-qa-persistent'),'yes','loading-to-galaxy must preserve the same canvas/camera');
-  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),4,'preview gear, replay gift and two accessible galaxy targets');
+  assert.equal(await page.locator('main.cosmos-galaxy button:visible').count(),6,'preview gear, replay gift and four accessible galaxy targets');
   await page.waitForTimeout(350);
   await page.screenshot({path:'artifacts/cosmos-galaxia-iphone.png'});
 
@@ -214,7 +225,7 @@ async function main(){
   assert.equal(await postcard.getAttribute('data-postcard-zoom'),'1.00','the postcard returns to its original size');
   await page.getByRole('button',{name:'Voltear postal'}).click();
   await page.locator('.cx-postcard-experience[data-postcard-side="back"]').waitFor();
-  await page.getByText(/Lorem ipsum dolor sit amet/).waitFor();
+  await page.getByText(/construyendo un pequeño universo para ti/).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({path:'artifacts/postcard-back-letter.png'});
   const initialZoom=Number(await postcard.getAttribute('data-postcard-zoom'));

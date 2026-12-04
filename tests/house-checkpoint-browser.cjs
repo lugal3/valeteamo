@@ -95,9 +95,14 @@ async function run(){
   const treePose={x:5.65,y:3.15,z:2.8,yaw:Math.atan2(1.10,-1.925),pitch:-.12};
   let reloadCount=0;
   const reloadHouse=async()=>{
-   const expected=await read(RESCUE_KEY);
    const firstExit=++reloadCount===1;
-   if(!firstExit)await freshPage(await page.context().storageState());
+   // For a fresh browser compare with the exact storage snapshot that is
+   // transferred, not an earlier live read while a phone reply can finish.
+   const storage=firstExit?null:await page.context().storageState();
+   const persisted=storage?.origins.find(o=>o.origin===new URL(url).origin)?.localStorage.find(e=>e.name===RESCUE_KEY);
+   if(!firstExit)assert(persisted,'Transferred storage must contain the rescue checkpoint');
+   const expected=firstExit?await read(RESCUE_KEY):JSON.parse(persisted.value);
+   if(!firstExit)await freshPage(storage);
    try{
     await openMenu();
     const durable=await read(RESCUE_KEY);

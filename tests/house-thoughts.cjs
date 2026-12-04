@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 (async()=>{
- const {createHouseThoughts,houseThoughtCandidate}=await import('../src/lab/house-thoughts.js');
+ const {createHouseThoughts,houseThoughtCandidate,hasObjectThought,objectThought}=await import('../src/lab/house-thoughts.js');
  const base={phase:'explore',room:'Estudio'},run=(t,s,n)=>{let out=[];for(let i=0;i<n;i++){const x=t.step(.1,s);if(x)out.push(x);}return out;};
  for(const phase of ['arrival','hide','hunt','patrol','lockdown','ending','safe','failed'])assert.equal(houseThoughtCandidate({phase,room:'Estudio'}),null);
  const t=createHouseThoughts();assert.equal(run(t,base,10).length,0);
@@ -21,5 +21,14 @@ const assert=require('node:assert/strict');
  const ending=createHouseThoughts();
  assert.equal(run(ending,{phase:'rc-setup',room:'Cocina y comedor',louisPhase:'hidden'},20).length,1);
  assert.equal(run(ending,{phase:'escape',louisPhase:'follow',danger:true},200).length,0);
+ const approved=[["coffee-cup","Está frío… Espero que su dueño tarde mucho en volver."],["picture-living-tour","Me gustan estos dos. Sin importar lo que pase, siempre encuentran la forma de estar juntos."],["study-books","¿Por qué alguien tendría tantas cosas sobre Louis? Esto empieza a parecerme extraño…"],["oven","Con todo esto del rescate, hasta se me olvidó comer algo."],["bedside-plush","Tiene el nombre de Louis bordado. Espero que le haya hecho compañía."],["record-player","¿Quién habrá escuchado tantas veces la misma canción? Aunque… yo también haría eso."],["guitar","Tiene una cuerda rota. Cuando salgamos de aquí, le conseguiré una nueva."],["picture-archive","No entiendo por qué alguien querría guardar esto aquí… Qué gustos más extraños."],["reading-books","Entradas de conciertos, fechas de ensayos… Alguien parece saber demasiado sobre Louis."]];
+ for(const [id,text] of approved){
+  assert.equal(hasObjectThought(id),true);
+  const line=objectThought(id,base);assert.equal(line.text,text);assert.equal(line.inspection,true);assert.equal(line.room,base.room);assert.equal(line.phase,base.phase);assert(line.remaining>=4&&line.remaining<=6.5);
+  assert.equal(objectThought(id,{...base,blocked:true}),null);
+  for(const phase of ['arrival','hide','hunt','lockdown','safe','failed','ending'])assert.equal(objectThought(id,{...base,phase}),null);
+ }
+ for(const id of ['mirror-note','note-hall','piano-sheet','altar-ticket','altar-house-sketch','matcha-note','toString',undefined]){assert.equal(hasObjectThought(id),false);assert.equal(objectThought(id,base),null);}
+ console.log('PASS explicit object thoughts: nine approved lines, safe phases and no puzzle notes');
  console.log('PASS optional house thoughts: safe context, dwell, cooldown, one-shot, hint priority and danger suppression');
 })().catch(e=>{console.error(e);process.exitCode=1;});
