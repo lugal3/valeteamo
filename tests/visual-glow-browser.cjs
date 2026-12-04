@@ -104,7 +104,10 @@ const ORIGINAL_GLOW=`
   fs.writeFileSync(path.join(dir,'tree-comparison.json'),JSON.stringify({treeOff,treeOn,notes:'Same camera, real WebGL screenshot, central tree region'},null,2));
   await use('house-power');assert.equal((await holiday()).powered,false);
   await use('house-power');assert.equal((await holiday()).powered,true);
-  await use('plush-gift');
+  // The reward is now carried by a physical gift; its legacy reward ID is concealed.
+  await page.evaluate(()=>window.__rescueHouse.interactWith('holiday-gift-0',false));
+  await page.waitForFunction(()=>window.__rescueHouse.snapshot().target==='holiday-gift-0');
+  await page.getByRole('button',{name:'Abrir regalo',exact:true}).click();
   await page.waitForFunction(()=>window.__rescueHouse.holiday().giftOpened);
   assert.deepEqual((await holiday()).plushes,['plush-gift']);
   await page.locator('#house-plush-toast').waitFor();

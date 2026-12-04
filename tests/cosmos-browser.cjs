@@ -69,11 +69,15 @@ async function main(){
   assert(await drawing.evaluate(c=>!c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)),'clear removes drawing');
   await styles.getByRole('button',{name:'03 DIC'}).click();
   await page.locator('.ed-deck').waitFor();
-  // Original generated silent WAV fixture; no external song or autoplay.
-  const samples=16000,wav=Buffer.alloc(44+samples*2);
-  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
-  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
-  await page.locator('.ed-audio-controls input[type=file]').setInputFiles({name:'prueba.wav',mimeType:'audio/wav',buffer:wav});
+  // The final record player uses the shipped M4A, not a file picker.
+  const record=page.locator('.ed-audio-controls audio');
+  const trackURL=await record.evaluate(el=>el.src);
+  assert.match(trackURL,/\/audio\/vivo-por-ti\.m4a$/);
+  const response=await context.request.get(trackURL,{headers:{Range:'bytes=0-31'}});
+  assert([200,206].includes(response.status()),'Shipped record must be reachable');
+  const bytes=await response.body();
+  assert(bytes.length>=12&&bytes.subarray(4,8).toString()==='ftyp','Shipped audio is an M4A container');
+  await response.dispose();
   await page.getByRole('button',{name:'Reproducir disco'}).click();
   await page.locator('.ed-deck.playing').waitFor();
   await page.getByRole('button',{name:'Pausar disco'}).click();

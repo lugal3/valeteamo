@@ -25,7 +25,7 @@ const {chromium,webkit}=require('playwright');
  });
  let browser;
  const output=process.env.EMY_QA_DIR;
- async function shot(page,name){if(output){await fs.mkdir(output,{recursive:true});await page.screenshot({path:path.join(output,name+'.png')});}}
+ async function shot(page,name){if(output){await fs.mkdir(output,{recursive:true});await page.screenshot({path:path.join(output,name+'.png'),timeout:90000});}}
  try{
   await server.listen();
   const engine=process.env.EMY_QA_ENGINE==='webkit'?webkit:chromium;

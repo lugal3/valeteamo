@@ -129,11 +129,14 @@ jobs:
       - run: node tests/tunnel-perspective.cjs
       - run: node tests/birthday-icon-assets.cjs
       - run: npm run build
+        id: cosmos-build
       - run: npx playwright install chromium --with-deps
+        id: cosmos-chromium
       - run: node tests/admin-panel-browser.cjs
       - run: node tests/landscape-gate.cjs
       - run: node tests/cosmos-browser.cjs
       - run: node tests/cosmos-public-flow.cjs
+        if: ${{ !cancelled() && steps.cosmos-build.conclusion == 'success' && steps.cosmos-chromium.conclusion == 'success' }}
       - run: node tests/prologue-browser.cjs
       - run: node tests/rescue-feel-browser.cjs
       - run: node tests/prologue-desktop.cjs

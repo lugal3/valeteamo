@@ -178,7 +178,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
      <div class="house-menu-actions">
        <button data-act="pause">Pausa</button>
        <button id="house-lock-mouse" data-act="mouse" hidden>Capturar ratón</button>
-       <button data-act="${config.trial?'tests-access':'exit'}" class="lab-exit">← ${config.trial?'Pruebas':'Volver'}</button>
+       <button data-act="exit" class="lab-exit">← ${config.trial?'Pruebas':'Volver'}</button>
        ${!config.trial&&config.onTests?'<button data-act="tests-access">⚙ Menú de pruebas</button>':''}
      </div>
      <label>Velocidad de giro <input data-setting="sensitivity" aria-label="Sensibilidad de giro" type="range" min="${SENSITIVITY_MIN}" max="${SENSITIVITY_MAX}" step="${SENSITIVITY_STEP}" value="${DEFAULT_CAMERA_SETTINGS.sensitivity}"></label>

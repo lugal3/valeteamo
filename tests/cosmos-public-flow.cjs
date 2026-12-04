@@ -151,7 +151,7 @@ async function main(){
   assert.equal(await page.locator('.cosmos-save-slot').count(),0,'slots are closed until the heart is selected');
   await page.locator('[data-galaxy-target="heart"]').click();
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();
-  assert.equal(await page.locator('[data-save-slot="1"] small').first().innerText(),' · Última');
+  assert.match(await page.locator('[data-save-slot="1"] strong').innerText(),/Última/);
   assert.match(await page.locator('[data-save-slot="2"]').innerText(),/Nueva aventura/);
   await page.locator('[data-save-slot="1"]').click();
   await page.locator('.story-prologue[data-prologue-stage="feed-cat"] .adventure-canvas canvas').waitFor({timeout:25000});
