@@ -41,3 +41,22 @@ export function createHouseThoughts(){
   seen:()=>[...seen]
  };
 }
+
+// Explicit inspection only; this table is never consulted by the room timer.
+const objectThoughts=new Map([
+ ["coffee-cup","Está frío… Espero que su dueño tarde mucho en volver."],
+ ["picture-living-tour","Me gustan estos dos. Sin importar lo que pase, siempre encuentran la forma de estar juntos."],
+ ["study-books","¿Por qué alguien tendría tantas cosas sobre Louis? Esto empieza a parecerme extraño…"],
+ ["oven","Con todo esto del rescate, hasta se me olvidó comer algo."],
+ ["bedside-plush","Tiene el nombre de Louis bordado. Espero que le haya hecho compañía."],
+ ["record-player","¿Quién habrá escuchado tantas veces la misma canción? Aunque… yo también haría eso."],
+ ["guitar","Tiene una cuerda rota. Cuando salgamos de aquí, le conseguiré una nueva."],
+ ["picture-archive","No entiendo por qué alguien querría guardar esto aquí… Qué gustos más extraños."],
+ ["reading-books","Entradas de conciertos, fechas de ensayos… Alguien parece saber demasiado sobre Louis."]
+]);
+export function objectThought(id,{room,phase,blocked=false}={}){
+ const text=objectThoughts.get(id);
+ if(!text||blocked||!['explore','sleep','evaded','rc-setup','escape','patrol'].includes(phase))return null;
+ return {text,remaining:Math.max(4,Math.min(6.5,text.length*.065)),inspection:true,room,phase};
+}
+export const hasObjectThought=id=>objectThoughts.has(id);
