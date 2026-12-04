@@ -848,7 +848,7 @@ export function launchHouse(onExit,checkpoint='ground',config={}){
  }
  function showObjectThought(id){
   if(!hasObjectThought(id))return false;
-  const unsafe=isPaused()||!!finalCutscene||!!loisDialogue.active||phone.open||!!s.hidden||!!s.lying||remoteInUse()||!!captureShot||lifeNoticeLeft>0||notePresentation||!!matchaPrep||!!matchaActive||!danger.hidden||!$('intruder-speech').hidden||pursuer.available&&['chase','investigate','trail-search','noise-investigate'].includes(pursuer.mode);
+  const unsafe=isPaused()||!!finalCutscene||!!loisDialogue.active||phone.open||!!s.hidden||!!s.lying||remoteInUse()||!!captureShot||lifeNoticeLeft>0||notePresentation||!!matchaPrep||!danger.hidden||!$('intruder-speech').hidden||pursuer?.available&&['chase','investigate','trail-search','noise-investigate'].includes(pursuer.mode);
   const blocked=unsafe||!!kittyLine&&!kittyLine.narrative&&!kittyLine.inspection;
   const line=objectThought(id,{room:roomAt(s.x,s.z,s.y),phase:events.phase,blocked});
   if(line)kittyLine=line;
