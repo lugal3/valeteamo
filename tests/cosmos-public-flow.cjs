@@ -162,6 +162,10 @@ async function main(){
   await page.screenshot({path:'artifacts/public-heart-2d-choice.png'});
   assert.equal(await page.locator('.cosmos-save-slot').count(),3,'three independently selectable slots');
   assert.equal(await page.locator('.vt-slot-picture').count(),3,'three illustrated save cards');
+  assert.equal(await page.locator('.vt-slot-route').count(),3,'each save has a four-step visual route');
+  assert.equal(await page.locator('.vt-slot-route i').count(),12);
+  assert.equal(await page.locator('.vt-slot-route [data-reached=true]').count(),0,'fresh saves must not claim reached chapters');
+  await page.screenshot({path:'artifacts/public-scrapbook-slots.png'});
   const menuBounds=await page.locator('.vt-save-menu').boundingBox();assert(menuBounds&&menuBounds.x>=0&&menuBounds.y>=0&&menuBounds.x+menuBounds.width<=844&&menuBounds.y+menuBounds.height<=390,'save menu fits landscape');
   await page.getByRole('button',{name:'Seguir explorando'}).click();
   const base=await canvas.evaluate(el=>({x:Number(el.dataset.heartBaseX),y:Number(el.dataset.heartBaseY)}));
@@ -206,6 +210,14 @@ async function main(){
   await page.getByRole('button',{name:'Siguiente',exact:true}).click();
   await page.getByRole('button',{name:'Siguiente',exact:true}).click();
   await page.getByText('Líneas fuente no vacías (incluye comentarios)',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Anterior',exact:true}).click();
+  await page.getByRole('button',{name:'Anterior',exact:true}).click();
+  for(let i=1;i<=6;i++){
+   const slide=page.locator('[data-making-slide="'+i+'"]');await slide.waitFor();
+   assert.equal(await slide.locator('.vt-making-art').count(),1,'each slide has an illustration');
+   await page.screenshot({path:'artifacts/public-making-of-'+i+'.png'});
+   if(i<6)await page.getByRole('button',{name:'Siguiente',exact:true}).click();
+  }
   await page.getByRole('button',{name:'Volver a la galaxia',exact:true}).click();
   await page.locator('[data-galaxy-target="heart"]').click();
   await page.getByRole('dialog',{name:/Comenzamos nuestra aventura/}).waitFor();

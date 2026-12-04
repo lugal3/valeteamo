@@ -253,3 +253,14 @@
 .vt-extra-panel .vt-cover-caption{font:600 11px system-ui;color:var(--ink);opacity:.8;letter-spacing:.1em;margin:2px 0}
 @media(max-width:620px){.galaxy-pad-targets button{font-size:11px;padding:6px 9px}.vt-making-timeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:460px) and (orientation:landscape){.vt-extra-bar{padding-block:4px}.vt-making-slide{padding:12px 22px;gap:6px}.vt-making-slide h3{font-size:30px}.vt-making-slide p{font-size:13px}.vt-extra-panel .vt-cover-body .ed-layout{min-height:100%;padding:9px 4% 7px}.vt-extra-panel .vt-cover-body .ed-object{max-height:46dvh}.vt-extra-panel .vt-cover-body .ed-layout h1{font-size:clamp(24px,4.5cqw,37px)}.vt-extra-panel .vt-cover-body .ed-main{padding:5px 1%}.vt-extra-panel .vt-cover-body .ed-bottom{padding-top:4px}}
+
+/* Making-of: illustrated editorial spreads with compact landscape layout. */
+.vt-extra-panel:has(.vt-making-slide){background:radial-gradient(ellipse at 82% 22%,#58314f 0%,transparent 56%),#1b1323}
+.vt-making-illustrated{max-width:1040px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(12px,3vw,36px);align-items:center;align-content:center}
+.vt-making-copy{display:flex;flex-direction:column;gap:12px;min-width:0}
+.vt-making-art{display:block;width:100%;max-height:360px;filter:drop-shadow(0 12px 12px #100b1980)}
+.vt-making-stat{background:linear-gradient(150deg,#4b3048,#302338);border-color:#bc8b9d80;border-radius:12px;padding:12px}
+.vt-making-stat strong{font-variant-numeric:tabular-nums}
+.vt-making-timeline span{background:#432c44;border-color:#e0a8be66}
+@media(max-width:600px) and (orientation:portrait){.vt-making-illustrated{grid-template-columns:1fr;align-content:start}.vt-making-art{max-height:210px;grid-row:1}.vt-making-copy{gap:10px}}
+@media(max-height:460px) and (orientation:landscape){.vt-making-illustrated{gap:12px;padding:8px 16px}.vt-making-copy{gap:6px}.vt-making-art{max-height:220px}.vt-making-stat{padding:6px}.vt-making-stat strong{font-size:23px}.vt-making-stat small{font-size:10px}.vt-making-timeline span{padding:5px 3px;font-size:10px}}
