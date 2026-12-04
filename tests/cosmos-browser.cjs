@@ -214,7 +214,7 @@ async function main(){
   assert.equal(await postcard.getAttribute('data-postcard-zoom'),'1.00','the postcard returns to its original size');
   await page.getByRole('button',{name:'Voltear postal'}).click();
   await page.locator('.cx-postcard-experience[data-postcard-side="back"]').waitFor();
-  await page.getByText(/Lorem ipsum dolor sit amet/).waitFor();
+  await page.getByText(/construyendo un pequeño universo para ti/).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({path:'artifacts/postcard-back-letter.png'});
   const initialZoom=Number(await postcard.getAttribute('data-postcard-zoom'));
