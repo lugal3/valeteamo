@@ -13,13 +13,14 @@ async function main(){
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   fs.mkdirSync('artifacts',{recursive:true});
+  await page.clock.setFixedTime(new Date('2026-11-27T15:00:00Z'));
   await page.goto('http://127.0.0.1:'+port+'/');
   await page.getByRole('button',{name:'Administración'}).click();
   await page.getByLabel('Código de acceso').fill('LP');
   await page.getByRole('dialog',{name:'Administración'}).getByRole('button',{name:'Entrar'}).click();
   const menu=page.locator('.lp-swagger[data-admin-panel="lp"]');
   await menu.waitFor();
-  assert.equal(await menu.locator('.lp-tag').count(),5,'five operational groups');
+  assert.equal(await menu.locator('.lp-tag').count(),6,'six operational groups including V5');
   await page.screenshot({path:'artifacts/lp-swagger-horizontal.png'});
   await menu.getByRole('button',{name:'Contraer',exact:true}).click();
   assert.equal(await menu.locator('.lp-endpoint:visible').count(),0);

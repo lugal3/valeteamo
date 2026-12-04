@@ -255,7 +255,7 @@ export function buildHouse(spawn='ground'){
  // Study with the same existing drawer/key progression.
  const studyStart=boxes.length,deskOffset=1.565;
  table('study-desk',2.6,0,2.7,1.35,.65);chair('study-chair',2.55,0,1.31,Math.PI);
- obj('study-books','inspect','Libros del estudio',.42,1.16,3.62,{text:'Entre los manuales hay un álbum vacío. Han arrancado todas las fotos de la misma página.'});
+ obj('study-books','inspect','Libros del estudio',.66,1.16,3.62,{text:'Entre los manuales hay un álbum vacío. Han arrancado todas las fotos de la misma página.'});
  add('desk-back',2.6,.66,2.97,1.2,.30,.06,'wood');for(const x of [2.15,3.05])add('drawer-housing-'+x,x,.73,2.65,.10,.22,.55,'wood');
  const front=add('drawer',2.6,.73,2.365,.76,.22,.055,'pink',true,{dynamic:true,surface:'paint'});
  const parts=[add('drawer-bottom',2.6,.64,2.61,.70,.035,.44,'wood',true,{dynamic:true}),add('drawer-left',2.25,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-right',2.95,.73,2.61,.035,.18,.44,'wood',true,{dynamic:true}),add('drawer-back',2.6,.73,2.83,.70,.18,.035,'wood',true,{dynamic:true}),add('drawer-handle',2.6,.73,2.315,.19,.055,.055,'brass',false,{dynamic:true})];
@@ -426,7 +426,7 @@ export function buildHouse(spawn='ground'){
  installHolidayTree(add,HEIGHT,holiday);
  frame('archive',12.45,HEIGHT+1.71,2.86,'north',13,{width:1.36,height:.745,label:'Afiche de archivo',text:'Un afiche de campaña viejo, guardado junto a los recortes de la casa.'});
  chair('reading-chair',.67,HEIGHT,7.55,-Math.PI/2);table('reading-table',1.50,HEIGHT,7.92,.72,.62);lamp('reading-light',1.30,HEIGHT+.91,7.76);shelf('reading-books',.19,HEIGHT,9.8,-Math.PI/2);plant('reading-plant',4.02,HEIGHT,5.33);frame('reading',3.75,HEIGHT+1.9,11.83,'north',2);
- obj('reading-books','inspect','Biblioteca de la planta alta',.47,HEIGHT+1.16,9.8,{text:'Los anuarios tienen los lomos gastados. Entre las entradas de conciertos hay un papel con una fecha de ensayo y una media luna dibujada a lápiz.'});
+ obj('reading-books','inspect','Biblioteca de la planta alta',.66,HEIGHT+1.16,9.8,{text:'Los anuarios tienen los lomos gastados. Entre las entradas de conciertos hay un papel con una fecha de ensayo y una media luna dibujada a lápiz.'});
  installCabinet(add,obj,{id:'reading-cabinet',label:'Cajón de la sala de lectura',x:2.05,y:HEIGHT,z:5.12,w:1.28,d:.60,
   items:[{id:'reading-battery',kind:'battery',label:'Pila de la sala de lectura',dx:.27}]});
  // Keep the existing pickup ID, drawer and save compatibility. The cabinet
