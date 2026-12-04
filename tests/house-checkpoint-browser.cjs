@@ -495,9 +495,17 @@ async function run(){
   try{await page.waitForFunction(()=>window.__rescueHouse.story().phase==='safe',null,{timeout:90000,polling:250});}
   finally{await page.keyboard.up('w');}
   await page.getByRole('dialog',{name:/Kitty y Louis escaparon/}).waitFor({timeout:30000});
-  await page.getByRole('button',{name:'Ver final',exact:true}).click();
+  // The real click may immediately unmount WebGL and mount Phaser.
+   // Use the existing hit-tested native mouse helper, then await the
+   // actual epilogue readiness below instead of implicit navigation.
+   await clickTrialButton(page.getByRole('button',{name:'Ver final',exact:true}));
+   console.log('Checkpoint QA: physical finish click dispatched');
   const epilogue=require('./helpers/epilogue-walk.cjs');
-  await epilogue.waitScene(page,'outside');
+  try{await epilogue.waitScene(page,'outside');}
+   catch(error){
+    console.error('CHECKPOINT_FINISH_FAILURE',JSON.stringify({errors,step:'house-to-epilogue'}));
+    throw error;
+   }
   const exterior=await page.evaluate(async()=>{const {NIGHT_HOUSE}=await import('/src/demo/night-house-layout.ts');return {spawn:window.__valeEpilogue().p,gate:NIGHT_HOUSE.gate};});
   assert(Math.hypot(exterior.spawn.u-exterior.gate.u,exterior.spawn.v-exterior.gate.v)<.2,'The 2D return begins at the exterior gate, not back at the front door');
   await page.locator('#lab3d').waitFor({state:'detached'});
