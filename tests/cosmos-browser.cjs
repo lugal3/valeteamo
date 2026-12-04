@@ -104,7 +104,10 @@ async function main(){
   await menu.getByRole('button',{name:/Picnic · Celebración/}).click();
   await page.locator('.garden-epilogue[data-epilogue-stage="celebration"] .adventure-canvas canvas').waitFor({timeout:25000});
   await page.screenshot({path:'artifacts/lp-epilogue-checkpoint.png'});
-  await page.getByRole('button',{name:'Salir',exact:true}).click();
+  await page.getByRole('button',{name:'Pausar aventura',exact:true}).click();
+  const picnicPause=page.getByRole('dialog',{name:'Pausa de la aventura'});
+  await picnicPause.getByRole('button',{name:'Guardar y salir',exact:true}).click();
+  await picnicPause.getByRole('button',{name:'Confirmar salida',exact:true}).click();
   await menu.waitFor();
   const saveBefore=await page.evaluate(()=>['valeteamo-rescue-v2','valeteamo-story-acts-1-2-v1'].map(k=>localStorage.getItem(k)));
   await page.getByRole('button',{name:/Contador y colores/}).click();
