@@ -95,6 +95,9 @@ async function main(){
   await menu.getByRole('button',{name:/Experiencia completa/}).click();
   await page.getByText('LP · SIMULACIÓN T−10 s',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Abrir mi sorpresa'}).count(),0,'simulation starts locked');
+  // The test deliberately froze Date; advance that same clock past T+10s.
+  const simulationStart=await page.evaluate(()=>Date.now());
+  await page.clock.setFixedTime(new Date(simulationStart+11000));
   await page.getByRole('button',{name:'Abrir mi sorpresa'}).waitFor({timeout:14000});
   await page.getByRole('button',{name:'Volver a pruebas',exact:true}).click();
   await menu.waitFor();

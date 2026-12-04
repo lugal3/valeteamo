@@ -16,6 +16,14 @@ async function main(){
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+   window.testPad={id:'QA Standard Controller',mapping:'standard',connected:true,index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+   window.padEpoch=0;window.padSeen=-1;Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{window.padSeen=window.padEpoch;return [window.testPad];}});
+  });
+  const press=async i=>{for(const down of [true,false]){
+   const epoch=await page.evaluate(({i,down})=>{window.testPad.buttons[i]={pressed:down,value:Number(down)};return ++window.padEpoch;},{i,down});
+   await page.waitForFunction(epoch=>window.padSeen===epoch,epoch,{timeout:15000});
+  }};
   fs.mkdirSync('artifacts',{recursive:true});
 
   const themes=['blossom','constellation','letter','garden','pixel','aurora','music','finale'];
@@ -113,6 +121,30 @@ async function main(){
   assert.equal(await page.locator('.vt-cover-body audio').count(),1);
   await page.getByRole('button',{name:'Volver a la galaxia',exact:true}).click();
   assert.equal(await page.locator('.vt-extra-panel').count(),0);
+  // Navigate using the real standard gamepad polling and spatial menu.
+  await press(8);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="heart"]'));
+  await press(15);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="letter"]'));
+  await press(15);
+  await page.waitForFunction(()=>document.activeElement.matches('[data-galaxy-target="making-of"]'));
+  await press(0);
+  await page.getByText('Making of está bloqueado',{exact:true}).waitFor();
+  await press(1);
+  await page.waitForFunction(()=>!document.querySelector('.vt-extra-panel')&&document.activeElement.matches('[data-galaxy-target="heart"]'));
+  for(const target of ['letter','making-of','portadas']){
+   await press(15);
+   await page.waitForFunction(target=>document.activeElement.getAttribute('data-galaxy-target')===target,target);
+  }
+  await press(0);
+  await page.locator('[data-archive-theme="blossom"]').waitFor();
+  await press(5);
+  await page.locator('[data-archive-theme="constellation"]').waitFor();
+  await press(4);
+  await page.locator('[data-archive-theme="blossom"]').waitFor();
+  await press(1);
+  await page.locator('.vt-extra-panel').waitFor({state:'detached'});
+  console.log('PASS standard gamepad: stars, lock, archive shoulders, back');
   assert.equal(await page.evaluate(()=>JSON.stringify(Object.keys(localStorage).filter(k=>k.startsWith('valeteamo-daily-v1:')).sort().map(k=>[k,localStorage.getItem(k)]))),beforeArchive,'archive must not modify countdown progress');
   assert.equal(await page.locator('main.cosmos-galaxy').getAttribute('data-visual-version'),
    'directional-tunnel-v3');
